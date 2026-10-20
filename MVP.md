@@ -23,5 +23,20 @@ Diff viewer
   - ask questions about lines of code (works like a comment thread in github, question is forwarded back to agent, it launches subagent to answer the question and returns the answer to UI)
   - request changes - all requests accumulated and forwarded back to agent after the review is finished
 
+Agent ↔ UI loop (agent-agnostic, CLI-based):
+- skill writes `review.json`, starts the server, then runs `mex wait` in a loop
+- `mex wait` blocks until the UI emits an event and prints it as JSON to stdout:
+  - `{type: "question", id, file, line, text}` - agent answers it (via subagent if the agent supports them, inline otherwise), sends the answer with `mex answer <id> "<text>"`, then calls `mex wait` again
+  - `{type: "finished", changeRequests: [...]}` - loop ends, server is closed
+- `mex wait` returns periodically with `{type: "timeout"}` so it fits shell command time limits; agent just calls it again
+- while the review is open the terminal is busy: user talks to the agent through the UI until "Finish review" is pressed
+- after finishing, agent prints accumulated change requests as a to-do list and asks before acting on them
+- questions and answers are ephemeral (live only in the UI session)
+
 Screenshots:
 - include before/after screenshots if UI changes and codebase already has a way to make them
+
+Design:
+- neutral GitHub-like look
+- light theme only (no dark mode for now)
+- no branding

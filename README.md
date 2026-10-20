@@ -42,3 +42,5 @@ As an input skill receives what have to be reviewed. Examples:
 - etc
 
 After that it classifies the change by type (see "Types of changes"), and then launches the web server with a UI built out of "UI blocks" that is the most suitable to help review changes.
+
+While the review is open, the agent stays connected to the UI: it answers questions asked on lines of code and, once the review is finished, receives the accumulated change requests (see MVP.md, "Agent ↔ UI loop").
