@@ -8,11 +8,15 @@ A skill and UI that helps reviewing code changes (PRs, branches, diffs)
 
 # Code layers
 - data layer (database, storage, data structures, etc)
+- logic (business logic, services, backend, API)
 - UI
 - documentation
 - dependencies
 - configs/infra
 - tests
+- other (files that don't fit any layer above)
+
+The agent assigns each changed file to exactly one main layer.
 
 # UI blocks
 - overview - short description of the change
