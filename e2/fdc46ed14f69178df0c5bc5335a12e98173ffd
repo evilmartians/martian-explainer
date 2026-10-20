@@ -1,0 +1,20 @@
+README.md
+  s_0abfed530040a1::t_8bf83720f85f35 19
+  s_0abfed530040a1::t_a88fc67cfb2bfc 17-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e2fdc46ed14f69178df0c5bc5335a12e98173ffd",
+  "prompts": {},
+  "sessions": {
+    "s_0abfed530040a1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a7e5e683-ec7f-43ac-905d-e69981253bee",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
