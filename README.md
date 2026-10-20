@@ -19,22 +19,31 @@ A skill and UI that helps reviewing code changes (PRs, branches, diffs)
 The agent assigns each changed file to exactly one main layer.
 
 # UI blocks
+The UI is an overview followed by a list of aspects.
+
 - overview - short description of the change
-- list of changed code layers - each code layer is clickable and opens the overview for the given layer (short description + small_diff of files filtered by layer)
+- list of aspects - each aspect is clickable and opens its content
+- aspect - generic text block: short description + small_diff of related files. Kinds of aspects:
+  - root cause - why the bug happened
+  - decision logic - why the change is made this way
+  - dangers - potential risks and regressions
+  - layer overview - one per changed code layer, related files are the files of that layer (UI layer includes before/after screenshots when available)
 - small_diff - github-style diff that shows changed sections of files. Has a button to open full_diff
 - full_diff - the same as small diff but renders full file content instead of only changed sections
 
 # Types of changes
+Each type defines which aspects are shown and in which order.
+
 - small bugfix
-  - the cause and the fix in one sentence each, then small_diff right away. No layer drill-down.
+  - overview, then small_diff right away. No aspects.
 - big bugfix
-  - root cause, then the decision logic (why this fix), then the affected layers, then dangers/regression risk, then diffs
+  - root cause, decision logic, layer overviews, dangers
 - small feature
-  - overview, then layers, then diff
+  - layer overviews
 - big feature
-  - overview, then a layer map, then data changes (schema/types), then visual changes, then dangers, then per-layer drill-down.
+  - layer overviews (data and UI first), decision logic, dangers
 - refactoring
-  - emphasis on "behavior unchanged?" checks, moved/renamed file pairs, and before/after structure, with diff noise de-emphasized.
+  - decision logic, dangers, layer overviews, with diff noise de-emphasized
 
 # /mex skill description
 
