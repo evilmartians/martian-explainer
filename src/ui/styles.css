@@ -241,8 +241,18 @@ code {
 .aspect-card .prose p:last-child {
   margin-bottom: 0.5em;
 }
-.aspect-card .more {
+.aspect-card-footer {
+  display: flex;
+  gap: 16px;
   font-size: 13px;
+}
+.card-threads:not(:empty) {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.card-threads .text-thread:last-child {
+  margin-bottom: 0;
 }
 
 /* Aspect page */
@@ -274,7 +284,7 @@ code {
 
 /* Comments */
 
-.aspect-text ::highlight(mex-quote) {
+::highlight(mex-quote) {
   background: #fff8c5;
 }
 

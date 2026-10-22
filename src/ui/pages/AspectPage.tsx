@@ -1,10 +1,10 @@
-import { For, Show, Switch, Match, createSignal, createEffect, onCleanup } from "solid-js";
+import { For, Show, Switch, Match, createSignal, createEffect } from "solid-js";
 import { A, useParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
 import { Diff } from "../components/Diff.tsx";
-import { CommentComposer, CommentThread } from "../components/CommentThread.tsx";
-import type { DiffRef, TextAnchor } from "../../core/types.ts";
+import { TextThreads, useQuoteHighlights, useSelectionPopover } from "../components/TextComments.tsx";
+import type { DiffRef } from "../../core/types.ts";
 
 /** One aspect in full: summary, then details with embedded diffs, then its discussion. */
 export function AspectPage() {
@@ -17,38 +17,14 @@ export function AspectPage() {
     const i = index();
     return i >= 0 ? review()?.aspects[i + offset] : undefined;
   };
-  const threads = () => comments.threadsForAspect(params.id);
 
-  // Text selection inside the prose -> "Comment" popover -> composer with the quote.
-  let textRoot!: HTMLDivElement;
-  const [popover, setPopover] = createSignal<{ quote: string; x: number; y: number } | null>(null);
-  const [quote, setQuote] = createSignal<string | null>(null);
-  const onMouseUp = () => {
-    setTimeout(() => {
-      const sel = window.getSelection();
-      const text = sel?.toString().replace(/\s+/g, " ").trim() ?? "";
-      if (!sel || sel.isCollapsed || !text || !textRoot.contains(sel.anchorNode) || !textRoot.contains(sel.focusNode)) {
-        return setPopover(null);
-      }
-      if (closest(sel.anchorNode, ".diff")) return setPopover(null); // diff lines have their own buttons
-      const rect = sel.getRangeAt(0).getBoundingClientRect();
-      setPopover({ quote: text.slice(0, 500), x: rect.left + rect.width / 2 + window.scrollX, y: rect.top + window.scrollY });
-    });
-  };
-  const startQuote = () => {
-    setQuote(popover()!.quote);
-    setPopover(null);
-    window.getSelection()?.removeAllRanges();
-    setTimeout(() => document.querySelector(".discussion")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
-  };
-
-  // Highlight the quoted passages of existing threads.
+  // Text selection inside the prose -> "Comment" popover -> composer in the Discussion section.
+  let textRoot: HTMLDivElement | undefined;
+  const selection = useSelectionPopover(() => textRoot);
+  useQuoteHighlights(() => textRoot, aspect);
   createEffect(() => {
-    aspect(); // re-run when the content re-renders
-    const quotes = threads().map((t) => (t.anchor as TextAnchor).quote);
-    highlightQuotes(textRoot, quotes);
+    if (selection.quoting()) setTimeout(() => document.querySelector(".discussion")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
   });
-  onCleanup(() => highlightQuotes(null, []));
 
   const [note, setNote] = createSignal("");
   const [regenerating, setRegenerating] = createSignal(false);
@@ -71,7 +47,7 @@ export function AspectPage() {
               <A href="/">Review</A> / {a().question}
             </p>
             <h1>{a().question}</h1>
-            <div class="aspect-text" ref={textRoot} onMouseUp={onMouseUp}>
+            <div class="aspect-text" ref={textRoot} data-aspect={a().id} onMouseUp={selection.onMouseUp}>
               <div class="prose summary" innerHTML={a().summaryHtml} />
               <Show when={a().details.length > 0}>
                 <hr />
@@ -93,42 +69,16 @@ export function AspectPage() {
                 </For>
               </Show>
             </div>
-            <Show when={popover()}>
-              {(p) => (
-                <button class="selection-popover" style={{ left: `${p().x}px`, top: `${p().y}px` }} onMouseDown={(e) => e.preventDefault()} onClick={startQuote}>
-                  Comment
-                </button>
-              )}
-            </Show>
+            <selection.Popover />
 
             <section class="discussion">
               <h2>Discussion</h2>
-              <Show when={threads().length === 0 && !quote()}>
-                <p class="muted">Select any text above to ask about it, or press + on a line of code.</p>
-              </Show>
-              <For each={threads()}>
-                {(t) => (
-                  <div class="text-thread">
-                    <blockquote class="quote">{(t.anchor as TextAnchor).quote}</blockquote>
-                    <CommentThread thread={t} />
-                  </div>
-                )}
-              </For>
-              <Show when={quote()}>
-                {(q) => (
-                  <div class="text-thread">
-                    <blockquote class="quote">{q()}</blockquote>
-                    <CommentComposer
-                      autofocus
-                      onSubmit={async (text) => {
-                        await comments.start({ kind: "text", aspect: params.id, quote: q() }, text);
-                        setQuote(null);
-                      }}
-                      onCancel={() => setQuote(null)}
-                    />
-                  </div>
-                )}
-              </Show>
+              <TextThreads
+                aspect={a().id}
+                quoting={selection.quoting()}
+                onDone={() => selection.setQuoting(null)}
+                empty="Select any text above to ask about it, or press + on a line of code."
+              />
             </section>
 
             <section class="regenerate">
@@ -161,61 +111,6 @@ export function AspectPage() {
       </Show>
     </Show>
   );
-}
-
-function closest(node: Node | null, selector: string): Element | null {
-  const el = node instanceof Element ? node : node?.parentElement ?? null;
-  return el?.closest(selector) ?? null;
-}
-
-/**
- * Marks every occurrence of the quotes inside `root` with the CSS Custom
- * Highlight API (no DOM changes, so it survives re-renders and works across
- * element boundaries). Browsers without the API simply show no highlight.
- */
-function highlightQuotes(root: HTMLElement | null, quotes: string[]) {
-  const css = (globalThis as any).CSS;
-  if (!css?.highlights) return;
-  if (!root) return css.highlights.delete("mex-quote");
-  const ranges = quotes.map((q) => findRange(root, q)).filter((r): r is Range => r !== null);
-  css.highlights.set("mex-quote", new (globalThis as any).Highlight(...ranges));
-}
-
-/** Finds `quote` in the text of `root`, ignoring whitespace differences and diff tables. */
-function findRange(root: HTMLElement, quote: string): Range | null {
-  const nodes: Text[] = [];
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode: (n) => (closest(n, ".diff") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
-  });
-  while (walker.nextNode()) nodes.push(walker.currentNode as Text);
-
-  // Normalised text with a map back to (node, offset) per character.
-  const positions: Array<{ node: Text; offset: number }> = [];
-  let normalised = "";
-  let lastWasSpace = true;
-  for (const node of nodes) {
-    for (let i = 0; i < node.data.length; i++) {
-      const ch = node.data[i];
-      if (/\s/.test(ch)) {
-        if (lastWasSpace) continue;
-        lastWasSpace = true;
-        normalised += " ";
-      } else {
-        lastWasSpace = false;
-        normalised += ch;
-      }
-      positions.push({ node, offset: i });
-    }
-  }
-  const needle = quote.replace(/\s+/g, " ").trim();
-  const start = normalised.indexOf(needle);
-  if (!needle || start < 0) return null;
-  const from = positions[start];
-  const to = positions[start + needle.length - 1];
-  const range = document.createRange();
-  range.setStart(from.node, from.offset);
-  range.setEnd(to.node, to.offset + 1);
-  return range;
 }
 
 function MissingDiff(props: { ref: DiffRef }) {
