@@ -1,18 +1,22 @@
 import { For, Show, createSignal } from "solid-js";
 import { A } from "@solidjs/router";
 import type { DiffFile, DiffLine, Hunk } from "../../core/types.ts";
-import { fileAnchor } from "../pages/CodePage.tsx";
 
 export type DiffMode = "unified" | "split";
 
+/** Element id of a file on the Code page, used for `#` links from embedded snippets. */
+export function fileAnchor(path: string): string {
+  return "file-" + path.replace(/[^a-zA-Z0-9]+/g, "-");
+}
+
 /**
- * One file of the diff. Used on the Code page (full file, collapsible) and
- * inside aspect details (`embedded`: only the referenced hunks, links to the
- * Code page).
+ * One file of the diff. Used on the Code page (full file, collapsible,
+ * generated files collapsed by default) and inside aspect details
+ * (`embedded`: only the referenced hunks, always open, links to the Code page).
  */
 export function Diff(props: { file: DiffFile; mode?: DiffMode; embedded?: boolean }) {
   const mode = () => props.mode ?? "unified";
-  const [open, setOpen] = createSignal(!props.file.noise && !props.file.binary);
+  const [open, setOpen] = createSignal(props.embedded || !props.file.noise);
 
   return (
     <section class="diff" classList={{ embedded: props.embedded }} id={props.embedded ? undefined : fileAnchor(props.file.path)}>

@@ -16,7 +16,7 @@ export interface ServerOptions {
   idleTimeoutMs: number;
 }
 
-/** Written next to the review so `mex wait`/`mex stop` can find the server. */
+/** Written next to the review so the other `mex` commands can find the server. */
 export interface ServerInfo {
   port: number;
   pid: number;

@@ -80,20 +80,44 @@ export function parseDiff(patch: string): DiffFile[] {
   return files;
 }
 
+/**
+ * `diff --git a/old b/new`. Git quotes a path (C-style, in double quotes)
+ * when it contains spaces, non-ASCII or control characters.
+ */
 function parseGitHeader(line: string): { oldPath: string; path: string } {
-  // `diff --git a/old b/new`. Paths with spaces are rare in git output since
-  // git quotes them; good enough for a prototype.
   const rest = line.slice("diff --git ".length);
-  const m = rest.match(/^a\/(.+?) b\/(.+)$/);
-  if (m) return { oldPath: m[1], path: m[2] };
-  const [a, b] = rest.split(" ");
-  return { oldPath: stripPrefix(a) ?? a, path: stripPrefix(b ?? a) ?? b ?? a };
+  const m = rest.match(/^("(?:[^"\\]|\\.)*"|\S+(?: \S+)*?) ("(?:[^"\\]|\\.)*"|\S+(?: \S+)*)$/);
+  if (m) return { oldPath: stripPrefix(m[1]) ?? m[1], path: stripPrefix(m[2]) ?? m[2] };
+  return { oldPath: rest, path: rest };
 }
 
 function stripPrefix(name: string): string | null {
-  const n = name.replace(/\t.*$/, ""); // some tools append a timestamp
+  let n = name.replace(/\t.*$/, ""); // some tools append a timestamp
+  if (n.startsWith('"') && n.endsWith('"')) n = unquote(n);
   if (n === "/dev/null") return null;
   return n.replace(/^[ab]\//, "");
+}
+
+/** Decodes git's C-style quoting: `"a\\303\\251 b"` -> `aé b`. */
+function unquote(quoted: string): string {
+  const bytes: number[] = [];
+  const s = quoted.slice(1, -1);
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] !== "\\") {
+      bytes.push(...Buffer.from(s[i], "utf8"));
+      continue;
+    }
+    const next = s[++i];
+    if (/[0-7]/.test(next)) {
+      const oct = s.slice(i, i + 3);
+      bytes.push(parseInt(oct, 8));
+      i += 2;
+    } else {
+      const map: Record<string, number> = { n: 10, t: 9, r: 13, a: 7, b: 8, f: 12, v: 11, "\\": 92, '"': 34 };
+      bytes.push(map[next] ?? next.charCodeAt(0));
+    }
+  }
+  return Buffer.from(bytes).toString("utf8");
 }
 
 function parseHunkHeader(line: string): Hunk {
@@ -124,16 +148,22 @@ export function isNoise(path: string): boolean {
   return NOISE.some((re) => re.test(path));
 }
 
-/** Parses `path`, `path:from-to` or `path:line` as written after `@diff`. */
+/**
+ * Parses `path`, `path:from-to` or `path:line` as written after `@diff`.
+ * The path may contain spaces; a malformed range (`path:12-`) is rejected
+ * rather than taken as part of the path.
+ */
 export function parseDiffRef(text: string): DiffRef | null {
-  const m = text.trim().match(/^([^\s:]+)(?::(\d+)(?:-(\d+))?)?$/);
-  if (!m) return null;
-  const ref: DiffRef = { path: m[1] };
-  if (m[2] !== undefined) {
-    ref.from = Number(m[2]);
-    ref.to = m[3] !== undefined ? Number(m[3]) : ref.from;
-  }
-  return ref;
+  const t = text.trim();
+  if (!t) return null;
+  const colon = t.lastIndexOf(":");
+  if (colon < 0) return { path: t };
+  const path = t.slice(0, colon);
+  const range = t.slice(colon + 1).match(/^(\d+)(?:-(\d+))?$/);
+  if (!range) return /^[\d-]*$/.test(t.slice(colon + 1)) || !path ? null : { path: t };
+  if (!path) return null;
+  const from = Number(range[1]);
+  return { path, from, to: range[2] !== undefined ? Number(range[2]) : from };
 }
 
 /** Context lines kept around a referenced range in embedded snippets. */

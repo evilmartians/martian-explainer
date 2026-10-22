@@ -1,7 +1,7 @@
 import { For, Show } from "solid-js";
 import { useSearchParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
-import { Diff, type DiffMode } from "../components/Diff.tsx";
+import { Diff, fileAnchor, type DiffMode } from "../components/Diff.tsx";
 
 /** The whole diff, GitHub-like, with a file list on top. `?mode=split` switches the view. */
 export function CodePage() {
@@ -53,8 +53,4 @@ export function CodePage() {
       )}
     </Show>
   );
-}
-
-export function fileAnchor(path: string): string {
-  return "file-" + path.replace(/[^a-zA-Z0-9]+/g, "-");
 }

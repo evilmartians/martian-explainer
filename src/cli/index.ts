@@ -12,8 +12,8 @@ import { startServer, defaultUiDir, SERVER_INFO_FILE, type ServerInfo } from "..
 
 const USAGE = `Usage:
   git diff ... | mex start "<subject>"      create the review directory from a diff on stdin
-  mex start --reuse "<subject>"             keep diff.patch, refresh aspects.md, clear aspects/
-  mex serve [--review <dir>] [--port N] [--no-open] [--foreground]
+  mex start --reuse                         keep diff.patch and subject, refresh aspects.md, clear aspects/
+  mex serve [--review <dir>] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>]
   mex stop  [--review <dir>]
 
 Options:
@@ -67,18 +67,18 @@ function defaultAspectsFile(projectDir: string): string {
 async function serve(args: string[]) {
   const { values } = parseArgs({
     args,
+    allowNegative: true, // --no-open
     options: {
       review: { type: "string", default: REVIEW_DIR },
       port: { type: "string", default: "0" },
       open: { type: "boolean", default: true },
-      "no-open": { type: "boolean", default: false },
       foreground: { type: "boolean", default: false },
       "idle-timeout": { type: "string", default: "30" },
     },
   });
   const reviewDir = path.resolve(values.review);
   if (!existsSync(reviewDir)) fail(`mex serve: ${reviewDir} does not exist (run \`mex start\` first)`);
-  const open = values.open && !values["no-open"];
+  const open = values.open;
 
   if (values.foreground) {
     const info = await startServer({
@@ -99,7 +99,13 @@ async function serve(args: string[]) {
     if (open) openBrowser(existing.url);
     return;
   }
-  const child = spawn(process.execPath, [...process.execArgv, process.argv[1], "serve", "--foreground", "--no-open", ...args], {
+  const childArgs = [
+    "serve", "--foreground", "--no-open",
+    "--review", reviewDir,
+    "--port", values.port,
+    "--idle-timeout", values["idle-timeout"],
+  ];
+  const child = spawn(process.execPath, [...process.execArgv, process.argv[1], ...childArgs], {
     detached: true,
     stdio: "ignore",
   });

@@ -44,11 +44,31 @@ test("handles renames and binaries", () => {
   assert.equal(f.binary, true);
 });
 
+test("parses quoted paths in git headers", () => {
+  const patch = [
+    'diff --git "a/docs/caf\\303\\251 notes.md" "b/docs/caf\\303\\251 notes.md"',
+    'index 1111111..2222222 100644',
+    '--- "a/docs/caf\\303\\251 notes.md"',
+    '+++ "b/docs/caf\\303\\251 notes.md"',
+    "@@ -1 +1 @@",
+    "-a",
+    "+b",
+    "",
+  ].join("\n");
+  const [f] = parseDiff(patch);
+  assert.equal(f.path, "docs/caf\u00e9 notes.md");
+  assert.equal(f.status, "modified");
+  assert.equal(f.hunks[0].lines.length, 2);
+});
+
 test("parses @diff references", () => {
   assert.deepEqual(parseDiffRef("src/a.ts"), { path: "src/a.ts" });
   assert.deepEqual(parseDiffRef("src/a.ts:12"), { path: "src/a.ts", from: 12, to: 12 });
   assert.deepEqual(parseDiffRef(" src/a.ts:12-40 "), { path: "src/a.ts", from: 12, to: 40 });
+  assert.deepEqual(parseDiffRef("docs/my notes.md:3-4"), { path: "docs/my notes.md", from: 3, to: 4 });
   assert.equal(parseDiffRef("src/a.ts:12-"), null);
+  assert.equal(parseDiffRef(":12"), null);
+  assert.equal(parseDiffRef(""), null);
 });
 
 test("resolves a range to a trimmed hunk with context", () => {

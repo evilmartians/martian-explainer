@@ -1,5 +1,7 @@
 import { readFile, readdir, writeFile, mkdir, rm, copyFile, appendFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import path from "node:path";
 import { parseDiff } from "./diff.ts";
 import { highlightDiff } from "./highlight.ts";
@@ -87,36 +89,46 @@ export interface StartOptions {
   reuse: boolean;
 }
 
-/** Creates (or resets) the review directory. Returns its path and the aspects to generate. */
+/**
+ * Creates (or resets) the review directory. Returns its path and the aspects
+ * to generate. With `reuse`, the stored diff and subject are kept and only
+ * the prompt copy and the generated aspects are reset.
+ */
 export async function startReview(opts: StartOptions): Promise<{ dir: string; aspects: AspectSpec[] }> {
   const dir = path.join(opts.projectDir, REVIEW_DIR);
-  await mkdir(path.join(dir, "aspects"), { recursive: true });
-  await excludeFromGit(opts.projectDir);
+  const aspectsDir = path.join(dir, "aspects");
+  if (opts.reuse && !existsSync(path.join(dir, "diff.patch"))) {
+    throw new Error(`Nothing to reuse: ${dir}/diff.patch does not exist`);
+  }
 
-  if (opts.reuse) {
-    if (!existsSync(path.join(dir, "diff.patch"))) throw new Error(`Nothing to reuse: ${dir}/diff.patch does not exist`);
-    await rm(path.join(dir, "aspects"), { recursive: true, force: true });
-    await mkdir(path.join(dir, "aspects"), { recursive: true });
-  } else {
-    await rm(path.join(dir, "aspects"), { recursive: true, force: true });
-    await mkdir(path.join(dir, "aspects"), { recursive: true });
+  await rm(aspectsDir, { recursive: true, force: true });
+  await mkdir(aspectsDir, { recursive: true });
+  await excludeFromGit(opts.projectDir);
+  if (!opts.reuse) {
     await writeFile(path.join(dir, "diff.patch"), opts.patch ?? "");
     const meta: ReviewMeta = { subject: opts.subject, createdAt: new Date().toISOString() };
     await writeFile(path.join(dir, "review.json"), JSON.stringify(meta, null, 2) + "\n");
   }
   await copyFile(opts.aspectsFile, path.join(dir, "aspects.md"));
-  const aspects = aspectSpecs(await readFile(opts.aspectsFile, "utf8"));
-  return { dir, aspects };
+  return { dir, aspects: aspectSpecs(await readFile(opts.aspectsFile, "utf8")) };
 }
 
-/** Adds `.mex/review/` to `.git/info/exclude` so it never shows up in the project's own diff. */
+/**
+ * Adds `.mex/review/` to the repository's `info/exclude` so it never shows up
+ * in the project's own diff. Resolved through git because `.git` is a file in
+ * worktrees. Silently does nothing outside a git repository.
+ */
 async function excludeFromGit(projectDir: string): Promise<void> {
-  const infoDir = path.join(projectDir, ".git", "info");
-  if (!existsSync(path.join(projectDir, ".git"))) return;
-  const exclude = path.join(infoDir, "exclude");
+  let exclude: string;
+  try {
+    const { stdout } = await promisify(execFile)("git", ["rev-parse", "--git-path", "info/exclude"], { cwd: projectDir });
+    exclude = path.resolve(projectDir, stdout.trim());
+  } catch {
+    return;
+  }
   const current = existsSync(exclude) ? await readFile(exclude, "utf8") : "";
   const entry = `${REVIEW_DIR}/`;
   if (current.split("\n").some((l) => l.trim() === entry || l.trim() === ".mex/")) return;
-  await mkdir(infoDir, { recursive: true });
+  await mkdir(path.dirname(exclude), { recursive: true });
   await appendFile(exclude, (current.endsWith("\n") || current === "" ? "" : "\n") + entry + "\n");
 }
