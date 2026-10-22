@@ -19,12 +19,13 @@ Who produces the content:
 Review directory:
 - `.mex/review/` inside the reviewed project; the skill adds `.mex/review/` to `.git/info/exclude` so it never shows up in the project's own diff
 - `review.json` - `{subject, createdAt}`; `subject` is the human description of what is reviewed ("uncommitted changes", "PR #12: ...")
+- `server.json` - `{port, pid, url}` of the running server, written by `mex serve`, removed on stop
 - `diff.patch` - the raw unified diff
 - `aspects.md` - copy of the prompt file used for this run, so the output can always be traced to the prompt that produced it
 - `aspects/NN-slug.md` - one file per aspect, `NN` gives the order; the UI lists whatever files exist, so aspects appear as they get written
 
 Prompt file `aspects.md`:
-- lives in the plugin for now (`skill/aspects.md`); later `.mex/aspects.md` in the project overrides it
+- lives in the plugin (`skills/mex/aspects.md`); a project can override it with its own `.mex/aspects.md`
 - preamble before the first `##` - instructions shared by all aspects
 - each `##` is an aspect: heading = the question, body = aspect-specific instructions
 - output format rules (summary/details split, `@diff` syntax) are also part of the preamble so the whole prompt is in one file
@@ -47,11 +48,11 @@ More prose...
 ```
 - the `#` heading is the question (same as in `aspects.md`)
 - text before the first `---` is the summary, after it the details
-- `@diff <path>[:<from>-<to>]` on its own line is replaced by the hunks of that file overlapping the range (all hunks of the file if no range). Line numbers are of the new version of the file (old version for deleted files). Unknown path or no overlapping hunk renders a visible placeholder instead of failing
+- `@diff <path>[:<from>-<to>]` on its own line is replaced by the hunks of that file overlapping the range, trimmed to the range plus 2 lines of context (the whole file diff if no range). Line numbers are of the new version of the file (old version for deleted files). Unknown path or no overlapping hunk renders a visible placeholder instead of failing
 
 Diff viewer (Code page and embedded snippets share it):
 - collapse diffs for lock files, binaries
-- unified plus split toggle, with Shiki highlighting
+- unified plus split toggle (`/code?mode=split`), with Shiki highlighting
 - embedded snippets show only the referenced hunks and link to the same place on the Code page
 - comment thread can be started on any line
 
@@ -76,9 +77,16 @@ Skill commands:
 - `/mex rerun` - regenerate all aspects for the stored diff with the current `aspects.md`
 - `/mex rerun <aspect>` - regenerate one aspect (matched by its number or a part of the question)
 
+Setup (the plugin is loaded in place from the checkout, so edits apply on the next run):
+- `npm install && npm run build` in the checkout (`dist/` is not committed; the server needs `node_modules` anyway)
+- `claude --plugin-dir /path/to/mex` in the project to review, then `/mex uncommitted changes`
+- after changing the UI or the CLI: `npm run build` again; changing `SKILL.md` or `aspects.md` needs nothing
+
 Dev loop without an agent:
 - `fixtures/<name>/` - saved review directories (a real `diff.patch` plus the generated aspects)
-- `mex serve --review fixtures/<name>` serves any review directory; the Vite dev server does the same with hot reload for UI work
+- `npm run dev` - serves `fixtures/sample` with the Vite dev server (hot reload) on top of a `mex serve` process on port 3719
+- `mex serve --review <dir> --no-open` serves any review directory with the built UI
+- `npm test` - unit tests for the diff parser, `@diff` resolution and the aspect file format
 - a real `.mex/review/` from any project can be copied into `fixtures/` to become a test case
 
 Design:

@@ -1,0 +1,73 @@
+import { createHighlighter, bundledLanguages, type Highlighter } from "shiki";
+import type { DiffFile, Hunk } from "./types.ts";
+
+const THEME = "github-light";
+
+let highlighterPromise: Promise<Highlighter> | null = null;
+
+function getHighlighter(): Promise<Highlighter> {
+  highlighterPromise ??= createHighlighter({ themes: [THEME], langs: [] });
+  return highlighterPromise;
+}
+
+const EXT_TO_LANG: Record<string, string> = {
+  js: "javascript", mjs: "javascript", cjs: "javascript", jsx: "jsx",
+  ts: "typescript", mts: "typescript", cts: "typescript", tsx: "tsx",
+  json: "json", md: "markdown", html: "html", css: "css", scss: "scss",
+  yml: "yaml", yaml: "yaml", toml: "toml", sh: "bash", bash: "bash", zsh: "bash",
+  py: "python", rb: "ruby", erb: "erb", go: "go", rs: "rust", java: "java", kt: "kotlin",
+  swift: "swift", c: "c", h: "c", cpp: "cpp", hpp: "cpp", cs: "csharp", php: "php",
+  sql: "sql", xml: "xml", svg: "xml", vue: "vue", svelte: "svelte", ex: "elixir", exs: "elixir",
+  dockerfile: "dockerfile", graphql: "graphql", gql: "graphql", tf: "terraform", lua: "lua",
+};
+
+export function languageFor(path: string): string | null {
+  const base = path.split("/").pop() ?? path;
+  if (/^Dockerfile/i.test(base)) return "dockerfile";
+  if (base === "Gemfile" || base === "Rakefile") return "ruby";
+  const ext = base.includes(".") ? base.split(".").pop()!.toLowerCase() : "";
+  const lang = EXT_TO_LANG[ext];
+  return lang && lang in bundledLanguages ? lang : null;
+}
+
+/**
+ * Fills `line.html` for every line of every hunk. Each hunk is highlighted as
+ * two blocks (old side and new side) so tokens get the context of their
+ * neighbours; context lines take the new-side result.
+ */
+export async function highlightDiff(files: DiffFile[]): Promise<void> {
+  const highlighter = await getHighlighter();
+  for (const file of files) {
+    const lang = languageFor(file.path);
+    if (lang && !highlighter.getLoadedLanguages().includes(lang)) {
+      await highlighter.loadLanguage(lang as any);
+    }
+    for (const hunk of file.hunks) highlightHunk(highlighter, hunk, lang);
+  }
+}
+
+function highlightHunk(highlighter: Highlighter, hunk: Hunk, lang: string | null) {
+  if (!lang) {
+    for (const line of hunk.lines) line.html = escapeHtml(line.text);
+    return;
+  }
+  const oldIdx = hunk.lines.map((l, i) => (l.kind !== "add" ? i : -1)).filter((i) => i >= 0);
+  const newIdx = hunk.lines.map((l, i) => (l.kind !== "del" ? i : -1)).filter((i) => i >= 0);
+  const render = (indexes: number[]) => {
+    const code = indexes.map((i) => hunk.lines[i].text).join("\n");
+    const tokens = highlighter.codeToTokensBase(code, { lang: lang as any, theme: THEME });
+    indexes.forEach((lineIndex, k) => {
+      const lineTokens = tokens[k] ?? [];
+      hunk.lines[lineIndex].html = lineTokens
+        .map((t) => (t.color ? `<span style="color:${t.color}">${escapeHtml(t.content)}</span>` : escapeHtml(t.content)))
+        .join("");
+    });
+  };
+  // Old side first so that context lines end up with the new-side rendering.
+  render(oldIdx);
+  render(newIdx);
+}
+
+export function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}

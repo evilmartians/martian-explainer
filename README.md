@@ -24,7 +24,7 @@ An aspect is a question about the change plus the agent's answer to it. Aspects 
 - each `##` heading is one aspect; the heading is the question shown in the UI, the body under it is extra instructions for that aspect (may be empty)
 - order of headings is the order in the UI
 
-For start the file is internal (shipped with the skill). Later a project will be able to override it with its own `.mex/aspects.md`.
+The file ships with the skill (`skills/mex/aspects.md`). A project can override it with its own `.mex/aspects.md`.
 
 The initial aspects:
 
@@ -83,4 +83,4 @@ The whole point of the second prototype is to make this loop fast:
 - Prompts: edit `aspects.md`, run `/mex rerun` (or `/mex rerun <aspect>`) in any project, look at the result. For a quick experiment use "Regenerate" with a note right in the UI.
 - Output: every aspect is a markdown file in the review directory. Edit it by hand and the browser updates - useful to check how something would look before touching the prompt.
 - UI: the repo ships a fixture review (a saved real review directory), and the UI dev server runs against it with hot reload, no agent involved. Any real review directory can be copied into fixtures.
-- Different projects: the plugin is installed from the local checkout, so edits to the skill, `aspects.md` and the prebuilt UI apply on the next `/mex` run in any project, no reinstall.
+- Different projects: the plugin is loaded in place from the local checkout (`claude --plugin-dir`), so edits to the skill and `aspects.md` apply on the next `/mex` run in any project; UI and CLI changes need `npm run build` first. See MVP.md, "Setup".
