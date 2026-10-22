@@ -12,8 +12,10 @@ import { startServer, defaultUiDir, SERVER_INFO_FILE, type ServerInfo } from "..
 
 const USAGE = `Usage:
   git diff ... | mex start "<subject>"      create the review directory from a diff on stdin
-  mex start --reuse                         keep diff.patch and subject, refresh aspects.md, clear aspects/
+  mex start --reuse [--clear]               keep diff.patch and subject, refresh aspects.md; --clear also removes aspects/
   mex serve [--review <dir>] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>]
+  mex wait  [--timeout <seconds>]           print the next UI event as JSON (or {"type":"timeout"})
+  mex answer <thread-id> [text]             reply to a comment thread (text from the argument or stdin)
   mex stop  [--review <dir>]
 
 Options:
@@ -31,6 +33,10 @@ async function main(argv: string[]) {
       return start(rest);
     case "serve":
       return serve(rest);
+    case "wait":
+      return wait(rest);
+    case "answer":
+      return answer(rest);
     case "stop":
       return stop(rest);
     default:
@@ -42,7 +48,7 @@ async function main(argv: string[]) {
 async function start(args: string[]) {
   const { values, positionals } = parseArgs({
     args,
-    options: { reuse: { type: "boolean", default: false }, aspects: { type: "string" } },
+    options: { reuse: { type: "boolean", default: false }, clear: { type: "boolean", default: false }, aspects: { type: "string" } },
     allowPositionals: true,
   });
   const subject = positionals.join(" ").trim();
@@ -52,7 +58,7 @@ async function start(args: string[]) {
   const patch = values.reuse ? undefined : await readStdin();
   if (!values.reuse && !patch?.trim()) fail("mex start: empty diff on stdin");
 
-  const { dir, aspects } = await startReview({ projectDir, subject, patch, aspectsFile, reuse: values.reuse });
+  const { dir, aspects } = await startReview({ projectDir, subject, patch, aspectsFile, reuse: values.reuse, clear: values.clear });
   console.log(`Review directory: ${dir}`);
   console.log(`Prompt file: ${aspectsFile}`);
   console.log(`Aspects to write (in ${path.join(dir, "aspects")}):`);
@@ -126,6 +132,42 @@ async function stop(args: string[]) {
   } catch {
     console.log("mex: server already gone");
   }
+}
+
+async function wait(args: string[]) {
+  const { values } = parseArgs({
+    args,
+    options: { review: { type: "string", default: REVIEW_DIR }, timeout: { type: "string", default: "50" } },
+  });
+  const info = await requireServer(values.review);
+  const res = await fetch(`${info.url}api/wait?timeout=${Number(values.timeout) * 1000}`);
+  console.log(JSON.stringify(await res.json()));
+}
+
+async function answer(args: string[]) {
+  const { values, positionals } = parseArgs({
+    args,
+    options: { review: { type: "string", default: REVIEW_DIR } },
+    allowPositionals: true,
+  });
+  const [id, ...rest] = positionals;
+  if (!id || !/^\d+$/.test(id)) fail("mex answer: thread id is required");
+  const text = rest.length > 0 ? rest.join(" ") : await readStdin();
+  if (!text.trim()) fail("mex answer: empty text");
+  const info = await requireServer(values.review);
+  const res = await fetch(`${info.url}api/threads/${id}/answer`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
+  });
+  if (!res.ok) fail(`mex answer: ${(await res.json()).error ?? res.status}`);
+  console.log(`mex: answered thread ${id}`);
+}
+
+async function requireServer(review: string): Promise<ServerInfo> {
+  const info = await readServerInfo(path.resolve(review));
+  if (!info) fail("mex: no server running (run `mex serve` first)");
+  return info;
 }
 
 async function readServerInfo(reviewDir: string): Promise<ServerInfo | null> {

@@ -85,14 +85,17 @@ export interface StartOptions {
   patch?: string;
   /** Path of the prompt file to copy in. */
   aspectsFile: string;
-  /** Keep the existing diff.patch, only refresh aspects.md and clear aspects/. */
+  /** Keep the existing diff.patch and subject; only refresh aspects.md. */
   reuse: boolean;
+  /** With `reuse`: remove all generated aspects instead of keeping them for overwrite. */
+  clear?: boolean;
 }
 
 /**
  * Creates (or resets) the review directory. Returns its path and the aspects
- * to generate. With `reuse`, the stored diff and subject are kept and only
- * the prompt copy and the generated aspects are reset.
+ * to generate. With `reuse`, the stored diff and subject are kept, and so are
+ * the generated aspects (the agent overwrites the ones it regenerates), except
+ * files whose names are no longer produced by the current `aspects.md`.
  */
 export async function startReview(opts: StartOptions): Promise<{ dir: string; aspects: AspectSpec[] }> {
   const dir = path.join(opts.projectDir, REVIEW_DIR);
@@ -100,9 +103,13 @@ export async function startReview(opts: StartOptions): Promise<{ dir: string; as
   if (opts.reuse && !existsSync(path.join(dir, "diff.patch"))) {
     throw new Error(`Nothing to reuse: ${dir}/diff.patch does not exist`);
   }
+  const aspects = aspectSpecs(await readFile(opts.aspectsFile, "utf8"));
 
-  await rm(aspectsDir, { recursive: true, force: true });
+  if (!opts.reuse || opts.clear) await rm(aspectsDir, { recursive: true, force: true });
   await mkdir(aspectsDir, { recursive: true });
+  for (const name of await readdir(aspectsDir)) {
+    if (!aspects.some((a) => a.file === name)) await rm(path.join(aspectsDir, name), { force: true });
+  }
   await excludeFromGit(opts.projectDir);
   if (!opts.reuse) {
     await writeFile(path.join(dir, "diff.patch"), opts.patch ?? "");
@@ -110,7 +117,7 @@ export async function startReview(opts: StartOptions): Promise<{ dir: string; as
     await writeFile(path.join(dir, "review.json"), JSON.stringify(meta, null, 2) + "\n");
   }
   await copyFile(opts.aspectsFile, path.join(dir, "aspects.md"));
-  return { dir, aspects: aspectSpecs(await readFile(opts.aspectsFile, "utf8")) };
+  return { dir, aspects };
 }
 
 /**

@@ -62,3 +62,53 @@ export interface DiffLine {
   /** Syntax-highlighted `text` as HTML spans; filled in by the server. */
   html: string;
 }
+
+// Comment threads. They live only in the server's memory for the session.
+
+export type Anchor = LineAnchor | TextAnchor;
+
+/** A line of the diff. Deleted lines are on the `old` side, everything else on `new`. */
+export interface LineAnchor {
+  kind: "line";
+  file: string;
+  side: "old" | "new";
+  line: number;
+}
+
+/** A piece of an aspect's text, identified by the quoted text itself. */
+export interface TextAnchor {
+  kind: "text";
+  aspect: string;
+  quote: string;
+}
+
+export interface Message {
+  id: number;
+  author: "user" | "agent";
+  text: string;
+  /** `text` rendered as markdown; filled in by the server. */
+  html: string;
+  createdAt: string;
+}
+
+export interface Thread {
+  id: number;
+  anchor: Anchor;
+  messages: Message[];
+}
+
+/** `GET /api/threads` */
+export interface ThreadsState {
+  threads: Thread[];
+  /** The agent has called `mex wait` recently. */
+  agentConnected: boolean;
+  /** "Finish review" was pressed. */
+  finished: boolean;
+}
+
+/** What `mex wait` prints, one JSON object per call. */
+export type AgentEvent =
+  | { type: "comment"; id: number; anchor: Anchor; text: string; history: Array<{ author: Message["author"]; text: string }> }
+  | { type: "regenerate"; aspect: string; note: string }
+  | { type: "finished" }
+  | { type: "timeout" };

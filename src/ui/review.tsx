@@ -3,6 +3,7 @@
 
 import { createContext, createResource, onCleanup, useContext, type JSX, type Resource } from "solid-js";
 import type { Review } from "../core/types.ts";
+import { onServerEvent } from "./events.ts";
 
 const ReviewContext = createContext<Resource<Review>>();
 
@@ -12,10 +13,7 @@ export function ReviewProvider(props: { children: JSX.Element }) {
     if (!res.ok) throw new Error(`GET /api/review: ${res.status}`);
     return res.json();
   });
-
-  const events = new EventSource("/api/updates");
-  events.addEventListener("reload", () => void refetch());
-  onCleanup(() => events.close());
+  onCleanup(onServerEvent("reload", () => void refetch()));
 
   return <ReviewContext.Provider value={review}>{props.children}</ReviewContext.Provider>;
 }

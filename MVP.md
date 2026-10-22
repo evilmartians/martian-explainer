@@ -62,15 +62,16 @@ Comments:
 - ephemeral: live only in the server session, not written to the review directory
 
 Agent ↔ UI loop (agent-agnostic, CLI-based):
-- `git diff ... | mex start "<subject>"` - creates the review directory from stdin, copies `aspects.md` into it, prints the list of aspects to generate (the agent decides the git/gh command, the CLI never calls git itself). `mex start --reuse "<subject>"` keeps `diff.patch` and only refreshes `aspects.md` and clears `aspects/`; this is what `/mex rerun` uses
+- `git diff ... | mex start "<subject>"` - creates the review directory from stdin, copies `aspects.md` into it, prints the list of aspects to generate (the agent decides the git/gh command; the CLI only calls git to locate `info/exclude`). `mex start --reuse` keeps `diff.patch` and the subject, refreshes `aspects.md` and keeps generated aspects for overwrite (dropping files the prompt no longer defines); `--reuse --clear` removes them. `/mex rerun <aspect>` uses the former, `/mex rerun` the latter
 - `mex serve` - starts the server in the background and opens the browser; safe to call before any aspect is written
 - agent writes `aspects/NN-slug.md` files one by one, then runs `mex wait` in a loop
 - `mex wait` blocks until the UI emits an event and prints it as JSON to stdout:
-  - `{type: "comment", id, thread, anchor, text}` where `anchor` is `{file, line, side}` or `{aspect, quote}` - agent answers it (via subagent if the agent supports them, inline otherwise) with `mex answer <id> "<text>"` (or text on stdin), then calls `mex wait` again. `thread` carries the previous messages of the thread so a reply has context
+  - `{type: "comment", id, anchor, text, history}` where `id` is the thread, `anchor` is `{kind: "line", file, side, line}` or `{kind: "text", aspect, quote}` and `history` the earlier messages of the thread - agent answers with `mex answer <id> "<text>"` (or text on stdin), then calls `mex wait` again
   - `{type: "regenerate", aspect, note}` - agent rewrites that aspect file taking `note` into account; the UI picks the file up when it is written
   - `{type: "finished"}` - loop ends, agent runs `mex stop`
 - `mex wait` returns periodically with `{type: "timeout"}` so it fits shell command time limits; agent just calls it again
 - while the review is open the terminal is busy: user talks to the agent through the UI until "Finish review" is pressed
+- the server remembers when `mex wait` was last called; the UI shows "agent connected" / "agent away" from that, and a thread waiting for an answer says so
 
 Skill commands:
 - `/mex <what to review>` - full run

@@ -107,6 +107,79 @@ code {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  flex: 1;
+}
+
+.topbar-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+.agent-status {
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+.agent-status::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #cf222e;
+  margin-right: 6px;
+}
+.agent-status.connected::before {
+  background: #1a7f37;
+}
+
+.banner {
+  background: var(--hunk-bg);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 24px;
+  text-align: center;
+}
+.banner.warning {
+  background: #fff8c5;
+}
+
+/* Buttons */
+
+.button {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  color: var(--fg);
+  cursor: pointer;
+}
+.button:hover {
+  background: #eef1f4;
+}
+.button.primary {
+  background: #1f883d;
+  border-color: #1f883d;
+  color: #fff;
+}
+.button.primary:hover {
+  background: #1a7f37;
+}
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.link-button {
+  font: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  cursor: pointer;
+}
+.link-button:hover {
+  text-decoration: underline;
 }
 
 .page {
@@ -197,6 +270,165 @@ code {
   margin-top: 40px;
   padding-top: 16px;
   border-top: 1px solid var(--border);
+}
+
+/* Comments */
+
+.aspect-text ::highlight(mex-quote) {
+  background: #fff8c5;
+}
+
+.selection-popover {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 8px));
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--fg);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  z-index: 5;
+}
+
+.discussion,
+.regenerate {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.discussion h2,
+.regenerate h2 {
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+.text-thread {
+  margin-bottom: 20px;
+}
+.quote {
+  margin: 0 0 8px;
+  padding: 4px 12px;
+  border-left: 3px solid #d4a72c;
+  background: #fff8c5;
+  color: var(--fg-muted);
+  font-size: 14px;
+}
+
+.thread {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: normal;
+  max-width: 760px;
+}
+.thread + .thread {
+  margin-top: 8px;
+}
+.message {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.message-author {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  margin-bottom: 2px;
+}
+.message.agent .message-author {
+  color: #8250df;
+}
+.message-body.prose {
+  font-size: 14px;
+}
+.message-body p:last-child {
+  margin-bottom: 0;
+}
+.message.pending {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+.composer-open {
+  display: block;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+.composer {
+  padding: 8px 12px;
+}
+.composer textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 14px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  resize: vertical;
+}
+.composer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.comment-row td {
+  padding: 8px 12px 8px 60px;
+  background: var(--bg-subtle);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.comment-row .thread:last-child,
+.comment-row .composer {
+  margin-bottom: 0;
+}
+.comment-row > td > .composer {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  max-width: 760px;
+}
+
+.add-comment {
+  position: absolute;
+  left: 2px;
+  top: 1px;
+  width: 18px;
+  height: 18px;
+  line-height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  opacity: 0;
+}
+.diff-table .marker,
+.split .num {
+  position: relative;
+}
+.diff-table tr.line:hover .add-comment {
+  opacity: 1;
+}
+
+.regenerate-form {
+  display: flex;
+  gap: 8px;
+}
+.regenerate-form input {
+  flex: 1;
+  font: inherit;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
 }
 
 .diff-missing {

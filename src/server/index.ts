@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadReview } from "../core/review.ts";
 import type { Review } from "../core/types.ts";
+import { Comments, HttpError } from "./comments.ts";
 
 export interface ServerOptions {
   reviewDir: string;
@@ -33,23 +34,50 @@ export function defaultUiDir(): string {
 
 export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
   const state = new ReviewState(opts.reviewDir);
+  const comments = new Comments();
   const sse = new SseHub();
   state.onChange(() => sse.broadcast("reload", {}));
+  comments.onChange(() => sse.broadcast("threads", {}));
 
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
-      if (url.pathname === "/api/review") {
-        return json(res, await state.get());
+      const route = `${req.method} ${url.pathname}`;
+      const threadMatch = url.pathname.match(/^\/api\/threads\/(\d+)\/(messages|answer)$/);
+
+      if (route === "GET /api/review") return json(res, await state.get());
+      if (route === "GET /api/updates") return sse.subscribe(req, res);
+      if (route === "GET /api/threads") return json(res, comments.state());
+      if (route === "POST /api/threads") {
+        const body = await readJson<{ anchor: unknown; text: string }>(req);
+        return json(res, comments.comment(requireText(body.text), { anchor: body.anchor as any }));
       }
-      if (url.pathname === "/api/updates") {
-        return sse.subscribe(req, res);
+      if (req.method === "POST" && threadMatch) {
+        const id = Number(threadMatch[1]);
+        const body = await readJson<{ text: string }>(req);
+        const thread =
+          threadMatch[2] === "messages"
+            ? comments.comment(requireText(body.text), { threadId: id })
+            : comments.answer(id, requireText(body.text));
+        return json(res, thread);
       }
-      if (url.pathname.startsWith("/api/")) {
-        return json(res, { error: "not found" }, 404);
+      if (route === "POST /api/regenerate") {
+        const body = await readJson<{ aspect: string; note?: string }>(req);
+        comments.regenerate(body.aspect, body.note ?? "");
+        return json(res, { ok: true });
       }
+      if (route === "POST /api/finish") {
+        comments.finish();
+        return json(res, { ok: true });
+      }
+      if (route === "GET /api/wait") {
+        const timeout = Number(url.searchParams.get("timeout") ?? 50_000);
+        return json(res, await comments.wait(timeout));
+      }
+      if (url.pathname.startsWith("/api/")) return json(res, { error: "not found" }, 404);
       return serveStatic(opts.uiDir, url.pathname, res);
     } catch (err) {
+      if (err instanceof HttpError) return json(res, { error: err.message }, err.status);
       console.error(err);
       json(res, { error: String(err) }, 500);
     }
@@ -138,6 +166,21 @@ class SseHub {
 function json(res: http.ServerResponse, body: unknown, status = 200) {
   res.writeHead(status, { "Content-Type": "application/json" });
   res.end(JSON.stringify(body));
+}
+
+async function readJson<T>(req: http.IncomingMessage): Promise<T> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(chunk as Buffer);
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new HttpError(400, "invalid JSON body");
+  }
+}
+
+function requireText(text: unknown): string {
+  if (typeof text !== "string" || !text.trim()) throw new HttpError(400, "text is required");
+  return text.trim();
 }
 
 const MIME: Record<string, string> = {

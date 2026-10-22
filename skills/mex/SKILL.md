@@ -12,10 +12,11 @@ The `mex` CLI is `${CLAUDE_PLUGIN_ROOT}/bin/mex`. Run it from the root of the pr
 
 ## 1. Get the diff into a review directory
 
-If `$ARGUMENTS` starts with `rerun`, skip to step 2 with:
+If `$ARGUMENTS` starts with `rerun`, skip to step 2 after one of:
 
 ```
-${CLAUDE_PLUGIN_ROOT}/bin/mex start --reuse
+${CLAUDE_PLUGIN_ROOT}/bin/mex start --reuse --clear   # rerun: all aspects will be rewritten
+${CLAUDE_PLUGIN_ROOT}/bin/mex start --reuse           # rerun <aspect>: the other aspects stay
 ```
 
 Otherwise turn the request into a `git diff` and pipe it into `mex start` with a short human subject:
@@ -54,6 +55,27 @@ Format reminders (the full rules are in `aspects.md`):
 - `# <question>` first, then the summary, then a line with `---`, then the details.
 - `@diff path:from-to` on its own line embeds that part of the diff. Line numbers are new-file numbers: take them from the hunk headers `@@ -old,len +new,len @@` and count from `new`. Every range you reference must contain changed lines; the UI shows a red placeholder for a reference that matches nothing.
 
-## 4. Finish
+## 4. Stay connected until the review is finished
 
-Reply with the URL printed by `mex serve` and one line on what to do next: `/mex rerun` regenerates everything with the current `aspects.md`, `/mex rerun <aspect>` regenerates one aspect. Do not repeat the content of the aspects in the chat.
+Tell the user in one line that the review is open at the URL printed by `mex serve` and that you are waiting for comments. Then loop:
+
+```
+${CLAUDE_PLUGIN_ROOT}/bin/mex wait
+```
+
+It blocks up to 50 seconds and prints one JSON event:
+
+- `{"type":"timeout"}` - nothing happened; call `mex wait` again. Keep looping silently, do not report timeouts.
+- `{"type":"comment","id":N,"anchor":{...},"text":"...","history":[...]}` - the user asked something. `anchor` is either a line of the diff (`{"kind":"line","file","side","line"}`; `side` is `old` for deleted lines, `new` otherwise) or a passage of an aspect (`{"kind":"text","aspect","quote"}`). `history` holds the earlier messages of the same thread. Answer it from the code (read whatever you need), briefly and concretely, in markdown, then:
+
+  ```
+  ${CLAUDE_PLUGIN_ROOT}/bin/mex answer N <<'EOF'
+  <your answer>
+  EOF
+  ```
+
+  and call `mex wait` again. If the question asks for a change to the code, do not make it; say what you would change and that changes are made after the review.
+- `{"type":"regenerate","aspect":"<id>","note":"..."}` - rewrite that aspect file (`.mex/review/aspects/<id>.md`) following `aspects.md`, taking the note into account if there is one, then call `mex wait` again.
+- `{"type":"finished"}` - the user pressed "Finish review". Run `${CLAUDE_PLUGIN_ROOT}/bin/mex stop`, then reply with one line: the review is closed, and the questions asked (if any) as a short list so the user has a record. `/mex rerun` regenerates everything with the current `aspects.md`, `/mex rerun <aspect>` regenerates one aspect.
+
+While looping, the only things you write to the chat are answers that could not be delivered (because `mex answer` failed) and the final message.
