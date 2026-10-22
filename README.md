@@ -1,59 +1,86 @@
 # Martian Explainer
 
-A skill and UI that helps reviewing code changes (PRs, branches, diffs)
+A skill and UI that helps reviewing code changes (PRs, branches, diffs).
+
+The agent explains a change from several *aspects* (high level, data, UI, architecture, ...), and a local web UI presents those explanations next to the diff. The list of aspects and the instructions for each of them live in a markdown file, so the content of the review is a prompt you can edit, not something hardcoded into the tool.
 
 # Core principles
-- Use different ways to present changes depending on type of the task: bug fix, new feature, refactoring, etc
-- Present changes from  different aspects: high level overview, data changes, visual changes, potential dangers, decision logic
+- Present changes from different aspects, each answering one question a reviewer would ask
+- Everything the agent generates is plain markdown on disk: readable, editable, and reloadable without restarting anything
+- Iterating on prompts and UI has to be cheap: change a file, rerun, look
 
-# Code layers
-- data layer (database, storage, data structures, etc)
-- logic (business logic, services, backend, API)
-- UI
-- documentation
-- dependencies
-- configs/infra
-- tests
-- other (files that don't fit any layer above)
+# Workflow
 
-The agent assigns each changed file to exactly one main layer.
+1. In the project I work on, I run claude code and type `/mex uncommitted changes` (or `/mex this PR`, `/mex last 3 commits`, ...).
+2. The skill collects the diff, starts a local server and opens the browser. The page shows the aspects as they get generated.
+3. I read the review. I can ask about any piece of text or any line of code; questions go to the agent and answers come back into the same thread.
+4. I press "Finish review" - the server closes and the terminal is free again.
 
-# UI blocks
-The UI is an overview followed by a list of aspects.
+# Aspects
 
-- overview - short description of the change
-- list of aspects - each aspect is clickable and opens its content
-- aspect - generic text block: short description + small_diff of related files. Kinds of aspects:
-  - root cause - why the bug happened
-  - decision logic - why the change is made this way
-  - dangers - potential risks and regressions
-  - layer overview - one per changed code layer, related files are the files of that layer (UI layer includes before/after screenshots when available)
-- small_diff - github-style diff that shows changed sections of files. Has a button to open full_diff
-- full_diff - the same as small diff but renders full file content instead of only changed sections
+An aspect is a question about the change plus the agent's answer to it. Aspects are defined in `aspects.md`:
 
-# Types of changes
-Each type defines which aspects are shown and in which order.
+- the text before the first `##` heading is the preamble - instructions common to all aspects (tone, length, what to avoid)
+- each `##` heading is one aspect; the heading is the question shown in the UI, the body under it is extra instructions for that aspect (may be empty)
+- order of headings is the order in the UI
 
-- small bugfix
-  - overview, then small_diff right away. No aspects.
-- big bugfix
-  - root cause, decision logic, layer overviews, dangers
-- small feature
-  - layer overviews
-- big feature
-  - layer overviews (data and UI first), decision logic, dangers
-- refactoring
-  - decision logic, dangers, layer overviews, with diff noise de-emphasized
+For start the file is internal (shipped with the skill). Later a project will be able to override it with its own `.mex/aspects.md`.
 
-# /mex skill description
+The initial aspects:
 
-As an input skill receives what have to be reviewed. Examples:
-- this PR (using gh if available to get title and description, supprot only github for now)
+```
+1. Explain on high level.
+2. Explain data changes
+3. Explain UI changes and how to see them.
+4. Explain architecture and API changes.
+5. Explain non-beautiful changes
+6. Tell about assumptions and rules which force non-beautiful changes
+```
+
+For every aspect the agent writes one markdown file with two parts:
+
+- summary - 1-2 paragraphs, shown on the main page
+- details - a broader explanation that reads as prose, with diffs of the related code embedded where they help
+
+Diffs are not pasted into the text. The agent references them and the server renders them from the stored diff:
+
+```
+@diff src/api/users.ts:40-72
+```
+
+Line numbers refer to the new version of the file (the old one for deleted files); the range is optional. The server renders the hunks overlapping the range with the same diff component as the Code page, so line comments work the same way everywhere and each snippet links to its place in the full diff. See MVP.md for the exact file format.
+
+# UI
+
+A navigation bar on top switches between two pages:
+
+- Main - the list of aspects: the question followed by its summary. Each aspect is clickable and opens its details page.
+- Code - GitHub-like diff of all the changes.
+
+Aspect details page - the details part of the aspect rendered as prose with the referenced diffs inline. Back link to Main.
+
+Comments - GitHub-like comment threads, available on any piece of text of an aspect (select text, comment) and on any line of a diff (on the Code page and in embedded snippets). A comment is forwarded to the agent, the answer appears in the thread, and the thread can continue.
+
+Regenerate - each aspect has a "Regenerate" action with an optional note ("shorter", "focus on the migration"). The agent regenerates only that aspect, taking the note into account. This is the quickest way to try a prompt change before writing it into `aspects.md`.
+
+# /mex skill
+
+As an input the skill receives what has to be reviewed. Examples:
+- this PR (using gh if available to get title and description, support only github for now)
 - this branch
 - 3 last commits
-- uncommited changes
+- uncommitted changes
 - etc
 
-After that it classifies the change by type (see "Types of changes"), and then launches the web server with a UI built out of "UI blocks" that is the most suitable to help review changes.
+The skill turns that into a git diff, stores it together with a copy of `aspects.md` in the review directory, starts the server and generates the aspects one by one (the UI picks each one up as soon as its file is written). Then it stays connected to the UI until the review is finished: it answers comments and regenerates aspects on request (see MVP.md, "Agent ↔ UI loop").
 
-While the review is open, the agent stays connected to the UI: it answers questions asked on lines of code and, once the review is finished, receives the accumulated change requests (see MVP.md, "Agent ↔ UI loop").
+`/mex rerun [aspect]` regenerates all aspects (or one) for the same diff with the current `aspects.md`, without collecting the diff again.
+
+# Iterating on prompts and UI
+
+The whole point of the second prototype is to make this loop fast:
+
+- Prompts: edit `aspects.md`, run `/mex rerun` (or `/mex rerun <aspect>`) in any project, look at the result. For a quick experiment use "Regenerate" with a note right in the UI.
+- Output: every aspect is a markdown file in the review directory. Edit it by hand and the browser updates - useful to check how something would look before touching the prompt.
+- UI: the repo ships a fixture review (a saved real review directory), and the UI dev server runs against it with hot reload, no agent involved. Any real review directory can be copied into fixtures.
+- Different projects: the plugin is installed from the local checkout, so edits to the skill, `aspects.md` and the prebuilt UI apply on the next `/mex` run in any project, no reinstall.
