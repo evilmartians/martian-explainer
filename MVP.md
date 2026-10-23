@@ -21,12 +21,13 @@ Diff viewer
 - unified plus split toggle, with Shiki highlighting.
 - interactivity:
   - ask questions about lines of code (works like a comment thread in github, question is forwarded back to agent, it launches subagent to answer the question and returns the answer to UI)
+  - ask questions about text descriptions (overview, aspects) the same way - either about the whole block or about a selected passage
   - request changes - all requests accumulated and forwarded back to agent after the review is finished
 
 Agent ↔ UI loop (agent-agnostic, CLI-based):
 - skill writes `review.json`, starts the server, then runs `mex wait` in a loop
 - `mex wait` blocks until the UI emits an event and prints it as JSON to stdout:
-  - `{type: "question", id, file, line, text}` - agent answers it (via subagent if the agent supports them, inline otherwise), sends the answer with `mex answer <id> "<text>"`, then calls `mex wait` again
+  - `{type: "question", id, target, text}` - `target` is either a code line (`{kind: "code", file, line}`) or a text description (`{kind: "text", block, quote?}`, e.g. overview or an aspect id; `quote` is the passage the user selected, if any); agent answers it (via subagent if the agent supports them, inline otherwise), sends the answer with `mex answer <id> "<text>"`, then calls `mex wait` again
   - `{type: "finished", changeRequests: [...]}` - loop ends, server is closed
 - `mex wait` returns periodically with `{type: "timeout"}` so it fits shell command time limits; agent just calls it again
 - while the review is open the terminal is busy: user talks to the agent through the UI until "Finish review" is pressed
