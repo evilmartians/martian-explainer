@@ -1,9 +1,9 @@
 // Comment threads: the `ThreadsState` from `/api/threads`, refetched on the
 // server's `threads` event, plus the actions that change it.
 
-import { createContext, createResource, onCleanup, useContext, type JSX } from "solid-js";
+import { createContext, useContext, type JSX } from "solid-js";
 import type { Anchor, LineAnchor, Thread, ThreadsState } from "../core/types.ts";
-import { onServerEvent, postJson } from "./events.ts";
+import { createLiveStore, postJson } from "./events.ts";
 
 export interface CommentsApi {
   state: () => ThreadsState | undefined;
@@ -20,8 +20,7 @@ export interface CommentsApi {
 const CommentsContext = createContext<CommentsApi>();
 
 export function CommentsProvider(props: { children: JSX.Element }) {
-  const [state, { refetch }] = createResource<ThreadsState>(async () => (await fetch("/api/threads")).json());
-  onCleanup(onServerEvent("threads", () => void refetch()));
+  const { get: state, refetch } = createLiveStore<ThreadsState>("/api/threads", "threads", "id");
 
   const threads = () => state()?.threads ?? [];
   const api: CommentsApi = {

@@ -55,7 +55,7 @@ function Layout(props: { children?: JSX.Element }) {
         <div class="banner warning">Lost the connection to the mex server. It was closed or timed out; run /mex again to start a new review.</div>
       </Show>
       <main class="page">
-        <Show when={!review.error} fallback={<p class="error">Could not load the review: {String(review.error)}</p>}>
+        <Show when={!review.error()} fallback={<p class="error">Could not load the review: {review.error()}</p>}>
           {props.children}
         </Show>
       </main>

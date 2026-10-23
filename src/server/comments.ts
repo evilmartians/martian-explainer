@@ -15,6 +15,7 @@ export class Comments {
   private queue: AgentEvent[] = [];
   private waiters: Array<(e: AgentEvent) => void> = [];
   private lastWait = 0;
+  private expiry: NodeJS.Timeout | null = null;
   private finished = false;
   private listeners: Array<() => void> = [];
 
@@ -23,11 +24,11 @@ export class Comments {
   }
 
   state(): ThreadsState {
-    return {
-      threads: this.threads,
-      agentConnected: Date.now() - this.lastWait < AGENT_CONNECTED_MS,
-      finished: this.finished,
-    };
+    return { threads: this.threads, agentConnected: this.agentConnected(), finished: this.finished };
+  }
+
+  private agentConnected(): boolean {
+    return Date.now() - this.lastWait < AGENT_CONNECTED_MS;
   }
 
   /** A new user comment; starts a thread when `threadId` is absent. */
@@ -69,8 +70,7 @@ export class Comments {
 
   /** Resolves with the next event, or `timeout` after `timeoutMs`. */
   wait(timeoutMs: number): Promise<AgentEvent> {
-    this.lastWait = Date.now();
-    this.changed(); // agentConnected may have flipped
+    this.touchAgent();
     const next = this.queue.shift();
     if (next) return Promise.resolve(next);
     return new Promise((resolve) => {
@@ -84,6 +84,16 @@ export class Comments {
       };
       this.waiters.push(waiter);
     });
+  }
+
+  /** Records agent activity; notifies the UI only when `agentConnected` flips. */
+  private touchAgent() {
+    const wasConnected = this.agentConnected();
+    this.lastWait = Date.now();
+    if (this.expiry) clearTimeout(this.expiry);
+    this.expiry = setTimeout(() => this.changed(), AGENT_CONNECTED_MS + 100);
+    this.expiry.unref();
+    if (!wasConnected) this.changed();
   }
 
   private push(event: AgentEvent) {
