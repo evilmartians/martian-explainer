@@ -1,0 +1,34 @@
+MVP.md
+  s_0abfed530040a1::t_9253e0cb06312b 67-68
+  s_0abfed530040a1::t_6b959604ba60e9 11-12
+src/core/types.ts
+  s_0abfed530040a1::t_f62b673e8ddfb7 8-9
+skills/mex/SKILL.md
+  s_0abfed530040a1::t_0137309cdcf2de 58
+  s_0abfed530040a1::t_cf4bf3f4ac2621 15
+  s_0abfed530040a1::t_ae82c2bd4e23d6 40,42,44,46,48-50,52
+src/ui/styles.css
+  s_0abfed530040a1::t_3fdaa32678e416 257-261
+src/ui/pages/MainPage.tsx
+  s_0abfed530040a1::t_817986bf46002f 26
+  s_0abfed530040a1::t_01c5d4508a5f18 50-57
+  s_0abfed530040a1::t_788577c0920834 18-20
+src/core/review.ts
+  s_0abfed530040a1::t_3f78b38139023c 38-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "46dc5f2344ca039f1dabe845689d03b4c5644c4e",
+  "prompts": {},
+  "sessions": {
+    "s_0abfed530040a1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a7e5e683-ec7f-43ac-905d-e69981253bee",
+        "model": "unknown"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
