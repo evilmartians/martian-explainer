@@ -54,6 +54,7 @@ More prose...
 Diff viewer (Code page and embedded snippets share it):
 - collapse diffs for lock files, binaries
 - unified plus split toggle (`/code?mode=split`), with Shiki highlighting
+- GitHub-style expand (up/down by 20 lines, all) around hunks on the Code page and around embedded snippets; a snippet expands into the rest of the file's diff. Unchanged lines come from the working tree or HEAD, used only if they match the diff; otherwise expanding stops at the hunk edges
 - embedded snippets show only the referenced hunks and link to the same place on the Code page
 - comment thread can be started on any line
 
