@@ -85,6 +85,11 @@ Setup (the plugin is loaded in place from the checkout, so edits apply on the ne
 - `claude --plugin-dir /path/to/mex` in the project to review, then `/mex uncommitted changes`
 - after changing the UI or the CLI: `npm run build` again; changing `SKILL.md` or `aspects.md` needs nothing
 
+Sharing for trying out (see README.md, "Try it"):
+- `.github/workflows/plugin.yml` runs on every push to `prototype-2`: typecheck, tests, build, then publishes the built plugin (with production `node_modules`) as a single force-pushed commit to the `plugin` branch
+- the `plugin` branch is also the marketplace: `.claude-plugin/marketplace.json` lists the plugin at `./`, users add it with `/plugin marketplace add 11bit/mex#plugin`
+- each build stamps `plugin.json` version as `<version>-<commit>`, because installed copies are refreshed only when the version changes
+
 Dev loop without an agent:
 - `fixtures/<name>/` - saved review directories (a real `diff.patch` plus the generated aspects)
 - `npm run dev` - serves `fixtures/sample` with the Vite dev server (hot reload) on top of a `mex serve` process on port 3719

@@ -1,5 +1,6 @@
 {
   "name": "mex",
   "description": "Martian Explainer: review code changes by aspects in a local web UI",
-  "version": "0.2.0"
+  "version": "0.2.0",
+  "author": { "name": "Ivan Buryak" }
 }

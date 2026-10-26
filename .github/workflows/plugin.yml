@@ -1,0 +1,55 @@
+# Builds the plugin and publishes it, ready to run, to the `plugin` branch.
+# That branch is also the marketplace (.claude-plugin/marketplace.json with
+# the plugin at "./"): /plugin marketplace add 11bit/mex#plugin
+# The branch holds a single force-pushed commit: the built UI and CLI plus
+# production node_modules, so users need only Node.
+name: Build plugin
+
+on:
+  push:
+    branches: [prototype-2]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: plugin
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Keep only runtime dependencies
+        run: npm ci --omit=dev
+      - name: Assemble the plugin
+        run: |
+          out="$RUNNER_TEMP/plugin"
+          mkdir -p "$out"
+          cp -R .claude-plugin bin skills dist node_modules package.json README.md "$out/"
+          # Installed copies are refreshed only when the version changes, so every build gets its own.
+          node -e '
+            const f = process.argv[1], p = JSON.parse(require("fs").readFileSync(f, "utf8"));
+            p.version = `${p.version}-${process.env.GITHUB_SHA.slice(0, 7)}`;
+            require("fs").writeFileSync(f, JSON.stringify(p, null, 2) + "\n");
+          ' "$out/.claude-plugin/plugin.json"
+      - name: Push to the plugin branch
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd "$RUNNER_TEMP/plugin"
+          git init -q -b plugin
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Build of ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" plugin

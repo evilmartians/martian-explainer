@@ -4,6 +4,19 @@ A skill and UI that helps reviewing code changes (PRs, branches, diffs).
 
 The agent explains a change from several *aspects* (high level, data, UI, architecture, ...), and a local web UI presents those explanations next to the diff. The list of aspects and the instructions for each of them live in a markdown file, so the content of the review is a prompt you can edit, not something hardcoded into the tool.
 
+# Try it
+
+A prototype, not a release. Needs Node 22+ and read access to this repository (Claude Code uses your git credentials; for HTTPS run `gh auth login && gh auth setup-git` once). In Claude Code:
+
+```
+/plugin marketplace add 11bit/mex#plugin
+/plugin install mex@mex
+```
+
+Then, in any git project: `/mex uncommitted changes`, `/mex this branch`, `/mex PR 12`, `/mex last 3 commits`.
+
+The `plugin` branch is built by CI on every push to `prototype-2`. To get the latest build: `/plugin` → Marketplaces → mex → Update marketplace (or turn on auto-update there).
+
 # Core principles
 - Present changes from different aspects, each answering one question a reviewer would ask
 - Everything the agent generates is plain markdown on disk: readable, editable, and reloadable without restarting anything
