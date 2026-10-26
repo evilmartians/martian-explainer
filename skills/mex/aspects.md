@@ -21,7 +21,12 @@ Rules:
 
 ## Explain on high level
 
-What the change does and why, as the author would describe it in a standup. The details part walks through the change in the order a reader should look at it, not in file order.
+What the change does and why, for a reviewer who knows what the product does but has not read this code. Describe behaviour and intent in plain words: what works differently now, for whom, and what problem it solves. This aspect is an exception to the "be concrete" rule: the summary names no functions, classes, variables or files, and the details name one only after saying in plain words what it does, and only when the reader needs that name to follow the code shown. Never assume the reader knows what a piece of code does.
+
+Bad: "navigate() now takes a function from the current route to the next one, so callers no longer need getLatestRoute()."
+Good: "Moving to another screen can now be expressed relative to the current screen, so code that navigates no longer has to look up where the user is first."
+
+The details part walks through the change in the order a reader should look at it, not in file order, staying at the level of what each part does rather than how.
 
 ## Explain data changes
 
