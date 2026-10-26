@@ -35,7 +35,10 @@ export async function loadReview(dir: string): Promise<Review> {
   const aspects = await Promise.all(
     names.map(async (name) => parseAspect(name.replace(/\.md$/, ""), await readFile(path.join(aspectsDir, name), "utf8"), diff)),
   );
-  return { subject: meta.subject, createdAt: meta.createdAt, aspects, diff };
+  const pending = aspectSpecs(await readOptional(path.join(dir, "aspects.md")))
+    .filter((spec) => !names.includes(spec.file))
+    .map((spec) => spec.question);
+  return { subject: meta.subject, createdAt: meta.createdAt, aspects, pending, diff };
 }
 
 async function readMeta(dir: string): Promise<ReviewMeta> {

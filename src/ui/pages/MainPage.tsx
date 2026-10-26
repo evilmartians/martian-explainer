@@ -15,12 +15,15 @@ export function MainPage() {
   let root: HTMLDivElement | undefined;
   const selection = useSelectionPopover(() => root);
   useQuoteHighlights(() => root, review);
+  // Once the agent is in its `mex wait` loop it has finished writing, so a
+  // missing file (e.g. a misnamed one) does not keep the indicator forever.
+  const inProgress = () => (review()?.pending.length ?? 0) > 0 && !comments.state()?.agentConnected;
 
   return (
     <Show when={review()} fallback={<p class="muted">Loading…</p>}>
       {(r) => (
         <div class="aspects" ref={root} onMouseUp={selection.onMouseUp}>
-          <Show when={r().aspects.length === 0}>
+          <Show when={r().aspects.length === 0 && !inProgress()}>
             <p class="muted">No aspects yet. They appear here as the agent writes them.</p>
           </Show>
           <For each={r().aspects}>
@@ -44,6 +47,14 @@ export function MainPage() {
               </article>
             )}
           </For>
+          <Show when={inProgress()}>
+            <div class="in-progress">
+              Review is in progress…{" "}
+              <span class="muted">
+                {r().pending.length} more {r().pending.length === 1 ? "aspect" : "aspects"} to write
+              </span>
+            </div>
+          </Show>
           <selection.Popover />
         </div>
       )}

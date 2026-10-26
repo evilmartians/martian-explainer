@@ -12,7 +12,7 @@ The `mex` CLI is `${CLAUDE_PLUGIN_ROOT}/bin/mex`. Run it from the root of the pr
 
 ## 1. Get the diff into a review directory
 
-If `$ARGUMENTS` starts with `rerun`, skip to step 2 after one of:
+If `$ARGUMENTS` starts with `rerun`, go to step 2 after one of:
 
 ```
 ${CLAUDE_PLUGIN_ROOT}/bin/mex start --reuse --clear   # rerun: all aspects will be rewritten
@@ -37,25 +37,25 @@ git diff HEAD | ${CLAUDE_PLUGIN_ROOT}/bin/mex start "uncommitted changes"
 
 `mex start` prints the review directory (`.mex/review`), the prompt file it copied there, and the exact list of aspect files to write. It fails on an empty diff; in that case tell the user there is nothing to review and stop. Untracked files are not part of `git diff`; if `git status --short` lists `??` entries, mention that in your final message.
 
-## 2. Open the UI
+## 2. Write the aspects and open the UI
+
+Read `.mex/review/aspects.md`. It is the prompt: the text before the first `##` is the rules and the output format, every `##` is one aspect to write. Read `.mex/review/diff.patch`. Read the source files around the change when you need them to understand it, but explain the change, not the files.
+
+Write the aspect files into `.mex/review/aspects/` with the exact names `mex start` printed, in order, one file at a time. For `rerun <aspect>` write only the matching file (match by its number or by words of its question); for plain `rerun` write all of them.
+
+Right after the first file is written, open the UI:
 
 ```
 ${CLAUDE_PLUGIN_ROOT}/bin/mex serve
 ```
 
-This starts the server in the background (or reuses a running one) and opens the browser. The page shows aspects as soon as their files exist, so do this before writing them.
-
-## 3. Write the aspects
-
-Read `.mex/review/aspects.md`. It is the prompt: the text before the first `##` is the rules and the output format, every `##` is one aspect to write. Read `.mex/review/diff.patch`. Read the source files around the change when you need them to understand it, but explain the change, not the files.
-
-Write the aspect files into `.mex/review/aspects/` with the exact names `mex start` printed, in order, one file at a time, so the reviewer can start reading while you write the rest. For `rerun <aspect>` write only the matching file (match by its number or by words of its question); for plain `rerun` write all of them.
+This starts the server in the background (or reuses a running one) and opens the browser. The page shows the written aspects with "Review is in progress…" below them and picks up each next file as soon as it exists, so the reviewer starts reading while you write the rest. Do not run it before the first file exists: the reviewer would get an empty page.
 
 Format reminders (the full rules are in `aspects.md`):
 - `# <question>` first, then the summary, then a line with `---`, then the details.
 - `@diff path:from-to` on its own line embeds that part of the diff. Line numbers are new-file numbers: take them from the hunk headers `@@ -old,len +new,len @@` and count from `new`. Every range you reference must contain changed lines; the UI shows a red placeholder for a reference that matches nothing.
 
-## 4. Stay connected until the review is finished
+## 3. Stay connected until the review is finished
 
 Tell the user in one line that the review is open at the URL printed by `mex serve` and that you are waiting for comments. Then loop:
 

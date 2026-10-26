@@ -8,7 +8,8 @@ UI server stack is
 
 UI server lifecycle:
 - opens on random free port
-- opens browser automatically
+- opens browser automatically; the skill starts it once the first aspect is written, so the page never opens empty
+- shows "Review is in progress…" below the written aspects while some aspects declared in `aspects.md` are still missing and the agent has not entered the `mex wait` loop yet
 - watches the review directory and pushes changes to the open pages (no manual refresh)
 - autoclose after 30mins if it is not used and page is not opened in any browser
 - can be closed by the skill when it decides that review is finished
@@ -63,8 +64,8 @@ Comments:
 
 Agent ↔ UI loop (agent-agnostic, CLI-based):
 - `git diff ... | mex start "<subject>"` - creates the review directory from stdin, copies `aspects.md` into it, prints the list of aspects to generate (the agent decides the git/gh command; the CLI only calls git to locate `info/exclude`). `mex start --reuse` keeps `diff.patch` and the subject, refreshes `aspects.md` and keeps generated aspects for overwrite (dropping files the prompt no longer defines); `--reuse --clear` removes them. `/mex rerun <aspect>` uses the former, `/mex rerun` the latter
-- `mex serve` - starts the server in the background and opens the browser; safe to call before any aspect is written
-- agent writes `aspects/NN-slug.md` files one by one, then runs `mex wait` in a loop
+- agent writes `aspects/NN-slug.md` files one by one; right after the first one it runs `mex serve`, which starts the server in the background and opens the browser
+- after the last aspect the agent runs `mex wait` in a loop
 - `mex wait` blocks until the UI emits an event and prints it as JSON to stdout:
   - `{type: "comment", id, anchor, text, history}` where `id` is the thread, `anchor` is `{kind: "line", file, side, line}` or `{kind: "text", aspect, quote}` and `history` the earlier messages of the thread - agent answers with `mex answer <id> "<text>"` (or text on stdin), then calls `mex wait` again
   - `{type: "regenerate", aspect, note}` - agent rewrites that aspect file taking `note` into account; the UI picks the file up when it is written

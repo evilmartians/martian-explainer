@@ -5,6 +5,8 @@ export interface Review {
   subject: string;
   createdAt: string;
   aspects: Aspect[];
+  /** Questions of the aspects `aspects.md` declares but the agent has not written yet. */
+  pending: string[];
   diff: DiffFile[];
 }
 
