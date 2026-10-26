@@ -54,18 +54,30 @@ function highlightHunk(highlighter: Highlighter, hunk: Hunk, lang: string | null
   const oldIdx = hunk.lines.map((l, i) => (l.kind !== "add" ? i : -1)).filter((i) => i >= 0);
   const newIdx = hunk.lines.map((l, i) => (l.kind !== "del" ? i : -1)).filter((i) => i >= 0);
   const render = (indexes: number[]) => {
-    const code = indexes.map((i) => hunk.lines[i].text).join("\n");
-    const tokens = highlighter.codeToTokensBase(code, { lang: lang as any, theme: THEME });
-    indexes.forEach((lineIndex, k) => {
-      const lineTokens = tokens[k] ?? [];
-      hunk.lines[lineIndex].html = lineTokens
-        .map((t) => (t.color ? `<span style="color:${t.color}">${escapeHtml(t.content)}</span>` : escapeHtml(t.content)))
-        .join("");
-    });
+    const html = highlightBlock(highlighter, indexes.map((i) => hunk.lines[i].text), lang);
+    indexes.forEach((lineIndex, k) => (hunk.lines[lineIndex].html = html[k]));
   };
   // Old side first so that context lines end up with the new-side rendering.
   render(oldIdx);
   render(newIdx);
+}
+
+/** Highlights a whole file (for expanded context), one HTML string per line. */
+export async function highlightFile(path: string, lines: string[]): Promise<string[]> {
+  const highlighter = await getHighlighter();
+  const lang = languageFor(path);
+  if (!lang) return lines.map(escapeHtml);
+  if (!highlighter.getLoadedLanguages().includes(lang)) await highlighter.loadLanguage(lang as any);
+  return highlightBlock(highlighter, lines, lang);
+}
+
+function highlightBlock(highlighter: Highlighter, lines: string[], lang: string): string[] {
+  const tokens = highlighter.codeToTokensBase(lines.join("\n"), { lang: lang as any, theme: THEME });
+  return lines.map((_, k) =>
+    (tokens[k] ?? [])
+      .map((t) => (t.color ? `<span style="color:${t.color}">${escapeHtml(t.content)}</span>` : escapeHtml(t.content)))
+      .join(""),
+  );
 }
 
 export function escapeHtml(s: string): string {

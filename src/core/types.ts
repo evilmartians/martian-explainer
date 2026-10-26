@@ -43,6 +43,26 @@ export interface DiffFile {
   hunks: Hunk[];
   additions: number;
   deletions: number;
+  /**
+   * Line count of the new version when its full text is available (see
+   * `source.ts`), so the UI can expand the context around hunks. Absent otherwise.
+   */
+  lineCount?: number;
+}
+
+/**
+ * Unchanged new-file lines `start..end` before a hunk (or after the last one);
+ * empty when `end < start`. The old-file number of line `n` is `n + offset`.
+ */
+export interface Gap {
+  start: number;
+  end: number;
+  offset: number;
+}
+
+/** `GET /api/source?path=` - the new version of a file, highlighted. */
+export interface Source {
+  lines: Array<{ text: string; html: string }>;
 }
 
 export interface Hunk {

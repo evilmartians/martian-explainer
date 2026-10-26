@@ -1,4 +1,4 @@
-import type { DiffFile, DiffRef, DiffStatus, Hunk, DiffLine } from "./types.ts";
+import type { DiffFile, DiffRef, DiffStatus, Gap, Hunk, DiffLine } from "./types.ts";
 
 /**
  * Parses the output of `git diff` / `gh pr diff` (unified diff with git
@@ -78,6 +78,26 @@ export function parseDiff(patch: string): DiffFile[] {
     files.push(file);
   }
   return files;
+}
+
+/**
+ * The unchanged lines around the hunks of a file with `lineCount` lines: one
+ * gap before each hunk plus one after the last. A hunk with zero lines on a
+ * side (pure addition or deletion) has its start pointing at the line before.
+ */
+export function diffGaps(hunks: Hunk[], lineCount: number): Gap[] {
+  const gaps: Gap[] = [];
+  let newPrev = 0;
+  let oldPrev = 0;
+  for (const h of hunks) {
+    const newBegin = h.newLines ? h.newStart : h.newStart + 1;
+    const oldBegin = h.oldLines ? h.oldStart : h.oldStart + 1;
+    gaps.push({ start: newPrev + 1, end: newBegin - 1, offset: oldBegin - newBegin });
+    newPrev = newBegin + h.newLines - 1;
+    oldPrev = oldBegin + h.oldLines - 1;
+  }
+  gaps.push({ start: newPrev + 1, end: lineCount, offset: oldPrev - newPrev });
+  return gaps;
 }
 
 /**

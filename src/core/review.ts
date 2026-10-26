@@ -6,6 +6,7 @@ import path from "node:path";
 import { parseDiff } from "./diff.ts";
 import { highlightDiff } from "./highlight.ts";
 import { parseAspect } from "./aspect.ts";
+import { readSource } from "./source.ts";
 import type { Review } from "./types.ts";
 
 /**
@@ -29,6 +30,13 @@ export async function loadReview(dir: string): Promise<Review> {
   const patch = await readOptional(path.join(dir, "diff.patch"));
   const diff = parseDiff(patch);
   await highlightDiff(diff);
+  const projectDir = projectDirOf(dir);
+  if (projectDir) {
+    for (const file of diff) {
+      const lines = await readSource(projectDir, file);
+      if (lines) file.lineCount = lines.length;
+    }
+  }
 
   const aspectsDir = path.join(dir, "aspects");
   const names = existsSync(aspectsDir) ? (await readdir(aspectsDir)).filter((n) => n.endsWith(".md")).sort() : [];
@@ -39,6 +47,12 @@ export async function loadReview(dir: string): Promise<Review> {
     .filter((spec) => !names.includes(spec.file))
     .map((spec) => spec.question);
   return { subject: meta.subject, createdAt: meta.createdAt, aspects, pending, diff };
+}
+
+/** The reviewed project for a review directory at its standard place, `<project>/.mex/review`. */
+export function projectDirOf(dir: string): string | null {
+  const resolved = path.resolve(dir);
+  return resolved.endsWith(path.sep + path.normalize(REVIEW_DIR)) ? path.resolve(resolved, "..", "..") : null;
 }
 
 async function readMeta(dir: string): Promise<ReviewMeta> {

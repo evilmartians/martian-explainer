@@ -3,8 +3,10 @@ import { watch, existsSync } from "node:fs";
 import { readFile, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadReview } from "../core/review.ts";
-import type { Review } from "../core/types.ts";
+import { loadReview, projectDirOf } from "../core/review.ts";
+import { readSource } from "../core/source.ts";
+import { highlightFile } from "../core/highlight.ts";
+import type { Review, Source } from "../core/types.ts";
 import { Comments, HttpError } from "./comments.ts";
 
 export interface ServerOptions {
@@ -47,6 +49,15 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
 
       if (route === "GET /api/review") return json(res, await state.get());
       if (route === "GET /api/updates") return sse.subscribe(req, res);
+      if (route === "GET /api/source") {
+        const file = (await state.get()).diff.find((f) => f.path === url.searchParams.get("path"));
+        if (!file) return json(res, { error: "not in the diff" }, 404);
+        const projectDir = projectDirOf(opts.reviewDir);
+        const lines = projectDir ? await readSource(projectDir, file) : null;
+        if (!lines) return json(res, { error: "the file no longer matches the diff" }, 409);
+        const html = await highlightFile(file.path, lines);
+        return json(res, { lines: lines.map((text, i) => ({ text, html: html[i] })) } satisfies Source);
+      }
       if (route === "GET /api/threads") return json(res, comments.state());
       if (route === "POST /api/threads") {
         const body = await readJson<{ anchor: unknown; text: string }>(req);
