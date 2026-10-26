@@ -1,0 +1,29 @@
+.claude-plugin/marketplace.json
+  s_0abfed530040a1::t_82e21c9665fccf 1-12
+MVP.md
+  s_0abfed530040a1::t_d8dfc48cdd01dc 88-92
+.github/workflows/plugin.yml
+  s_0abfed530040a1::t_5cce7281d6dabe 4-39,46-55
+  s_0abfed530040a1::t_404ce1013c6c27 40-45
+  s_0abfed530040a1::t_67411b7af947b7 1-3
+README.md
+  s_0abfed530040a1::t_001c9c612ea659 7-19
+.claude-plugin/plugin.json
+  s_0abfed530040a1::t_82a44ae4c426e9 4-5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "445e3b899e5bb7476ee4e6355ea392ab990fc09d",
+  "prompts": {},
+  "sessions": {
+    "s_0abfed530040a1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a7e5e683-ec7f-43ac-905d-e69981253bee",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
