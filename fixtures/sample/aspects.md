@@ -35,10 +35,10 @@ What the user sees differently. For each visible change say where to click to se
 
 New or changed modules, boundaries, public functions, endpoints, dependencies between parts. What callers have to do differently.
 
-## Explain non-beautiful changes
+## Explain compromises and questionable decisions
 
 The parts a careful reviewer would frown at: duplication, hacks, TODOs, string-built queries, skipped validation, inconsistent naming. Be specific and point at the code.
 
-## Tell about assumptions and rules which force non-beautiful changes
+## Tell about assumptions and rules which force compromises
 
-For each non-beautiful change above: the constraint that caused it (existing conventions, a library limitation, a deadline, a missing service, backwards compatibility). If the constraint is not visible in the code, say that it is a guess.
+For each compromise above: the constraint that caused it (existing conventions, a library limitation, a deadline, a missing service, backwards compatibility). If the constraint is not visible in the code, say that it is a guess.

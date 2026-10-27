@@ -1,4 +1,4 @@
-# Explain non-beautiful changes
+# Explain compromises and questionable decisions
 
 Three things: the SQL in `listOrders` is now built from string pieces, `cancelOrder` skips the payments service and leaves a TODO, and the status enum exists only in TypeScript with the database accepting any text. None of them is wrong for today; all three are the kind of debt that is cheap now and expensive later.
 

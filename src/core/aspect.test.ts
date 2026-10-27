@@ -62,10 +62,10 @@ test("start, reuse and clear manage the generated aspects", async () => {
 });
 
 test("derives aspect file names from aspects.md", () => {
-  const specs = aspectSpecs("preamble\n\n## Explain on high level\ntext\n## Tell about assumptions and rules which force non-beautiful changes\n");
+  const specs = aspectSpecs("preamble\n\n## Explain on high level\ntext\n## Tell about assumptions and rules which force compromises\n");
   assert.deepEqual(
     specs.map((s) => s.file),
     ["01-explain-on-high-level.md", "02-tell-about-assumptions-and-rules-which.md"],
   );
-  assert.equal(specs[1].question, "Tell about assumptions and rules which force non-beautiful changes");
+  assert.equal(specs[1].question, "Tell about assumptions and rules which force compromises");
 });

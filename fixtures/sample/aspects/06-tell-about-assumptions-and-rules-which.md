@@ -1,4 +1,4 @@
-# Tell about assumptions and rules which force non-beautiful changes
+# Tell about assumptions and rules which force compromises
 
 The string-built query follows the existing convention in this codebase of writing SQL inline with `db.query` rather than using a query builder, so adding one just for this filter would be the bigger inconsistency. The payments shortcut is forced by the payments service not exposing refunds yet; the TODO names that. The text-typed status column is a guess: it may be a deliberate choice to avoid Postgres enums, which are painful to extend, or just the quickest thing that worked.
 

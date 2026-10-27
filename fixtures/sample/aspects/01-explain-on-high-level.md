@@ -14,7 +14,7 @@ The `Order` type grows a `status` field and `listOrders` accepts an optional sta
 
 @diff src/api/orders.ts:3-21
 
-`cancelOrder` is new. It only updates rows that are still `pending`, which makes it idempotent and safe against double clicks, and it has a TODO about the payments service that is discussed in the "non-beautiful" aspect.
+`cancelOrder` is new. It only updates rows that are still `pending`, which makes it idempotent and safe against double clicks, and it has a TODO about the payments service that is discussed in the "compromises" aspect.
 
 @diff src/api/orders.ts:23-26
 

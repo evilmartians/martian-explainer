@@ -46,8 +46,8 @@ The initial aspects:
 2. Explain data changes
 3. Explain UI changes and how to see them.
 4. Explain architecture and API changes.
-5. Explain non-beautiful changes
-6. Tell about assumptions and rules which force non-beautiful changes
+5. Explain compromises and questionable decisions
+6. Tell about assumptions and rules which force compromises
 ```
 
 For every aspect the agent writes one markdown file with two parts:
