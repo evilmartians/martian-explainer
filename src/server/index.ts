@@ -72,11 +72,6 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
             : comments.answer(id, requireText(body.text));
         return json(res, thread);
       }
-      if (route === "POST /api/regenerate") {
-        const body = await readJson<{ aspect: string; note?: string }>(req);
-        comments.regenerate(body.aspect, body.note ?? "");
-        return json(res, { ok: true });
-      }
       if (route === "POST /api/finish") {
         comments.finish();
         return json(res, { ok: true });

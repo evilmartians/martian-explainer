@@ -69,7 +69,6 @@ Agent ↔ UI loop (agent-agnostic, CLI-based):
 - after the last aspect the agent runs `mex wait` in a loop
 - `mex wait` blocks until the UI emits an event and prints it as JSON to stdout:
   - `{type: "comment", id, anchor, text, history}` where `id` is the thread, `anchor` is `{kind: "line", file, side, line}` or `{kind: "text", aspect, quote}` and `history` the earlier messages of the thread - agent answers with `mex answer <id> "<text>"` (or text on stdin), then calls `mex wait` again
-  - `{type: "regenerate", aspect, note}` - agent rewrites that aspect file taking `note` into account; the UI picks the file up when it is written
   - `{type: "finished"}` - loop ends, agent runs `mex stop`
 - `mex wait` returns periodically with `{type: "timeout"}` so it fits shell command time limits; agent just calls it again
 - while the review is open the terminal is busy: user talks to the agent through the UI until "Finish review" is pressed
@@ -79,6 +78,7 @@ Skill commands:
 - `/mex <what to review>` - full run
 - `/mex rerun` - regenerate all aspects for the stored diff with the current `aspects.md`
 - `/mex rerun <aspect>` - regenerate one aspect (matched by its number or a part of the question)
+- `/mex:customize` - `mex customize` copies the built-in `aspects.md` to the project's `.mex/aspects.md` (refuses to overwrite an existing one), so the prompt can be edited per project and tried with `/mex rerun`
 
 Setup (the plugin is loaded in place from the checkout, so edits apply on the next run):
 - `npm install && npm run build` in the checkout (`dist/` is not committed; the server needs `node_modules` anyway)

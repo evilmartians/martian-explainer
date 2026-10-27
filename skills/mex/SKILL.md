@@ -75,7 +75,6 @@ It blocks up to 50 seconds and prints one JSON event:
   ```
 
   and call `mex wait` again. If the question asks for a change to the code, do not make it; say what you would change and that changes are made after the review.
-- `{"type":"regenerate","aspect":"<id>","note":"..."}` - rewrite that aspect file (`.mex/review/aspects/<id>.md`) following `aspects.md`, taking the note into account if there is one, then call `mex wait` again.
-- `{"type":"finished"}` - the user pressed "Finish review". Run `${CLAUDE_PLUGIN_ROOT}/bin/mex stop`, then reply with one line: the review is closed, and the questions asked (if any) as a short list so the user has a record. `/mex rerun` regenerates everything with the current `aspects.md`, `/mex rerun <aspect>` regenerates one aspect.
+- `{"type":"finished"}` - the user pressed "Finish review". Run `${CLAUDE_PLUGIN_ROOT}/bin/mex stop`, then reply with one line: the review is closed, and the questions asked (if any) as a short list so the user has a record. `/mex rerun` regenerates everything with the current `aspects.md`, `/mex rerun <aspect>` regenerates one aspect, `/mex:customize` copies the prompt into the project for editing.
 
 While looping, the only things you write to the chat are answers that could not be delivered (because `mex answer` failed) and the final message.

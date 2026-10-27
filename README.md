@@ -37,7 +37,7 @@ An aspect is a question about the change plus the agent's answer to it. Aspects 
 - each `##` heading is one aspect; the heading is the question shown in the UI, the body under it is extra instructions for that aspect (may be empty)
 - order of headings is the order in the UI
 
-The file ships with the skill (`skills/mex/aspects.md`). A project can override it with its own `.mex/aspects.md`.
+The file ships with the skill (`skills/mex/aspects.md`). A project can override it with its own `.mex/aspects.md`: `/mex:customize` copies the built-in file there to start from. Edit it, then `/mex rerun` (or `/mex rerun <aspect>`) to see the result on the last review.
 
 The initial aspects:
 
@@ -74,8 +74,6 @@ Aspect details page - the details part of the aspect rendered as prose with the 
 
 Comments - GitHub-like comment threads, available on any piece of text of an aspect (select text, comment) and on any line of a diff (on the Code page and in embedded snippets). A comment is forwarded to the agent, the answer appears in the thread, and the thread can continue.
 
-Regenerate - each aspect has a "Regenerate" action with an optional note ("shorter", "focus on the migration"). The agent regenerates only that aspect, taking the note into account. This is the quickest way to try a prompt change before writing it into `aspects.md`.
-
 # /mex skill
 
 As an input the skill receives what has to be reviewed. Examples:
@@ -85,15 +83,17 @@ As an input the skill receives what has to be reviewed. Examples:
 - uncommitted changes
 - etc
 
-The skill turns that into a git diff, stores it together with a copy of `aspects.md` in the review directory, starts the server and generates the aspects one by one (the UI picks each one up as soon as its file is written). Then it stays connected to the UI until the review is finished: it answers comments and regenerates aspects on request (see MVP.md, "Agent ↔ UI loop").
+The skill turns that into a git diff, stores it together with a copy of `aspects.md` in the review directory, starts the server and generates the aspects one by one (the UI picks each one up as soon as its file is written). Then it stays connected to the UI until the review is finished: it answers comments (see MVP.md, "Agent ↔ UI loop").
 
 `/mex rerun [aspect]` regenerates all aspects (or one) for the same diff with the current `aspects.md`, without collecting the diff again.
+
+`/mex:customize` copies the built-in `aspects.md` into the project as `.mex/aspects.md`, which then overrides it for every run in that project. It does nothing if the file already exists.
 
 # Iterating on prompts and UI
 
 The whole point of the second prototype is to make this loop fast:
 
-- Prompts: edit `aspects.md`, run `/mex rerun` (or `/mex rerun <aspect>`) in any project, look at the result. For a quick experiment use "Regenerate" with a note right in the UI.
+- Prompts: edit `aspects.md` (the built-in one, or a project's own copy made by `/mex:customize`), run `/mex rerun` (or `/mex rerun <aspect>`), look at the result.
 - Output: every aspect is a markdown file in the review directory. Edit it by hand and the browser updates - useful to check how something would look before touching the prompt.
 - UI: the repo ships a fixture review (a saved real review directory), and the UI dev server runs against it with hot reload, no agent involved. Any real review directory can be copied into fixtures.
 - Different projects: the plugin is loaded in place from the local checkout (`claude --plugin-dir`), so edits to the skill and `aspects.md` apply on the next `/mex` run in any project; UI and CLI changes need `npm run build` first. See MVP.md, "Setup".

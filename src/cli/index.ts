@@ -4,7 +4,7 @@
 import { parseArgs } from "node:util";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { REVIEW_DIR, startReview } from "../core/review.ts";
@@ -17,6 +17,7 @@ const USAGE = `Usage:
   mex wait  [--timeout <seconds>]           print the next UI event as JSON (or {"type":"timeout"})
   mex answer <thread-id> [text]             reply to a comment thread (text from the argument or stdin)
   mex stop  [--review <dir>]
+  mex customize                             copy the built-in prompt to .mex/aspects.md for editing
 
 Options:
   --aspects <file>   prompt file to use (default: .mex/aspects.md in the project, else the built-in one)
@@ -39,6 +40,8 @@ async function main(argv: string[]) {
       return answer(rest);
     case "stop":
       return stop(rest);
+    case "customize":
+      return customize();
     default:
       process.stderr.write(USAGE);
       process.exit(command === undefined || command === "help" ? 0 : 1);
@@ -68,6 +71,14 @@ async function start(args: string[]) {
 function defaultAspectsFile(projectDir: string): string {
   const local = path.join(projectDir, ".mex", "aspects.md");
   return existsSync(local) ? local : BUILTIN_ASPECTS;
+}
+
+async function customize() {
+  const target = path.join(process.cwd(), ".mex", "aspects.md");
+  if (existsSync(target)) fail(`mex customize: ${target} already exists`);
+  await mkdir(path.dirname(target), { recursive: true });
+  await copyFile(BUILTIN_ASPECTS, target);
+  console.log(`Prompt file: ${target}`);
 }
 
 async function serve(args: string[]) {

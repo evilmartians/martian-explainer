@@ -308,14 +308,12 @@ code {
   z-index: 5;
 }
 
-.discussion,
-.regenerate {
+.discussion {
   margin-top: 40px;
   padding-top: 16px;
   border-top: 1px solid var(--border);
 }
-.discussion h2,
-.regenerate h2 {
+.discussion h2 {
   font-size: 18px;
   margin: 0 0 8px;
 }
@@ -432,18 +430,6 @@ code {
 }
 .diff-table tr.line:hover .add-comment {
   opacity: 1;
-}
-
-.regenerate-form {
-  display: flex;
-  gap: 8px;
-}
-.regenerate-form input {
-  flex: 1;
-  font: inherit;
-  padding: 4px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
 }
 
 .diff-missing {

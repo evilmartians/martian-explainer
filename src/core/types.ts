@@ -131,6 +131,5 @@ export interface ThreadsState {
 /** What `mex wait` prints, one JSON object per call. */
 export type AgentEvent =
   | { type: "comment"; id: number; anchor: Anchor; text: string; history: Array<{ author: Message["author"]; text: string }> }
-  | { type: "regenerate"; aspect: string; note: string }
   | { type: "finished" }
   | { type: "timeout" };

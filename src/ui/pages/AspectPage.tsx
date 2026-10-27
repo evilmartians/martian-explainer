@@ -1,7 +1,6 @@
-import { For, Show, Switch, Match, createSignal, createEffect } from "solid-js";
+import { For, Show, Switch, Match, createEffect } from "solid-js";
 import { A, useParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
-import { useComments } from "../comments.tsx";
 import { Diff } from "../components/Diff.tsx";
 import { TextThreads, useQuoteHighlights, useSelectionPopover } from "../components/TextComments.tsx";
 import type { DiffRef } from "../../core/types.ts";
@@ -10,7 +9,6 @@ import type { DiffRef } from "../../core/types.ts";
 export function AspectPage() {
   const params = useParams<{ id: string }>();
   const review = useReview();
-  const comments = useComments();
   const aspect = () => review()?.aspects.find((a) => a.id === params.id);
   const index = () => review()?.aspects.findIndex((a) => a.id === params.id) ?? -1;
   const neighbour = (offset: number) => {
@@ -24,18 +22,6 @@ export function AspectPage() {
   useQuoteHighlights(() => textRoot, aspect);
   createEffect(() => {
     if (selection.quoting()) setTimeout(() => document.querySelector(".discussion")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
-  });
-
-  const [note, setNote] = createSignal("");
-  const [regenerating, setRegenerating] = createSignal(false);
-  const regenerate = async () => {
-    setRegenerating(true);
-    await comments.regenerate(params.id, note().trim());
-    setNote("");
-  };
-  createEffect(() => {
-    aspect(); // the file was rewritten
-    setRegenerating(false);
   });
 
   return (
@@ -79,26 +65,6 @@ export function AspectPage() {
                 onDone={() => selection.setQuoting(null)}
                 empty="Select any text above to ask about it, or press + on a line of code."
               />
-            </section>
-
-            <section class="regenerate">
-              <h2>Regenerate this aspect</h2>
-              <p class="muted">Asks the agent to rewrite this aspect. Add a note to steer it; fold what works into aspects.md.</p>
-              <form
-                class="regenerate-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void regenerate();
-                }}
-              >
-                <input type="text" placeholder="Optional note, e.g. shorter, focus on the migration" value={note()} onInput={(e) => setNote(e.currentTarget.value)} />
-                <button type="submit" class="button" disabled={regenerating() || !comments.state()?.agentConnected}>
-                  {regenerating() ? "Regenerating…" : "Regenerate"}
-                </button>
-              </form>
-              <Show when={!comments.state()?.agentConnected}>
-                <p class="muted">The agent is not listening right now.</p>
-              </Show>
             </section>
 
             <nav class="aspect-nav">

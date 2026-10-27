@@ -13,7 +13,6 @@ export interface CommentsApi {
   lineThreads: (file: string) => Map<string, Thread[]>;
   start: (anchor: Anchor, text: string) => Promise<void>;
   reply: (threadId: number, text: string) => Promise<void>;
-  regenerate: (aspect: string, note: string) => Promise<void>;
   finish: () => Promise<void>;
 }
 
@@ -43,9 +42,6 @@ export function CommentsProvider(props: { children: JSX.Element }) {
     reply: async (threadId, text) => {
       await postJson(`/api/threads/${threadId}/messages`, { text });
       await refetch();
-    },
-    regenerate: async (aspect, note) => {
-      await postJson("/api/regenerate", { aspect, note });
     },
     finish: async () => {
       await postJson("/api/finish", {});

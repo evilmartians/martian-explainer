@@ -58,10 +58,6 @@ export class Comments {
     return thread;
   }
 
-  regenerate(aspect: string, note: string) {
-    this.push({ type: "regenerate", aspect, note });
-  }
-
   finish() {
     this.finished = true;
     this.push({ type: "finished" });
