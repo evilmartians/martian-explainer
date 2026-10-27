@@ -1,0 +1,19 @@
+MVP.md
+  s_0c61e2043fbbab::t_5cb65987caacdf 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "05ef28969a8db3783c789d100527cdb47066402a",
+  "prompts": {},
+  "sessions": {
+    "s_0c61e2043fbbab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "42c3cb04-7ee9-496e-955a-2891dcf6fc21",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
