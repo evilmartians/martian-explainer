@@ -1,4 +1,4 @@
-This is the scope of the second prototype of the skill and UI server (the first one is on the `prototype-1` branch). Target is a workable prototype that is cheap to iterate on: prompts, generated content and UI are all plain files that can be changed and rerun independently.
+This is the scope of the second prototype of the skill and UI server. Target is a workable prototype that is cheap to iterate on: prompts, generated content and UI are all plain files that can be changed and rerun independently.
 
 /mex skill is distributed as a claude code plugin but the core has to stay agent agnostic for future repackage for other types of agents. The agent-specific part is only the skill text; everything else is the `mex` CLI, files on disk and the server.
 
