@@ -1,0 +1,32 @@
+src/ui/pages/AspectPage.tsx
+  s_21c36e93001543::t_7f728b6243c7f9 1
+MVP.md
+  s_21c36e93001543::t_85557493e92df6 81
+skills/customize/SKILL.md
+  s_21c36e93001543::t_765a2ffed85458 1-21
+src/cli/index.ts
+  s_21c36e93001543::t_d0de27a49f594c 7,20,43-44,76-81
+  s_21c36e93001543::t_95a75c7888ca65 82-83
+src/ui/styles.css
+  s_21c36e93001543::t_ac14b8bae9cf03 311,316
+skills/mex/SKILL.md
+  s_21c36e93001543::t_765a2ffed85458 78
+README.md
+  s_21c36e93001543::t_85557493e92df6 40,86,90-91,96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4d62fdfc2e29fe85d80a0b5d4dd4e992e007717c",
+  "prompts": {},
+  "sessions": {
+    "s_21c36e93001543": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a445f475-b684-4fdd-9007-8d06d51641dd",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
