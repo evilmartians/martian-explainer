@@ -1,0 +1,31 @@
+README.md
+  s_d72e71d069fe92::t_0e7290fb01234f 49-50
+src/core/aspect.test.ts
+  s_d72e71d069fe92::t_0e7290fb01234f 65,70
+fixtures/sample/aspects/05-explain-compromises-and-questionable.md
+  s_d72e71d069fe92::t_7cbf2dc251ac9d 1
+fixtures/sample/aspects/01-explain-on-high-level.md
+  s_d72e71d069fe92::t_0e7290fb01234f 17
+fixtures/sample/aspects/06-tell-about-assumptions-and-rules-which.md
+  s_d72e71d069fe92::t_0e7290fb01234f 1
+fixtures/sample/aspects.md
+  s_d72e71d069fe92::t_0e7290fb01234f 38,42,44
+skills/mex/aspects.md
+  s_d72e71d069fe92::t_0e7290fb01234f 43,47,49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "02b685fa17ae9a3422a2d7104db04073b7e79a55",
+  "prompts": {},
+  "sessions": {
+    "s_d72e71d069fe92": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1af4532d-f35e-4641-9a2d-5734647ceea6",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
