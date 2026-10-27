@@ -1,0 +1,49 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { diffGaps, parseDiff } from "./diff.ts";
+import { matchesDiff } from "./source.ts";
+
+// Old: lines 1..10 "l1".."l10". New: "l3" replaced by two lines, "l8" deleted.
+const patch = `diff --git a/f.txt b/f.txt
+--- a/f.txt
++++ b/f.txt
+@@ -2,3 +2,4 @@
+ l2
+-l3
++n3a
++n3b
+ l4
+@@ -7,3 +8,2 @@
+ l7
+-l8
+ l9
+`;
+const file = parseDiff(patch)[0];
+const newLines = ["l1", "l2", "n3a", "n3b", "l4", "l5", "l6", "l7", "l9", "l10"];
+
+test("gaps cover the unchanged lines around hunks with old-side offsets", () => {
+  assert.deepEqual(diffGaps(file.hunks, newLines.length), [
+    { start: 1, end: 1, offset: 0 },
+    { start: 6, end: 7, offset: -1 }, // new 6 "l5" is old 5
+    { start: 10, end: 10, offset: 0 }, // "l10" after the last hunk
+  ]);
+});
+
+test("gaps around pure additions and deletions", () => {
+  const add = parseDiff("diff --git a/f b/f\n--- a/f\n+++ b/f\n@@ -3,0 +4,2 @@\n+x\n+y\n")[0];
+  assert.deepEqual(diffGaps(add.hunks, 7), [
+    { start: 1, end: 3, offset: 0 },
+    { start: 6, end: 7, offset: -2 },
+  ]);
+  const del = parseDiff("diff --git a/f b/f\n--- a/f\n+++ b/f\n@@ -5,2 +4,0 @@\n-x\n-y\n")[0];
+  assert.deepEqual(diffGaps(del.hunks, 6), [
+    { start: 1, end: 4, offset: 0 },
+    { start: 5, end: 6, offset: 2 },
+  ]);
+});
+
+test("a source matches only when every new-side line of the diff agrees", () => {
+  assert.equal(matchesDiff(file, newLines), true);
+  assert.equal(matchesDiff(file, newLines.map((l) => (l === "l9" ? "changed" : l))), false);
+  assert.equal(matchesDiff(file, newLines.slice(0, 5)), false);
+});

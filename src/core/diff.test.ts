@@ -1,0 +1,100 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { parseDiff, parseDiffRef, resolveDiffRef, isNoise } from "./diff.ts";
+
+const fixture = parseDiff(readFileSync(new URL("../../fixtures/sample/diff.patch", import.meta.url), "utf8"));
+
+test("parses files, statuses and counts", () => {
+  assert.deepEqual(
+    fixture.map((f) => [f.path, f.status, f.additions, f.deletions, f.noise]),
+    [
+      ["db/migrations/20240501_add_order_status.sql", "added", 2, 0, false],
+      ["package-lock.json", "modified", 3, 1, true],
+      ["src/api/orders.ts", "modified", 17, 3, false],
+      ["src/ui/OrderRow.tsx", "modified", 9, 2, false],
+      ["src/ui/legacy.css", "deleted", 0, 3, false],
+    ],
+  );
+});
+
+test("numbers lines on both sides", () => {
+  const hunk = fixture[2].hunks[0];
+  assert.equal(hunk.oldLines, 16);
+  assert.equal(hunk.newLines, 30);
+  assert.equal(hunk.lines.filter((l) => l.kind !== "add").length, 16);
+  assert.equal(hunk.lines.filter((l) => l.kind !== "del").length, 30);
+  const last = hunk.lines.at(-1)!;
+  assert.deepEqual([last.oldNumber, last.newNumber, last.text], [16, 30, "}"]);
+});
+
+test("handles renames and binaries", () => {
+  const patch = [
+    "diff --git a/old.png b/new.png",
+    "similarity index 90%",
+    "rename from old.png",
+    "rename to new.png",
+    "Binary files a/old.png and b/new.png differ",
+    "",
+  ].join("\n");
+  const [f] = parseDiff(patch);
+  assert.equal(f.status, "renamed");
+  assert.equal(f.oldPath, "old.png");
+  assert.equal(f.path, "new.png");
+  assert.equal(f.binary, true);
+});
+
+test("parses quoted paths in git headers", () => {
+  const patch = [
+    'diff --git "a/docs/caf\\303\\251 notes.md" "b/docs/caf\\303\\251 notes.md"',
+    'index 1111111..2222222 100644',
+    '--- "a/docs/caf\\303\\251 notes.md"',
+    '+++ "b/docs/caf\\303\\251 notes.md"',
+    "@@ -1 +1 @@",
+    "-a",
+    "+b",
+    "",
+  ].join("\n");
+  const [f] = parseDiff(patch);
+  assert.equal(f.path, "docs/caf\u00e9 notes.md");
+  assert.equal(f.status, "modified");
+  assert.equal(f.hunks[0].lines.length, 2);
+});
+
+test("parses @diff references", () => {
+  assert.deepEqual(parseDiffRef("src/a.ts"), { path: "src/a.ts" });
+  assert.deepEqual(parseDiffRef("src/a.ts:12"), { path: "src/a.ts", from: 12, to: 12 });
+  assert.deepEqual(parseDiffRef(" src/a.ts:12-40 "), { path: "src/a.ts", from: 12, to: 40 });
+  assert.deepEqual(parseDiffRef("docs/my notes.md:3-4"), { path: "docs/my notes.md", from: 3, to: 4 });
+  assert.equal(parseDiffRef("src/a.ts:12-"), null);
+  assert.equal(parseDiffRef(":12"), null);
+  assert.equal(parseDiffRef(""), null);
+});
+
+test("resolves a range to a trimmed hunk with context", () => {
+  const file = resolveDiffRef(fixture, { path: "src/api/orders.ts", from: 23, to: 26 })!;
+  assert.equal(file.hunks.length, 1);
+  const nums = file.hunks[0].lines.map((l) => l.newNumber);
+  assert.deepEqual(nums, [21, 22, 23, 24, 25, 26, 27, 28]);
+  assert.equal(file.hunks[0].newStart, 21);
+  assert.equal(file.hunks[0].oldStart, 12);
+});
+
+test("resolves deleted files by old line numbers", () => {
+  const file = resolveDiffRef(fixture, { path: "src/ui/legacy.css", from: 2, to: 2 })!;
+  assert.deepEqual(
+    file.hunks[0].lines.map((l) => l.oldNumber),
+    [1, 2, 3],
+  );
+});
+
+test("returns null for unknown paths and ranges outside the diff", () => {
+  assert.equal(resolveDiffRef(fixture, { path: "nope.ts" }), null);
+  assert.equal(resolveDiffRef(fixture, { path: "src/api/orders.ts", from: 500, to: 600 }), null);
+});
+
+test("recognises generated files", () => {
+  assert.equal(isNoise("yarn.lock"), true);
+  assert.equal(isNoise("packages/a/pnpm-lock.yaml"), true);
+  assert.equal(isNoise("src/lock.ts"), false);
+});

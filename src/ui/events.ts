@@ -1,0 +1,48 @@
+// One SSE connection per tab. The server sends `reload` when the review
+// directory changes and `threads` when comment threads change.
+
+import { createSignal, onCleanup } from "solid-js";
+import { createStore, reconcile } from "solid-js/store";
+
+const source = new EventSource("/api/updates");
+
+const [connected, setConnected] = createSignal(true);
+source.addEventListener("hello", () => setConnected(true));
+source.addEventListener("error", () => setConnected(false));
+
+/** False once the server has gone away (review finished or idle shutdown). */
+export const serverConnected = connected;
+
+export function onServerEvent(event: "reload" | "threads", listener: () => void): () => void {
+  source.addEventListener(event, listener);
+  return () => source.removeEventListener(event, listener);
+}
+
+/**
+ * A store mirroring a JSON endpoint, refetched on a server event. `reconcile`
+ * keeps the identity of unchanged objects (arrays of objects matched by `key`,
+ * other arrays by position), so components rendered from the data - and any
+ * text being typed in them - survive a refetch.
+ */
+export function createLiveStore<T extends object>(url: string, event: "reload" | "threads", key: string) {
+  const [data, setData] = createStore<{ value?: T; error?: string }>({});
+  const refetch = async () => {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`GET ${url}: ${res.status}`);
+      setData("value", reconcile((await res.json()) as T, { key }));
+      setData("error", undefined);
+    } catch (err) {
+      setData("error", String(err));
+    }
+  };
+  void refetch();
+  onCleanup(onServerEvent(event, () => void refetch()));
+  return { get: () => data.value, error: () => data.error, refetch };
+}
+
+export async function postJson<T>(url: string, body: unknown): Promise<T> {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? `${res.status}`);
+  return res.json();
+}

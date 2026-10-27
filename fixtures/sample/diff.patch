@@ -1,0 +1,92 @@
+diff --git a/db/migrations/20240501_add_order_status.sql b/db/migrations/20240501_add_order_status.sql
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/db/migrations/20240501_add_order_status.sql
+@@ -0,0 +1,2 @@
++alter table orders add column status text not null default 'pending';
++create index orders_status_idx on orders (status);
+diff --git a/package-lock.json b/package-lock.json
+index 3333333..4444444 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -1,5 +1,7 @@
+ {
+   "name": "shop",
+   "lockfileVersion": 3,
+-  "packages": {}
++  "packages": {
++    "node_modules/left-pad": { "version": "1.3.0" }
++  }
+ }
+diff --git a/src/api/orders.ts b/src/api/orders.ts
+index 5555555..6666666 100644
+--- a/src/api/orders.ts
++++ b/src/api/orders.ts
+@@ -1,16 +1,30 @@
+ import { db } from "../db";
+ 
++export type OrderStatus = "pending" | "paid" | "cancelled";
++
+ export interface Order {
+   id: string;
+   customerId: string;
+   total: number;
++  status: OrderStatus;
+ }
+ 
+-export async function listOrders(customerId: string): Promise<Order[]> {
+-  const rows = await db.query("select * from orders where customer_id = $1", [customerId]);
++export async function listOrders(customerId: string, status?: OrderStatus): Promise<Order[]> {
++  const where = ["customer_id = $1"];
++  const params: unknown[] = [customerId];
++  if (status) {
++    where.push("status = $2");
++    params.push(status);
++  }
++  const rows = await db.query(`select * from orders where ${where.join(" and ")}`, params);
+   return rows.map(toOrder);
+ }
+ 
++export async function cancelOrder(id: string): Promise<void> {
++  // TODO: should go through the payments service once it exposes refunds
++  await db.query("update orders set status = 'cancelled' where id = $1 and status = 'pending'", [id]);
++}
++
+ function toOrder(row: any): Order {
+-  return { id: row.id, customerId: row.customer_id, total: Number(row.total) };
++  return { id: row.id, customerId: row.customer_id, total: Number(row.total), status: row.status ?? "pending" };
+ }
+diff --git a/src/ui/OrderRow.tsx b/src/ui/OrderRow.tsx
+index 7777777..8888888 100644
+--- a/src/ui/OrderRow.tsx
++++ b/src/ui/OrderRow.tsx
+@@ -1,10 +1,17 @@
+ import type { Order } from "../api/orders";
++import { cancelOrder } from "../api/orders";
+ 
+-export function OrderRow(props: { order: Order }) {
++export function OrderRow(props: { order: Order; onChange: () => void }) {
++  const cancel = async () => {
++    await cancelOrder(props.order.id);
++    props.onChange();
++  };
+   return (
+-    <tr>
++    <tr class={`order order-${props.order.status}`}>
+       <td>{props.order.id}</td>
+       <td>{props.order.total}</td>
++      <td>{props.order.status}</td>
++      <td>{props.order.status === "pending" && <button onClick={cancel}>Cancel</button>}</td>
+     </tr>
+   );
+ }
+diff --git a/src/ui/legacy.css b/src/ui/legacy.css
+deleted file mode 100644
+index 2222222..0000000
+--- a/src/ui/legacy.css
++++ /dev/null
+@@ -1,3 +0,0 @@
+-.order-row {
+-  color: #333;
+-}
