@@ -1,0 +1,118 @@
+tsconfig.json
+  s_0c61e2043fbbab::t_c571691d23b858 1-17
+src/core/highlight.ts
+  s_0c61e2043fbbab::t_c571691d23b858 1-85
+src/server/comments.ts
+  s_0c61e2043fbbab::t_c571691d23b858 1-117
+src/ui/styles.css
+  s_0c61e2043fbbab::t_c571691d23b858 1-658
+src/core/expand.test.ts
+  s_0c61e2043fbbab::t_c571691d23b858 1-91
+src/ui/components/CommentThread.tsx
+  s_0c61e2043fbbab::t_c571691d23b858 1-92
+fixtures/sample/aspects/06-tell-about-assumptions-and-rules-which.md
+  s_0c61e2043fbbab::t_c571691d23b858 1-13
+bin/mex
+  s_0c61e2043fbbab::t_c571691d23b858 1-4
+README.md
+  s_0c61e2043fbbab::t_c571691d23b858 3-18,21-80,83,86-94,96-99
+src/server/index.ts
+  s_0c61e2043fbbab::t_c571691d23b858 1-213
+src/core/types.ts
+  s_0c61e2043fbbab::t_c571691d23b858 1-135
+fixtures/sample/aspects/02-explain-data-changes.md
+  s_0c61e2043fbbab::t_c571691d23b858 1-15
+src/core/diff.ts
+  s_0c61e2043fbbab::t_c571691d23b858 1-224
+fixtures/sample/aspects/04-explain-architecture-and-api-changes.md
+  s_0c61e2043fbbab::t_c571691d23b858 1-17
+src/core/aspect.ts
+  s_0c61e2043fbbab::t_c571691d23b858 1-75
+vite.config.ts
+  s_0c61e2043fbbab::t_c571691d23b858 1-18
+src/core/source.test.ts
+  s_0c61e2043fbbab::t_c571691d23b858 1-49
+.claude-plugin/plugin.json
+  s_0c61e2043fbbab::t_c571691d23b858 1-6
+fixtures/sample/aspects.md
+  s_0c61e2043fbbab::t_c571691d23b858 1-44
+package.json
+  s_0c61e2043fbbab::t_c571691d23b858 1-33
+skills/customize/SKILL.md
+  s_0c61e2043fbbab::t_c571691d23b858 1-21
+skills/mex/aspects.md
+  s_0c61e2043fbbab::t_c571691d23b858 1-49
+src/core/diff.test.ts
+  s_0c61e2043fbbab::t_c571691d23b858 1-100
+src/core/review.ts
+  s_0c61e2043fbbab::t_c571691d23b858 1-158
+src/ui/comments.tsx
+  s_0c61e2043fbbab::t_c571691d23b858 1-68
+src/ui/components/TextComments.tsx
+  s_0c61e2043fbbab::t_c571691d23b858 1-174
+src/core/source.ts
+  s_0c61e2043fbbab::t_c571691d23b858 1-41
+fixtures/sample/aspects/01-explain-on-high-level.md
+  s_0c61e2043fbbab::t_c571691d23b858 1-25
+src/ui/events.ts
+  s_0c61e2043fbbab::t_c571691d23b858 1-48
+src/core/aspect.test.ts
+  s_0c61e2043fbbab::t_c571691d23b858 1-71
+fixtures/sample/aspects/05-explain-non-beautiful-changes.md
+  s_0c61e2043fbbab::t_c571691d23b858 1-17
+fixtures/sample/aspects/03-explain-ui-changes-and-how-to-see-them.md
+  s_0c61e2043fbbab::t_c571691d23b858 1-17
+src/ui/main.tsx
+  s_0c61e2043fbbab::t_c571691d23b858 1-18
+fixtures/sample/review.json
+  s_0c61e2043fbbab::t_c571691d23b858 1-4
+src/ui/pages/AspectPage.tsx
+  s_0c61e2043fbbab::t_c571691d23b858 1-93
+.gitignore
+  s_0c61e2043fbbab::t_c571691d23b858 1-4
+src/core/expand.ts
+  s_0c61e2043fbbab::t_c571691d23b858 1-132
+.claude-plugin/marketplace.json
+  s_0c61e2043fbbab::t_c571691d23b858 1-12
+src/cli/index.ts
+  s_0c61e2043fbbab::t_c571691d23b858 1-223
+src/ui/pages/CodePage.tsx
+  s_0c61e2043fbbab::t_c571691d23b858 1-56
+MVP.md
+  s_0c61e2043fbbab::t_c571691d23b858 1,3,5,11-13,18,20-54,56-64,67-69,71-72,75-81,83-98,104-107
+  s_0c61e2043fbbab::t_866f4d46f1d31d 108
+src/ui/review.tsx
+  s_0c61e2043fbbab::t_c571691d23b858 1-25
+src/ui/App.tsx
+  s_0c61e2043fbbab::t_c571691d23b858 1-64
+src/ui/index.html
+  s_0c61e2043fbbab::t_c571691d23b858 1-13
+fixtures/sample/diff.patch
+  s_0c61e2043fbbab::t_c571691d23b858 1-92
+.github/workflows/plugin.yml
+  s_0c61e2043fbbab::t_c571691d23b858 1-55
+skills/mex/SKILL.md
+  s_0c61e2043fbbab::t_c571691d23b858 1-80
+src/ui/pages/MainPage.tsx
+  s_0c61e2043fbbab::t_c571691d23b858 1-63
+src/ui/components/Diff.tsx
+  s_0c61e2043fbbab::t_c571691d23b858 1-366
+package-lock.json
+  s_0c61e2043fbbab::t_32dcac0c821ae5 1-2862
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c2f501ba0917e47356daa0e55655adbab5d2bd10",
+  "prompts": {},
+  "sessions": {
+    "s_0c61e2043fbbab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "42c3cb04-7ee9-496e-955a-2891dcf6fc21",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
