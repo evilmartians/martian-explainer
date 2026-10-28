@@ -1,16 +1,16 @@
 ---
 name: mex
 description: Martian Explainer - explain a code change by aspects in a local web UI. Use when the user runs /mex with what to review (uncommitted changes, this branch, a PR, last N commits) or /mex rerun.
-argument-hint: [what to review | rerun [aspect]]
+argument-hint: [what to review [full | fresh] | rerun [aspect]]
 disable-model-invocation: true
-allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/mex *), Bash(git diff *), Bash(git status *), Bash(git rev-parse *), Bash(git log *), Bash(gh pr *), Read(.mex/review/**), Edit(.mex/review/**)
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/mex *), Bash(git diff *), Bash(git status *), Bash(git rev-parse *), Bash(git log *), Bash(git fetch *), Bash(gh pr *), Read(.mex/reviews/**), Edit(.mex/reviews/**)
 ---
 
 Explain the change described by `$ARGUMENTS` from several aspects and show the result in the mex web UI. The UI is the output of this skill; keep your chat messages to one or two lines.
 
 The `mex` CLI is `${CLAUDE_PLUGIN_ROOT}/bin/mex`. Run it from the root of the project being reviewed.
 
-## 1. Get the diff into a review directory
+## 1. Start a round of the review
 
 If `$ARGUMENTS` starts with `rerun`, go to step 2 after one of:
 
@@ -19,29 +19,43 @@ ${CLAUDE_PLUGIN_ROOT}/bin/mex start --reuse --clear   # rerun: all aspects will 
 ${CLAUDE_PLUGIN_ROOT}/bin/mex start --reuse           # rerun <aspect>: the other aspects stay
 ```
 
-Otherwise turn the request into a `git diff` and pipe it into `mex start` with a short human subject:
+Otherwise turn the request into a target (a stable name for what is reviewed), a base and a head, and run `mex start` with a short human subject. The CLI takes the diff from git itself.
 
-| request | command | subject |
-|---|---|---|
-| uncommitted changes, my changes, working tree | `git diff HEAD` | `uncommitted changes` |
-| staged changes | `git diff --cached` | `staged changes` |
-| this branch | `git diff <base>...HEAD` where `<base>` is `main` if `git rev-parse --verify main` succeeds, else `master` | `branch <name> vs <base>` |
-| last N commits | `git diff HEAD~N` | `last N commits` |
-| commit X | `git diff X~1 X` | `commit X: <first line of its message>` |
-| this PR, PR N | `gh pr diff [N]` | `PR #N: <title>` (from `gh pr view [N] --json number,title`) |
-| anything else that is a valid `git diff` argument | `git diff <args>` | the args as typed |
+| request | target | base | head | subject |
+|---|---|---|---|---|
+| uncommitted changes, my changes, working tree | `uncommitted` | `HEAD` | `WORKTREE` | `uncommitted changes` |
+| this branch | `branch-<name>` | `main` if `git rev-parse --verify main` succeeds, else `master` | `HEAD` | `branch <name> vs <base>` |
+| last N commits | `last-N-commits` | `HEAD~N` | `HEAD` | `last N commits` |
+| commit X | `commit-X` | `X~1` | `X` | `commit X: <first line of its message>` |
+| this PR, PR N | `pr-N` | `origin/<baseRefName>` | `<headRefOid>` | `PR #N: <title>` |
 
 ```
-git diff HEAD | ${CLAUDE_PLUGIN_ROOT}/bin/mex start "uncommitted changes"
+${CLAUDE_PLUGIN_ROOT}/bin/mex start "uncommitted changes" --target uncommitted --base HEAD --head WORKTREE
 ```
 
-`mex start` prints the review directory (`.mex/review`), the prompt file it copied there, and the exact list of aspect files to write. It fails on an empty diff; in that case tell the user there is nothing to review and stop. Untracked files are not part of `git diff`; if `git status --short` lists `??` entries, mention that in your final message.
+For a PR, first `gh pr view [N] --json number,title,baseRefName,headRefOid`, then `git fetch origin <baseRefName> pull/N/head` so both commits exist locally.
+
+Anything else that is a valid `git diff` argument (staged changes: `--cached`) is piped instead; such a review always covers the whole change:
+
+```
+git diff --cached | ${CLAUDE_PLUGIN_ROOT}/bin/mex start "staged changes"
+```
+
+If `$ARGUMENTS` ends with `full` (or asks for the whole change, a full review), add `--full`; with `fresh` (start over, forget earlier reviews), add `--fresh`.
+
+`mex start` prints the round directory (e.g. `.mex/reviews/branch-iterate/02`), what kind of round it is, the prompt file it copied there, and the exact list of aspect files to write. Rounds of the same target build on each other:
+
+- `Round NN: reviews the whole change` - the first review of this target, or `--full`.
+- `Round NN: incremental` - the target was reviewed before and has changed since. `diff.patch` holds only the changes since the previous round, `previous.md` the previous round's comments and summaries, and the prompt is a follow-up prompt that asks how the comments were addressed.
+- `Unchanged: ...` - nothing changed since the latest round. Write nothing: run `mex serve` (step 2, without writing files) so the reviewer gets that round with its discussion back, and continue with step 3.
+
+It fails on an empty diff; in that case tell the user there is nothing to review and stop. Untracked files are not part of the diff; if `git status --short` lists `??` entries, mention that in your final message.
 
 ## 2. Write the aspects and open the UI
 
-Read `.mex/review/aspects.md`. It is the prompt: the text before the first `##` is the rules and the output format, every `##` is one aspect to write. Read `.mex/review/diff.patch`. Read the source files around the change when you need them to understand it, but explain the change, not the files.
+Read `aspects.md` in the round directory. It is the prompt: the text before the first `##` is the rules and the output format, every `##` is one aspect to write. Read `diff.patch` there (and `previous.md` for an incremental round). Read the source files around the change when you need them to understand it, but explain the change, not the files.
 
-Write the aspect files into `.mex/review/aspects/` with the exact names `mex start` printed, in order, one file at a time. For `rerun <aspect>` write only the matching file (match by its number or by words of its question); for plain `rerun` write all of them.
+Write the aspect files into `aspects/` of the round directory with the exact names `mex start` printed, in order, one file at a time. For `rerun <aspect>` write only the matching file (match by its number or by words of its question); for plain `rerun` write all of them.
 
 Right after the first file is written, open the UI:
 
@@ -53,8 +67,9 @@ This starts the server in the background (or reuses a running one) and opens the
 
 Format reminders (the full rules are in `aspects.md`):
 - `# <question>` first, then the summary, then a line with `---`, then the details.
-- `![caption](media/name.png)` on its own line embeds a screenshot or video saved into `.mex/review/media/`. Capture them only for the UI aspect, only when the project gives you a way to, and before writing that aspect's file so it never references a missing image.
-- `@diff path:from-to` on its own line embeds that part of the diff. Line numbers are new-file numbers: take them from the hunk headers `@@ -old,len +new,len @@` and count from `new`. Every range you reference must contain changed lines; the UI shows a red placeholder for a reference that matches nothing.
+- `![caption](media/name.png)` on its own line embeds a screenshot or video saved into `media/` of the round directory. Capture them only for the UI aspect, only when the project gives you a way to, and before writing that aspect's file so it never references a missing image.
+- `@diff path:from-to` on its own line embeds that part of the round's `diff.patch`. Line numbers are new-file numbers: take them from the hunk headers `@@ -old,len +new,len @@` and count from `new`. Every range you reference must contain changed lines; the UI shows a red placeholder for a reference that matches nothing.
+- `@thread NN/id` on its own line embeds a comment thread of an earlier round (ids as in `previous.md`).
 
 ## 3. Stay connected until the review is finished
 
@@ -76,6 +91,6 @@ It blocks up to 50 seconds and prints one JSON event:
   ```
 
   and call `mex wait` again. If the question asks for a change to the code, do not make it; say what you would change and that changes are made after the review.
-- `{"type":"finished"}` - the user pressed "Finish review". Run `${CLAUDE_PLUGIN_ROOT}/bin/mex stop`, then reply with one line: the review is closed, and the questions asked (if any) as a short list so the user has a record. `/mex rerun` regenerates everything with the current `aspects.md`, `/mex rerun <aspect>` regenerates one aspect, `/mex:customize` copies the prompt into the project for editing.
+- `{"type":"finished"}` - the user pressed "Finish review". Run `${CLAUDE_PLUGIN_ROOT}/bin/mex stop`, then reply briefly: the review is closed, and the questions asked (if any) as a short list so the user has a record. The comments are saved; `mex threads` prints them as markdown, so work on them can start from that. Running the same `/mex` again after more work reviews only what changed and how the comments were addressed; `/mex <what> full` reviews the whole change again. `/mex rerun` regenerates the aspects of the latest round, `/mex:customize` copies the prompts into the project for editing.
 
 While looping, the only things you write to the chat are answers that could not be delivered (because `mex answer` failed) and the final message.

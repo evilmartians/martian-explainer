@@ -27,7 +27,8 @@ The `plugin` branch is built by CI on every push to `main`. To get the latest bu
 1. In the project I work on, I run claude code and type `/mex uncommitted changes` (or `/mex this PR`, `/mex last 3 commits`, ...).
 2. The skill collects the diff, starts a local server and opens the browser. The page shows the aspects as they get generated.
 3. I read the review. I can ask about any piece of text or any line of code; questions go to the agent and answers come back into the same thread.
-4. I press "Finish review" - the server closes and the terminal is free again.
+4. I press "Finish review" - the server closes and the terminal is free again. The comments are saved with the review.
+5. The agent works on the comments. I run the same `/mex` again: this time it reviews only what changed since my review and how each comment was addressed, embedding my earlier comments next to the fixes. A picker in the top bar switches back to the earlier round and its discussion; the Code page can show the whole change; `/mex this branch full` reviews the whole change again as if it was made in one go.
 
 # Aspects
 
@@ -37,7 +38,7 @@ An aspect is a question about the change plus the agent's answer to it. Aspects 
 - each `##` heading is one aspect; the heading is the question shown in the UI, the body under it is extra instructions for that aspect (may be empty)
 - order of headings is the order in the UI
 
-The file ships with the skill (`skills/mex/aspects.md`). A project can override it with its own `.mex/aspects.md`: `/mex:customize` copies the built-in file there to start from. Edit it, then `/mex rerun` (or `/mex rerun <aspect>`) to see the result on the last review.
+The file ships with the skill (`skills/mex/aspects.md`), together with `aspects-followup.md` for follow-up rounds. A project can override them with its own `.mex/aspects.md` and `.mex/aspects-followup.md`: `/mex:customize` copies the built-in files there to start from. Edit it, then `/mex rerun` (or `/mex rerun <aspect>`) to see the result on the last review.
 
 The initial aspects:
 
@@ -87,13 +88,15 @@ The skill turns that into a git diff, stores it together with a copy of `aspects
 
 `/mex rerun [aspect]` regenerates all aspects (or one) for the same diff with the current `aspects.md`, without collecting the diff again.
 
-`/mex:customize` copies the built-in `aspects.md` into the project as `.mex/aspects.md`, which then overrides it for every run in that project. It does nothing if the file already exists.
+`/mex:customize` copies the built-in prompts into the project as `.mex/aspects.md` and `.mex/aspects-followup.md`, which then override them for every run in that project. Existing files are left alone.
+
+Running `/mex` again on something that was reviewed before (same uncommitted changes, branch or PR) starts a new round: only the changes since the previous round, explained by the follow-up prompt. `/mex <what> full` reviews the whole change, `/mex <what> fresh` forgets the earlier rounds.
 
 # Iterating on prompts and UI
 
 The whole point of the second prototype is to make this loop fast:
 
-- Prompts: edit `aspects.md` (the built-in one, or a project's own copy made by `/mex:customize`), run `/mex rerun` (or `/mex rerun <aspect>`), look at the result.
+- Prompts: edit `aspects.md` or `aspects-followup.md` (the built-in ones, or a project's own copies made by `/mex:customize`), run `/mex rerun` (or `/mex rerun <aspect>`), look at the result.
 - Output: every aspect is a markdown file in the review directory. Edit it by hand and the browser updates - useful to check how something would look before touching the prompt.
 - UI: the repo ships a fixture review (a saved real review directory), and the UI dev server runs against it with hot reload, no agent involved. Any real review directory can be copied into fixtures.
 - Different projects: the plugin is loaded in place from the local checkout (`claude --plugin-dir`), so edits to the skill and `aspects.md` apply on the next `/mex` run in any project; UI and CLI changes need `npm run build` first. See MVP.md, "Setup".

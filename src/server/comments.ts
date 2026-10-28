@@ -1,17 +1,22 @@
+import { writeFileSync } from "node:fs";
+import path from "node:path";
 import { renderMarkdown } from "../core/aspect.ts";
+import { readThreadsFile, THREADS_FILE, type ThreadsFile } from "../core/threads.ts";
 import type { AgentEvent, Anchor, Message, Thread, ThreadsState } from "../core/types.ts";
 
 /** How long after its last `mex wait` the agent still counts as connected. */
 const AGENT_CONNECTED_MS = 90_000;
 
 /**
- * In-memory comment threads plus the queue of events for the agent.
+ * The comment threads of one round plus the queue of events for the agent.
  * The UI adds user messages, `mex wait` drains the queue, `mex answer` adds
- * agent messages. Nothing is persisted.
+ * agent messages. Threads are saved to the round's `threads.json` on every
+ * change and loaded from it on start; questions left without an answer are
+ * queued for the agent again.
  */
 export class Comments {
-  private threads: Thread[] = [];
-  private nextId = 1;
+  private threads: Thread[];
+  private nextId: number;
   private queue: AgentEvent[] = [];
   private waiters: Array<(e: AgentEvent) => void> = [];
   private lastWait = 0;
@@ -19,15 +24,25 @@ export class Comments {
   private finished = false;
   private listeners: Array<() => void> = [];
 
+  constructor(private roundDir: string) {
+    ({ threads: this.threads, nextId: this.nextId } = readThreadsFile(roundDir));
+    for (const t of this.threads) {
+      const last = t.messages.at(-1);
+      if (last?.author !== "user") continue;
+      const history = t.messages.slice(0, -1).map((m) => ({ author: m.author, text: m.text }));
+      this.queue.push({ type: "comment", id: t.id, anchor: t.anchor, text: last.text, history });
+    }
+  }
+
   onChange(listener: () => void) {
     this.listeners.push(listener);
   }
 
   state(): ThreadsState {
-    return { threads: this.threads, agentConnected: this.agentConnected(), finished: this.finished };
+    return { threads: this.threads, agentConnected: this.agentConnected(), finished: this.finished, readOnly: false };
   }
 
-  private agentConnected(): boolean {
+  agentConnected(): boolean {
     return Date.now() - this.lastWait < AGENT_CONNECTED_MS;
   }
 
@@ -45,6 +60,7 @@ export class Comments {
     const history = thread.messages.map((m) => ({ author: m.author, text: m.text }));
     thread.messages.push(this.message("user", text));
     this.push({ type: "comment", id: thread.id, anchor: thread.anchor, text, history });
+    this.save();
     this.changed();
     return thread;
   }
@@ -54,6 +70,7 @@ export class Comments {
     const thread = this.threads.find((t) => t.id === threadId);
     if (!thread) throw new HttpError(404, `no thread ${threadId}`);
     thread.messages.push(this.message("agent", text));
+    this.save();
     this.changed();
     return thread;
   }
@@ -100,6 +117,11 @@ export class Comments {
 
   private message(author: Message["author"], text: string): Message {
     return { id: this.nextId++, author, text, html: renderMarkdown(text), createdAt: new Date().toISOString() };
+  }
+
+  private save() {
+    const file: ThreadsFile = { nextId: this.nextId, threads: this.threads };
+    writeFileSync(path.join(this.roundDir, THREADS_FILE), JSON.stringify(file, null, 2) + "\n");
   }
 
   private changed() {

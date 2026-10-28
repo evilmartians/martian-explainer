@@ -1,65 +1,131 @@
 import { readFile, readdir, writeFile, mkdir, rm, copyFile, appendFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseDiff } from "./diff.ts";
 import { highlightDiff } from "./highlight.ts";
-import { MEDIA_DIR, parseAspect } from "./aspect.ts";
+import { MEDIA_DIR, MEDIA_URL, aspectParts, parseAspect } from "./aspect.ts";
 import { readSource } from "./source.ts";
-import type { Review } from "./types.ts";
+import * as git from "./git.ts";
+import { formatThreads, readThreadsFile } from "./threads.ts";
+import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts";
 
 /**
- * A review directory (see MVP.md, "Review directory"):
+ * Reviews live in `.mex/reviews/<target>/` (see MVP.md, "Review directory"),
+ * one directory per round:
  *
- *   review.json   {subject, createdAt}
- *   diff.patch    raw unified diff
- *   aspects.md    the prompt file used for this run
- *   aspects/NN-slug.md
- *   media/        screenshots and videos the aspects reference
+ *   <target>/server.json     the running server, if any
+ *   <target>/NN/review.json  {subject, createdAt, kind, since?, base?, head?, baseMoved?}
+ *   <target>/NN/diff.patch   what this round reviews
+ *   <target>/NN/full.patch   incremental rounds: the whole change
+ *   <target>/NN/previous.md  incremental rounds: the previous round's discussion, for the agent
+ *   <target>/NN/aspects.md   the prompt file used for this round
+ *   <target>/NN/aspects/NN-slug.md
+ *   <target>/NN/media/       screenshots and videos the aspects reference
+ *   <target>/NN/threads.json comment threads
+ *
+ * `.mex/reviews/current` names the target the other `mex` commands work on.
  */
 
-export const REVIEW_DIR = ".mex/review";
+export const REVIEWS_DIR = ".mex/reviews";
+const CURRENT_FILE = "current";
 
 export interface ReviewMeta {
   subject: string;
   createdAt: string;
+  kind?: RoundInfo["kind"];
+  since?: string;
+  /** Merge base and snapshot commits; absent when the diff came on stdin. */
+  base?: string;
+  head?: string;
+  baseMoved?: boolean;
 }
 
-export async function loadReview(dir: string): Promise<Review> {
-  const meta = await readMeta(dir);
-  const patch = await readOptional(path.join(dir, "diff.patch"));
-  const diff = parseDiff(patch);
-  await highlightDiff(diff);
-  const projectDir = projectDirOf(dir);
-  if (projectDir) {
-    for (const file of diff) {
-      const lines = await readSource(projectDir, file);
-      if (lines) file.lineCount = lines.length;
-    }
-  }
+/** Round directories of a target, oldest first. */
+export function listRounds(targetDir: string): string[] {
+  if (!existsSync(targetDir)) return [];
+  return readdirSync(targetDir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && /^\d+$/.test(e.name))
+    .map((e) => e.name)
+    .sort((a, b) => Number(a) - Number(b));
+}
 
+export function roundInfo(targetDir: string, id: string): RoundInfo {
+  const meta = readMetaSync(path.join(targetDir, id));
+  return { id, kind: meta.kind ?? "full", since: meta.since, subject: meta.subject, createdAt: meta.createdAt, baseMoved: meta.baseMoved };
+}
+
+/** The target directory `mex start` last worked on, or null. */
+export function currentTarget(projectDir: string): string | null {
+  const file = path.join(projectDir, REVIEWS_DIR, CURRENT_FILE);
+  if (!existsSync(file)) return null;
+  const dir = path.join(projectDir, REVIEWS_DIR, readFileSync(file, "utf8").trim());
+  return existsSync(dir) ? dir : null;
+}
+
+export async function loadReview(targetDir: string, round: string, opts: { full?: boolean } = {}): Promise<Review> {
+  const dir = path.join(targetDir, round);
+  const meta = readMetaSync(dir);
+  const projectDir = projectDirOf(targetDir);
+  const load = async (file: string): Promise<DiffFile[]> => {
+    const diff = parseDiff(await readOptional(path.join(dir, file)));
+    await highlightDiff(diff);
+    if (projectDir) {
+      for (const f of diff) {
+        const lines = await readSource(projectDir, f, meta.head);
+        if (lines) f.lineCount = lines.length;
+      }
+    }
+    return diff;
+  };
+  const diff = await load("diff.patch");
+  const incremental = meta.kind === "incremental";
+  const fullDiff = opts.full && incremental ? await load("full.patch") : undefined;
+
+  const threads = new Map<string, Thread[]>();
+  const thread = (ref: ThreadRef): Thread | null => {
+    if (!threads.has(ref.round)) threads.set(ref.round, readThreadsFile(path.join(targetDir, ref.round)).threads);
+    return threads.get(ref.round)!.find((t) => t.id === ref.id) ?? null;
+  };
   const aspectsDir = path.join(dir, "aspects");
   const names = existsSync(aspectsDir) ? (await readdir(aspectsDir)).filter((n) => n.endsWith(".md")).sort() : [];
+  // Links on a past round keep it; the latest round has no `?round` in its URLs.
+  const linkQuery = round === listRounds(targetDir).at(-1) ? "" : `?round=${round}`;
   const aspects = await Promise.all(
-    names.map(async (name) => parseAspect(name.replace(/\.md$/, ""), await readFile(path.join(aspectsDir, name), "utf8"), diff)),
+    names.map(async (name) =>
+      parseAspect(name.replace(/\.md$/, ""), await readFile(path.join(aspectsDir, name), "utf8"), diff, { thread, mediaUrl: `${MEDIA_URL}${round}/`, linkQuery }),
+    ),
   );
   const pending = aspectSpecs(await readOptional(path.join(dir, "aspects.md")))
     .filter((spec) => !names.includes(spec.file))
     .map((spec) => spec.question);
-  return { subject: meta.subject, createdAt: meta.createdAt, aspects, pending, diff };
+  const rounds = listRounds(targetDir).map((id) => roundInfo(targetDir, id));
+  return {
+    subject: meta.subject,
+    createdAt: meta.createdAt,
+    round: rounds.find((r) => r.id === round) ?? roundInfo(targetDir, round),
+    rounds,
+    aspects,
+    pending,
+    diff,
+    fullDiff,
+  };
 }
 
-/** The reviewed project for a review directory at its standard place, `<project>/.mex/review`. */
-export function projectDirOf(dir: string): string | null {
-  const resolved = path.resolve(dir);
-  return resolved.endsWith(path.sep + path.normalize(REVIEW_DIR)) ? path.resolve(resolved, "..", "..") : null;
+/** The reviewed project for a target directory at its standard place, `<project>/.mex/reviews/<target>`. */
+export function projectDirOf(targetDir: string): string | null {
+  const parent = path.dirname(path.resolve(targetDir));
+  return parent.endsWith(path.sep + path.normalize(REVIEWS_DIR)) ? path.resolve(parent, "..", "..") : null;
 }
 
-async function readMeta(dir: string): Promise<ReviewMeta> {
-  const text = await readOptional(path.join(dir, "review.json"));
-  if (!text) return { subject: path.basename(dir), createdAt: "" };
-  return JSON.parse(text);
+/** The commit a round's diff ends at, if it was taken from git. */
+export function roundHead(targetDir: string, round: string): string | undefined {
+  return readMetaSync(path.join(targetDir, round)).head;
+}
+
+function readMetaSync(dir: string): ReviewMeta {
+  const file = path.join(dir, "review.json");
+  if (!existsSync(file)) return { subject: path.basename(dir), createdAt: "" };
+  return JSON.parse(readFileSync(file, "utf8"));
 }
 
 async function readOptional(file: string): Promise<string> {
@@ -85,7 +151,7 @@ export function aspectSpecs(aspectsMd: string): AspectSpec[] {
 }
 
 /** Lower-case words joined by `-`, cut at a word boundary at about 40 characters. */
-function slugify(s: string): string {
+export function slugify(s: string): string {
   const words = s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
   let slug = "";
   for (const w of words) {
@@ -99,67 +165,202 @@ export interface StartOptions {
   /** Project root; the review directory is created under it. */
   projectDir: string;
   subject: string;
-  /** Raw diff; ignored when `reuse` is set. */
+  /** Name of the target; rounds of the same target build on each other. Defaults to the slug of `subject`. */
+  target?: string;
+  /**
+   * Where the change starts and ends (`head` may be `WORKTREE`). The round
+   * reviews `merge-base(base, head)..head`, and the snapshot makes the next
+   * round incremental. Without them the diff comes in `patch`.
+   */
+  base?: string;
+  head?: string;
   patch?: string;
-  /** Path of the prompt file to copy in. */
+  /** Prompt files to copy in: for full rounds and for incremental ones. */
   aspectsFile: string;
-  /** Keep the existing diff.patch and subject; only refresh aspects.md. */
-  reuse: boolean;
+  followupFile: string;
+  /** A full round even when an earlier one could be built on. */
+  full?: boolean;
+  /** Forget the target's earlier rounds. */
+  fresh?: boolean;
+  /** Keep the latest round's diff and subject; only refresh aspects.md. */
+  reuse?: boolean;
   /** With `reuse`: remove all generated aspects instead of keeping them for overwrite. */
   clear?: boolean;
 }
 
+export interface StartResult {
+  /** The round directory to write aspects into. */
+  dir: string;
+  round: RoundInfo;
+  aspectsFile: string;
+  aspects: AspectSpec[];
+  /** Nothing changed since the latest round, which is returned as is. */
+  unchanged?: boolean;
+}
+
 /**
- * Creates (or resets) the review directory. Returns its path and the aspects
- * to generate. With `reuse`, the stored diff and subject are kept, and so are
- * the generated aspects (the agent overwrites the ones it regenerates), except
- * files whose names are no longer produced by the current `aspects.md`, and
- * the media they reference. `clear` removes media together with the aspects.
+ * Starts a round. A target's first round, a round with `full`, and a round
+ * without a git snapshot on either side review the whole change; otherwise
+ * the round is incremental: it reviews the changes since the previous round's
+ * snapshot. When nothing changed, the latest round is returned untouched.
  */
-export async function startReview(opts: StartOptions): Promise<{ dir: string; aspects: AspectSpec[] }> {
-  const dir = path.join(opts.projectDir, REVIEW_DIR);
+export async function startReview(opts: StartOptions): Promise<StartResult> {
+  if (opts.reuse) return reuseRound(opts);
+  const name = slugify(opts.target ?? opts.subject) || "review";
+  const targetDir = path.join(opts.projectDir, REVIEWS_DIR, name);
+  const refs = `refs/mex/${name}/`;
+  const inGit = await excludeFromGit(opts.projectDir);
+  if (opts.fresh) {
+    await rm(targetDir, { recursive: true, force: true });
+    if (inGit) await git.unpinAll(opts.projectDir, refs);
+  }
+
+  let base: string | undefined;
+  let head: string | undefined;
+  let fullPatch = opts.patch ?? "";
+  if (opts.base || opts.head) {
+    if (!opts.base || !opts.head) throw new Error("--base and --head go together");
+    head = await git.resolveCommit(opts.projectDir, opts.head);
+    base = await git.mergeBase(opts.projectDir, await git.resolveCommit(opts.projectDir, opts.base), head);
+    fullPatch = await git.diff(opts.projectDir, base, head);
+  }
+  if (!fullPatch.trim()) throw new Error("empty diff");
+
+  const prevId = listRounds(targetDir).at(-1);
+  const prev = prevId ? readMetaSync(path.join(targetDir, prevId)) : null;
+  const unchanged = async (): Promise<StartResult> => {
+    await writeCurrent(opts.projectDir, name);
+    return describeRound(targetDir, prevId!, opts, true);
+  };
+  if (prevId && !opts.full && (await fullPatchOf(path.join(targetDir, prevId))) === fullPatch) return unchanged();
+
+  const meta: ReviewMeta = { subject: opts.subject, createdAt: new Date().toISOString(), kind: "full", base, head };
+  let patch = fullPatch;
+  if (prevId && prev?.head && head && !opts.full) {
+    // A moved base brings upstream changes into prev.head..head; keep at least to the files of the change itself.
+    const baseMoved = prev.base !== base;
+    const paths = baseMoved
+      ? [...new Set([...(await git.changedPaths(opts.projectDir, prev.base!, prev.head)), ...(await git.changedPaths(opts.projectDir, base!, head))])]
+      : [];
+    patch = await git.diff(opts.projectDir, prev.head, head, paths);
+    if (!patch.trim()) return unchanged();
+    Object.assign(meta, { kind: "incremental", since: prevId, baseMoved: baseMoved || undefined });
+  }
+
+  const id = String(Number(prevId ?? 0) + 1).padStart(2, "0");
+  const dir = path.join(targetDir, id);
+  await mkdir(path.join(dir, "aspects"), { recursive: true });
+  await mkdir(path.join(dir, MEDIA_DIR), { recursive: true });
+  await writeFile(path.join(dir, "diff.patch"), patch);
+  if (meta.kind === "incremental") {
+    await writeFile(path.join(dir, "full.patch"), fullPatch);
+    await writeFile(path.join(dir, "previous.md"), await previousRound(targetDir, prevId!));
+  }
+  await writeFile(path.join(dir, "review.json"), JSON.stringify(meta, null, 2) + "\n");
+  await copyFile(promptFor(meta, opts), path.join(dir, "aspects.md"));
+  if (head) await git.pin(opts.projectDir, refs + id, head);
+  await writeCurrent(opts.projectDir, name);
+  return describeRound(targetDir, id, opts);
+}
+
+/**
+ * The latest round of the current target, with a fresh copy of its prompt.
+ * Generated aspects and their media are kept for overwrite (or all removed
+ * with `clear`), except aspect files whose names the current prompt no longer
+ * produces.
+ */
+async function reuseRound(opts: StartOptions): Promise<StartResult> {
+  const targetDir = currentTarget(opts.projectDir);
+  const id = targetDir && listRounds(targetDir).at(-1);
+  if (!targetDir || !id) throw new Error(`Nothing to reuse: no review in ${path.join(opts.projectDir, REVIEWS_DIR)}`);
+  const dir = path.join(targetDir, id);
+  const aspectsFile = promptFor(readMetaSync(dir), opts);
+  const aspects = aspectSpecs(await readFile(aspectsFile, "utf8"));
   const aspectsDir = path.join(dir, "aspects");
   const mediaDir = path.join(dir, MEDIA_DIR);
-  if (opts.reuse && !existsSync(path.join(dir, "diff.patch"))) {
-    throw new Error(`Nothing to reuse: ${dir}/diff.patch does not exist`);
-  }
-  const aspects = aspectSpecs(await readFile(opts.aspectsFile, "utf8"));
-
-  if (!opts.reuse || opts.clear) {
+  if (opts.clear) {
     await rm(aspectsDir, { recursive: true, force: true });
     await rm(mediaDir, { recursive: true, force: true });
   }
   await mkdir(aspectsDir, { recursive: true });
   await mkdir(mediaDir, { recursive: true });
+  await mkdir(mediaDir, { recursive: true });
   for (const name of await readdir(aspectsDir)) {
     if (!aspects.some((a) => a.file === name)) await rm(path.join(aspectsDir, name), { force: true });
   }
-  await excludeFromGit(opts.projectDir);
-  if (!opts.reuse) {
-    await writeFile(path.join(dir, "diff.patch"), opts.patch ?? "");
-    const meta: ReviewMeta = { subject: opts.subject, createdAt: new Date().toISOString() };
-    await writeFile(path.join(dir, "review.json"), JSON.stringify(meta, null, 2) + "\n");
-  }
-  await copyFile(opts.aspectsFile, path.join(dir, "aspects.md"));
-  return { dir, aspects };
+  await copyFile(aspectsFile, path.join(dir, "aspects.md"));
+  return describeRound(targetDir, id, opts);
+}
+
+async function describeRound(targetDir: string, id: string, opts: StartOptions, unchanged = false): Promise<StartResult> {
+  const dir = path.join(targetDir, id);
+  const aspectsFile = promptFor(readMetaSync(dir), opts);
+  return {
+    dir,
+    round: roundInfo(targetDir, id),
+    aspectsFile,
+    aspects: aspectSpecs(await readOptional(path.join(dir, "aspects.md"))),
+    unchanged: unchanged || undefined,
+  };
+}
+
+function promptFor(meta: ReviewMeta, opts: Pick<StartOptions, "aspectsFile" | "followupFile">): string {
+  return meta.kind === "incremental" ? opts.followupFile : opts.aspectsFile;
+}
+
+async function fullPatchOf(roundDir: string): Promise<string> {
+  const full = path.join(roundDir, "full.patch");
+  return readOptional(existsSync(full) ? full : path.join(roundDir, "diff.patch"));
+}
+
+/** `previous.md` of an incremental round: what the reviewer saw and said in the round it builds on. */
+async function previousRound(targetDir: string, id: string): Promise<string> {
+  const dir = path.join(targetDir, id);
+  const info = roundInfo(targetDir, id);
+  const kind = info.kind === "incremental" ? `changes since round ${info.since}` : "whole change";
+  const aspectsDir = path.join(dir, "aspects");
+  const names = existsSync(aspectsDir) ? (await readdir(aspectsDir)).filter((n) => n.endsWith(".md")).sort() : [];
+  const summaries = await Promise.all(
+    names.map(async (n) => {
+      const { question, summary } = aspectParts(await readFile(path.join(aspectsDir, n), "utf8"));
+      return `### ${question}\n\n${summary.trim()}\n`;
+    }),
+  );
+  return [
+    `# Round ${id} (${kind}): ${info.subject}`,
+    "",
+    `The diff of that round is \`../${id}/diff.patch\`, its aspects are in \`../${id}/aspects/\`.`,
+    "",
+    "## Discussion",
+    "",
+    formatThreads(id, readThreadsFile(dir).threads),
+    "## Summaries of its aspects",
+    "",
+    summaries.join("\n") || "None were written.\n",
+  ].join("\n");
+}
+
+async function writeCurrent(projectDir: string, name: string): Promise<void> {
+  await mkdir(path.join(projectDir, REVIEWS_DIR), { recursive: true });
+  await writeFile(path.join(projectDir, REVIEWS_DIR, CURRENT_FILE), name + "\n");
 }
 
 /**
- * Adds `.mex/review/` to the repository's `info/exclude` so it never shows up
- * in the project's own diff. Resolved through git because `.git` is a file in
- * worktrees. Silently does nothing outside a git repository.
+ * Adds `.mex/reviews/` to the repository's `info/exclude` so it never shows
+ * up in the project's own diff. Resolved through git because `.git` is a file
+ * in worktrees. Returns false outside a git repository.
  */
-async function excludeFromGit(projectDir: string): Promise<void> {
+async function excludeFromGit(projectDir: string): Promise<boolean> {
   let exclude: string;
   try {
-    const { stdout } = await promisify(execFile)("git", ["rev-parse", "--git-path", "info/exclude"], { cwd: projectDir });
-    exclude = path.resolve(projectDir, stdout.trim());
+    exclude = path.resolve(projectDir, (await git.git(projectDir, ["rev-parse", "--git-path", "info/exclude"])).trim());
   } catch {
-    return;
+    return false;
   }
   const current = existsSync(exclude) ? await readFile(exclude, "utf8") : "";
-  const entry = `${REVIEW_DIR}/`;
-  if (current.split("\n").some((l) => l.trim() === entry || l.trim() === ".mex/")) return;
+  const entry = `${REVIEWS_DIR}/`;
+  if (current.split("\n").some((l) => l.trim() === entry || l.trim() === ".mex/")) return true;
   await mkdir(path.dirname(exclude), { recursive: true });
   await appendFile(exclude, (current.endsWith("\n") || current === "" ? "" : "\n") + entry + "\n");
+  return true;
 }

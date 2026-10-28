@@ -3,14 +3,16 @@ import { watch, existsSync, createReadStream } from "node:fs";
 import { readFile, writeFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadReview, projectDirOf } from "../core/review.ts";
+import { listRounds, loadReview, projectDirOf, roundHead } from "../core/review.ts";
 import { readSource } from "../core/source.ts";
 import { highlightFile } from "../core/highlight.ts";
 import { MEDIA_DIR, MEDIA_URL } from "../core/aspect.ts";
-import type { Review, Source } from "../core/types.ts";
+import { THREADS_FILE } from "../core/threads.ts";
+import type { Review, Source, ThreadsState } from "../core/types.ts";
 import { Comments, HttpError } from "./comments.ts";
 
 export interface ServerOptions {
+  /** Target directory: the rounds of one review (`.mex/reviews/<target>`). */
   reviewDir: string;
   /** 0 = random free port. */
   port: number;
@@ -20,7 +22,7 @@ export interface ServerOptions {
   idleTimeoutMs: number;
 }
 
-/** Written next to the review so the other `mex` commands can find the server. */
+/** Written next to the rounds so the other `mex` commands can find the server. */
 export interface ServerInfo {
   port: number;
   pid: number;
@@ -35,55 +37,87 @@ export function defaultUiDir(): string {
   return path.resolve(here, here.endsWith("dist") ? "ui" : "../../dist/ui");
 }
 
+/**
+ * Serves every round of a target. The latest round is live: comments go to
+ * it and the agent's `mex wait` reads from it. Earlier rounds are read-only.
+ */
 export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
-  const state = new ReviewState(opts.reviewDir);
-  const comments = new Comments();
+  const state = new TargetState(opts.reviewDir);
   const sse = new SseHub();
+  const comments = new Map<string, Comments>();
+  const latest = () => {
+    const id = listRounds(opts.reviewDir).at(-1);
+    if (!id) throw new HttpError(404, "no rounds yet");
+    return id;
+  };
+  const commentsOf = (round: string) => {
+    let c = comments.get(round);
+    if (!c) {
+      comments.set(round, (c = new Comments(path.join(opts.reviewDir, round))));
+      c.onChange(() => sse.broadcast("threads", {}));
+    }
+    return c;
+  };
+  const live = () => commentsOf(latest());
+  const roundParam = (url: URL) => {
+    const round = url.searchParams.get("round") || latest();
+    if (!listRounds(opts.reviewDir).includes(round)) throw new HttpError(404, `no round ${round}`);
+    return round;
+  };
   state.onChange(() => sse.broadcast("reload", {}));
-  comments.onChange(() => sse.broadcast("threads", {}));
 
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
       const route = `${req.method} ${url.pathname}`;
       const threadMatch = url.pathname.match(/^\/api\/threads\/(\d+)\/(messages|answer)$/);
+      const full = url.searchParams.get("full") === "1";
 
-      if (route === "GET /api/review") return json(res, await state.get());
+      if (route === "GET /api/review") return json(res, await state.get(roundParam(url), full));
       if (route === "GET /api/updates") return sse.subscribe(req, res);
       if (route === "GET /api/source") {
-        const file = (await state.get()).diff.find((f) => f.path === url.searchParams.get("path"));
+        const round = roundParam(url);
+        const review = await state.get(round, full);
+        const file = (full ? review.fullDiff : review.diff)?.find((f) => f.path === url.searchParams.get("path"));
         if (!file) return json(res, { error: "not in the diff" }, 404);
         const projectDir = projectDirOf(opts.reviewDir);
-        const lines = projectDir ? await readSource(projectDir, file) : null;
+        const lines = projectDir ? await readSource(projectDir, file, roundHead(opts.reviewDir, round)) : null;
         if (!lines) return json(res, { error: "the file no longer matches the diff" }, 409);
         const html = await highlightFile(file.path, lines);
         return json(res, { lines: lines.map((text, i) => ({ text, html: html[i] })) } satisfies Source);
       }
-      if (route === "GET /api/threads") return json(res, comments.state());
+      if (route === "GET /api/threads") {
+        const round = roundParam(url);
+        const own = commentsOf(round).state();
+        const readOnly = round !== latest();
+        return json(res, { ...own, agentConnected: live().agentConnected(), finished: readOnly ? false : own.finished, readOnly } satisfies ThreadsState);
+      }
       if (route === "POST /api/threads") {
         const body = await readJson<{ anchor: unknown; text: string }>(req);
-        return json(res, comments.comment(requireText(body.text), { anchor: body.anchor as any }));
+        return json(res, live().comment(requireText(body.text), { anchor: body.anchor as any }));
       }
       if (req.method === "POST" && threadMatch) {
         const id = Number(threadMatch[1]);
         const body = await readJson<{ text: string }>(req);
         const thread =
           threadMatch[2] === "messages"
-            ? comments.comment(requireText(body.text), { threadId: id })
-            : comments.answer(id, requireText(body.text));
+            ? live().comment(requireText(body.text), { threadId: id })
+            : live().answer(id, requireText(body.text));
         return json(res, thread);
       }
       if (route === "POST /api/finish") {
-        comments.finish();
+        live().finish();
         return json(res, { ok: true });
       }
       if (route === "GET /api/wait") {
         const timeout = Number(url.searchParams.get("timeout") ?? 50_000);
-        return json(res, await comments.wait(timeout));
+        return json(res, await live().wait(timeout));
       }
       if (req.method === "GET" && url.pathname.startsWith(MEDIA_URL)) {
-        const name = decodeURIComponent(url.pathname.slice(MEDIA_URL.length));
-        return serveMedia(path.join(opts.reviewDir, MEDIA_DIR), name, req, res);
+        // /api/media/<round>/<name>: the media of that round
+        const [round, ...name] = decodeURIComponent(url.pathname.slice(MEDIA_URL.length)).split("/");
+        if (!listRounds(opts.reviewDir).includes(round)) return json(res, { error: `no round ${round}` }, 404);
+        return serveMedia(path.join(opts.reviewDir, round, MEDIA_DIR), name.join("/"), req, res);
       }
       if (url.pathname.startsWith("/api/")) return json(res, { error: "not found" }, 404);
       return serveStatic(opts.uiDir, url.pathname, res);
@@ -120,25 +154,32 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
   return info;
 }
 
-/** Caches the parsed review and invalidates it when anything in the directory changes. */
-class ReviewState {
-  private cached: Promise<Review> | null = null;
+/**
+ * Caches parsed rounds and invalidates them when anything in the target
+ * directory changes (a new round included). Thread files are not content:
+ * their changes reach the UI as `threads` events.
+ */
+class TargetState {
+  private cached = new Map<string, Promise<Review>>();
   private listeners: Array<() => void> = [];
   private debounce: NodeJS.Timeout | null = null;
 
   constructor(private dir: string) {
     // Recursive watch is supported on macOS and on Linux since Node 20.
     watch(dir, { recursive: true }, (_event, file) => {
-      if (file && file.toString() === SERVER_INFO_FILE) return;
-      this.cached = null;
+      const name = file ? path.basename(file.toString()) : "";
+      if (name === SERVER_INFO_FILE || name === THREADS_FILE) return;
+      this.cached.clear();
       if (this.debounce) clearTimeout(this.debounce);
       this.debounce = setTimeout(() => this.listeners.forEach((l) => l()), 150);
     });
   }
 
-  get(): Promise<Review> {
-    this.cached ??= loadReview(this.dir);
-    return this.cached;
+  get(round: string, full: boolean): Promise<Review> {
+    const key = `${round}:${full}`;
+    let review = this.cached.get(key);
+    if (!review) this.cached.set(key, (review = loadReview(this.dir, round, { full })));
+    return review;
   }
 
   onChange(listener: () => void) {

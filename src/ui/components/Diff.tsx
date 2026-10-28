@@ -19,14 +19,23 @@ export function fileAnchor(path: string): string {
  * generated files collapsed by default) and inside aspect details
  * (`embedded`: only the referenced hunks, always open, links to the Code page).
  * Both expand GitHub-style; a snippet expands within the full file's diff.
+ * `wholeChange`: a file of an incremental round's whole change, which takes
+ * no comments (they are anchored to the round's own diff).
  */
-export function Diff(props: { file: DiffFile; mode?: DiffMode; embedded?: boolean }) {
+export function Diff(props: { file: DiffFile; mode?: DiffMode; embedded?: boolean; wholeChange?: boolean }) {
   const mode = () => props.mode ?? "unified";
   const [open, setOpen] = createSignal(props.embedded || !props.file.noise);
   const review = useReview();
   // A snippet holds trimmed hunks; it expands within the full file of the review.
   const full = () => (props.embedded && review()?.diff.find((f) => f.path === props.file.path)) || props.file;
-  const expansion = useExpansion(full, () => props.file.hunks);
+  const sourceUrl = () => {
+    const q = new URLSearchParams({ path: full().path });
+    const round = review()?.round.id;
+    if (round) q.set("round", round);
+    if (props.wholeChange) q.set("full", "1");
+    return `/api/source?${q}`;
+  };
+  const expansion = useExpansion(full, () => props.file.hunks, sourceUrl);
 
   return (
     <section class="diff" classList={{ embedded: props.embedded }} id={props.embedded ? undefined : fileAnchor(props.file.path)}>
@@ -48,15 +57,15 @@ export function Diff(props: { file: DiffFile; mode?: DiffMode; embedded?: boolea
           <span class="add">+{props.file.additions}</span> <span class="del">−{props.file.deletions}</span>
         </span>
         <Show when={props.embedded}>
-          <A class="diff-open" href={`/code#${fileAnchor(props.file.path)}`}>
+          <A class="diff-open" href={review.link(`/code#${fileAnchor(props.file.path)}`)}>
             Open in Code
           </A>
         </Show>
       </header>
       <Show when={open()}>
         <Show when={!props.file.binary} fallback={<div class="diff-note">Binary file not shown.</div>}>
-          <Show when={mode() === "unified"} fallback={<SplitTable file={props.file} blocks={expansion.blocks()} expansion={expansion} />}>
-            <UnifiedTable file={props.file} blocks={expansion.blocks()} expansion={expansion} />
+          <Show when={mode() === "unified"} fallback={<SplitTable file={props.file} blocks={expansion.blocks()} expansion={expansion} noComments={props.wholeChange} />}>
+            <UnifiedTable file={props.file} blocks={expansion.blocks()} expansion={expansion} noComments={props.wholeChange} />
           </Show>
         </Show>
       </Show>
@@ -75,7 +84,7 @@ type Block = HeaderBlock | LinesBlock;
  * own, or a snippet's trimmed ones. The file's new version is fetched on the
  * first expand that needs it.
  */
-function useExpansion(file: () => DiffFile, shown: () => Hunk[]) {
+function useExpansion(file: () => DiffFile, shown: () => Hunk[], sourceUrl: () => string) {
   const [source, setSource] = createSignal<Source["lines"] | null>(null);
   const [error, setError] = createSignal<string | null>(null);
   const [ext, setExt] = createStore<Extensions>({});
@@ -112,7 +121,7 @@ function useExpansion(file: () => DiffFile, shown: () => Hunk[]) {
   const expand = async (target: number, direction: "up" | "down" | "all") => {
     if (file().lineCount !== undefined && !source()) {
       try {
-        const res = await fetch(`/api/source?path=${encodeURIComponent(file().path)}`);
+        const res = await fetch(sourceUrl());
         const body = await res.json();
         if (!res.ok) throw new Error(body.error ?? res.status);
         setSource((body as Source).lines);
@@ -150,10 +159,13 @@ function headerHunk(lines: DiffLine[], hunk: Hunk | null): Hunk {
 
 type Expansion = ReturnType<typeof useExpansion>;
 
-/** Comment state shared by both table layouts: existing threads per line and the line being commented on. */
-function useLineComments(file: () => DiffFile) {
+/**
+ * Comment state shared by both table layouts: existing threads per line and
+ * the line being commented on. `disabled`: no threads and no new comments.
+ */
+function useLineComments(file: () => DiffFile, disabled: () => boolean) {
   const comments = useComments();
-  const threads = createMemo(() => comments.lineThreads(file().path));
+  const threads = createMemo(() => (disabled() ? new Map<string, Thread[]>() : comments.lineThreads(file().path)));
   const [composing, setComposing] = createSignal<string | null>(null);
   const anchorOf = (line: DiffLine): LineAnchor =>
     line.kind === "del"
@@ -161,6 +173,7 @@ function useLineComments(file: () => DiffFile) {
       : { kind: "line", file: file().path, side: "new", line: line.newNumber! };
   return {
     anchorOf,
+    canComment: () => !disabled() && !comments.readOnly(),
     threadsOf: (line: DiffLine): Thread[] => threads().get(lineKey(anchorOf(line))) ?? [],
     isComposing: (line: DiffLine) => composing() === lineKey(anchorOf(line)),
     compose: (line: DiffLine) => setComposing(lineKey(anchorOf(line))),
@@ -174,8 +187,8 @@ function useLineComments(file: () => DiffFile) {
 
 type LineComments = ReturnType<typeof useLineComments>;
 
-function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansion }) {
-  const lc = useLineComments(() => props.file);
+function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansion; noComments?: boolean }) {
+  const lc = useLineComments(() => props.file, () => !!props.noComments);
   const rows = createMemo(() =>
     props.blocks.flatMap((b): UnifiedRow[] => (b.kind === "header" ? [b] : b.lines.map(unifiedRow))),
   );
@@ -199,7 +212,7 @@ function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expan
                   <td class="num">{row.line.newNumber}</td>
                   <td class="marker">
                     {marker(row.line)}
-                    <AddCommentButton onClick={() => lc.compose(row.line)} />
+                    <AddCommentButton lc={lc} onClick={() => lc.compose(row.line)} />
                   </td>
                   <td class="code" innerHTML={row.line.html} />
                 </tr>
@@ -213,8 +226,8 @@ function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expan
   );
 }
 
-function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansion }) {
-  const lc = useLineComments(() => props.file);
+function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansion; noComments?: boolean }) {
+  const lc = useLineComments(() => props.file, () => !!props.noComments);
   const rows = createMemo(() =>
     props.blocks.flatMap((b): SplitRow[] => (b.kind === "header" ? [b] : pairLines(b.lines).map(([left, right]) => pairRow(left, right)))),
   );
@@ -236,12 +249,12 @@ function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansi
                 <tr class="line">
                   <td class={`num ${row.left?.kind ?? "empty"}`}>
                     {row.left?.oldNumber}
-                    <Show when={row.left}>{(l) => <AddCommentButton onClick={() => lc.compose(l())} />}</Show>
+                    <Show when={row.left}>{(l) => <AddCommentButton lc={lc} onClick={() => lc.compose(l())} />}</Show>
                   </td>
                   <td class={`code ${row.left?.kind ?? "empty"}`} innerHTML={row.left?.html ?? ""} />
                   <td class={`num ${row.right?.kind ?? "empty"}`}>
                     {row.right?.newNumber}
-                    <Show when={row.right !== row.left && row.right}>{(r) => <AddCommentButton onClick={() => lc.compose(r())} />}</Show>
+                    <Show when={row.right !== row.left && row.right}>{(r) => <AddCommentButton lc={lc} onClick={() => lc.compose(r())} />}</Show>
                   </td>
                   <td class={`code ${row.right?.kind ?? "empty"}`} innerHTML={row.right?.html ?? ""} />
                 </tr>
@@ -277,11 +290,13 @@ function pairRow(left: DiffLine | null, right: DiffLine | null): SplitRow {
   return row;
 }
 
-function AddCommentButton(props: { onClick: () => void }) {
+function AddCommentButton(props: { lc: LineComments; onClick: () => void }) {
   return (
-    <button class="add-comment" title="Comment on this line" onClick={props.onClick}>
-      +
-    </button>
+    <Show when={props.lc.canComment()}>
+      <button class="add-comment" title="Comment on this line" onClick={props.onClick}>
+        +
+      </button>
+    </Show>
   );
 }
 

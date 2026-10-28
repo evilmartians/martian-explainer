@@ -2,9 +2,14 @@ import { For, Show, createSignal } from "solid-js";
 import type { Thread } from "../../core/types.ts";
 import { useComments } from "../comments.tsx";
 
-/** One GitHub-style thread: messages, a pending marker, and a reply box. */
-export function CommentThread(props: { thread: Thread }) {
+/**
+ * One GitHub-style thread: messages, a pending marker, and a reply box.
+ * `readOnly` (a thread of an earlier round, embedded with `@thread`) or a
+ * past round shown: no reply box.
+ */
+export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
   const comments = useComments();
+  const readOnly = () => props.readOnly || comments.readOnly();
   const waiting = () => props.thread.messages.at(-1)?.author === "user";
   return (
     <div class="thread">
@@ -18,12 +23,16 @@ export function CommentThread(props: { thread: Thread }) {
       </For>
       <Show when={waiting()}>
         <div class="message pending">
-          <Show when={comments.state()?.agentConnected} fallback={<span>Waiting for the agent. It is not listening right now; the answer comes when it reconnects.</span>}>
-            <span>Agent is thinking…</span>
+          <Show when={!readOnly()} fallback={<span>Not answered.</span>}>
+            <Show when={comments.state()?.agentConnected} fallback={<span>Waiting for the agent. It is not listening right now; the answer comes when it reconnects.</span>}>
+              <span>Agent is thinking…</span>
+            </Show>
           </Show>
         </div>
       </Show>
-      <CommentComposer placeholder="Reply…" compact onSubmit={(text) => comments.reply(props.thread.id, text)} />
+      <Show when={!readOnly()}>
+        <CommentComposer placeholder="Reply…" compact onSubmit={(text) => comments.reply(props.thread.id, text)} />
+      </Show>
     </div>
   );
 }

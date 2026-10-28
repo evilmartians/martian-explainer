@@ -4,9 +4,12 @@
 import { createContext, useContext, type JSX } from "solid-js";
 import type { Anchor, LineAnchor, Thread, ThreadsState } from "../core/types.ts";
 import { createLiveStore, postJson } from "./events.ts";
+import { useReview } from "./review.tsx";
 
 export interface CommentsApi {
   state: () => ThreadsState | undefined;
+  /** A past round, or the review was finished: show threads without composers. */
+  readOnly: () => boolean;
   threadsFor: (anchor: Anchor) => Thread[];
   threadsForAspect: (aspect: string) => Thread[];
   /** Line threads of a file, keyed by `${side}:${line}`. */
@@ -19,11 +22,13 @@ export interface CommentsApi {
 const CommentsContext = createContext<CommentsApi>();
 
 export function CommentsProvider(props: { children: JSX.Element }) {
-  const { get: state, refetch } = createLiveStore<ThreadsState>("/api/threads", "threads", "id");
+  const review = useReview();
+  const { get: state, refetch } = createLiveStore<ThreadsState>(() => `/api/threads${review.round() ? `?round=${review.round()}` : ""}`, "threads", "id");
 
   const threads = () => state()?.threads ?? [];
   const api: CommentsApi = {
     state,
+    readOnly: () => state()?.readOnly ?? !review.isLatest(),
     threadsFor: (anchor) => threads().filter((t) => sameAnchor(t.anchor, anchor)),
     threadsForAspect: (aspect) => threads().filter((t) => t.anchor.kind === "text" && t.anchor.aspect === aspect),
     lineThreads: (file) => {

@@ -18,6 +18,7 @@ export interface Quoting {
  * and the selection the user confirmed.
  */
 export function useSelectionPopover(root: () => HTMLElement | undefined) {
+  const comments = useComments();
   const [popover, setPopover] = createSignal<(Quoting & { x: number; y: number }) | null>(null);
   const [quoting, setQuoting] = createSignal<Quoting | null>(null);
 
@@ -30,7 +31,7 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
       if (!el || !sel || sel.isCollapsed || !text || !aspect || !el.contains(sel.anchorNode) || !el.contains(sel.focusNode)) {
         return setPopover(null);
       }
-      if (closest(sel.anchorNode, ".diff") || closest(sel.anchorNode, ".thread")) return setPopover(null);
+      if (comments.readOnly() || closest(sel.anchorNode, ".diff") || closest(sel.anchorNode, ".thread")) return setPopover(null);
       const rect = sel.getRangeAt(0).getBoundingClientRect();
       setPopover({ aspect, quote: text.slice(0, 500), x: rect.left + rect.width / 2 + window.scrollX, y: rect.top + window.scrollY });
     });
@@ -131,7 +132,7 @@ function setHighlights(ranges: Range[]) {
 function findRange(root: HTMLElement, quote: string): Range | null {
   const nodes: Text[] = [];
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode: (n) => (closest(n, ".diff") || closest(n, ".text-thread") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    acceptNode: (n) => (closest(n, ".diff") || closest(n, ".text-thread") || closest(n, ".thread-ref") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
   });
   while (walker.nextNode()) nodes.push(walker.currentNode as Text);
 

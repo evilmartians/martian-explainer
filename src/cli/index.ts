@@ -7,25 +7,33 @@ import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { REVIEW_DIR, startReview } from "../core/review.ts";
+import { REVIEWS_DIR, currentTarget, listRounds, startReview } from "../core/review.ts";
+import { formatThreads, readThreadsFile } from "../core/threads.ts";
+import { WORKTREE } from "../core/git.ts";
 import { startServer, defaultUiDir, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
 
 const USAGE = `Usage:
-  git diff ... | mex start "<subject>"      create the review directory from a diff on stdin
-  mex start --reuse [--clear]               keep diff.patch and subject, refresh aspects.md; --clear also removes aspects/
+  mex start "<subject>" --target <name> --base <rev> --head <rev|${WORKTREE}> [--full] [--fresh]
+                                            start a round of the review of <name>: the whole change, or the changes
+                                            since the previous round when there is one (--full: the whole change anyway)
+  git diff ... | mex start "<subject>"      start a round from a diff on stdin (always reviews the whole change)
+  mex start --reuse [--clear]               keep the latest round's diff, refresh aspects.md; --clear also removes aspects/
   mex serve [--review <dir>] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>]
   mex wait  [--timeout <seconds>]           print the next UI event as JSON (or {"type":"timeout"})
   mex answer <thread-id> [text]             reply to a comment thread (text from the argument or stdin)
+  mex threads [--round NN]                  print the comments of a round (default: the latest) as markdown
   mex stop  [--review <dir>]
-  mex customize                             copy the built-in prompt to .mex/aspects.md for editing
+  mex customize                             copy the built-in prompts to .mex/ for editing
 
 Options:
-  --aspects <file>   prompt file to use (default: .mex/aspects.md in the project, else the built-in one)
-  --review <dir>     review directory (default: ./${REVIEW_DIR})
+  --aspects <file>   prompt for full rounds (default: .mex/aspects.md in the project, else the built-in one)
+  --followup <file>  prompt for incremental rounds (default: .mex/aspects-followup.md, else the built-in one)
+  --review <dir>     target directory (default: the one \`mex start\` last used, in ./${REVIEWS_DIR})
 `;
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const BUILTIN_ASPECTS = path.join(PACKAGE_ROOT, "skills", "mex", "aspects.md");
+const PROMPTS = ["aspects.md", "aspects-followup.md"];
+const builtinPrompt = (name: string) => path.join(PACKAGE_ROOT, "skills", "mex", name);
 
 async function main(argv: string[]) {
   const [command, ...rest] = argv;
@@ -40,6 +48,8 @@ async function main(argv: string[]) {
       return answer(rest);
     case "stop":
       return stop(rest);
+    case "threads":
+      return threads(rest);
     case "customize":
       return customize();
     default:
@@ -51,34 +61,90 @@ async function main(argv: string[]) {
 async function start(args: string[]) {
   const { values, positionals } = parseArgs({
     args,
-    options: { reuse: { type: "boolean", default: false }, clear: { type: "boolean", default: false }, aspects: { type: "string" } },
+    options: {
+      reuse: { type: "boolean", default: false },
+      clear: { type: "boolean", default: false },
+      full: { type: "boolean", default: false },
+      fresh: { type: "boolean", default: false },
+      target: { type: "string" },
+      base: { type: "string" },
+      head: { type: "string" },
+      aspects: { type: "string" },
+      followup: { type: "string" },
+    },
     allowPositionals: true,
   });
   const subject = positionals.join(" ").trim();
   if (!subject && !values.reuse) fail("mex start: subject is required");
   const projectDir = process.cwd();
-  const aspectsFile = values.aspects ?? defaultAspectsFile(projectDir);
-  const patch = values.reuse ? undefined : await readStdin();
-  if (!values.reuse && !patch?.trim()) fail("mex start: empty diff on stdin");
+  const fromGit = Boolean(values.base || values.head);
+  const patch = values.reuse || fromGit ? undefined : await readStdin();
+  if (!values.reuse && !fromGit && !patch?.trim()) fail("mex start: empty diff on stdin");
 
-  const { dir, aspects } = await startReview({ projectDir, subject, patch, aspectsFile, reuse: values.reuse, clear: values.clear });
+  const result = await startReview({
+    projectDir,
+    subject,
+    target: values.target,
+    base: values.base,
+    head: values.head,
+    patch,
+    aspectsFile: values.aspects ?? defaultPrompt(projectDir, "aspects.md"),
+    followupFile: values.followup ?? defaultPrompt(projectDir, "aspects-followup.md"),
+    full: values.full,
+    fresh: values.fresh,
+    reuse: values.reuse,
+    clear: values.clear,
+  }).catch((err) => fail(`mex start: ${err.message}`));
+  const { dir, round } = result;
   console.log(`Review directory: ${dir}`);
-  console.log(`Prompt file: ${aspectsFile}`);
+  if (result.unchanged) {
+    console.log(`Unchanged: nothing changed since round ${round.id}. Do not write aspects; run \`mex serve\` to reopen it with its discussion.`);
+    return;
+  }
+  if (round.kind === "incremental") {
+    console.log(`Round ${round.id}: incremental, reviews the changes since round ${round.since} (diff.patch); the whole change is in full.patch.`);
+    console.log(`The previous round's discussion and summaries: ${path.join(dir, "previous.md")}`);
+    if (round.baseMoved) console.log("The change was rebased since then: diff.patch is limited to the files of the change but may include upstream edits in them.");
+  } else {
+    console.log(`Round ${round.id}: reviews the whole change.`);
+  }
+  console.log(`Prompt file: ${result.aspectsFile}`);
   console.log(`Aspects to write (in ${path.join(dir, "aspects")}):`);
-  for (const a of aspects) console.log(`  ${a.file}  # ${a.question}`);
+  for (const a of result.aspects) console.log(`  ${a.file}  # ${a.question}`);
 }
 
-function defaultAspectsFile(projectDir: string): string {
-  const local = path.join(projectDir, ".mex", "aspects.md");
-  return existsSync(local) ? local : BUILTIN_ASPECTS;
+function defaultPrompt(projectDir: string, name: string): string {
+  const local = path.join(projectDir, ".mex", name);
+  return existsSync(local) ? local : builtinPrompt(name);
 }
 
 async function customize() {
-  const target = path.join(process.cwd(), ".mex", "aspects.md");
-  if (existsSync(target)) fail(`mex customize: ${target} already exists`);
-  await mkdir(path.dirname(target), { recursive: true });
-  await copyFile(BUILTIN_ASPECTS, target);
-  console.log(`Prompt file: ${target}`);
+  const copied: string[] = [];
+  for (const name of PROMPTS) {
+    const target = path.join(process.cwd(), ".mex", name);
+    if (existsSync(target)) continue;
+    await mkdir(path.dirname(target), { recursive: true });
+    await copyFile(builtinPrompt(name), target);
+    copied.push(target);
+  }
+  if (copied.length === 0) fail(`mex customize: ${PROMPTS.map((n) => path.join(".mex", n)).join(" and ")} already exist`);
+  for (const file of copied) console.log(`Prompt file: ${file}`);
+}
+
+async function threads(args: string[]) {
+  const { values } = parseArgs({ args, options: { review: { type: "string" }, round: { type: "string" } } });
+  const dir = reviewDir(values.review);
+  const round = values.round?.padStart(2, "0") ?? listRounds(dir).at(-1);
+  if (!round || !existsSync(path.join(dir, round))) fail(`mex threads: no round ${values.round ?? ""} in ${dir}`);
+  process.stdout.write(formatThreads(round, readThreadsFile(path.join(dir, round)).threads));
+}
+
+/** The target directory: `--review`, else the one `mex start` last worked on. */
+function reviewDir(review: string | undefined): string {
+  if (review) return path.resolve(review);
+  const dir = currentTarget(process.cwd());
+  if (!dir) fail(`mex: no review in ${REVIEWS_DIR} (run \`mex start\` first)`);
+  return dir;
 }
 
 async function serve(args: string[]) {
@@ -86,31 +152,31 @@ async function serve(args: string[]) {
     args,
     allowNegative: true, // --no-open
     options: {
-      review: { type: "string", default: REVIEW_DIR },
+      review: { type: "string" },
       port: { type: "string", default: "0" },
       open: { type: "boolean", default: true },
       foreground: { type: "boolean", default: false },
       "idle-timeout": { type: "string", default: "30" },
     },
   });
-  const reviewDir = path.resolve(values.review);
-  if (!existsSync(reviewDir)) fail(`mex serve: ${reviewDir} does not exist (run \`mex start\` first)`);
+  const dir = reviewDir(values.review);
+  if (!existsSync(dir)) fail(`mex serve: ${dir} does not exist (run \`mex start\` first)`);
   const open = values.open;
 
   if (values.foreground) {
     const info = await startServer({
-      reviewDir,
+      reviewDir: dir,
       port: Number(values.port),
       uiDir: defaultUiDir(),
       idleTimeoutMs: Number(values["idle-timeout"]) * 60_000,
     });
-    console.log(`mex: serving ${reviewDir} at ${info.url}`);
+    console.log(`mex: serving ${dir} at ${info.url}`);
     if (open) openBrowser(info.url);
     return;
   }
 
   // Background mode: a running server for this review is reused.
-  const existing = await readServerInfo(reviewDir);
+  const existing = await readServerInfo(dir);
   if (existing) {
     console.log(existing.url);
     if (open) openBrowser(existing.url);
@@ -118,7 +184,7 @@ async function serve(args: string[]) {
   }
   const childArgs = [
     "serve", "--foreground", "--no-open",
-    "--review", reviewDir,
+    "--review", dir,
     "--port", values.port,
     "--idle-timeout", values["idle-timeout"],
   ];
@@ -127,15 +193,15 @@ async function serve(args: string[]) {
     stdio: "ignore",
   });
   child.unref();
-  const info = await waitFor(() => readServerInfo(reviewDir), 10_000);
+  const info = await waitFor(() => readServerInfo(dir), 10_000);
   if (!info) fail("mex serve: server did not start");
   console.log(info.url);
   if (open) openBrowser(info.url);
 }
 
 async function stop(args: string[]) {
-  const { values } = parseArgs({ args, options: { review: { type: "string", default: REVIEW_DIR } } });
-  const info = await readServerInfo(path.resolve(values.review));
+  const { values } = parseArgs({ args, options: { review: { type: "string" } } });
+  const info = await readServerInfo(reviewDir(values.review));
   if (!info) return console.log("mex: no server running");
   try {
     process.kill(info.pid, "SIGTERM");
@@ -148,7 +214,7 @@ async function stop(args: string[]) {
 async function wait(args: string[]) {
   const { values } = parseArgs({
     args,
-    options: { review: { type: "string", default: REVIEW_DIR }, timeout: { type: "string", default: "50" } },
+    options: { review: { type: "string" }, timeout: { type: "string", default: "50" } },
   });
   const info = await requireServer(values.review);
   const res = await fetch(`${info.url}api/wait?timeout=${Number(values.timeout) * 1000}`);
@@ -158,7 +224,7 @@ async function wait(args: string[]) {
 async function answer(args: string[]) {
   const { values, positionals } = parseArgs({
     args,
-    options: { review: { type: "string", default: REVIEW_DIR } },
+    options: { review: { type: "string" } },
     allowPositionals: true,
   });
   const [id, ...rest] = positionals;
@@ -175,8 +241,8 @@ async function answer(args: string[]) {
   console.log(`mex: answered thread ${id}`);
 }
 
-async function requireServer(review: string): Promise<ServerInfo> {
-  const info = await readServerInfo(path.resolve(review));
+async function requireServer(review: string | undefined): Promise<ServerInfo> {
+  const info = await readServerInfo(reviewDir(review));
   if (!info) fail("mex: no server running (run `mex serve` first)");
   return info;
 }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseDiff, parseDiffRef, resolveDiffRef, isNoise } from "./diff.ts";
 
-const fixture = parseDiff(readFileSync(new URL("../../fixtures/sample/diff.patch", import.meta.url), "utf8"));
+const fixture = parseDiff(readFileSync(new URL("../../fixtures/sample/01/diff.patch", import.meta.url), "utf8"));
 
 test("parses files, statuses and counts", () => {
   assert.deepEqual(

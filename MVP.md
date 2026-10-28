@@ -19,16 +19,28 @@ Who produces the content:
 - For the UI aspect the agent also captures screenshots or short videos into `media/`, when the project gives it a way to (a dev server plus a browser tool, Storybook, a simulator, a screenshot script). mex itself does not capture anything: what can be run differs per project, so it is the agent's job, steered by `aspects.md`
 
 Review directory:
-- `.mex/review/` inside the reviewed project; the skill adds `.mex/review/` to `.git/info/exclude` so it never shows up in the project's own diff
-- `review.json` - `{subject, createdAt}`; `subject` is the human description of what is reviewed ("uncommitted changes", "PR #12: ...")
+- `.mex/reviews/<target>/` inside the reviewed project; the skill adds `.mex/reviews/` to `.git/info/exclude` so it never shows up in the project's own diff. A target is a stable name for what is reviewed (`uncommitted`, `branch-<name>`, `pr-12`); `.mex/reviews/current` names the one the other `mex` commands work on
 - `server.json` - `{port, pid, url}` of the running server, written by `mex serve`, removed on stop
-- `diff.patch` - the raw unified diff
-- `aspects.md` - copy of the prompt file used for this run, so the output can always be traced to the prompt that produced it
-- `aspects/NN-slug.md` - one file per aspect, `NN` gives the order; the UI lists whatever files exist, so aspects appear as they get written
-- `media/` - screenshots and videos the agent captured for the aspects; served at `/api/media/<name>`. Emptied by a fresh `mex start` and by `--reuse --clear`, kept by `--reuse`
+- one directory per round, `NN/`:
+  - `review.json` - `{subject, createdAt, kind, since?, base?, head?, baseMoved?}`; `subject` is the human description of what is reviewed ("uncommitted changes", "PR #12: ..."), `kind` is `full` or `incremental`
+  - `diff.patch` - the raw unified diff this round reviews
+  - `full.patch`, `previous.md` - incremental rounds only, see "Rounds"
+  - `aspects.md` - copy of the prompt file used for this round, so the output can always be traced to the prompt that produced it
+  - `aspects/NN-slug.md` - one file per aspect, `NN` gives the order; the UI lists whatever files exist, so aspects appear as they get written
+  - `media/` - screenshots and videos the agent captured for the aspects; served at `/api/media/<round>/<name>`. Emptied by `--reuse --clear`, kept by `--reuse`
+  - `threads.json` - the comment threads of the round
 
-Prompt file `aspects.md`:
-- lives in the plugin (`skills/mex/aspects.md`); a project can override it with its own `.mex/aspects.md`
+Rounds (iterative work: the agent changes the code after a review, the reviewer runs `/mex` again):
+- `mex start` takes `--target`, `--base` and `--head` (a revision, or `WORKTREE` for uncommitted changes) and gets the diff from git itself: `merge-base(base, head)..head`. `head` is snapshotted (`git stash create` for the working tree) and pinned as `refs/mex/<target>/<NN>`, so the next round can diff against exactly what this one saw
+- the first round of a target is `full`. When the target was reviewed before and has changed, the round is `incremental`: `diff.patch` is `prev.head..head`, `full.patch` the whole change, `previous.md` the previous round's threads and aspect summaries for the agent, and the prompt is `aspects-followup.md` (how the comments were addressed, what else changed, what needs another look)
+- nothing changed since the latest round (same whole diff): no new round, `mex start` says `Unchanged` and the agent reopens it with `mex serve`
+- `--full` makes a full round even when it could be incremental; `--fresh` forgets the target's rounds and refs
+- the base moved since the previous round (rebase): the incremental diff is limited to the files either round changed, and the UI says that upstream edits may show up
+- a diff piped on stdin (no `--base/--head`) always gives a full round
+- `@thread NN/id` on its own line in an aspect embeds a thread of an earlier round, read-only
+
+Prompt file `aspects.md` (and `aspects-followup.md` for incremental rounds, same format):
+- lives in the plugin (`skills/mex/`); a project can override it with its own `.mex/aspects.md` / `.mex/aspects-followup.md`
 - preamble before the first `##` - instructions shared by all aspects
 - each `##` is an aspect: heading = the question, body = aspect-specific instructions
 - output format rules (summary/details split, `@diff` syntax) are also part of the preamble so the whole prompt is in one file
@@ -52,7 +64,7 @@ More prose...
 - the `#` heading is the question (same as in `aspects.md`)
 - text before the first `---` is the summary, after it the details
 - `![caption](media/<name>)` embeds a file from `media/`: images (`.png`, `.jpg`, `.gif`, `.webp`, `.svg`) as `<img>` linking to the full-size file, `.mp4`/`.webm`/`.mov` as a `<video>` player. Other image URLs are left as they are
-- headings get ids made of their text (lowercase, runs of non-letters/digits replaced by `-`, repeats suffixed `-2`, `-3`...), and links to `#id` are rewritten to `/aspects/<aspect>#id`, so a summary item can link to its section of the details from the main page as well
+- headings get ids made of their text (lowercase, runs of non-letters/digits replaced by `-`, repeats suffixed `-2`, `-3`...), and links to `#id` are rewritten to `/aspects/<aspect>#id` (`/aspects/<aspect>?round=NN#id` on a past round), so a summary item can link to its section of the details from the main page as well
 - `@diff <path>[:<from>-<to>]` on its own line is replaced by the hunks of that file overlapping the range, trimmed to the range plus 2 lines of context (the whole file diff if no range). Line numbers are of the new version of the file (old version for deleted files). Unknown path or no overlapping hunk renders a visible placeholder instead of failing
 
 Diff viewer (Code page and embedded snippets share it):
@@ -65,10 +77,15 @@ Diff viewer (Code page and embedded snippets share it):
 Comments:
 - github-like threads; anchored either to a line of the diff or to a selected piece of aspect text
 - a new comment or a reply in a thread is forwarded to the agent, the answer is appended to the thread
-- ephemeral: live only in the server session, not written to the review directory
+- saved per round in `threads.json`; reopening a round shows its discussion, and questions left without an answer are handed to the agent again. `mex threads [--round NN]` prints them as markdown (to hand to whoever works on them)
+- only the latest round takes comments; earlier rounds are read-only
+
+Rounds in the UI:
+- a round picker in the top bar when there is more than one; `?round=NN` in the URL, none means the latest
+- an incremental round says what it is reviewed against; its Code page toggles between the changes since the previous round and the whole change (`?diff=full`, no comments there)
 
 Agent ↔ UI loop (agent-agnostic, CLI-based):
-- `git diff ... | mex start "<subject>"` - creates the review directory from stdin, copies `aspects.md` into it, prints the list of aspects to generate (the agent decides the git/gh command; the CLI only calls git to locate `info/exclude`). `mex start --reuse` keeps `diff.patch` and the subject, refreshes `aspects.md` and keeps generated aspects for overwrite (dropping files the prompt no longer defines); `--reuse --clear` removes them. `/mex rerun <aspect>` uses the former, `/mex rerun` the latter
+- `mex start "<subject>" --target <name> --base <rev> --head <rev|WORKTREE>` (or `git diff ... | mex start "<subject>"`) - creates the next round of the target (see "Rounds"), copies the prompt into it, prints the kind of round and the list of aspects to generate. `mex start --reuse` works on the latest round of the current target: keeps `diff.patch` and the subject, refreshes `aspects.md` and keeps generated aspects for overwrite (dropping files the prompt no longer defines); `--reuse --clear` removes them. `/mex rerun <aspect>` uses the former, `/mex rerun` the latter
 - agent writes `aspects/NN-slug.md` files one by one; right after the first one it runs `mex serve`, which starts the server in the background and opens the browser
 - after the last aspect the agent runs `mex wait` in a loop
 - `mex wait` blocks until the UI emits an event and prints it as JSON to stdout:
@@ -79,10 +96,11 @@ Agent ↔ UI loop (agent-agnostic, CLI-based):
 - the server remembers when `mex wait` was last called; the UI shows "agent connected" / "agent away" from that, and a thread waiting for an answer says so
 
 Skill commands:
-- `/mex <what to review>` - full run
+- `/mex <what to review>` - full run; a later run on the same target reviews what changed since the previous round
+- `/mex <what to review> full` - review the whole change again; `fresh` - forget earlier rounds
 - `/mex rerun` - regenerate all aspects for the stored diff with the current `aspects.md`
 - `/mex rerun <aspect>` - regenerate one aspect (matched by its number or a part of the question)
-- `/mex:customize` - `mex customize` copies the built-in `aspects.md` to the project's `.mex/aspects.md` (refuses to overwrite an existing one), so the prompt can be edited per project and tried with `/mex rerun`
+- `/mex:customize` - `mex customize` copies the built-in `aspects.md` and `aspects-followup.md` to the project's `.mex/` (skipping existing ones), so the prompt can be edited per project and tried with `/mex rerun`
 
 Setup (the plugin is loaded in place from the checkout, so edits apply on the next run):
 - `npm install && npm run build` in the checkout (`dist/` is not committed; the server needs `node_modules` anyway)
@@ -95,11 +113,11 @@ Sharing for trying out (see README.md, "Try it"):
 - each build stamps `plugin.json` version as `<version>-<commit>`, because installed copies are refreshed only when the version changes
 
 Dev loop without an agent:
-- `fixtures/<name>/` - saved review directories (a real `diff.patch` plus the generated aspects)
+- `fixtures/<name>/` - saved target directories (rounds with a real `diff.patch` plus the generated aspects); `fixtures/sample` has a full round with comments and an incremental round that answers them
 - `npm run dev` - serves `fixtures/sample` with the Vite dev server (hot reload) on top of a `mex serve` process on port 3719
-- `mex serve --review <dir> --no-open` serves any review directory with the built UI
+- `mex serve --review <dir> --no-open` serves any target directory with the built UI
 - `npm test` - unit tests for the diff parser, `@diff` resolution and the aspect file format
-- a real `.mex/review/` from any project can be copied into `fixtures/` to become a test case
+- a real `.mex/reviews/<target>/` from any project can be copied into `fixtures/` to become a test case
 
 Design:
 - neutral GitHub-like look

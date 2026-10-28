@@ -1,42 +1,45 @@
 import { Marked, type MarkedExtension } from "marked";
 import { parseDiffRef, resolveDiffRef } from "./diff.ts";
-import type { Aspect, DetailsBlock, DiffFile } from "./types.ts";
+import { parseThreadRef } from "./threads.ts";
+import type { Aspect, DetailsBlock, DiffFile, Thread, ThreadRef } from "./types.ts";
 
 /** Screenshots and recordings the agent saved next to the review (see MVP.md, "Review directory"). */
 export const MEDIA_DIR = "media";
-/** Where the server serves `MEDIA_DIR`. */
+/** Where the server serves `MEDIA_DIR`; a round's own media are under `MEDIA_URL + "<round>/"`. */
 export const MEDIA_URL = "/api/media/";
 const VIDEO = /\.(mp4|webm|mov)$/i;
 
-const media: MarkedExtension = {
-  gfm: true,
-  renderer: {
-    // `![caption](media/x.png)` points into the review directory: rewrite it to
-    // the server URL, and render video files as a player instead of an <img>.
-    image({ href, title, text }) {
-      const local = href.startsWith(`${MEDIA_DIR}/`);
-      const src = local ? MEDIA_URL + href.slice(MEDIA_DIR.length + 1) : href;
-      const alt = escapeHtml(text);
-      const titleAttr = title ? ` title="${escapeHtml(title)}"` : "";
-      if (VIDEO.test(href)) {
-        return `<video class="media" src="${escapeHtml(src)}" controls preload="metadata"${titleAttr} aria-label="${alt}"></video>`;
-      }
-      const img = `<img class="media" src="${escapeHtml(src)}" alt="${alt}"${titleAttr}>`;
-      // A click opens the full-size image; screenshots are often wider than the column.
-      return local ? `<a href="${escapeHtml(src)}" target="_blank" rel="noreferrer">${img}</a>` : img;
+function media(mediaUrl: string): MarkedExtension {
+  return {
+    gfm: true,
+    renderer: {
+      // `![caption](media/x.png)` points into the review directory: rewrite it to
+      // the server URL, and render video files as a player instead of an <img>.
+      image({ href, title, text }) {
+        const local = href.startsWith(`${MEDIA_DIR}/`);
+        const src = local ? mediaUrl + href.slice(MEDIA_DIR.length + 1) : href;
+        const alt = escapeHtml(text);
+        const titleAttr = title ? ` title="${escapeHtml(title)}"` : "";
+        if (VIDEO.test(href)) {
+          return `<video class="media" src="${escapeHtml(src)}" controls preload="metadata"${titleAttr} aria-label="${alt}"></video>`;
+        }
+        const img = `<img class="media" src="${escapeHtml(src)}" alt="${alt}"${titleAttr}>`;
+        // A click opens the full-size image; screenshots are often wider than the column.
+        return local ? `<a href="${escapeHtml(src)}" target="_blank" rel="noreferrer">${img}</a>` : img;
+      },
     },
-  },
-};
+  };
+}
 
 /**
  * Markdown for one aspect: headings get ids (`## Hardcoded placeholder` ->
  * `id="hardcoded-placeholder"`, repeats get `-2`, `-3`...), and `#id` links
- * point at the aspect page, so a summary can link into the details from the
- * main page too.
+ * point at the aspect page (with `query`, e.g. `?round=01` on a past round),
+ * so a summary can link into the details from the main page too.
  */
-function aspectMarked(aspectId: string): Marked {
+function aspectMarked(aspectId: string, mediaUrl: string, query: string): Marked {
   const seen = new Map<string, number>();
-  return new Marked(media, {
+  return new Marked(media(mediaUrl), {
     renderer: {
       heading({ tokens, depth, text }) {
         const base = slugify(text) || "section";
@@ -47,7 +50,7 @@ function aspectMarked(aspectId: string): Marked {
       },
     },
     walkTokens(token) {
-      if (token.type === "link" && token.href.startsWith("#")) token.href = `/aspects/${aspectId}${token.href}`;
+      if (token.type === "link" && token.href.startsWith("#")) token.href = `/aspects/${aspectId}${query}${token.href}`;
     },
   });
 }
@@ -69,18 +72,31 @@ function escapeHtml(s: string): string {
  *   # Question
  *   summary paragraphs
  *   ---
- *   details, with `@diff path[:from-to]` lines
+ *   details, with `@diff path[:from-to]` and `@thread NN/id` lines
+ *
+ * `thread` looks up a thread of an earlier round for `@thread`; `mediaUrl` is
+ * where the round's `media/` is served; `linkQuery` is kept in `#section` links.
  */
-export function parseAspect(id: string, source: string, diff: DiffFile[]): Aspect {
-  const { question, body } = splitHeading(source);
-  const { summary, details } = splitSummary(body);
-  const md = aspectMarked(id);
+export function parseAspect(
+  id: string,
+  source: string,
+  diff: DiffFile[],
+  opts: { thread?: (ref: ThreadRef) => Thread | null; mediaUrl?: string; linkQuery?: string } = {},
+): Aspect {
+  const { question, summary, details } = aspectParts(source);
+  const md = aspectMarked(id, opts.mediaUrl ?? MEDIA_URL, opts.linkQuery ?? "");
   return {
     id,
     question: question || id,
     summaryHtml: render(md, summary),
-    details: renderDetails(md, details, diff),
+    details: renderDetails(md, details, diff, opts.thread ?? (() => null)),
   };
+}
+
+/** The raw markdown parts of an aspect file. */
+export function aspectParts(source: string): { question: string; summary: string; details: string } {
+  const { question, body } = splitHeading(source);
+  return { question, ...splitSummary(body) };
 }
 
 function splitHeading(source: string): { question: string; body: string } {
@@ -104,7 +120,7 @@ function splitSummary(body: string): { summary: string; details: string } {
   return { summary: body, details: "" };
 }
 
-function renderDetails(md: Marked, details: string, diff: DiffFile[]): DetailsBlock[] {
+function renderDetails(md: Marked, details: string, diff: DiffFile[], thread: (ref: ThreadRef) => Thread | null): DetailsBlock[] {
   const blocks: DetailsBlock[] = [];
   let prose: string[] = [];
   let inFence = false;
@@ -124,13 +140,20 @@ function renderDetails(md: Marked, details: string, diff: DiffFile[]): DetailsBl
         continue;
       }
     }
+    const t = !inFence && line.match(/^@thread\s+(.+?)\s*$/);
+    const tref = t && parseThreadRef(t[1]);
+    if (tref) {
+      flush();
+      blocks.push({ type: "thread", ref: tref, thread: thread(tref) });
+      continue;
+    }
     prose.push(line);
   }
   flush();
   return blocks;
 }
 
-const plain = new Marked(media);
+const plain = new Marked(media(MEDIA_URL));
 
 /** Markdown outside aspects (comments). */
 export function renderMarkdown(text: string): string {

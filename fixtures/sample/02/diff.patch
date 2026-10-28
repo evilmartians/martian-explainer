@@ -1,0 +1,43 @@
+diff --git a/src/api/orders.ts b/src/api/orders.ts
+index 33dd9e9..0ed8520 100644
+--- a/src/api/orders.ts
++++ b/src/api/orders.ts
+@@ -20,9 +20,14 @@ export async function listOrders(customerId: string, status?: OrderStatus): Prom
+   return rows.map(toOrder);
+ }
+ 
+-export async function cancelOrder(id: string): Promise<void> {
+-  // TODO: should go through the payments service once it exposes refunds
+-  await db.query("update orders set status = 'cancelled' where id = $1 and status = 'pending'", [id]);
++/**
++ * Cancels a pending order. Paid orders need a refund, which only the payments
++ * service can make, so they are left alone until it exposes refunds.
++ * Returns false when the order was not pending (anymore).
++ */
++export async function cancelOrder(id: string): Promise<boolean> {
++  const { rowCount } = await db.execute("update orders set status = 'cancelled' where id = $1 and status = 'pending'", [id]);
++  return rowCount > 0;
+ }
+ 
+ function toOrder(row: any): Order {
+diff --git a/src/ui/OrderRow.tsx b/src/ui/OrderRow.tsx
+index 5560144..5448e23 100644
+--- a/src/ui/OrderRow.tsx
++++ b/src/ui/OrderRow.tsx
+@@ -3,13 +3,14 @@ import { cancelOrder } from "../api/orders";
+ 
+ export function OrderRow(props: { order: Order; onChange: () => void }) {
+   const cancel = async () => {
+-    await cancelOrder(props.order.id);
++    if (!confirm(`Cancel order ${props.order.id}?`)) return;
++    if (!(await cancelOrder(props.order.id))) alert("This order can no longer be cancelled.");
+     props.onChange();
+   };
+   return (
+     <tr class={`order order-${props.order.status}`}>
+       <td>{props.order.id}</td>
+-      <td>{props.order.total}</td>
++      <td>{props.order.total.toFixed(2)}</td>
+       <td>{props.order.status}</td>
+       <td>{props.order.status === "pending" && <button onClick={cancel}>Cancel</button>}</td>
+     </tr>

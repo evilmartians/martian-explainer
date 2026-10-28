@@ -1,0 +1,52 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+/** Runs git in `cwd` and returns its stdout. */
+export async function git(cwd: string, args: string[]): Promise<string> {
+  const { stdout } = await promisify(execFile)("git", args, { cwd, maxBuffer: 256 * 1024 * 1024 });
+  return stdout;
+}
+
+/** Pseudo revision for the working tree (tracked files, staged or not), as `git diff HEAD` sees it. */
+export const WORKTREE = "WORKTREE";
+
+/**
+ * The commit a revision points to. `WORKTREE` is snapshotted with
+ * `git stash create`, which makes a commit object without touching the stash
+ * list (HEAD itself when there is nothing uncommitted).
+ */
+export async function resolveCommit(cwd: string, rev: string): Promise<string> {
+  if (rev === WORKTREE) {
+    const stash = (await git(cwd, ["stash", "create"])).trim();
+    return stash || resolveCommit(cwd, "HEAD");
+  }
+  return (await git(cwd, ["rev-parse", "--verify", "--quiet", `${rev}^{commit}`]).catch(() => "")).trim() || fail(`not a commit: ${rev}`);
+}
+
+export async function mergeBase(cwd: string, a: string, b: string): Promise<string> {
+  return (await git(cwd, ["merge-base", a, b])).trim();
+}
+
+/** `git diff from to [-- paths]` in the format the parser expects, whatever the user's git config says. */
+export async function diff(cwd: string, from: string, to: string, paths: string[] = []): Promise<string> {
+  const args = ["diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", from, to];
+  return git(cwd, paths.length > 0 ? [...args, "--", ...paths] : args);
+}
+
+export async function changedPaths(cwd: string, from: string, to: string): Promise<string[]> {
+  return (await git(cwd, ["diff", "--name-only", "--no-renames", from, to])).split("\n").filter(Boolean);
+}
+
+/** Pins `commit` so gc never collects a snapshot that only a review refers to. */
+export async function pin(cwd: string, ref: string, commit: string): Promise<void> {
+  await git(cwd, ["update-ref", ref, commit]);
+}
+
+export async function unpinAll(cwd: string, prefix: string): Promise<void> {
+  const refs = (await git(cwd, ["for-each-ref", "--format=%(refname)", prefix]).catch(() => "")).split("\n").filter(Boolean);
+  for (const ref of refs) await git(cwd, ["update-ref", "-d", ref]);
+}
+
+function fail(message: string): never {
+  throw new Error(message);
+}

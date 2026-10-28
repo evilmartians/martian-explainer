@@ -1,13 +1,33 @@
-// Data model shared by the server and the UI. Everything the UI needs for a
-// review is one `Review` object fetched from `/api/review`.
+// Data model shared by the server and the UI. Everything the UI needs for one
+// round of a review is one `Review` object fetched from `/api/review?round=`.
 
 export interface Review {
   subject: string;
   createdAt: string;
+  /** This round; `rounds` lists every round of the target, oldest first (the last one is live). */
+  round: RoundInfo;
+  rounds: RoundInfo[];
   aspects: Aspect[];
   /** Questions of the aspects `aspects.md` declares but the agent has not written yet. */
   pending: string[];
+  /** The diff this round reviews: the whole change, or for an incremental round the changes since `round.since`. */
   diff: DiffFile[];
+  /** The whole change of an incremental round; sent only when asked for (`&full=1`). */
+  fullDiff?: DiffFile[];
+}
+
+/**
+ * One `/mex` run on a target (see MVP.md, "Rounds"). A `full` round reviews
+ * the whole change; an `incremental` one only what changed since round `since`.
+ */
+export interface RoundInfo {
+  id: string;
+  kind: "full" | "incremental";
+  since?: string;
+  subject: string;
+  createdAt: string;
+  /** The change was rebased since `since`; the incremental diff may include upstream changes. */
+  baseMoved?: boolean;
 }
 
 export interface Aspect {
@@ -22,7 +42,14 @@ export interface Aspect {
 
 export type DetailsBlock =
   | { type: "html"; html: string }
-  | { type: "diff"; ref: DiffRef; file: DiffFile | null };
+  | { type: "diff"; ref: DiffRef; file: DiffFile | null }
+  | { type: "thread"; ref: ThreadRef; thread: Thread | null };
+
+/** `@thread 01/3`: thread 3 of round 01. */
+export interface ThreadRef {
+  round: string;
+  id: number;
+}
 
 export interface DiffRef {
   path: string;
@@ -85,7 +112,7 @@ export interface DiffLine {
   html: string;
 }
 
-// Comment threads. They live only in the server's memory for the session.
+// Comment threads. Saved per round in `threads.json`.
 
 export type Anchor = LineAnchor | TextAnchor;
 
@@ -126,6 +153,8 @@ export interface ThreadsState {
   agentConnected: boolean;
   /** "Finish review" was pressed. */
   finished: boolean;
+  /** A past round: its threads can be read but not added to. */
+  readOnly: boolean;
 }
 
 /** What `mex wait` prints, one JSON object per call. */

@@ -6,16 +6,19 @@ import type { DiffFile } from "./types.ts";
 
 /**
  * The full new version of a changed file, used to expand the context around
- * hunks. Candidates are the working tree and HEAD of the reviewed project; the
- * first one whose lines match every new-side line of the diff wins, so a diff
- * that is not of the checked-out code (e.g. a PR from another branch) gets no
- * source rather than wrong lines.
+ * hunks. Candidates are the round's snapshot `head` (when the round has one),
+ * the working tree and HEAD of the reviewed project; the first one whose lines
+ * match every new-side line of the diff wins, so a diff that is not of the
+ * checked-out code (e.g. a PR from another branch) gets no source rather than
+ * wrong lines.
  */
-export async function readSource(projectDir: string, file: DiffFile): Promise<string[] | null> {
+export async function readSource(projectDir: string, file: DiffFile, head?: string): Promise<string[] | null> {
   if (file.binary || file.status === "deleted") return null;
   const full = path.resolve(projectDir, file.path);
   if (!full.startsWith(projectDir + path.sep)) return null;
-  for (const read of [() => readFile(full, "utf8"), () => fromHead(projectDir, file.path)]) {
+  const candidates = [() => readFile(full, "utf8"), () => fromCommit(projectDir, "HEAD", file.path)];
+  if (head) candidates.unshift(() => fromCommit(projectDir, head, file.path));
+  for (const read of candidates) {
     const text = await read().catch(() => null);
     if (text === null) continue;
     const lines = splitLines(text);
@@ -24,9 +27,9 @@ export async function readSource(projectDir: string, file: DiffFile): Promise<st
   return null;
 }
 
-async function fromHead(projectDir: string, file: string): Promise<string> {
-  // `HEAD:./path` is resolved relative to the cwd, which is the project root.
-  const { stdout } = await promisify(execFile)("git", ["show", `HEAD:./${file}`], { cwd: projectDir, maxBuffer: 64 * 1024 * 1024 });
+async function fromCommit(projectDir: string, commit: string, file: string): Promise<string> {
+  // `<commit>:./path` is resolved relative to the cwd, which is the project root.
+  const { stdout } = await promisify(execFile)("git", ["show", `${commit}:./${file}`], { cwd: projectDir, maxBuffer: 64 * 1024 * 1024 });
   return stdout;
 }
 

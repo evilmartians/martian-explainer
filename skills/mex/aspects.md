@@ -15,7 +15,7 @@ For each aspect below write one markdown file (the exact file names are printed 
 Rules:
 - Write for reading, not for scanning: paragraphs, not bullet lists, unless a list is genuinely the clearest form.
 - Embed code by reference, never by pasting. A line of the form `@diff path/to/file.ts:12-40` (new-file line numbers; `:12` for a single line; no range for the whole file) is replaced by the actual diff. Put a reference right after the sentence that talks about that code.
-- Show screenshots and recordings by reference too: save the file into `.mex/review/media/` and put `![what it shows](media/name.png)` on its own line where the text talks about it. `.png`, `.jpg`, `.gif`, `.webp` are shown as images, `.mp4`, `.webm`, `.mov` as a video player. Only reference files you have actually saved.
+- Show screenshots and recordings by reference too: save the file into `media/` of the round directory printed by `mex start` and put `![what it shows](media/name.png)` on its own line where the text talks about it. `.png`, `.jpg`, `.gif`, `.webp` are shown as images, `.mp4`, `.webm`, `.mov` as a video player. Only reference files you have actually saved.
 - Mention files only when the reader needs to open them; otherwise talk about behaviour.
 - If an aspect does not apply to this change, say so in one sentence in the summary and leave the details empty. Do not invent content.
 - Be concrete: names of functions, tables, routes, components. No filler, no praise, no "this change introduces".

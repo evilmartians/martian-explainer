@@ -17,7 +17,7 @@ export function MainPage() {
   useQuoteHighlights(() => root, review);
   // Once the agent is in its `mex wait` loop it has finished writing, so a
   // missing file (e.g. a misnamed one) does not keep the indicator forever.
-  const inProgress = () => (review()?.pending.length ?? 0) > 0 && !comments.state()?.agentConnected;
+  const inProgress = () => review.isLatest() && (review()?.pending.length ?? 0) > 0 && !comments.state()?.agentConnected;
 
   return (
     <Show when={review()} fallback={<p class="muted">Loading…</p>}>
@@ -30,11 +30,11 @@ export function MainPage() {
             {(aspect) => (
               <article class="aspect-card" data-aspect={aspect.id}>
                 <h2>
-                  <A href={`/aspects/${aspect.id}`}>{aspect.question}</A>
+                  <A href={review.link(`/aspects/${aspect.id}`)}>{aspect.question}</A>
                 </h2>
                 <div class="prose" innerHTML={aspect.summaryHtml} />
                 <div class="aspect-card-footer">
-                  <A class="more" href={`/aspects/${aspect.id}`}>
+                  <A class="more" href={review.link(`/aspects/${aspect.id}`)}>
                     Details →
                   </A>
                   <Show when={comments.threadsForAspect(aspect.id).length > 0}>

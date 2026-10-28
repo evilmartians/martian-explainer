@@ -1,7 +1,7 @@
 // One SSE connection per tab. The server sends `reload` when the review
 // directory changes and `threads` when comment threads change.
 
-import { createSignal, onCleanup } from "solid-js";
+import { createEffect, createSignal, onCleanup } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 
 const source = new EventSource("/api/updates");
@@ -19,24 +19,29 @@ export function onServerEvent(event: "reload" | "threads", listener: () => void)
 }
 
 /**
- * A store mirroring a JSON endpoint, refetched on a server event. `reconcile`
- * keeps the identity of unchanged objects (arrays of objects matched by `key`,
- * other arrays by position), so components rendered from the data - and any
- * text being typed in them - survive a refetch.
+ * A store mirroring a JSON endpoint, refetched on a server event and when
+ * `url` changes. `reconcile` keeps the identity of unchanged objects (arrays
+ * of objects matched by `key`, other arrays by position), so components
+ * rendered from the data - and any text being typed in them - survive a refetch.
  */
-export function createLiveStore<T extends object>(url: string, event: "reload" | "threads", key: string) {
+export function createLiveStore<T extends object>(url: () => string, event: "reload" | "threads", key: string) {
   const [data, setData] = createStore<{ value?: T; error?: string }>({});
   const refetch = async () => {
+    const target = url();
     try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`GET ${url}: ${res.status}`);
+      const res = await fetch(target);
+      if (!res.ok) throw new Error(`GET ${target}: ${res.status}`);
+      if (target !== url()) return; // switched to another round meanwhile
       setData("value", reconcile((await res.json()) as T, { key }));
       setData("error", undefined);
     } catch (err) {
       setData("error", String(err));
     }
   };
-  void refetch();
+  createEffect(() => {
+    url();
+    void refetch();
+  });
   onCleanup(onServerEvent(event, () => void refetch()));
   return { get: () => data.value, error: () => data.error, refetch };
 }

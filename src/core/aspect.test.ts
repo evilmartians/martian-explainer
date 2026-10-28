@@ -1,11 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { parseAspect } from "./aspect.ts";
 import { parseDiff } from "./diff.ts";
-import { aspectSpecs, startReview } from "./review.ts";
+import { aspectSpecs } from "./review.ts";
 
 const diff = parseDiff(
   ["diff --git a/a.ts b/a.ts", "--- a/a.ts", "+++ b/a.ts", "@@ -1,2 +1,3 @@", " one", "+two", " three", ""].join("\n"),
@@ -16,7 +13,7 @@ test("splits question, summary and details", () => {
   assert.equal(a.question, "The question");
   assert.match(a.summaryHtml, /<p>Summary <em>here<\/em>\.<\/p>/);
   assert.deepEqual(
-    a.details.map((b) => (b.type === "html" ? "html" : `diff:${b.ref.path}:${b.file ? "ok" : "missing"}`)),
+    a.details.map((b) => (b.type === "diff" ? `diff:${b.ref.path}:${b.file ? "ok" : "missing"}` : b.type)),
     ["html", "diff:a.ts:ok", "html"],
   );
 });
@@ -54,29 +51,13 @@ test("gives headings ids and points #links at the aspect page", () => {
   assert.match(html[1], /<h2 id="sql-from-pieces-2">/);
 });
 
-test("start, reuse and clear manage the generated aspects", async () => {
-  const projectDir = await mkdtemp(path.join(tmpdir(), "mex-"));
-  const aspectsFile = path.join(projectDir, "aspects.md");
-  await writeFile(aspectsFile, "## One\n## Two\n");
-  const base = { projectDir, aspectsFile, subject: "s" };
-
-  const { dir, aspects } = await startReview({ ...base, patch: "diff --git a/x b/x\n", reuse: false });
-  assert.deepEqual(aspects.map((a) => a.file), ["01-one.md", "02-two.md"]);
-  await writeFile(path.join(dir, "aspects", "01-one.md"), "# One\n");
-  await writeFile(path.join(dir, "aspects", "02-two.md"), "# Two\n");
-  await writeFile(path.join(dir, "media", "shot.png"), "");
-
-  // reuse keeps generated aspects, drops the ones the prompt no longer defines
-  await writeFile(aspectsFile, "## One\n## Three\n");
-  await startReview({ ...base, reuse: true });
-  assert.deepEqual(await readdir(path.join(dir, "aspects")), ["01-one.md"]);
-  assert.deepEqual(await readdir(path.join(dir, "media")), ["shot.png"]);
-
-  await startReview({ ...base, reuse: true, clear: true });
-  assert.deepEqual(await readdir(path.join(dir, "aspects")), []);
-  assert.deepEqual(await readdir(path.join(dir, "media")), []);
-
-  await assert.rejects(startReview({ ...base, projectDir: await mkdtemp(path.join(tmpdir(), "mex-")), reuse: true }), /Nothing to reuse/);
+test("embeds threads of earlier rounds with @thread", () => {
+  const thread = { id: 3, anchor: { kind: "line" as const, file: "a.ts", side: "new" as const, line: 2 }, messages: [] };
+  const a = parseAspect("01-x", "# Q\n\ns\n\n---\n\n@thread 1/3\n\n@thread 01/4\n", diff, { thread: (ref) => (ref.round === "01" && ref.id === 3 ? thread : null) });
+  assert.deepEqual(a.details, [
+    { type: "thread", ref: { round: "01", id: 3 }, thread },
+    { type: "thread", ref: { round: "01", id: 4 }, thread: null },
+  ]);
 });
 
 test("derives aspect file names from aspects.md", () => {

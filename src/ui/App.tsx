@@ -1,8 +1,9 @@
-import { Show, type JSX } from "solid-js";
-import { A } from "@solidjs/router";
+import { For, Show, type JSX } from "solid-js";
+import { A, useLocation, useNavigate } from "@solidjs/router";
 import { ReviewProvider, useReview } from "./review.tsx";
 import { CommentsProvider, useComments } from "./comments.tsx";
 import { serverConnected } from "./events.ts";
+import type { RoundInfo } from "../core/types.ts";
 
 export function App(props: { children?: JSX.Element }) {
   return (
@@ -24,30 +25,51 @@ function Layout(props: { children?: JSX.Element }) {
     <>
       <header class="topbar">
         <nav class="topbar-nav">
-          <A href="/" end activeClass="active">
+          <A href={review.link("/")} end activeClass="active">
             Review
           </A>
-          <A href="/code" activeClass="active">
+          <A href={review.link("/code")} activeClass="active">
             Code
             <Show when={review()}>{(r) => <span class="count">{r().diff.length}</span>}</Show>
           </A>
         </nav>
         <div class="topbar-subject">{review()?.subject}</div>
+        <RoundPicker />
         <div class="topbar-status">
-          <Show when={comments.state()}>
+          <Show when={review.isLatest() && comments.state()}>
             {(s) => (
               <span class="agent-status" classList={{ connected: s().agentConnected }} title={s().agentConnected ? "The agent is waiting for your comments" : "The agent is not running mex wait"}>
                 {s().agentConnected ? "agent connected" : "agent away"}
               </span>
             )}
           </Show>
-          <Show when={!comments.state()?.finished}>
+          <Show when={review.isLatest() && !comments.state()?.finished}>
             <button class="button" onClick={finish}>
               Finish review
             </button>
           </Show>
         </div>
       </header>
+      <Show when={!review.isLatest() && review()}>
+        {(r) => (
+          <div class="banner">
+            This is round {r().round.id}, a past round: its discussion is read-only.{" "}
+            <A href={review.link("/", r().rounds.at(-1)!.id)}>Go to the latest round</A>
+          </div>
+        )}
+      </Show>
+      <Show when={review()?.round.kind === "incremental" && review()}>
+        {(r) => (
+          <div class="round-note">
+            This round reviews only the changes made since round {r().round.since}.{" "}
+            <A href={review.link("/code?diff=full")}>See the whole change</A>
+            <Show when={r().round.baseMoved}>
+              {" "}
+              The change was rebased since then, so edits that came from upstream into the same files show up here too.
+            </Show>
+          </div>
+        )}
+      </Show>
       <Show when={comments.state()?.finished}>
         <div class="banner">Review finished. The agent is closing the server; this page will stop updating.</div>
       </Show>
@@ -61,4 +83,26 @@ function Layout(props: { children?: JSX.Element }) {
       </main>
     </>
   );
+}
+
+function RoundPicker() {
+  const review = useReview();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Aspects differ between rounds, so switching keeps only the page kind.
+  const go = (id: string) => navigate(review.link(location.pathname.startsWith("/code") ? "/code" : "/", id));
+  return (
+    <Show when={(review()?.rounds.length ?? 0) > 1 && review()}>
+      {(r) => (
+        <select class="round-picker" value={r().round.id} onChange={(e) => go(e.currentTarget.value)} title="Rounds of this review">
+          <For each={[...r().rounds].reverse()}>{(round) => <option value={round.id}>{roundLabel(round)}</option>}</For>
+        </select>
+      )}
+    </Show>
+  );
+}
+
+export function roundLabel(round: RoundInfo): string {
+  const n = (id: string) => Number(id);
+  return round.kind === "incremental" ? `Round ${n(round.id)} · since round ${n(round.since!)}` : `Round ${n(round.id)} · whole change`;
 }

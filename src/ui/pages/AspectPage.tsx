@@ -3,12 +3,16 @@ import { A, useLocation, useParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
 import { Diff } from "../components/Diff.tsx";
 import { TextThreads, useQuoteHighlights, useSelectionPopover } from "../components/TextComments.tsx";
-import type { DiffRef } from "../../core/types.ts";
+import { CommentThread } from "../components/CommentThread.tsx";
+import { fileAnchor } from "../components/Diff.tsx";
+import { useComments } from "../comments.tsx";
+import type { DiffRef, TextAnchor, Thread, ThreadRef } from "../../core/types.ts";
 
 /** One aspect in full: summary, then details with embedded diffs, then its discussion. */
 export function AspectPage() {
   const params = useParams<{ id: string }>();
   const review = useReview();
+  const comments = useComments();
   const aspect = () => review()?.aspects.find((a) => a.id === params.id);
   const index = () => review()?.aspects.findIndex((a) => a.id === params.id) ?? -1;
   const neighbour = (offset: number) => {
@@ -45,7 +49,7 @@ export function AspectPage() {
         {(a) => (
           <article class="aspect-page">
             <p class="breadcrumbs">
-              <A href="/">Review</A> / {a().question}
+              <A href={review.link("/")}>Review</A> / {a().question}
             </p>
             <h1>{a().question}</h1>
             <div class="aspect-text" ref={textRoot} data-aspect={a().id} onMouseUp={selection.onMouseUp}>
@@ -57,6 +61,9 @@ export function AspectPage() {
                     <Switch>
                       <Match when={block.type === "html" && block}>
                         {(b) => <div class="prose" innerHTML={b().html} />}
+                      </Match>
+                      <Match when={block.type === "thread" && block}>
+                        {(b) => <ThreadRefBlock ref={b().ref} thread={b().thread} />}
                       </Match>
                       <Match when={block.type === "diff" && block}>
                         {(b) => (
@@ -78,14 +85,14 @@ export function AspectPage() {
                 aspect={a().id}
                 quoting={selection.quoting()}
                 onDone={() => selection.setQuoting(null)}
-                empty="Select any text above to ask about it, or press + on a line of code."
+                empty={comments.readOnly() ? "No comments were left." : "Select any text above to ask about it, or press + on a line of code."}
               />
             </section>
 
             <nav class="aspect-nav">
-              <Show when={neighbour(-1)}>{(p) => <A href={`/aspects/${p().id}`}>← {p().question}</A>}</Show>
+              <Show when={neighbour(-1)}>{(p) => <A href={review.link(`/aspects/${p().id}`)}>← {p().question}</A>}</Show>
               <span />
-              <Show when={neighbour(1)}>{(n) => <A href={`/aspects/${n().id}`}>{n().question} →</A>}</Show>
+              <Show when={neighbour(1)}>{(n) => <A href={review.link(`/aspects/${n().id}`)}>{n().question} →</A>}</Show>
             </nav>
           </article>
         )}
@@ -104,5 +111,41 @@ function MissingDiff(props: { ref: DiffRef }) {
       </code>{" "}
       does not match anything in the diff.
     </div>
+  );
+}
+
+/** `@thread NN/id`: a thread of an earlier round, shown read-only with a link to where it was left. */
+function ThreadRefBlock(props: { ref: ThreadRef; thread: Thread | null }) {
+  const review = useReview();
+  const where = (t: Thread) => {
+    if (t.anchor.kind === "line") {
+      return { label: `${t.anchor.file}:${t.anchor.line}`, href: review.link(`/code#${fileAnchor(t.anchor.file)}`, props.ref.round) };
+    }
+    return { label: "a passage of the review", href: review.link(`/aspects/${t.anchor.aspect}`, props.ref.round) };
+  };
+  return (
+    <Show
+      when={props.thread}
+      fallback={
+        <div class="diff-missing">
+          <code>
+            @thread {props.ref.round}/{props.ref.id}
+          </code>{" "}
+          does not match any comment.
+        </div>
+      }
+    >
+      {(t) => (
+        <div class="thread-ref">
+          <div class="thread-ref-header">
+            Comment from round {Number(props.ref.round)} on <A href={where(t()).href}>{where(t()).label}</A>
+          </div>
+          <Show when={t().anchor.kind === "text"}>
+            <blockquote class="quote">{(t().anchor as TextAnchor).quote}</blockquote>
+          </Show>
+          <CommentThread thread={t()} readOnly />
+        </div>
+      )}
+    </Show>
   );
 }
