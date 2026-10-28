@@ -15,6 +15,7 @@ For each aspect below write one markdown file (the exact file names are printed 
 Rules:
 - Write for reading, not for scanning: paragraphs, not bullet lists, unless a list is genuinely the clearest form.
 - Embed code by reference, never by pasting. A line of the form `@diff path/to/file.ts:12-40` (new-file line numbers; `:12` for a single line; no range for the whole file) is replaced by the actual diff. Put a reference right after the sentence that talks about that code.
+- Show screenshots and recordings by reference too: save the file into `.mex/review/media/` and put `![what it shows](media/name.png)` on its own line where the text talks about it. `.png`, `.jpg`, `.gif`, `.webp` are shown as images, `.mp4`, `.webm`, `.mov` as a video player. Only reference files you have actually saved.
 - Mention files only when the reader needs to open them; otherwise talk about behaviour.
 - If an aspect does not apply to this change, say so in one sentence in the summary and leave the details empty. Do not invent content.
 - Be concrete: names of functions, tables, routes, components. No filler, no praise, no "this change introduces".
@@ -35,6 +36,10 @@ Schema, migrations, stored data shapes, serialisation formats, API payloads. Say
 ## Explain UI changes and how to see them
 
 What the user sees differently. For each visible change say where to click to see it and what state is required (logged in, feature flag, an order in a specific status...).
+
+Show the change when the project lets you capture it: a dev server you can start plus a browser tool (Playwright, a Chrome or browser MCP), Storybook, a simulator (`xcrun simctl io booted screenshot`, `adb exec-out screencap -p`), a screenshot or visual-test script in the repo, a TUI you can run and capture. Look for it in the project's README, scripts and tooling and in the tools you have. A screenshot of the new state goes next to the sentence describing it; add the old state only when the difference is not obvious without it; record a short video only for behaviour a still image cannot show (an animation, a multi-step flow, a drag). Crop or size the capture to the part that changed. Stop whatever you started for this once the captures are saved.
+
+Do not spend the review on setup: if capturing needs credentials, seeded data, a service you cannot start, or anything more than a few commands, skip the images and give the clicks and state instead. Never draw a mock-up or make up a picture of what the UI would look like.
 
 ## Explain architecture and API changes
 

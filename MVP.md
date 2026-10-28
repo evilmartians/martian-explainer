@@ -16,6 +16,7 @@ UI server lifecycle:
 
 Who produces the content:
 - Agent (claude/codex/etc) reads the diff and writes one markdown file per aspect, following `aspects.md`. The server renders those files together with the stored diff. No structured JSON from the agent, no classification step.
+- For the UI aspect the agent also captures screenshots or short videos into `media/`, when the project gives it a way to (a dev server plus a browser tool, Storybook, a simulator, a screenshot script). mex itself does not capture anything: what can be run differs per project, so it is the agent's job, steered by `aspects.md`
 
 Review directory:
 - `.mex/review/` inside the reviewed project; the skill adds `.mex/review/` to `.git/info/exclude` so it never shows up in the project's own diff
@@ -24,6 +25,7 @@ Review directory:
 - `diff.patch` - the raw unified diff
 - `aspects.md` - copy of the prompt file used for this run, so the output can always be traced to the prompt that produced it
 - `aspects/NN-slug.md` - one file per aspect, `NN` gives the order; the UI lists whatever files exist, so aspects appear as they get written
+- `media/` - screenshots and videos the agent captured for the aspects; served at `/api/media/<name>`. Emptied by a fresh `mex start` and by `--reuse --clear`, kept by `--reuse`
 
 Prompt file `aspects.md`:
 - lives in the plugin (`skills/mex/aspects.md`); a project can override it with its own `.mex/aspects.md`
@@ -49,6 +51,7 @@ More prose...
 ```
 - the `#` heading is the question (same as in `aspects.md`)
 - text before the first `---` is the summary, after it the details
+- `![caption](media/<name>)` embeds a file from `media/`: images (`.png`, `.jpg`, `.gif`, `.webp`, `.svg`) as `<img>` linking to the full-size file, `.mp4`/`.webm`/`.mov` as a `<video>` player. Other image URLs are left as they are
 - `@diff <path>[:<from>-<to>]` on its own line is replaced by the hunks of that file overlapping the range, trimmed to the range plus 2 lines of context (the whole file diff if no range). Line numbers are of the new version of the file (old version for deleted files). Unknown path or no overlapping hunk renders a visible placeholder instead of failing
 
 Diff viewer (Code page and embedded snippets share it):
@@ -104,5 +107,4 @@ Design:
 
 Not in this prototype (was in prototype 1 or came up while scoping):
 - change requests accumulated during the review and handed to the agent at the end
-- before/after screenshots for UI changes
 - change classification (bugfix / feature / refactoring) picking different aspect sets - if needed later it is just several `aspects.md` files

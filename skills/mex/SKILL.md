@@ -53,6 +53,7 @@ This starts the server in the background (or reuses a running one) and opens the
 
 Format reminders (the full rules are in `aspects.md`):
 - `# <question>` first, then the summary, then a line with `---`, then the details.
+- `![caption](media/name.png)` on its own line embeds a screenshot or video saved into `.mex/review/media/`. Capture them only for the UI aspect, only when the project gives you a way to, and before writing that aspect's file so it never references a missing image.
 - `@diff path:from-to` on its own line embeds that part of the diff. Line numbers are new-file numbers: take them from the hunk headers `@@ -old,len +new,len @@` and count from `new`. Every range you reference must contain changed lines; the UI shows a red placeholder for a reference that matches nothing.
 
 ## 3. Stay connected until the review is finished

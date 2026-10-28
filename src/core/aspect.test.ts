@@ -39,6 +39,13 @@ test("marks unresolved references instead of failing", () => {
   assert.deepEqual(a.details, [{ type: "diff", ref: { path: "missing.ts", from: 1, to: 2 }, file: null }]);
 });
 
+test("points media references at the server and renders videos as players", () => {
+  const a = parseAspect("01-x", "# Q\n\n![The new button](media/button.png)\n\n![Cancelling](media/cancel.mp4)\n\n![ext](https://e.com/x.png)\n", diff);
+  assert.match(a.summaryHtml, /<a href="\/api\/media\/button\.png"[^>]*><img class="media" src="\/api\/media\/button\.png" alt="The new button"><\/a>/);
+  assert.match(a.summaryHtml, /<video class="media" src="\/api\/media\/cancel\.mp4" controls/);
+  assert.match(a.summaryHtml, /<img class="media" src="https:\/\/e\.com\/x\.png" alt="ext">/);
+});
+
 test("start, reuse and clear manage the generated aspects", async () => {
   const projectDir = await mkdtemp(path.join(tmpdir(), "mex-"));
   const aspectsFile = path.join(projectDir, "aspects.md");
@@ -49,14 +56,17 @@ test("start, reuse and clear manage the generated aspects", async () => {
   assert.deepEqual(aspects.map((a) => a.file), ["01-one.md", "02-two.md"]);
   await writeFile(path.join(dir, "aspects", "01-one.md"), "# One\n");
   await writeFile(path.join(dir, "aspects", "02-two.md"), "# Two\n");
+  await writeFile(path.join(dir, "media", "shot.png"), "");
 
   // reuse keeps generated aspects, drops the ones the prompt no longer defines
   await writeFile(aspectsFile, "## One\n## Three\n");
   await startReview({ ...base, reuse: true });
   assert.deepEqual(await readdir(path.join(dir, "aspects")), ["01-one.md"]);
+  assert.deepEqual(await readdir(path.join(dir, "media")), ["shot.png"]);
 
   await startReview({ ...base, reuse: true, clear: true });
   assert.deepEqual(await readdir(path.join(dir, "aspects")), []);
+  assert.deepEqual(await readdir(path.join(dir, "media")), []);
 
   await assert.rejects(startReview({ ...base, projectDir: await mkdtemp(path.join(tmpdir(), "mex-")), reuse: true }), /Nothing to reuse/);
 });

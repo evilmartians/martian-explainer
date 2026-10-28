@@ -1,11 +1,12 @@
 import http from "node:http";
-import { watch, existsSync } from "node:fs";
-import { readFile, writeFile, rm } from "node:fs/promises";
+import { watch, existsSync, createReadStream } from "node:fs";
+import { readFile, writeFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadReview, projectDirOf } from "../core/review.ts";
 import { readSource } from "../core/source.ts";
 import { highlightFile } from "../core/highlight.ts";
+import { MEDIA_DIR, MEDIA_URL } from "../core/aspect.ts";
 import type { Review, Source } from "../core/types.ts";
 import { Comments, HttpError } from "./comments.ts";
 
@@ -79,6 +80,10 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       if (route === "GET /api/wait") {
         const timeout = Number(url.searchParams.get("timeout") ?? 50_000);
         return json(res, await comments.wait(timeout));
+      }
+      if (req.method === "GET" && url.pathname.startsWith(MEDIA_URL)) {
+        const name = decodeURIComponent(url.pathname.slice(MEDIA_URL.length));
+        return serveMedia(path.join(opts.reviewDir, MEDIA_DIR), name, req, res);
       }
       if (url.pathname.startsWith("/api/")) return json(res, { error: "not found" }, 404);
       return serveStatic(opts.uiDir, url.pathname, res);
@@ -196,6 +201,13 @@ const MIME: Record<string, string> = {
   ".svg": "image/svg+xml",
   ".woff2": "font/woff2",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".mov": "video/quicktime",
 };
 
 async function serveStatic(uiDir: string, pathname: string, res: http.ServerResponse) {
@@ -210,4 +222,29 @@ async function serveStatic(uiDir: string, pathname: string, res: http.ServerResp
   }
   res.writeHead(200, { "Content-Type": MIME[path.extname(file)] ?? "application/octet-stream" });
   res.end(await readFile(file));
+}
+
+/** A file the agent saved into the review's media directory. Supports `Range` so videos can seek. */
+async function serveMedia(mediaDir: string, name: string, req: http.IncomingMessage, res: http.ServerResponse) {
+  const file = path.join(mediaDir, path.normalize(name));
+  const info = file.startsWith(mediaDir + path.sep) ? await stat(file).catch(() => null) : null;
+  if (!info?.isFile()) return json(res, { error: "no such media file" }, 404);
+  const headers = {
+    "Content-Type": MIME[path.extname(file).toLowerCase()] ?? "application/octet-stream",
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "no-cache",
+  };
+  const range = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
+  if (range && (range[1] || range[2])) {
+    const start = range[1] ? Number(range[1]) : Math.max(0, info.size - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), info.size - 1) : info.size - 1;
+    if (start > end || start >= info.size) {
+      res.writeHead(416, { "Content-Range": `bytes */${info.size}` });
+      return res.end();
+    }
+    res.writeHead(206, { ...headers, "Content-Range": `bytes ${start}-${end}/${info.size}`, "Content-Length": end - start + 1 });
+    return createReadStream(file, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { ...headers, "Content-Length": info.size });
+  createReadStream(file).pipe(res);
 }

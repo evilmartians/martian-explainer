@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 import path from "node:path";
 import { parseDiff } from "./diff.ts";
 import { highlightDiff } from "./highlight.ts";
-import { parseAspect } from "./aspect.ts";
+import { MEDIA_DIR, parseAspect } from "./aspect.ts";
 import { readSource } from "./source.ts";
 import type { Review } from "./types.ts";
 
@@ -16,6 +16,7 @@ import type { Review } from "./types.ts";
  *   diff.patch    raw unified diff
  *   aspects.md    the prompt file used for this run
  *   aspects/NN-slug.md
+ *   media/        screenshots and videos the aspects reference
  */
 
 export const REVIEW_DIR = ".mex/review";
@@ -112,18 +113,24 @@ export interface StartOptions {
  * Creates (or resets) the review directory. Returns its path and the aspects
  * to generate. With `reuse`, the stored diff and subject are kept, and so are
  * the generated aspects (the agent overwrites the ones it regenerates), except
- * files whose names are no longer produced by the current `aspects.md`.
+ * files whose names are no longer produced by the current `aspects.md`, and
+ * the media they reference. `clear` removes media together with the aspects.
  */
 export async function startReview(opts: StartOptions): Promise<{ dir: string; aspects: AspectSpec[] }> {
   const dir = path.join(opts.projectDir, REVIEW_DIR);
   const aspectsDir = path.join(dir, "aspects");
+  const mediaDir = path.join(dir, MEDIA_DIR);
   if (opts.reuse && !existsSync(path.join(dir, "diff.patch"))) {
     throw new Error(`Nothing to reuse: ${dir}/diff.patch does not exist`);
   }
   const aspects = aspectSpecs(await readFile(opts.aspectsFile, "utf8"));
 
-  if (!opts.reuse || opts.clear) await rm(aspectsDir, { recursive: true, force: true });
+  if (!opts.reuse || opts.clear) {
+    await rm(aspectsDir, { recursive: true, force: true });
+    await rm(mediaDir, { recursive: true, force: true });
+  }
   await mkdir(aspectsDir, { recursive: true });
+  await mkdir(mediaDir, { recursive: true });
   for (const name of await readdir(aspectsDir)) {
     if (!aspects.some((a) => a.file === name)) await rm(path.join(aspectsDir, name), { force: true });
   }

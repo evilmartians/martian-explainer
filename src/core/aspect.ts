@@ -2,7 +2,35 @@ import { marked } from "marked";
 import { parseDiffRef, resolveDiffRef } from "./diff.ts";
 import type { Aspect, DetailsBlock, DiffFile } from "./types.ts";
 
-marked.use({ gfm: true });
+/** Screenshots and recordings the agent saved next to the review (see MVP.md, "Review directory"). */
+export const MEDIA_DIR = "media";
+/** Where the server serves `MEDIA_DIR`. */
+export const MEDIA_URL = "/api/media/";
+const VIDEO = /\.(mp4|webm|mov)$/i;
+
+marked.use({
+  gfm: true,
+  renderer: {
+    // `![caption](media/x.png)` points into the review directory: rewrite it to
+    // the server URL, and render video files as a player instead of an <img>.
+    image({ href, title, text }) {
+      const local = href.startsWith(`${MEDIA_DIR}/`);
+      const src = local ? MEDIA_URL + href.slice(MEDIA_DIR.length + 1) : href;
+      const alt = escapeHtml(text);
+      const titleAttr = title ? ` title="${escapeHtml(title)}"` : "";
+      if (VIDEO.test(href)) {
+        return `<video class="media" src="${escapeHtml(src)}" controls preload="metadata"${titleAttr} aria-label="${alt}"></video>`;
+      }
+      const img = `<img class="media" src="${escapeHtml(src)}" alt="${alt}"${titleAttr}>`;
+      // A click opens the full-size image; screenshots are often wider than the column.
+      return local ? `<a href="${escapeHtml(src)}" target="_blank" rel="noreferrer">${img}</a>` : img;
+    },
+  },
+});
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
 
 /**
  * Parses one aspect file (see MVP.md, "Aspect file format"):
