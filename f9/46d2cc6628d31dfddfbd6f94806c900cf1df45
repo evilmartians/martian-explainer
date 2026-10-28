@@ -1,0 +1,102 @@
+src/ui/components/CommentThread.tsx
+  s_bc87f9a37ee355::t_38bb844ce67a7c 5-10,12,26-29,33-35
+fixtures/sample/02/aspects/02-how-the-review-comments-were-addressed.md
+  s_bc87f9a37ee355::t_d5d24a623639fb 1-31
+src/ui/comments.tsx
+  s_bc87f9a37ee355::t_61440e369dfcf3 7,11-12,25-26,31
+fixtures/sample/02/previous.md
+  s_bc87f9a37ee355::t_52b21e5b1a6d94 1-55
+MVP.md
+  s_bc87f9a37ee355::t_e54cc2b8bed569 21,23-41,76-81,84,95-96,99,112,114,116
+src/cli/index.ts
+  s_bc87f9a37ee355::t_86986569760c5e 10-12,16-20,24,26,29-31,35-36,51-52,64-74,80-82,84-98,100-111,113,116-118,122-147,155,162-163,168,173,179,187,196,203-204,217,227,244-245
+fixtures/sample/02/diff.patch
+  s_bc87f9a37ee355::t_648754f1dee994 1-43
+src/core/git.ts
+  s_bc87f9a37ee355::t_d1256363bbdbb7 1-52
+skills/mex/aspects-followup.md
+  s_bc87f9a37ee355::t_7425ea8a8b5656 1-42
+skills/customize/SKILL.md
+  s_bc87f9a37ee355::t_780a96e9403104 3,14,18,20-21
+src/server/comments.ts
+  s_bc87f9a37ee355::t_268136ffbbd37a 63,73,122,125-126
+  s_bc87f9a37ee355::t_da49502aae3649 1-2,4,11,13-15,18-19,27-36,42,45,123-124
+src/ui/components/TextComments.tsx
+  s_bc87f9a37ee355::t_38bb844ce67a7c 21,34,135
+src/ui/pages/AspectPage.tsx
+  s_bc87f9a37ee355::t_38bb844ce67a7c 6-8,15,37,50-52,73,78,80,101-127,131-134
+  s_bc87f9a37ee355::t_1f2badc1563ce7 9,128-130
+  s_bc87f9a37ee355::t_23358f3af23788 135-136
+src/ui/pages/CodePage.tsx
+  s_bc87f9a37ee355::t_d66d8a06bfbb78 6-10,13,16-18,20,22-24,33-43,57,68-71
+src/ui/review.tsx
+  s_bc87f9a37ee355::t_2974cf833c8314 26-32
+  s_bc87f9a37ee355::t_61440e369dfcf3 1-4,7,14-17,19,25,33-38,42-43
+  s_bc87f9a37ee355::t_737c472e38b76e 18,39-41
+fixtures/sample/01/threads.json
+  s_bc87f9a37ee355::t_bcd568eed3d477 1-79
+README.md
+  s_bc87f9a37ee355::t_e54cc2b8bed569 30-31,41,91-93,99
+src/core/threads.ts
+  s_bc87f9a37ee355::t_703e219d7e53d8 1-42
+src/core/aspect.test.ts
+  s_bc87f9a37ee355::t_0a07aeb9764d35 5,16,39-45
+src/ui/pages/MainPage.tsx
+  s_bc87f9a37ee355::t_38bb844ce67a7c 20,33,37
+skills/mex/SKILL.md
+  s_bc87f9a37ee355::t_780a96e9403104 4,6,13,22,24-30,33,36-52,56,58,70-71,93
+src/core/diff.test.ts
+  s_bc87f9a37ee355::t_123087675c2ca8 6
+src/core/types.ts
+  s_bc87f9a37ee355::t_78d59f03e266dc 1-2,7-9,13,15-30,45-52,115,156-157
+src/core/review.test.ts
+  s_bc87f9a37ee355::t_b0c34bdf37ab91 1-98
+src/core/review.ts
+  s_bc87f9a37ee355::t_a62867a4260ca5 2,6,8-10,13-14,16-25,28-29,34-53,56-75,77-81,83-87,91,96-112,115-117,120-123,149,163-171,173,175-181,186-195,197-200,202-220,222-227,229-230,232-273,278-281,283-289,291-303,305-332,336-338,340,343,345,348-349,352
+  s_bc87f9a37ee355::t_268136ffbbd37a 304
+  s_bc87f9a37ee355::t_526867fc1f2ab2 228,282,290
+fixtures/sample/02/aspects.md
+  s_bc87f9a37ee355::t_648754f1dee994 1-42
+fixtures/sample/02/full.patch
+  s_bc87f9a37ee355::t_648754f1dee994 1-99
+src/ui/components/Diff.tsx
+  s_bc87f9a37ee355::t_a10d9a7aca7259 22-23,25,31-38,60,67-68,87,124,162-166,168,176,190-191,215,229-230,252,257,293,295-299
+src/server/index.ts
+  s_bc87f9a37ee355::t_16f30f89710c48 6,9-10,14,24,39-42,44,46-65,73,75,78-80,83,88-93,96,103-104,108,113,150-156,163-165,171-175
+src/ui/styles.css
+  s_bc87f9a37ee355::t_921564b5d6b546 146-176,480,483-485
+fixtures/sample/02/aspects/01-what-changed-since-the-last-review.md
+  s_bc87f9a37ee355::t_d5d24a623639fb 1-15
+fixtures/sample/02/aspects/04-what-needs-another-look.md
+  s_bc87f9a37ee355::t_d5d24a623639fb 1-11
+src/ui/App.tsx
+  s_bc87f9a37ee355::t_637c04ba607850 1-2,6,28,31,37,39,46,53-64,66-72,87-108
+  s_bc87f9a37ee355::t_737c472e38b76e 65
+src/ui/events.ts
+  s_bc87f9a37ee355::t_61440e369dfcf3 4,22-25,27,30,32-34,41-44
+src/core/source.ts
+  s_bc87f9a37ee355::t_bedddaeced131f 9-13,15,19-21,30-32
+fixtures/sample/02/review.json
+  s_bc87f9a37ee355::t_bcd568eed3d477 1-6
+src/core/aspect.ts
+  s_bc87f9a37ee355::t_10610ec8db1840 3-4,14-16,18-19,24,28-33,55,75-80
+  s_bc87f9a37ee355::t_61edfa24fb6c04 81
+fixtures/sample/02/aspects/03-changes-nobody-asked-for.md
+  s_bc87f9a37ee355::t_d5d24a623639fb 1-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f946d2cc6628d31dfddfbd6f94806c900cf1df45",
+  "prompts": {},
+  "sessions": {
+    "s_bc87f9a37ee355": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "946f0dde-f3d5-4012-9127-0d92fb63daec",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
