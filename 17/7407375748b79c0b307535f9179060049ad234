@@ -1,0 +1,24 @@
+src/server/comments.ts
+  s_bc87f9a37ee355::t_26fad9a317bc96 135-137,139
+  s_bc87f9a37ee355::t_10a033ada840bf 26,28-29
+tsconfig.json
+  s_bc87f9a37ee355::t_53e02f9c865c50 13
+src/server/index.ts
+  s_bc87f9a37ee355::t_10a033ada840bf 166,168-169
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "177407375748b79c0b307535f9179060049ad234",
+  "prompts": {},
+  "sessions": {
+    "s_bc87f9a37ee355": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "946f0dde-f3d5-4012-9127-0d92fb63daec",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
