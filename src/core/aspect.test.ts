@@ -46,6 +46,14 @@ test("points media references at the server and renders videos as players", () =
   assert.match(a.summaryHtml, /<img class="media" src="https:\/\/e\.com\/x\.png" alt="ext">/);
 });
 
+test("gives headings ids and points #links at the aspect page", () => {
+  const a = parseAspect("05-x", "# Q\n\n- [SQL from `pieces`](#sql-from-pieces): costly.\n\n---\n\n## SQL from `pieces`\n\n@diff a.ts:2\n\n## SQL from pieces!\n", diff);
+  assert.match(a.summaryHtml, /<a href="\/aspects\/05-x#sql-from-pieces">SQL from <code>pieces<\/code><\/a>/);
+  const html = a.details.flatMap((b) => (b.type === "html" ? [b.html] : []));
+  assert.match(html[0], /<h2 id="sql-from-pieces">SQL from <code>pieces<\/code><\/h2>/);
+  assert.match(html[1], /<h2 id="sql-from-pieces-2">/);
+});
+
 test("start, reuse and clear manage the generated aspects", async () => {
   const projectDir = await mkdtemp(path.join(tmpdir(), "mex-"));
   const aspectsFile = path.join(projectDir, "aspects.md");

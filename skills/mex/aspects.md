@@ -49,6 +49,16 @@ New or changed modules, boundaries, public functions, endpoints, dependencies be
 
 The parts a careful reviewer would frown at: duplication, hacks, TODOs, string-built queries, skipped validation, inconsistent naming. Be specific and point at the code.
 
+The summary is a bullet list, one item per compromise, and nothing else unless there is only one. Each item is a link to its section in the details, then in a sentence or two: what was done, and what it costs, i.e. the downside or side effect that puts it on this list (what breaks, gets slower, gets harder to change, or misleads the next reader, and when). An item that only names the thing ("string-built SQL") is not enough; the reader must see from the summary alone why it is worth a look.
+
+```
+- [Status is free text in the database](#status-is-free-text-in-the-database): only TypeScript knows the allowed values, so a typo in a script or another service writes a status the UI cannot display.
+```
+
+The details have one `##` section per compromise, in the same order, with the heading text exactly as in the summary link. A heading becomes its own link target: lowercase, every run of characters other than letters and digits replaced with `-`, leading and trailing `-` dropped (`## Cancel skips the payments service` → `#cancel-skips-the-payments-service`). Each section shows the code and explains the downside in full: the concrete scenario where it bites, who notices, and how big it is.
+
+If there are no compromises, say so in one sentence instead of the list.
+
 ## Tell about assumptions and rules which force compromises
 
 For each compromise above: the constraint that caused it (existing conventions, a library limitation, a deadline, a missing service, backwards compatibility). If the constraint is not visible in the code, say that it is a guess.

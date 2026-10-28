@@ -1,5 +1,5 @@
 import { For, Show, Switch, Match, createEffect } from "solid-js";
-import { A, useParams } from "@solidjs/router";
+import { A, useLocation, useParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
 import { Diff } from "../components/Diff.tsx";
 import { TextThreads, useQuoteHighlights, useSelectionPopover } from "../components/TextComments.tsx";
@@ -15,6 +15,21 @@ export function AspectPage() {
     const i = index();
     return i >= 0 ? review()?.aspects[i + offset] : undefined;
   };
+
+  // The router scrolls to `#section` links clicked inside the app, but on a
+  // page load the aspect renders only after the review arrives. Once per link,
+  // so the review reloading while the agent writes does not scroll back.
+  const location = useLocation();
+  let scrolledTo = "";
+  createEffect(() => {
+    const target = `${params.id}${location.hash}`;
+    if (!aspect() || !location.hash || target === scrolledTo) return;
+    const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    if (el) {
+      el.scrollIntoView();
+      scrolledTo = target;
+    }
+  });
 
   // Text selection inside the prose -> "Comment" popover -> composer in the Discussion section.
   let textRoot: HTMLDivElement | undefined;

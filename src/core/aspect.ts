@@ -1,4 +1,4 @@
-import { marked } from "marked";
+import { Marked, type MarkedExtension } from "marked";
 import { parseDiffRef, resolveDiffRef } from "./diff.ts";
 import type { Aspect, DetailsBlock, DiffFile } from "./types.ts";
 
@@ -8,7 +8,7 @@ export const MEDIA_DIR = "media";
 export const MEDIA_URL = "/api/media/";
 const VIDEO = /\.(mp4|webm|mov)$/i;
 
-marked.use({
+const media: MarkedExtension = {
   gfm: true,
   renderer: {
     // `![caption](media/x.png)` points into the review directory: rewrite it to
@@ -26,7 +26,38 @@ marked.use({
       return local ? `<a href="${escapeHtml(src)}" target="_blank" rel="noreferrer">${img}</a>` : img;
     },
   },
-});
+};
+
+/**
+ * Markdown for one aspect: headings get ids (`## Hardcoded placeholder` ->
+ * `id="hardcoded-placeholder"`, repeats get `-2`, `-3`...), and `#id` links
+ * point at the aspect page, so a summary can link into the details from the
+ * main page too.
+ */
+function aspectMarked(aspectId: string): Marked {
+  const seen = new Map<string, number>();
+  return new Marked(media, {
+    renderer: {
+      heading({ tokens, depth, text }) {
+        const base = slugify(text) || "section";
+        const n = (seen.get(base) ?? 0) + 1;
+        seen.set(base, n);
+        const id = n === 1 ? base : `${base}-${n}`;
+        return `<h${depth} id="${escapeHtml(id)}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
+      },
+    },
+    walkTokens(token) {
+      if (token.type === "link" && token.href.startsWith("#")) token.href = `/aspects/${aspectId}${token.href}`;
+    },
+  });
+}
+
+function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "");
+}
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -43,11 +74,12 @@ function escapeHtml(s: string): string {
 export function parseAspect(id: string, source: string, diff: DiffFile[]): Aspect {
   const { question, body } = splitHeading(source);
   const { summary, details } = splitSummary(body);
+  const md = aspectMarked(id);
   return {
     id,
     question: question || id,
-    summaryHtml: renderMarkdown(summary),
-    details: renderDetails(details, diff),
+    summaryHtml: render(md, summary),
+    details: renderDetails(md, details, diff),
   };
 }
 
@@ -72,13 +104,13 @@ function splitSummary(body: string): { summary: string; details: string } {
   return { summary: body, details: "" };
 }
 
-function renderDetails(details: string, diff: DiffFile[]): DetailsBlock[] {
+function renderDetails(md: Marked, details: string, diff: DiffFile[]): DetailsBlock[] {
   const blocks: DetailsBlock[] = [];
   let prose: string[] = [];
   let inFence = false;
   const flush = () => {
     const text = prose.join("\n");
-    if (text.trim() !== "") blocks.push({ type: "html", html: renderMarkdown(text) });
+    if (text.trim() !== "") blocks.push({ type: "html", html: render(md, text) });
     prose = [];
   };
   for (const line of details.split("\n")) {
@@ -98,6 +130,13 @@ function renderDetails(details: string, diff: DiffFile[]): DetailsBlock[] {
   return blocks;
 }
 
+const plain = new Marked(media);
+
+/** Markdown outside aspects (comments). */
 export function renderMarkdown(text: string): string {
-  return marked.parse(text, { async: false }) as string;
+  return render(plain, text);
+}
+
+function render(md: Marked, text: string): string {
+  return md.parse(text, { async: false }) as string;
 }

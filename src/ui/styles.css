@@ -217,6 +217,16 @@ code {
 .prose ol {
   padding-left: 1.6em;
 }
+.prose li {
+  margin-bottom: 0.4em;
+}
+.prose h2,
+.prose h3 {
+  margin: 1.4em 0 0.5em;
+  font-size: 18px;
+  /* Clear the sticky header when a `#section` link scrolls here. */
+  scroll-margin-top: 68px;
+}
 .prose .media {
   display: block;
   max-width: 100%;
