@@ -23,8 +23,10 @@ export class Comments {
   private expiry: NodeJS.Timeout | null = null;
   private finished = false;
   private listeners: Array<() => void> = [];
+  private roundDir: string;
 
-  constructor(private roundDir: string) {
+  constructor(roundDir: string) {
+    this.roundDir = roundDir;
     ({ threads: this.threads, nextId: this.nextId } = readThreadsFile(roundDir));
     for (const t of this.threads) {
       const last = t.messages.at(-1);
@@ -130,10 +132,10 @@ export class Comments {
 }
 
 export class HttpError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
+  status: number;
+
+  constructor(status: number, message: string) {
     super(message);
+    this.status = status;
   }
 }

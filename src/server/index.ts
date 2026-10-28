@@ -163,8 +163,10 @@ class TargetState {
   private cached = new Map<string, Promise<Review>>();
   private listeners: Array<() => void> = [];
   private debounce: NodeJS.Timeout | null = null;
+  private dir: string;
 
-  constructor(private dir: string) {
+  constructor(dir: string) {
+    this.dir = dir;
     // Recursive watch is supported on macOS and on Linux since Node 20.
     watch(dir, { recursive: true }, (_event, file) => {
       const name = file ? path.basename(file.toString()) : "";
