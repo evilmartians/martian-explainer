@@ -2,6 +2,7 @@
 // -> a thread anchored by {aspect, quote}. Used by the main page (summaries)
 // and the aspect page (summary + details); a thread shows wherever its quote
 // appears, in a margin column beside the text at the height of its quote.
+// The main page leaves out threads on an aspect's details.
 // Selecting text inside a thread quotes it in a reply to that thread instead.
 
 import { For, Show, createEffect, createSignal, onCleanup } from "solid-js";
@@ -111,6 +112,8 @@ export function MarginThreads(props: {
   quoting: Quoting | null;
   onDone: () => void;
   empty?: string;
+  /** Hide threads whose quote is not in the text, instead of placing them at the top of their aspect. */
+  hideMissing?: boolean;
   /** Changes whenever the text is rendered again, so quotes are looked up anew. */
   rerenderKey: () => unknown;
 }) {
@@ -133,10 +136,12 @@ export function MarginThreads(props: {
       const holder = text.matches(`[data-aspect="${CSS.escape(card.aspect)}"]`) ? text : text.querySelector<HTMLElement>(`[data-aspect="${CSS.escape(card.aspect)}"]`);
       const range = holder && findRange(holder, card.quote);
       if (range) ranges.set(key, range);
-      // A quote no longer in the text (or in an aspect's details, on the main page) sits at the top of its aspect.
+      // Not found: the quote is in an aspect's details (on the main page) or the text was regenerated.
+      card.el.hidden = !!props.hideMissing && !range;
+      // Otherwise a quote no longer in the text sits at the top of its aspect.
       const want = (range ?? holder)?.getBoundingClientRect().top;
       return { card, want: want === undefined ? Infinity : want - base };
-    });
+    }).filter(({ card }) => !card.el.hidden);
     setHighlights("mex-quote", [...ranges.values()]);
     highlightHovered();
     if (getComputedStyle(column).position === "static") {

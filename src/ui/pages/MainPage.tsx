@@ -7,7 +7,8 @@ import { MarginThreads, threadCount, useSelectionPopover } from "../components/T
 /**
  * The list of aspects: each question followed by its summary. Text in a
  * summary can be commented on; the threads sit in the margin beside the
- * cards and are the same threads the aspect page shows.
+ * cards. Threads on an aspect's details stay on the aspect page; the card's
+ * footer counts them along with the rest.
  */
 export function MainPage() {
   const review = useReview();
@@ -60,6 +61,7 @@ export function MainPage() {
             quoting={selection.quoting()}
             onDone={() => selection.setQuoting(null)}
             rerenderKey={review}
+            hideMissing
           />
           <selection.Popover />
         </div>
