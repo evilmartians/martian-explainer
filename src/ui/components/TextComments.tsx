@@ -1,4 +1,4 @@
-// Comments on aspect text: select a passage -> "Comment" or "Explain" popover
+// Comments on aspect text: select a passage -> "Comment", "Explain" or "Rephrase" popover
 // -> a thread anchored by {aspect, quote}. Used by the main page (summaries)
 // and the aspect page (summary + details); a thread shows wherever its quote
 // appears, in a margin column beside the text at the height of its quote.
@@ -19,6 +19,7 @@ export interface Quoting {
 type Target = { kind: "text"; aspect: string } | { kind: "reply"; threadId: number };
 
 const EXPLAIN = "Explain this, or tell me more about it.";
+const REPHRASE = "Say this again in different words: it is not clear what it means.";
 
 /**
  * Watches text selection inside `root`. Elements carrying `data-aspect` tell
@@ -53,11 +54,11 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
     else quoteInReply(target.threadId, quote);
     close();
   };
-  const explain = () => {
+  const ask = (request: string) => {
     const { target, quote } = popover()!;
     close();
-    if (target.kind === "text") void comments.start({ kind: "text", aspect: target.aspect, quote }, EXPLAIN);
-    else void comments.reply(target.threadId, `> ${quote}\n\n${EXPLAIN}`);
+    if (target.kind === "text") void comments.start({ kind: "text", aspect: target.aspect, quote }, request);
+    else void comments.reply(target.threadId, `> ${quote}\n\n${request}`);
   };
 
   const Popover = () => (
@@ -66,8 +67,11 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
         <Portal>
           <div class="selection-popover" style={{ left: `${p().x}px`, top: `${p().y}px` }} onMouseDown={(e) => e.preventDefault()}>
             <button onClick={comment}>Comment</button>
-            <button onClick={explain} title="Ask the agent to explain the selected passage">
+            <button onClick={() => ask(EXPLAIN)} title="Ask the agent to explain the selected passage">
               Explain
+            </button>
+            <button onClick={() => ask(REPHRASE)} title="Ask the agent to say the selected passage in different words">
+              Rephrase
             </button>
           </div>
         </Portal>
