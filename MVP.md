@@ -29,6 +29,7 @@ Review directory:
   - `aspects/NN-slug.md` - one file per aspect, `NN` gives the order; the UI lists whatever files exist, so aspects appear as they get written
   - `media/` - screenshots and videos the agent captured for the aspects; served at `/api/media/<round>/<name>`. Emptied by `--reuse --clear`, kept by `--reuse`
   - `threads.json` - the comment threads of the round
+  - `viewed.json` - the files marked as viewed on the Code page, as `<path>@<hash of its hunks>` so a file whose diff changed is unviewed again. On disk because every server gets a new port, and browser storage is per origin
 
 Rounds (iterative work: the agent changes the code after a review, the reviewer runs `/mex` again):
 - `mex start` takes `--target`, `--base` and `--head` (a revision, or `WORKTREE` for uncommitted changes) and gets the diff from git itself: `merge-base(base, head)..head`. `head` is snapshotted (`git stash create` for the working tree) and pinned as `refs/mex/<target>/<NN>`, so the next round can diff against exactly what this one saw
@@ -73,6 +74,11 @@ Diff viewer (Code page and embedded snippets share it):
 - GitHub-style expand (up/down by 20 lines, all) around hunks on the Code page and around embedded snippets; a snippet expands into the rest of the file's diff. Unchanged lines come from the working tree or HEAD, used only if they match the diff; otherwise expanding stops at the hunk edges
 - embedded snippets show only the referenced hunks and link to the same place on the Code page
 - comment thread can be started on any line
+
+Code page:
+- a file tree on the left (directories first, single-child directories joined), resizable and collapsible; the diffs follow the tree's order. It highlights the file being read, shows status, `+/-` and comment threads per file, and filters by path or hides viewed files
+- "Viewed" checkbox per file (and per directory in the tree) with a progress counter; a viewed file collapses. Marking the last one shows a short celebration with "Finish review"
+- keyboard: `j`/`k` next/previous change (a run of changed lines, highlighted on the left edge), `n`/`p` file, `u` next unviewed file, `v` viewed and on to the next file, `x` collapse, `]`/`[` comment threads, `c` comment on the current change, `/` filter, `b` tree, `s` unified/split, `?` help
 
 Comments:
 - github-like threads; anchored either to a line of the diff or to a selected piece of aspect text

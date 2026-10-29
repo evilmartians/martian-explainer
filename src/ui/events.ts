@@ -1,5 +1,6 @@
 // One SSE connection per tab. The server sends `reload` when the review
-// directory changes and `threads` when comment threads change.
+// directory changes, `threads` when comment threads change and `viewed` when
+// files are marked as viewed.
 
 import { createEffect, createSignal, onCleanup } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
@@ -10,10 +11,12 @@ const [connected, setConnected] = createSignal(true);
 source.addEventListener("hello", () => setConnected(true));
 source.addEventListener("error", () => setConnected(false));
 
+export type ServerEvent = "reload" | "threads" | "viewed";
+
 /** False once the server has gone away (review finished or idle shutdown). */
 export const serverConnected = connected;
 
-export function onServerEvent(event: "reload" | "threads", listener: () => void): () => void {
+export function onServerEvent(event: ServerEvent, listener: () => void): () => void {
   source.addEventListener(event, listener);
   return () => source.removeEventListener(event, listener);
 }
@@ -24,7 +27,7 @@ export function onServerEvent(event: "reload" | "threads", listener: () => void)
  * of objects matched by `key`, other arrays by position), so components
  * rendered from the data - and any text being typed in them - survive a refetch.
  */
-export function createLiveStore<T extends object>(url: () => string, event: "reload" | "threads", key: string) {
+export function createLiveStore<T extends object>(url: () => string, event: ServerEvent, key: string) {
   const [data, setData] = createStore<{ value?: T; error?: string }>({});
   const refetch = async () => {
     const target = url();

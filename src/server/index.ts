@@ -8,6 +8,7 @@ import { readSource } from "../core/source.ts";
 import { highlightFile } from "../core/highlight.ts";
 import { MEDIA_DIR, MEDIA_URL } from "../core/aspect.ts";
 import { THREADS_FILE } from "../core/threads.ts";
+import { VIEWED_FILE, readViewed, setViewed } from "../core/viewed.ts";
 import type { Review, Source, ThreadsState } from "../core/types.ts";
 import { Comments, HttpError } from "./comments.ts";
 
@@ -105,6 +106,15 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
             : live().answer(id, requireText(body.text));
         return json(res, thread);
       }
+      if (route === "GET /api/viewed") return json(res, readViewed(path.join(opts.reviewDir, roundParam(url))));
+      if (route === "POST /api/viewed") {
+        const body = await readJson<{ keys: unknown; viewed: unknown }>(req);
+        const keys = Array.isArray(body.keys) ? body.keys.filter((k): k is string => typeof k === "string" && !!k) : [];
+        if (keys.length === 0) throw new HttpError(400, "keys are required");
+        const viewed = setViewed(path.join(opts.reviewDir, roundParam(url)), keys, body.viewed === true);
+        sse.broadcast("viewed", {});
+        return json(res, viewed);
+      }
       if (route === "POST /api/finish") {
         live().finish();
         return json(res, { ok: true });
@@ -156,8 +166,8 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
 
 /**
  * Caches parsed rounds and invalidates them when anything in the target
- * directory changes (a new round included). Thread files are not content:
- * their changes reach the UI as `threads` events.
+ * directory changes (a new round included). Thread and viewed files are not
+ * content: their changes reach the UI as `threads` and `viewed` events.
  */
 class TargetState {
   private cached = new Map<string, Promise<Review>>();
@@ -170,7 +180,7 @@ class TargetState {
     // Recursive watch is supported on macOS and on Linux since Node 20.
     watch(dir, { recursive: true }, (_event, file) => {
       const name = file ? path.basename(file.toString()) : "";
-      if (name === SERVER_INFO_FILE || name === THREADS_FILE) return;
+      if (name === SERVER_INFO_FILE || name === THREADS_FILE || name === VIEWED_FILE) return;
       this.cached.clear();
       if (this.debounce) clearTimeout(this.debounce);
       this.debounce = setTimeout(() => this.listeners.forEach((l) => l()), 150);

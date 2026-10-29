@@ -162,3 +162,12 @@ export type AgentEvent =
   | { type: "comment"; id: number; anchor: Anchor; text: string; history: Array<{ author: Message["author"]; text: string }> }
   | { type: "finished" }
   | { type: "timeout" };
+
+/**
+ * `GET /api/viewed` - files marked as viewed on the Code page. Each entry is
+ * `<path>@<hash of the file's hunks>`, so a file whose diff changed (or the
+ * same file in the whole-change view) is not viewed yet.
+ */
+export interface ViewedState {
+  files: string[];
+}

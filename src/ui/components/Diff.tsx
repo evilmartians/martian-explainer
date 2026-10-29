@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { For, Show, createMemo, createSignal, type JSX } from "solid-js";
 import { createStore } from "solid-js/store";
 import { A } from "@solidjs/router";
 import { EXPAND_STEP, layoutSlots, sections, windowsOf, type Extensions, type Slot } from "../../core/expand.ts";
@@ -21,10 +21,22 @@ export function fileAnchor(path: string): string {
  * Both expand GitHub-style; a snippet expands within the full file's diff.
  * `wholeChange`: a file of an incremental round's whole change, which takes
  * no comments (they are anchored to the round's own diff).
+ * `open`/`onToggle` let the Code page control collapsing; `actions` go to the
+ * right end of the header.
  */
-export function Diff(props: { file: DiffFile; mode?: DiffMode; embedded?: boolean; wholeChange?: boolean }) {
+export function Diff(props: {
+  file: DiffFile;
+  mode?: DiffMode;
+  embedded?: boolean;
+  wholeChange?: boolean;
+  open?: boolean;
+  onToggle?: () => void;
+  actions?: JSX.Element;
+}) {
   const mode = () => props.mode ?? "unified";
-  const [open, setOpen] = createSignal(props.embedded || !props.file.noise);
+  const [ownOpen, setOwnOpen] = createSignal(props.embedded || !props.file.noise);
+  const open = () => props.open ?? ownOpen();
+  const toggle = () => (props.onToggle ? props.onToggle() : setOwnOpen(!ownOpen()));
   const review = useReview();
   // A snippet holds trimmed hunks; it expands within the full file of the review.
   const full = () => (props.embedded && review()?.diff.find((f) => f.path === props.file.path)) || props.file;
@@ -38,8 +50,13 @@ export function Diff(props: { file: DiffFile; mode?: DiffMode; embedded?: boolea
   const expansion = useExpansion(full, () => props.file.hunks, sourceUrl);
 
   return (
-    <section class="diff" classList={{ embedded: props.embedded }} id={props.embedded ? undefined : fileAnchor(props.file.path)}>
-      <header class="diff-header" onClick={() => !props.embedded && setOpen(!open())}>
+    <section
+      class="diff"
+      classList={{ embedded: props.embedded, collapsed: !open() }}
+      id={props.embedded ? undefined : fileAnchor(props.file.path)}
+      data-path={props.file.path}
+    >
+      <header class="diff-header" onClick={() => !props.embedded && toggle()}>
         <span class="diff-toggle">{props.embedded ? "" : open() ? "▾" : "▸"}</span>
         <span class="diff-path">
           <Show when={props.file.status === "renamed"}>
@@ -60,6 +77,11 @@ export function Diff(props: { file: DiffFile; mode?: DiffMode; embedded?: boolea
           <A class="diff-open" href={review.link(`/code#${fileAnchor(props.file.path)}`)}>
             Open in Code
           </A>
+        </Show>
+        <Show when={props.actions}>
+          <span class="diff-actions" onClick={(e) => e.stopPropagation()}>
+            {props.actions}
+          </span>
         </Show>
       </header>
       <Show when={open()}>
@@ -192,6 +214,7 @@ function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expan
   const rows = createMemo(() =>
     props.blocks.flatMap((b): UnifiedRow[] => (b.kind === "header" ? [b] : b.lines.map(unifiedRow))),
   );
+  const starts = createMemo(() => changeStarts(rows(), (row) => row.kind === "line" && row.line.kind !== "context"));
   return (
     <table class="diff-table unified">
       <colgroup>
@@ -207,7 +230,7 @@ function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expan
               <HunkRow header={row} expansion={props.expansion} numCols={2} cols={4} />
             ) : (
               <>
-                <tr class={`line ${row.line.kind}`}>
+                <tr class={`line ${row.line.kind}`} classList={{ chg: row.line.kind !== "context", "chg-start": starts().has(row) }}>
                   <td class="num">{row.line.oldNumber}</td>
                   <td class="num">{row.line.newNumber}</td>
                   <td class="marker">
@@ -231,6 +254,8 @@ function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansi
   const rows = createMemo(() =>
     props.blocks.flatMap((b): SplitRow[] => (b.kind === "header" ? [b] : pairLines(b.lines).map(([left, right]) => pairRow(left, right)))),
   );
+  const changed = (row: SplitRow) => row.kind === "pair" && (row.left?.kind ?? "add") !== "context";
+  const starts = createMemo(() => changeStarts(rows(), changed));
   return (
     <table class="diff-table split">
       <colgroup>
@@ -246,7 +271,7 @@ function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansi
               <HunkRow header={row} expansion={props.expansion} numCols={1} cols={4} />
             ) : (
               <>
-                <tr class="line">
+                <tr class="line" classList={{ chg: changed(row), "chg-start": starts().has(row) }}>
                   <td class={`num ${row.left?.kind ?? "empty"}`}>
                     {row.left?.oldNumber}
                     <Show when={row.left}>{(l) => <AddCommentButton lc={lc} onClick={() => lc.compose(l())} />}</Show>
@@ -267,6 +292,16 @@ function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansi
       </tbody>
     </table>
   );
+}
+
+/**
+ * The first rows of the runs of changed rows: the targets of the Code page's
+ * next/previous change keys, found in the DOM by their `chg-start` class.
+ */
+function changeStarts<T>(rows: T[], isChange: (row: T) => boolean): Set<T> {
+  const starts = new Set<T>();
+  rows.forEach((row, i) => isChange(row) && !(i > 0 && isChange(rows[i - 1])) && starts.add(row));
+  return starts;
 }
 
 // Row objects are cached per line so that <For> keeps the rows, and any open

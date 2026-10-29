@@ -1,76 +1,483 @@
-import { For, Show } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
+import { createStore } from "solid-js/store";
 import { useSearchParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
+import { useComments } from "../comments.tsx";
+import { useViewed } from "../viewed.ts";
+import { createCodeNav } from "../codeNav.ts";
 import { Diff, fileAnchor, type DiffMode } from "../components/Diff.tsx";
+import { FileTree, buildTree, treeFiles } from "../components/FileTree.tsx";
+import type { DiffFile } from "../../core/types.ts";
 
 /**
- * The whole diff of the round, GitHub-like, with a file list on top.
+ * The whole diff of the round, GitHub-like, with a collapsible file tree on
+ * the left, files marked as viewed, and keyboard navigation (see SHORTCUTS).
  * `?mode=split` switches the view; in an incremental round `?diff=full` shows
  * the whole change instead of the changes since the previous round.
  */
 export function CodePage() {
   const review = useReview();
+  const comments = useComments();
+  const viewed = useViewed();
   const [params, setParams] = useSearchParams<{ mode?: string; diff?: string }>();
   const mode = (): DiffMode => (params.mode === "split" ? "split" : "unified");
   const setMode = (m: DiffMode) => setParams({ mode: m === "unified" ? undefined : m });
   const incremental = () => review()?.round.kind === "incremental";
   const whole = () => incremental() && params.diff === "full";
-  const files = () => (whole() ? review()?.fullDiff : review()?.diff) ?? [];
+
+  // Files in the tree's order, so that reading top to bottom follows the tree.
+  const allFiles = createMemo(() => treeFiles(buildTree((whole() ? review()?.fullDiff : review()?.diff) ?? [])));
+  const [query, setQuery] = createSignal("");
+  const [hideViewed, setHideViewed] = createSignal(false);
+  const files = createMemo(() => {
+    const q = query().trim().toLowerCase();
+    return allFiles().filter((f) => (!q || f.path.toLowerCase().includes(q)) && !(hideViewed() && viewed.isViewed(f)));
+  });
+  const tree = createMemo(() => buildTree(files()));
+  const viewedCount = () => allFiles().filter(viewed.isViewed).length;
   const totals = () => {
-    const list = files();
+    const list = allFiles();
     return {
-      files: list.length,
       additions: list.reduce((n, f) => n + f.additions, 0),
       deletions: list.reduce((n, f) => n + f.deletions, 0),
     };
   };
+  const threadCount = (path: string) =>
+    whole() ? 0 : (comments.state()?.threads ?? []).filter((t) => t.anchor.kind === "line" && t.anchor.file === path).length;
+
+  // Collapsed files: generated and viewed ones by default; toggling sets it explicitly.
+  const [openState, setOpenState] = createStore<Record<string, boolean>>({});
+  const isOpen = (f: DiffFile) => openState[f.path] ?? !(f.noise || viewed.isViewed(f));
+  const setOpen = (f: DiffFile, open: boolean) => setOpenState(f.path, open);
+
+  const [sidebar, setSidebar] = createSignal(stored("mex.sidebar") !== "closed");
+  const [width, setWidth] = createSignal(Number(stored("mex.sidebarWidth")) || 300);
+  createEffect(() => store("mex.sidebar", sidebar() ? "open" : "closed"));
+  createEffect(() => store("mex.sidebarWidth", String(width())));
+
+  let root!: HTMLDivElement;
+  let filter!: HTMLInputElement;
+  const nav = createCodeNav(() => root);
+  const [current, setCurrent] = createSignal<string>();
+  const [position, setPosition] = createSignal({ index: 0, total: 0 });
+  const [help, setHelp] = createSignal(false);
+  const [toast, setToast] = createSignal<string>();
+  const [celebrate, setCelebrate] = createSignal(false);
+
+  // Scroll spy: the file and change under the reading line.
+  let frame = 0;
+  const track = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      setCurrent(nav.currentFile());
+      setPosition(nav.position());
+    });
+  };
+  onMount(() => {
+    window.addEventListener("scroll", track, { passive: true });
+    window.addEventListener("resize", track);
+    onCleanup(() => {
+      window.removeEventListener("scroll", track);
+      window.removeEventListener("resize", track);
+    });
+  });
+  // Anything that changes the rows changes the positions.
+  createEffect(on([files, mode, viewedCount, () => ({ ...openState }), () => review()], track));
+
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  const say = (text: string) => {
+    clearTimeout(toastTimer);
+    setToast(text);
+    toastTimer = setTimeout(() => setToast(undefined), 1800);
+  };
+
+  const fileByPath = (path: string | undefined) => files().find((f) => f.path === path);
+  const after = (file: DiffFile) => files().slice(files().indexOf(file) + 1);
+
+  /** Marks files as viewed (collapsing them) or not (opening them). */
+  const markViewed = (list: DiffFile[], value: boolean) => {
+    const wasAll = viewedCount() === allFiles().length;
+    void viewed.set(list, value);
+    for (const f of list) setOpen(f, !value);
+    if (value && !wasAll && viewedCount() === allFiles().length) setCelebrate(true);
+  };
+
+  /**
+   * Viewed from the file's own header or the `v` key: the reader is in that
+   * file, so after it collapses they continue with the next one.
+   */
+  const toggleViewed = (file: DiffFile) => {
+    const value = !viewed.isViewed(file);
+    const next = after(file)[0];
+    markViewed([file], value);
+    nav.clearFocus();
+    nav.showFile(value && next ? next.path : file.path);
+    track();
+  };
+
+  const select = (file: DiffFile) => {
+    setOpen(file, true);
+    nav.showFile(file.path);
+    history.replaceState(history.state, "", `#${fileAnchor(file.path)}`);
+    track();
+  };
+
+  const nextUnviewed = () => {
+    const from = fileByPath(nav.currentFile());
+    const list = files();
+    const start = from ? list.indexOf(from) + 1 : 0;
+    const next = [...list.slice(start), ...list.slice(0, start)].find((f) => !viewed.isViewed(f));
+    if (next) select(next);
+    else say("All files are viewed");
+  };
+
+  const commentOnChange = () => {
+    if (nav.focusedRows().length === 0) nav.focusChange(nav.currentChange() ?? null);
+    const rows = nav.focusedRows();
+    const button = rows.at(-1)?.querySelectorAll<HTMLButtonElement>(".add-comment");
+    if (button?.length) button[button.length - 1].click();
+    else say(rows.length ? "Comments are off in this view" : "No change here to comment on");
+  };
+
+  const toggleMode = () => {
+    const path = nav.currentFile();
+    setMode(mode() === "unified" ? "split" : "unified");
+    if (path) requestAnimationFrame(() => nav.showFile(path));
+  };
+
+  const keys: Record<string, () => void> = {
+    j: () => nav.change(1) || say("Last change. u jumps to the next unviewed file"),
+    k: () => nav.change(-1) || say("First change"),
+    n: () => nav.file(1) || say("Last file"),
+    p: () => nav.file(-1) || say("First file"),
+    J: () => keys.n(),
+    K: () => keys.p(),
+    "]": () => nav.thread(1) || say("No more comments below"),
+    "[": () => nav.thread(-1) || say("No more comments above"),
+    u: nextUnviewed,
+    v: () => {
+      const file = fileByPath(nav.currentFile());
+      if (file) toggleViewed(file);
+    },
+    x: () => {
+      const file = fileByPath(nav.currentFile());
+      if (!file) return;
+      setOpen(file, !isOpen(file));
+      nav.showFile(file.path);
+      track();
+    },
+    c: commentOnChange,
+    s: toggleMode,
+    b: () => setSidebar(!sidebar()),
+    "/": () => {
+      setSidebar(true);
+      filter.focus();
+      filter.select();
+    },
+    t: () => keys["/"](),
+    "?": () => setHelp(!help()),
+  };
+
+  onMount(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "Escape") {
+        if (help() || celebrate()) {
+          setHelp(false);
+          setCelebrate(false);
+        } else nav.clearFocus();
+        return;
+      }
+      const target = e.target as HTMLElement;
+      if (target.closest("input, textarea, select, [contenteditable]")) return;
+      const action = keys[e.key];
+      if (!action || (help() && e.key !== "?")) return;
+      e.preventDefault();
+      action();
+    };
+    window.addEventListener("keydown", onKey);
+    onCleanup(() => window.removeEventListener("keydown", onKey));
+  });
+
+  // A `#file-…` link (from an aspect's snippet, or a reload) opens that file.
+  createEffect(
+    on(allFiles, (list) => {
+      const hash = decodeURIComponent(location.hash.slice(1));
+      const file = hash && list.find((f) => fileAnchor(f.path) === hash);
+      if (file) requestAnimationFrame(() => select(file));
+    }),
+  );
+
+  const startResize = (e: PointerEvent) => {
+    e.preventDefault();
+    const x0 = e.clientX;
+    const w0 = width();
+    const move = (m: PointerEvent) => setWidth(Math.min(640, Math.max(200, w0 + m.clientX - x0)));
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.classList.remove("resizing");
+    };
+    document.body.classList.add("resizing");
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
 
   return (
-    <Show when={review()} fallback={<p class="muted">Loading…</p>}>
+    <Show when={viewed.loaded() && review()} fallback={<p class="muted">Loading…</p>}>
       {(r) => (
-        <div class="code-page">
-          <div class="code-toolbar">
-            <Show when={incremental()}>
-              <div class="segmented">
-                <button classList={{ active: !whole() }} onClick={() => setParams({ diff: undefined })}>
-                  Since round {Number(r().round.since)}
-                </button>
-                <button classList={{ active: whole() }} onClick={() => setParams({ diff: "full" })}>
-                  Whole change
+        <div ref={root} class="code-layout" classList={{ "sidebar-closed": !sidebar() }} style={{ "--sidebar-w": `${width()}px` }}>
+          <aside class="file-sidebar" aria-label="Changed files">
+            <div class="sidebar-head">
+              <div class="sidebar-title">
+                <span>Files</span>
+                <span class="sidebar-count">
+                  {viewedCount()} / {allFiles().length} viewed
+                </span>
+                <button class="icon-button" title="Hide the file tree (b)" onClick={() => setSidebar(false)}>
+                  «
                 </button>
               </div>
-            </Show>
-            <span class="code-totals">
-              {totals().files} files changed, <span class="add">+{totals().additions}</span>{" "}
-              <span class="del">−{totals().deletions}</span>
-            </span>
-            <div class="segmented">
-              <button classList={{ active: mode() === "unified" }} onClick={() => setMode("unified")}>
-                Unified
-              </button>
-              <button classList={{ active: mode() === "split" }} onClick={() => setMode("split")}>
-                Split
+              <div class="progress" title={`${viewedCount()} of ${allFiles().length} files viewed`}>
+                <div class="progress-bar" style={{ width: `${(100 * viewedCount()) / Math.max(1, allFiles().length)}%` }} />
+              </div>
+              <div class="filter-row">
+                <input
+                  ref={filter}
+                  class="file-filter"
+                  type="search"
+                  placeholder="Filter files  /"
+                  value={query()}
+                  onInput={(e) => setQuery(e.currentTarget.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      setQuery("");
+                      filter.blur();
+                    }
+                    if (e.key === "Enter" && files()[0]) {
+                      select(files()[0]);
+                      filter.blur();
+                    }
+                  }}
+                />
+                <label class="hide-viewed" title="Hide viewed files">
+                  <input type="checkbox" checked={hideViewed()} onChange={(e) => setHideViewed(e.currentTarget.checked)} />
+                  unviewed
+                </label>
+              </div>
+            </div>
+            <div class="tree-scroll">
+              <Show when={files().length > 0} fallback={<p class="muted tree-empty">No files match.</p>}>
+                <FileTree
+                  nodes={tree()}
+                  current={current()}
+                  isViewed={viewed.isViewed}
+                  setViewed={markViewed}
+                  threadCount={threadCount}
+                  onSelect={select}
+                />
+              </Show>
+            </div>
+            <div class="sidebar-foot muted">
+              <button class="link-button" onClick={() => setHelp(true)}>
+                Keyboard shortcuts <kbd>?</kbd>
               </button>
             </div>
-          </div>
-          <ul class="file-list">
-            <For each={files()}>
+            <div class="sidebar-resize" onPointerDown={startResize} title="Drag to resize" />
+          </aside>
+
+          <div class="code-main">
+            <div class="code-toolbar">
+              <Show when={!sidebar()}>
+                <button class="icon-button" title="Show the file tree (b)" onClick={() => setSidebar(true)}>
+                  »
+                </button>
+                <span class="sidebar-count">
+                  {viewedCount()} / {allFiles().length} viewed
+                </span>
+              </Show>
+              <Show when={incremental()}>
+                <div class="segmented">
+                  <button classList={{ active: !whole() }} onClick={() => setParams({ diff: undefined })}>
+                    Since round {Number(r().round.since)}
+                  </button>
+                  <button classList={{ active: whole() }} onClick={() => setParams({ diff: "full" })}>
+                    Whole change
+                  </button>
+                </div>
+              </Show>
+              <span class="code-totals">
+                {allFiles().length} files, <span class="add">+{totals().additions}</span> <span class="del">−{totals().deletions}</span>
+              </span>
+              <div class="change-nav" title="Changes: j next, k previous">
+                <button class="icon-button" onClick={() => keys.k()} title="Previous change (k)">
+                  ↑
+                </button>
+                <span class="change-pos">
+                  change {position().index || "–"} of {position().total}
+                </span>
+                <button class="icon-button" onClick={() => keys.j()} title="Next change (j)">
+                  ↓
+                </button>
+              </div>
+              <div class="segmented" title="s switches">
+                <button classList={{ active: mode() === "unified" }} onClick={() => setMode("unified")}>
+                  Unified
+                </button>
+                <button classList={{ active: mode() === "split" }} onClick={() => setMode("split")}>
+                  Split
+                </button>
+              </div>
+              <button class="icon-button" title="Keyboard shortcuts (?)" onClick={() => setHelp(true)}>
+                ?
+              </button>
+            </div>
+            <Show when={whole()}>
+              <p class="muted code-note">The whole change as of this round. Comments are made on the changes since round {Number(r().round.since)}.</p>
+            </Show>
+            <For each={files()} fallback={<p class="muted code-note">No files match the filter.</p>}>
               {(file) => (
-                <li>
-                  <a href={`#${fileAnchor(file.path)}`}>{file.path}</a>
-                  <span class="stat">
-                    <span class="add">+{file.additions}</span> <span class="del">−{file.deletions}</span>
-                  </span>
-                </li>
+                <Diff
+                  file={file}
+                  mode={mode()}
+                  wholeChange={whole()}
+                  open={isOpen(file)}
+                  onToggle={() => setOpen(file, !isOpen(file))}
+                  actions={
+                    <label class="viewed-toggle" classList={{ checked: viewed.isViewed(file) }} title="Mark as viewed (v)">
+                      <input type="checkbox" checked={viewed.isViewed(file)} onChange={() => toggleViewed(file)} />
+                      Viewed
+                    </label>
+                  }
+                />
               )}
             </For>
-          </ul>
-          <Show when={whole()}>
-            <p class="muted">The whole change as of this round. Comments are made on the changes since round {Number(r().round.since)}.</p>
+            <Show when={files().length > 0}>
+              <div class="code-end muted">
+                <Show when={viewedCount() < allFiles().length} fallback={<span>Every file is viewed.</span>}>
+                  {allFiles().length - viewedCount()} not viewed yet. <button class="link-button" onClick={nextUnviewed}>Go to the next one</button> <kbd>u</kbd>
+                </Show>
+              </div>
+            </Show>
+          </div>
+
+          <Show when={toast()}>
+            <div class="toast">{toast()}</div>
           </Show>
-          <For each={files()}>{(file) => <Diff file={file} mode={mode()} wholeChange={whole()} />}</For>
+          <Show when={help()}>
+            <ShortcutHelp onClose={() => setHelp(false)} />
+          </Show>
+          <Show when={celebrate()}>
+            <Celebration
+              files={allFiles().length}
+              threads={(comments.state()?.threads ?? []).length}
+              canFinish={review.isLatest() && !comments.state()?.finished}
+              onFinish={() => {
+                setCelebrate(false);
+                if (confirm("Finish the review? The agent will close the server.")) void comments.finish();
+              }}
+              onClose={() => setCelebrate(false)}
+            />
+          </Show>
         </div>
       )}
     </Show>
   );
+}
+
+const SHORTCUTS: Array<[string[], string]> = [
+  [["j", "k"], "next / previous change"],
+  [["n", "p"], "next / previous file"],
+  [["u"], "next file not viewed yet"],
+  [["v"], "mark the file viewed and go on to the next one"],
+  [["x"], "collapse / expand the file"],
+  [["]", "["], "next / previous comment thread"],
+  [["c"], "comment on the current change"],
+  [["/"], "filter files"],
+  [["b"], "show / hide the file tree"],
+  [["s"], "unified / split view"],
+  [["Esc"], "clear the highlight, close this"],
+];
+
+function ShortcutHelp(props: { onClose: () => void }) {
+  return (
+    <div class="modal-backdrop" onClick={props.onClose}>
+      <div class="modal" role="dialog" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
+        <div class="modal-title">
+          Keyboard shortcuts
+          <button class="icon-button" onClick={props.onClose} title="Close (Esc)">
+            ×
+          </button>
+        </div>
+        <table class="shortcuts">
+          <tbody>
+            <For each={SHORTCUTS}>
+              {([combo, what]) => (
+                <tr>
+                  <td>
+                    <For each={combo}>{(k) => <kbd>{k}</kbd>}</For>
+                  </td>
+                  <td>{what}</td>
+                </tr>
+              )}
+            </For>
+          </tbody>
+        </table>
+        <p class="muted modal-note">The current change is highlighted on the left edge; j from the last change of a file goes into the next file.</p>
+      </div>
+    </div>
+  );
+}
+
+/** Shown once the last file gets marked as viewed. */
+function Celebration(props: { files: number; threads: number; canFinish: boolean; onFinish: () => void; onClose: () => void }) {
+  const pieces = Array.from({ length: 40 }, (_, i) => ({
+    left: `${(i * 37) % 100}%`,
+    delay: `${(i % 10) * 60}ms`,
+    hue: (i * 47) % 360,
+    drift: `${((i * 53) % 120) - 60}px`,
+  }));
+  return (
+    <div class="celebration" role="status">
+      <div class="confetti" aria-hidden="true">
+        <For each={pieces}>
+          {(p) => <i style={{ left: p.left, "animation-delay": p.delay, background: `hsl(${p.hue} 80% 55%)`, "--drift": p.drift }} />}
+        </For>
+      </div>
+      <div class="celebration-card">
+        <div class="celebration-title">All {props.files} files viewed</div>
+        <div class="muted">
+          {props.threads === 0 ? "No comments left." : props.threads === 1 ? "1 comment thread." : `${props.threads} comment threads.`}
+        </div>
+        <div class="celebration-actions">
+          <button class="button" onClick={props.onClose}>
+            Keep reading
+          </button>
+          <Show when={props.canFinish}>
+            <button class="button primary" onClick={props.onFinish}>
+              Finish review
+            </button>
+          </Show>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Per-browser preferences. Storage may be unavailable (private windows), and
+// every server port is a new origin, so these are conveniences only.
+function stored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function store(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // ignore
+  }
 }

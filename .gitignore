@@ -2,3 +2,4 @@ node_modules/
 dist/
 .mex/
 server.json
+fixtures/**/viewed.json
