@@ -1,0 +1,21 @@
+src/ui/components/TextComments.tsx
+  s_3ca1d922176581::t_666dabc1fc5997 5,115-116,139-141,144
+src/ui/pages/MainPage.tsx
+  s_3ca1d922176581::t_d8ed83f733e1f9 10-11,64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8ce9d0fc905ee2d54ae3408c098e7b3a1a11661b",
+  "prompts": {},
+  "sessions": {
+    "s_3ca1d922176581": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "89b365c7-ae6c-427b-9411-00e63f3dfe36",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
