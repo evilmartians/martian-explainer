@@ -83,22 +83,39 @@ export class Comments {
     this.changed();
   }
 
-  /** Resolves with the next event, or `timeout` after `timeoutMs`. */
-  wait(timeoutMs: number): Promise<AgentEvent> {
+  /**
+   * Resolves with the next event, or `timeout` after `timeoutMs` or once
+   * `signal` aborts (the `mex wait` that asked is gone, so an event handed to
+   * it would be lost).
+   */
+  wait(timeoutMs: number, signal?: AbortSignal): Promise<AgentEvent> {
     this.touchAgent();
     const next = this.queue.shift();
     if (next) return Promise.resolve(next);
     return new Promise((resolve) => {
-      const timer = setTimeout(() => {
+      const giveUp = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", giveUp);
         this.waiters = this.waiters.filter((w) => w !== waiter);
         resolve({ type: "timeout" });
-      }, timeoutMs);
+      };
+      const timer = setTimeout(giveUp, timeoutMs);
       const waiter = (e: AgentEvent) => {
         clearTimeout(timer);
+        signal?.removeEventListener("abort", giveUp);
         resolve(e);
       };
+      signal?.addEventListener("abort", giveUp);
       this.waiters.push(waiter);
     });
+  }
+
+  /** Puts back an event `wait` returned but could not deliver; it is handed out first. */
+  undeliver(event: AgentEvent) {
+    if (event.type === "timeout") return;
+    const waiter = this.waiters.shift();
+    if (waiter) waiter(event);
+    else this.queue.unshift(event);
   }
 
   /** Records agent activity; notifies the UI only when `agentConnected` flips. */

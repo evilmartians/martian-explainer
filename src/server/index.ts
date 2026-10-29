@@ -121,7 +121,13 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       }
       if (route === "GET /api/wait") {
         const timeout = Number(url.searchParams.get("timeout") ?? 50_000);
-        return json(res, await live().wait(timeout));
+        const comments = live();
+        const gone = new AbortController();
+        res.on("close", () => gone.abort());
+        const event = await comments.wait(timeout, gone.signal);
+        // The agent's `mex wait` went away (interrupted or killed) while waiting.
+        if (gone.signal.aborted) return comments.undeliver(event);
+        return json(res, event);
       }
       if (req.method === "GET" && url.pathname.startsWith(MEDIA_URL)) {
         // /api/media/<round>/<name>: the media of that round
