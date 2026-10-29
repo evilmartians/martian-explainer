@@ -1,0 +1,54 @@
+src/core/viewed.ts
+  s_cbfd89ec2f0169::t_a9cfeb4c0f6dfe 18-19,21-24
+  s_cbfd89ec2f0169::t_40d1691cd56db3 1-17,20,25-28
+src/core/types.ts
+  s_cbfd89ec2f0169::t_e934bd05a9bdaa 165-173
+src/ui/events.ts
+  s_cbfd89ec2f0169::t_f9392921f769b1 2-3,14-15,19,30
+src/ui/components/FileTree.tsx
+  s_cbfd89ec2f0169::t_8652cbe559e7ab 1-123,134-172
+  s_cbfd89ec2f0169::t_6f208cec08643c 124-133
+src/ui/components/Diff.tsx
+  s_cbfd89ec2f0169::t_ddfe61bea1a088 1,24-25,27-35,37-39,53-59,81-85,217,233,257-258,274,297-304
+  s_cbfd89ec2f0169::t_77b1e126374835 305-306
+src/ui/viewed.ts
+  s_cbfd89ec2f0169::t_18f08fa3196d26 32-34
+  s_cbfd89ec2f0169::t_09ea6fa7c585e0 1-31,35-55
+src/ui/codeNav.ts
+  s_cbfd89ec2f0169::t_2f43c52aafbde8 96-100,102
+  s_cbfd89ec2f0169::t_18f08fa3196d26 47-48
+  s_cbfd89ec2f0169::t_0934f4bbe03f35 1-32,37,43-44,49-95,101,103-124
+  s_cbfd89ec2f0169::t_50a1402594b416 33-36,38-42,45-46
+src/ui/pages/CodePage.tsx
+  s_cbfd89ec2f0169::t_e0dc972e1fec91 114
+  s_cbfd89ec2f0169::t_e9cb05cf838710 1-2,5-7,9-10,13-14,20-21,27-37,39,45-84,86-113,115-224,229-238,241-283,285-332,335-338,340-352,355-380,387-483
+  s_cbfd89ec2f0169::t_18f08fa3196d26 85,227
+src/ui/styles.css
+  s_cbfd89ec2f0169::t_d4e2c9cbe9be54 221-224,495-709,711-714,717,719-720,724-779,787,804-827,830-895,897,900-969
+README.md
+  s_cbfd89ec2f0169::t_de82e4ba54fef5 72
+.gitignore
+  s_cbfd89ec2f0169::t_f9392921f769b1 5
+src/server/index.ts
+  s_cbfd89ec2f0169::t_e934bd05a9bdaa 11,109-110,115-117,169-170,183
+  s_cbfd89ec2f0169::t_a9cfeb4c0f6dfe 111-114
+MVP.md
+  s_cbfd89ec2f0169::t_de82e4ba54fef5 32,78-81
+  s_cbfd89ec2f0169::t_430552f189ca6d 82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6592f26803a579853d7af350b317b4e6e2fa0b1f",
+  "prompts": {},
+  "sessions": {
+    "s_cbfd89ec2f0169": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "29c9ffdc-a47f-4356-9f94-d84bf0253366",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
