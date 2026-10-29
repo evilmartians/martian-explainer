@@ -1,6 +1,14 @@
-import { For, Show, createSignal } from "solid-js";
+import { For, Show, createEffect, createSignal } from "solid-js";
 import type { Thread } from "../../core/types.ts";
 import { useComments } from "../comments.tsx";
+
+// A passage selected inside a thread, waiting to be quoted in its reply box.
+const [quoted, setQuoted] = createSignal<{ threadId: number; quote: string } | null>(null);
+
+/** Opens the reply box of thread `threadId` with `quote` quoted in it. */
+export function quoteInReply(threadId: number, quote: string) {
+  setQuoted({ threadId, quote });
+}
 
 /**
  * One GitHub-style thread: messages, a pending marker, and a reply box.
@@ -11,8 +19,16 @@ export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
   const comments = useComments();
   const readOnly = () => props.readOnly || comments.readOnly();
   const waiting = () => props.thread.messages.at(-1)?.author === "user";
+  const [insert, setInsert] = createSignal<{ text: string }>();
+  createEffect(() => {
+    const q = quoted();
+    if (q?.threadId !== props.thread.id) return;
+    setInsert({ text: `> ${q.quote}\n\n` });
+    setQuoted(null);
+  });
   return (
-    <div class="thread">
+    // `data-thread` lets a selection inside the thread be quoted in a reply.
+    <div class="thread" data-thread={readOnly() ? undefined : props.thread.id}>
       <For each={props.thread.messages}>
         {(m) => (
           <div class={`message ${m.author}`}>
@@ -31,23 +47,32 @@ export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
         </div>
       </Show>
       <Show when={!readOnly()}>
-        <CommentComposer placeholder="Reply…" compact onSubmit={(text) => comments.reply(props.thread.id, text)} />
+        <CommentComposer placeholder="Reply…" compact insert={insert()} onSubmit={(text) => comments.reply(props.thread.id, text)} />
       </Show>
     </div>
   );
 }
 
-/** Textarea plus Comment/Cancel. Cmd/Ctrl+Enter submits. */
+/** Textarea plus Comment/Cancel. Cmd/Ctrl+Enter submits. A new `insert` opens it and appends its text. */
 export function CommentComposer(props: {
   placeholder?: string;
   compact?: boolean;
   autofocus?: boolean;
+  insert?: { text: string };
   onSubmit: (text: string) => Promise<void>;
   onCancel?: () => void;
 }) {
   const [text, setText] = createSignal("");
   const [busy, setBusy] = createSignal(false);
   const [open, setOpen] = createSignal(!props.compact);
+  let textarea: HTMLTextAreaElement | undefined;
+  createEffect(() => {
+    const insert = props.insert;
+    if (!insert) return;
+    setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${insert.text}` : insert.text));
+    setOpen(true);
+    setTimeout(() => textarea && focusEnd(textarea));
+  });
 
   const submit = async () => {
     const value = text().trim();
@@ -77,7 +102,10 @@ export function CommentComposer(props: {
         }}
       >
         <textarea
-          ref={(el) => (props.autofocus || props.compact) && setTimeout(() => el.focus())}
+          ref={(el) => {
+            textarea = el;
+            if (props.autofocus || props.compact) setTimeout(() => focusEnd(el));
+          }}
           placeholder={props.placeholder ?? "Ask a question or leave a comment"}
           value={text()}
           onInput={(e) => setText(e.currentTarget.value)}
@@ -98,4 +126,9 @@ export function CommentComposer(props: {
       </form>
     </Show>
   );
+}
+
+function focusEnd(el: HTMLTextAreaElement) {
+  el.focus();
+  el.setSelectionRange(el.value.length, el.value.length);
 }

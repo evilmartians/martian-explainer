@@ -7,6 +7,7 @@ import { useViewed } from "../viewed.ts";
 import { createCodeNav } from "../codeNav.ts";
 import { Diff, fileAnchor, type DiffMode } from "../components/Diff.tsx";
 import { FileTree, buildTree, treeFiles } from "../components/FileTree.tsx";
+import { useSelectionPopover } from "../components/TextComments.tsx";
 import type { DiffFile } from "../../core/types.ts";
 
 /**
@@ -56,7 +57,10 @@ export function CodePage() {
   createEffect(() => store("mex.sidebarWidth", String(width())));
 
   let root!: HTMLDivElement;
+  let main!: HTMLDivElement;
   let filter!: HTMLInputElement;
+  // Text selected inside a line thread can be quoted in a reply to it.
+  const selection = useSelectionPopover(() => main);
   const nav = createCodeNav(() => root);
   const [current, setCurrent] = createSignal<string>();
   const [position, setPosition] = createSignal({ index: 0, total: 0 });
@@ -286,7 +290,7 @@ export function CodePage() {
             <div class="sidebar-resize" onPointerDown={startResize} title="Drag to resize" />
           </aside>
 
-          <div class="code-main">
+          <div class="code-main" ref={main} onMouseUp={selection.onMouseUp}>
             <div class="code-toolbar">
               <Show when={!sidebar()}>
                 <button class="icon-button" title="Show the file tree (b)" onClick={() => setSidebar(true)}>
@@ -359,6 +363,7 @@ export function CodePage() {
                 </Show>
               </div>
             </Show>
+            <selection.Popover />
           </div>
 
           <Show when={toast()}>

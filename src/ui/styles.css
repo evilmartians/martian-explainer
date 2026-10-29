@@ -223,6 +223,15 @@ code {
   max-width: none;
   padding: 0;
 }
+/* Pages with a comment margin: text on the left, threads beside it on the right. */
+.page:has(.with-margin) {
+  max-width: 1240px;
+  margin: 0;
+  padding-left: 40px;
+}
+.aspect-page > :not(.with-margin) {
+  max-width: 760px;
+}
 
 /* Prose (rendered markdown) */
 
@@ -258,6 +267,12 @@ code {
   font-size: 18px;
   /* Clear the sticky header when a `#section` link scrolls here. */
   scroll-margin-top: 68px;
+}
+.prose blockquote {
+  margin: 0 0 1em;
+  padding: 0 12px;
+  border-left: 3px solid var(--border);
+  color: var(--fg-muted);
 }
 .prose .media {
   display: block;
@@ -295,14 +310,6 @@ code {
   display: flex;
   gap: 16px;
   font-size: 13px;
-}
-.card-threads:not(:empty) {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-.card-threads .text-thread:last-child {
-  margin-bottom: 0;
 }
 .in-progress {
   border: 1px dashed var(--border);
@@ -342,33 +349,131 @@ code {
 ::highlight(mex-quote) {
   background: #fff8c5;
 }
+::highlight(mex-quote-active) {
+  background: #f8e08e;
+}
 
 .selection-popover {
   position: absolute;
   transform: translate(-50%, calc(-100% - 8px));
-  font: inherit;
-  font-size: 13px;
-  padding: 4px 10px;
-  border: 1px solid var(--border);
+  display: flex;
   border-radius: 6px;
   background: var(--fg);
-  color: #fff;
-  cursor: pointer;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   z-index: 5;
 }
+.selection-popover button {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 10px;
+  border: 0;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+}
+.selection-popover button + button {
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
+}
+.selection-popover button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
 
-.discussion {
-  margin-top: 40px;
-  padding-top: 16px;
+/* The comment margin: each thread at the height of its quote (placed by MarginThreads). */
+.with-margin {
+  display: grid;
+  grid-template-columns: minmax(0, 760px) 360px;
+  gap: 40px;
+  align-items: start;
+}
+.margin {
+  position: relative;
+}
+.margin-empty {
+  margin: 0;
+  font-size: 13px;
+}
+.margin-card {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  transition: top 0.15s ease, box-shadow 0.15s ease;
+}
+.margin-card.active {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+}
+.margin-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 0;
+  border-left: 3px solid #d4a72c;
+  border-radius: 6px 6px 0 0;
+  background: #fff8c5;
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg-muted);
+  text-align: left;
+}
+button.margin-card-head {
+  cursor: pointer;
+}
+.margin-card.collapsed .margin-card-head {
+  border-radius: 6px;
+}
+.margin-quote {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.margin-card.collapsed .margin-quote {
+  -webkit-line-clamp: 1;
+}
+.margin-meta {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.margin-chevron {
+  font-size: 14px;
+  line-height: 18px;
+}
+.margin-card .thread {
+  max-width: none;
+  border: 0;
   border-top: 1px solid var(--border);
+  border-radius: 0 0 6px 6px;
 }
-.discussion h2 {
-  font-size: 18px;
-  margin: 0 0 8px;
+.margin-card .message:last-child {
+  border-bottom: 0;
 }
-.text-thread {
-  margin-bottom: 20px;
+.margin-card .prose pre {
+  padding: 8px 10px;
+}
+/* Too narrow for a margin: threads follow the text as a list. */
+@media (max-width: 1180px) {
+  .page:has(.with-margin) {
+    padding-left: 24px;
+  }
+  .with-margin {
+    display: block;
+  }
+  .margin {
+    margin-top: 24px;
+  }
+  .margin-card {
+    position: static;
+    margin-bottom: 12px;
+  }
 }
 .quote {
   margin: 0 0 8px;

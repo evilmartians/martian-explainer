@@ -2,13 +2,13 @@ import { For, Show, Switch, Match, createEffect } from "solid-js";
 import { A, useLocation, useParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
 import { Diff } from "../components/Diff.tsx";
-import { TextThreads, useQuoteHighlights, useSelectionPopover } from "../components/TextComments.tsx";
+import { MarginThreads, useSelectionPopover } from "../components/TextComments.tsx";
 import { CommentThread } from "../components/CommentThread.tsx";
 import { fileAnchor } from "../components/Diff.tsx";
 import { useComments } from "../comments.tsx";
 import type { DiffRef, TextAnchor, Thread, ThreadRef } from "../../core/types.ts";
 
-/** One aspect in full: summary, then details with embedded diffs, then its discussion. */
+/** One aspect in full: summary, then details with embedded diffs; its discussion in the margin beside them. */
 export function AspectPage() {
   const params = useParams<{ id: string }>();
   const review = useReview();
@@ -35,13 +35,10 @@ export function AspectPage() {
     }
   });
 
-  // Text selection inside the prose -> "Comment" popover -> composer in the Discussion section.
+  // Text selection inside the prose or a thread -> "Comment"/"Explain" popover -> a thread in the margin.
+  let root: HTMLDivElement | undefined;
   let textRoot: HTMLDivElement | undefined;
-  const selection = useSelectionPopover(() => textRoot);
-  useQuoteHighlights(() => textRoot, aspect);
-  createEffect(() => {
-    if (selection.quoting()) setTimeout(() => document.querySelector(".discussion")?.scrollIntoView({ behavior: "smooth", block: "nearest" }));
-  });
+  const selection = useSelectionPopover(() => root);
 
   return (
     <Show when={review()} fallback={<p class="muted">Loading…</p>}>
@@ -52,42 +49,42 @@ export function AspectPage() {
               <A href={review.link("/")}>Review</A> / {a().question}
             </p>
             <h1>{a().question}</h1>
-            <div class="aspect-text" ref={textRoot} data-aspect={a().id} onMouseUp={selection.onMouseUp}>
-              <div class="prose summary" innerHTML={a().summaryHtml} />
-              <Show when={a().details.length > 0}>
-                <hr />
-                <For each={a().details}>
-                  {(block) => (
-                    <Switch>
-                      <Match when={block.type === "html" && block}>
-                        {(b) => <div class="prose" innerHTML={b().html} />}
-                      </Match>
-                      <Match when={block.type === "thread" && block}>
-                        {(b) => <ThreadRefBlock ref={b().ref} thread={b().thread} />}
-                      </Match>
-                      <Match when={block.type === "diff" && block}>
-                        {(b) => (
-                          <Show when={b().file} fallback={<MissingDiff ref={b().ref} />}>
-                            {(file) => <Diff file={file()} embedded />}
-                          </Show>
-                        )}
-                      </Match>
-                    </Switch>
-                  )}
-                </For>
-              </Show>
-            </div>
-            <selection.Popover />
-
-            <section class="discussion">
-              <h2>Discussion</h2>
-              <TextThreads
-                aspect={a().id}
+            <div class="with-margin" ref={root} onMouseUp={selection.onMouseUp}>
+              <div class="aspect-text" ref={textRoot} data-aspect={a().id}>
+                <div class="prose summary" innerHTML={a().summaryHtml} />
+                <Show when={a().details.length > 0}>
+                  <hr />
+                  <For each={a().details}>
+                    {(block) => (
+                      <Switch>
+                        <Match when={block.type === "html" && block}>
+                          {(b) => <div class="prose" innerHTML={b().html} />}
+                        </Match>
+                        <Match when={block.type === "thread" && block}>
+                          {(b) => <ThreadRefBlock ref={b().ref} thread={b().thread} />}
+                        </Match>
+                        <Match when={block.type === "diff" && block}>
+                          {(b) => (
+                            <Show when={b().file} fallback={<MissingDiff ref={b().ref} />}>
+                              {(file) => <Diff file={file()} embedded />}
+                            </Show>
+                          )}
+                        </Match>
+                      </Switch>
+                    )}
+                  </For>
+                </Show>
+              </div>
+              <MarginThreads
+                text={() => textRoot}
+                aspects={[a().id]}
                 quoting={selection.quoting()}
                 onDone={() => selection.setQuoting(null)}
-                empty={comments.readOnly() ? "No comments were left." : "Select any text above to ask about it, or press + on a line of code."}
+                rerenderKey={aspect}
+                empty={comments.readOnly() ? "No comments were left." : "Select any text to ask about it, or press + on a line of code."}
               />
-            </section>
+            </div>
+            <selection.Popover />
 
             <nav class="aspect-nav">
               <Show when={neighbour(-1)}>{(p) => <A href={review.link(`/aspects/${p().id}`)}>← {p().question}</A>}</Show>
