@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseDiff } from "./diff.ts";
 import { highlightDiff } from "./highlight.ts";
-import { MEDIA_DIR, MEDIA_URL, aspectParts, parseAspect } from "./aspect.ts";
+import { MEDIA_DIR, MEDIA_URL, aspectParts, isSkipped, parseAspect } from "./aspect.ts";
 import { readSource } from "./source.ts";
 import * as git from "./git.ts";
 import { formatThreads, readThreadsFile } from "./threads.ts";
@@ -90,11 +90,10 @@ export async function loadReview(targetDir: string, round: string, opts: { full?
   const names = existsSync(aspectsDir) ? (await readdir(aspectsDir)).filter((n) => n.endsWith(".md")).sort() : [];
   // Links on a past round keep it; the latest round has no `?round` in its URLs.
   const linkQuery = round === listRounds(targetDir).at(-1) ? "" : `?round=${round}`;
-  const aspects = await Promise.all(
-    names.map(async (name) =>
-      parseAspect(name.replace(/\.md$/, ""), await readFile(path.join(aspectsDir, name), "utf8"), diff, { thread, mediaUrl: `${MEDIA_URL}${round}/`, linkQuery }),
-    ),
-  );
+  const sources = await Promise.all(names.map(async (name) => ({ name, source: await readFile(path.join(aspectsDir, name), "utf8") })));
+  const aspects = sources
+    .filter(({ source }) => !isSkipped(source))
+    .map(({ name, source }) => parseAspect(name.replace(/\.md$/, ""), source, diff, { thread, mediaUrl: `${MEDIA_URL}${round}/`, linkQuery }));
   const pending = aspectSpecs(await readOptional(path.join(dir, "aspects.md")))
     .filter((spec) => !names.includes(spec.file))
     .map((spec) => spec.question);
@@ -320,12 +319,13 @@ async function previousRound(targetDir: string, id: string): Promise<string> {
   const kind = info.kind === "incremental" ? `changes since round ${info.since}` : "whole change";
   const aspectsDir = path.join(dir, "aspects");
   const names = existsSync(aspectsDir) ? (await readdir(aspectsDir)).filter((n) => n.endsWith(".md")).sort() : [];
-  const summaries = await Promise.all(
-    names.map(async (n) => {
-      const { question, summary } = aspectParts(await readFile(path.join(aspectsDir, n), "utf8"));
+  const sources = await Promise.all(names.map((n) => readFile(path.join(aspectsDir, n), "utf8")));
+  const summaries = sources
+    .filter((source) => !isSkipped(source))
+    .map((source) => {
+      const { question, summary } = aspectParts(source);
       return `### ${question}\n\n${summary.trim()}\n`;
-    }),
-  );
+    });
   return [
     `# Round ${id} (${kind}): ${info.subject}`,
     "",

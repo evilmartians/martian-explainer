@@ -64,6 +64,7 @@ More prose...
 ```
 - the `#` heading is the question (same as in `aspects.md`)
 - text before the first `---` is the summary, after it the details
+- a file with nothing but the heading means the aspect has nothing to show for this change: it counts as written but is not shown, nor listed in the next round's `previous.md`
 - `![caption](media/<name>)` embeds a file from `media/`: images (`.png`, `.jpg`, `.gif`, `.webp`, `.svg`) as `<img>` linking to the full-size file, `.mp4`/`.webm`/`.mov` as a `<video>` player. Other image URLs are left as they are
 - headings get ids made of their text (lowercase, runs of non-letters/digits replaced by `-`, repeats suffixed `-2`, `-3`...), and links to `#id` are rewritten to `/aspects/<aspect>#id` (`/aspects/<aspect>?round=NN#id` on a past round), so a summary item can link to its section of the details from the main page as well
 - `@diff <path>[:<from>-<to>]` on its own line is replaced by the hunks of that file overlapping the range, trimmed to the range plus 2 lines of context (the whole file diff if no range). Line numbers are of the new version of the file (old version for deleted files). Unknown path or no overlapping hunk renders a visible placeholder instead of failing

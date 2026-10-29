@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseAspect } from "./aspect.ts";
+import { isSkipped, parseAspect } from "./aspect.ts";
 import { parseDiff } from "./diff.ts";
 import { aspectSpecs } from "./review.ts";
 
@@ -22,6 +22,12 @@ test("keeps everything as summary when there is no separator", () => {
   const a = parseAspect("01-x", "# Q\n\nOnly a summary.\n", diff);
   assert.match(a.summaryHtml, /Only a summary/);
   assert.deepEqual(a.details, []);
+});
+
+test("an aspect with only its heading is skipped", () => {
+  assert.equal(isSkipped("# Q\n"), true);
+  assert.equal(isSkipped("# Q\n\n---\n\n"), true);
+  assert.equal(isSkipped("# Q\n\nNot applicable.\n"), false);
 });
 
 test("ignores --- and @diff inside fenced code", () => {

@@ -99,6 +99,16 @@ export function aspectParts(source: string): { question: string; summary: string
   return { question, ...splitSummary(body) };
 }
 
+/**
+ * An aspect file with nothing but its `#` heading: the agent wrote it to say the
+ * aspect has nothing to show for this change. It counts as written (not
+ * pending) but is not shown.
+ */
+export function isSkipped(source: string): boolean {
+  const { summary, details } = aspectParts(source);
+  return summary.trim() === "" && details.trim() === "";
+}
+
 function splitHeading(source: string): { question: string; body: string } {
   const lines = source.split("\n");
   const idx = lines.findIndex((l) => l.trim() !== "");

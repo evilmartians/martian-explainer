@@ -47,14 +47,17 @@ The initial aspects:
 2. Explain data changes
 3. Explain UI changes and how to see them.
 4. Explain architecture and API changes.
-5. Explain compromises and questionable decisions
-6. Tell about assumptions and rules which force compromises
+5. Point out changes with a wide blast radius
+6. Explain compromises and questionable decisions
+7. Tell about assumptions and rules which force compromises
 ```
 
 For every aspect the agent writes one markdown file with two parts:
 
 - summary - 1-2 paragraphs, shown on the main page
 - details - a broader explanation that reads as prose, with diffs of the related code embedded where they help
+
+An aspect that has nothing to show for a change is written as its heading alone, and the UI leaves it out.
 
 Diffs are not pasted into the text. The agent references them and the server renders them from the stored diff:
 
