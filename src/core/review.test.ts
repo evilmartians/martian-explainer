@@ -61,6 +61,9 @@ test("rounds: full, then incremental since the previous snapshot, unchanged reop
   assert.equal(review.fullDiff?.length, 1);
   await writeFile(path.join(r1.dir, "aspects", "02-two.md"), "# Two\n\n[See](#why)\n\n---\n\n## Why\n");
   assert.match((await loadReview(path.dirname(r1.dir), "01", {})).aspects[1].summaryHtml, /href="\/aspects\/02-two\?round=01#why"/, "a past round keeps its round in #links");
+  await writeFile(path.join(r1.dir, "aspects", "02-two.md"), "# Two\n");
+  const skipped = await loadReview(path.dirname(r1.dir), "01", {});
+  assert.deepEqual([skipped.aspects.map((a) => a.id), skipped.pending], [["01-one"], []], "an aspect with only its heading is written but not shown");
   assert.match((await loadReview(path.dirname(r2.dir), "02", {})).aspects[0].summaryHtml, /src="\/api\/media\/02\/a\.png"/);
 
   const r3 = await startReview({ ...opts, full: true });

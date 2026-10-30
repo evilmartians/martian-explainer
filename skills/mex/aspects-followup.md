@@ -22,7 +22,7 @@ Rules:
 - Embed code by reference, never by pasting. A line of the form `@diff path/to/file.ts:12-40` (new-file line numbers of `diff.patch`; `:12` for a single line; no range for the whole file) is replaced by the actual diff of this round. Put a reference right after the sentence that talks about that code.
 - Embed a comment of the previous round with a line `@thread 01/3` (the id from `previous.md`); it is replaced by the comment and its discussion. Use it right before explaining what was done about that comment, usually followed by the `@diff` of the fix.
 - Judge, do not advocate. If a comment was addressed only in part, or the fix is not what the reviewer asked for, say so plainly.
-- If an aspect does not apply, say so in one sentence in the summary and leave the details empty. Do not invent content.
+- If an aspect has nothing to show for this change, write its file with the `# <question>` line and nothing else; the UI then leaves the aspect out. Do not explain why it does not apply, and do not fill it with something that belongs to another aspect or that the reviewer gains nothing from knowing. Do not invent content.
 - Be concrete: names of functions, tables, routes, components. No filler, no praise, no "this change introduces".
 
 ## What changed since the last review

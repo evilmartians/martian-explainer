@@ -17,7 +17,7 @@ Rules:
 - Embed code by reference, never by pasting. A line of the form `@diff path/to/file.ts:12-40` (new-file line numbers; `:12` for a single line; no range for the whole file) is replaced by the actual diff. Put a reference right after the sentence that talks about that code.
 - Show screenshots and recordings by reference too: save the file into `media/` of the round directory printed by `mex start` and put `![what it shows](media/name.png)` on its own line where the text talks about it. `.png`, `.jpg`, `.gif`, `.webp` are shown as images, `.mp4`, `.webm`, `.mov` as a video player. Only reference files you have actually saved.
 - Mention files only when the reader needs to open them; otherwise talk about behaviour.
-- If an aspect does not apply to this change, say so in one sentence in the summary and leave the details empty. Do not invent content.
+- If an aspect has nothing to show for this change, write its file with the `# <question>` line and nothing else; the UI then leaves the aspect out. Do not explain why it does not apply, and do not fill it with something that belongs to another aspect or that the reviewer gains nothing from knowing. Do not invent content.
 - Be concrete: names of functions, tables, routes, components. No filler, no praise, no "this change introduces".
 
 ## Explain on high level
@@ -31,7 +31,9 @@ The details part walks through the change in the order a reader should look at i
 
 ## Explain data changes
 
-Schema, migrations, stored data shapes, serialisation formats, API payloads. Say what existing data looks like after the change and whether anything needs a backfill.
+Data that outlives the process or leaves it: database schema and migrations, stored records, files the program writes and reads back and their formats, persistent caches, messages on queues, payloads of APIs that other systems or older clients depend on. Say what existing data looks like after the change, whether old data is still read correctly, and whether anything needs a backfill or a migration step at deploy.
+
+In-memory state is not a data change: component or store state, in-process models and caches, variables. If that is all the change touches, this aspect has nothing to show.
 
 ## Explain UI changes and how to see them
 
@@ -45,6 +47,20 @@ Do not spend the review on setup: if capturing needs credentials, seeded data, a
 
 New or changed modules, boundaries, public functions, endpoints, dependencies between parts. What callers have to do differently.
 
+## Point out changes with a wide blast radius
+
+The places a reviewer must read closely because a mistake there costs much more than elsewhere, or because they shape what the next changes will look like. Look for: authentication, permissions and anything touching secrets or user input that reaches a query, a shell or HTML; money; deleting or rewriting data, migrations that cannot be rolled back; concurrency, retries, transactions; code many other parts call (shared helpers, base classes, middleware, global config); build, CI, deploy and infrastructure; dependency upgrades; defaults and feature flags; contracts other teams or services rely on; a new pattern, abstraction or convention the rest of the code will copy. Name only what actually is in this change, not the categories that are absent.
+
+The summary is a bullet list, most dangerous first, one item per change. Each item is a link to its section in the details, then in a sentence or two: what changed and what goes wrong, for whom, if it is wrong (or, for a new convention, what it commits future code to).
+
+```
+- [Session check moved into middleware](#session-check-moved-into-middleware): every route under `/api` now relies on it, so a bug there opens or closes the whole API at once.
+```
+
+The details have one `##` section per item, in the same order, with the heading text exactly as in the summary link; the link target is the heading lowercased, every run of characters other than letters and digits replaced with `-`, leading and trailing `-` dropped. Each section shows the code, explains how far the effect reaches (which callers, data, users, environments), and says what to check to be sure it is right: a case to try, a caller to read, a test that covers it or is missing.
+
+Keep only high-severity items: a mistake there would cause an outage, a security hole, lost or corrupted data, broken callers outside this change, or would be expensive to undo once other code builds on it. Leave out everything below that bar: ordinary changes with a local effect even when they are large, risks that are unlikely or cheap to fix later, items that matter only in theory. Judge the code as it is in this change. For each item, name the concrete input or situation in which it goes wrong without any further change; if you cannot, it is not an item. Something that is safe only because of an invariant elsewhere (a type, a validation, a convention) is at most a compromise, and belongs to the next aspect. When in doubt, leave it out; a long list hides the items that matter. Usually there are zero to three items, and zero means this aspect has nothing to show.
+
 ## Explain compromises and questionable decisions
 
 The parts a careful reviewer would frown at: duplication, hacks, TODOs, string-built queries, skipped validation, inconsistent naming. Be specific and point at the code.
@@ -57,8 +73,12 @@ The summary is a bullet list, one item per compromise, and nothing else unless t
 
 The details have one `##` section per compromise, in the same order, with the heading text exactly as in the summary link. A heading becomes its own link target: lowercase, every run of characters other than letters and digits replaced with `-`, leading and trailing `-` dropped (`## Cancel skips the payments service` → `#cancel-skips-the-payments-service`). Each section shows the code and explains the downside in full: the concrete scenario where it bites, who notices, and how big it is.
 
-If there are no compromises, say so in one sentence instead of the list.
+If there are no compromises, this aspect has nothing to show, and neither has the next one.
 
 ## Tell about assumptions and rules which force compromises
 
-For each compromise above: the constraint that caused it (existing conventions, a library limitation, a deadline, a missing service, backwards compatibility). If the constraint is not visible in the code, say that it is a guess.
+For each compromise above, trace it back to the constraint that caused it, and keep asking why until you reach something that is not itself a choice made in this codebase: a library or platform limitation, a protocol, compatibility with released versions or stored data, a deadline. For each constraint say whether it is external (this team cannot change it) or self-imposed (a convention, an earlier design decision, a helper, a test setup), and for a self-imposed one, what removing it would take.
+
+Look especially for code that exists only for tests or tooling (fakes, in-memory implementations, mocks, test-only hooks) that shapes production code: an abstraction, a second implementation, wider visibility, an extra parameter. Name it as a self-imposed constraint the reviewer can question.
+
+If the constraint is not visible in the code, say that it is a guess.

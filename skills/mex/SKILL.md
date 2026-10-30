@@ -67,6 +67,7 @@ This starts the server in the background (or reuses a running one) and opens the
 
 Format reminders (the full rules are in `aspects.md`):
 - `# <question>` first, then the summary, then a line with `---`, then the details.
+- An aspect with nothing to show for this change is a file with the `# <question>` line alone; the UI hides it. Still write the file, or the page keeps waiting for it.
 - `![caption](media/name.png)` on its own line embeds a screenshot or video saved into `media/` of the round directory. Capture them only for the UI aspect, only when the project gives you a way to, and before writing that aspect's file so it never references a missing image.
 - `@diff path:from-to` on its own line embeds that part of the round's `diff.patch`. Line numbers are new-file numbers: take them from the hunk headers `@@ -old,len +new,len @@` and count from `new`. Every range you reference must contain changed lines; the UI shows a red placeholder for a reference that matches nothing.
 - `@thread NN/id` on its own line embeds a comment thread of an earlier round (ids as in `previous.md`).
