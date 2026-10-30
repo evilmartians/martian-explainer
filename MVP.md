@@ -113,11 +113,14 @@ Setup (the plugin is loaded in place from the checkout, so edits apply on the ne
 - `npm install && npm run build` in the checkout (`dist/` is not committed; the server needs `node_modules` anyway)
 - `claude --plugin-dir /path/to/mex` in the project to review, then `/mex uncommitted changes`
 - after changing the UI or the CLI: `npm run build` again; changing `SKILL.md` or `aspects.md` needs nothing
+- Codex has no `--plugin-dir`, and an installed plugin is a copy: `npm run codex:install` builds and (re)installs the plugin from the checkout, run it after every change and start a new Codex session; `npm run codex:uninstall` removes it and the local marketplace
+
+Codex packaging: `.codex-plugin/plugin.json` points at `codex/skills/`, Codex versions of the two skills (Codex has no `${CLAUDE_PLUGIN_ROOT}`, `$ARGUMENTS` or `allowed-tools`; the skill finds `bin/mex` relative to its own directory, and `agents/openai.yaml` turns off implicit invocation). A change to `skills/*/SKILL.md` has to be repeated in `codex/skills/*/SKILL.md`. Codex's sandbox blocks binding and connecting to localhost, so the Codex skill runs every `mex` command with escalated permissions.
 
 Sharing for trying out (see README.md, "Try it"):
 - `.github/workflows/plugin.yml` runs on every push to `main`: typecheck, tests, build, then publishes the built plugin (with production `node_modules`) as a single force-pushed commit to the `plugin` branch
-- the `plugin` branch is also the marketplace: `.claude-plugin/marketplace.json` lists the plugin at `./`, users add it with `/plugin marketplace add 11bit/mex#plugin`
-- each build stamps `plugin.json` version as `<version>-<commit>`, because installed copies are refreshed only when the version changes
+- the `plugin` branch is also the marketplace: `.claude-plugin/marketplace.json` lists the plugin at `./`, users add it with `/plugin marketplace add 11bit/mex#plugin`; for Codex `.agents/plugins/marketplace.json` does the same, `codex plugin marketplace add 11bit/mex --ref plugin`
+- each build stamps the version in both `plugin.json` files as `<version>-<commit>`, because installed copies are refreshed only when the version changes
 
 Dev loop without an agent:
 - `fixtures/<name>/` - saved target directories (rounds with a real `diff.patch` plus the generated aspects); `fixtures/sample` has a full round with comments and an incremental round that answers them

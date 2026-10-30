@@ -14,7 +14,9 @@
     "dev:server": "node --watch --experimental-strip-types src/cli/index.ts serve --review fixtures/sample --port 3719 --no-open",
     "dev:ui": "vite",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types src/**/*.test.ts"
+    "test": "node --test --experimental-strip-types src/**/*.test.ts",
+    "codex:install": "npm run build && codex plugin marketplace add \"$PWD\" && codex plugin remove mex@mex && codex plugin add mex@mex",
+    "codex:uninstall": "codex plugin remove mex@mex && (codex plugin marketplace remove mex || true)"
   },
   "dependencies": {
     "marked": "^15.0.0",
