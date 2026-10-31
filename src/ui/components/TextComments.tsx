@@ -38,10 +38,13 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
       const el = root();
       const sel = window.getSelection();
       const text = sel?.toString().replace(/\s+/g, " ").trim() ?? "";
-      if (!el || !sel || sel.isCollapsed || !text || !el.contains(sel.anchorNode) || !el.contains(sel.focusNode)) return setPopover(null);
-      const target = selectionTarget(sel.anchorNode, sel.focusNode);
+      if (!el || !sel || sel.isCollapsed || !text) return setPopover(null);
+      const range = sel.getRangeAt(0);
+      const ends = selectedTextEnds(range);
+      if (!ends || !el.contains(ends[0]) || !el.contains(ends[1])) return setPopover(null);
+      const target = selectionTarget(...ends);
       if (!target || comments.readOnly()) return setPopover(null);
-      const rect = sel.getRangeAt(0).getBoundingClientRect();
+      const rect = range.getBoundingClientRect();
       setPopover({ target, quote: text.slice(0, 500), x: rect.left + rect.width / 2 + window.scrollX, y: rect.top + window.scrollY });
     });
   };
@@ -81,6 +84,29 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
   );
 
   return { onMouseUp, Popover, quoting, setQuoting };
+}
+
+/**
+ * The first and last text nodes with selected characters in them. The range's
+ * own boundaries can sit outside the text: dragging past the start of a line
+ * puts one on a container element, or on the previous block at offset 0.
+ */
+function selectedTextEnds(range: Range): [Text, Text] | null {
+  const root = range.commonAncestorContainer;
+  if (root instanceof Text) return [root, root];
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let first: Text | null = null;
+  let last: Text | null = null;
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (!range.intersectsNode(node)) continue;
+    const from = node === range.startContainer ? range.startOffset : 0;
+    const to = node === range.endContainer ? range.endOffset : node.length;
+    if (!node.data.slice(from, to).trim()) continue;
+    first ??= node;
+    last = node;
+  }
+  return first && last ? [first, last] : null;
 }
 
 function selectionTarget(anchor: Node | null, focus: Node | null): Target | null {
