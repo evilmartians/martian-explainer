@@ -1,0 +1,32 @@
+MVP.md
+  s_66b9d66ee8d172::t_8847b409761199 118
+.github/workflows/plugin.yml
+  s_66b9d66ee8d172::t_9f3e1031c3f6bb 41
+skills/mex/SKILL.md
+  s_66b9d66ee8d172::t_9f3e1031c3f6bb 3,9,13,17,20-21,35,43,46,60,65,79,82,85,91,97
+  s_66b9d66ee8d172::t_8847b409761199 11
+  s_66b9d66ee8d172::t_39b3ef9a0d1f4b 12
+skills/customize/SKILL.md
+  s_66b9d66ee8d172::t_9f3e1031c3f6bb 3,20
+  s_66b9d66ee8d172::t_8847b409761199 8,11
+.codex-plugin/plugin.json
+  s_66b9d66ee8d172::t_9f3e1031c3f6bb 8
+bin/mex
+  s_66b9d66ee8d172::t_8847b409761199 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9678d16e4f71ff2cb6708d082915814b4f32024c",
+  "prompts": {},
+  "sessions": {
+    "s_66b9d66ee8d172": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "788efb7f-f172-494b-b083-a82f0ad75158",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
