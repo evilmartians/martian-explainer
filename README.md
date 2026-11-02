@@ -15,7 +15,14 @@ A prototype, not a release. Needs Node 22+ and read access to this repository (C
 
 Then, in any git project: `/mex uncommitted changes`, `/mex this branch`, `/mex PR 12`, `/mex last 3 commits`.
 
-The `plugin` branch is built by CI on every push to `main`. To get the latest build: `/plugin` → Marketplaces → mex → Update marketplace (or turn on auto-update there).
+The `plugin` branch is built by CI on every push to `main`. To get the latest build: `/plugin` → Marketplaces → mex → Update marketplace (or turn on auto-update there), or from the shell:
+
+```
+claude plugin marketplace update mex
+claude plugin update mex@mex
+```
+
+Then restart the session (or run `/reload-plugins`) to load the new version.
 
 In Codex:
 
