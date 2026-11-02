@@ -1,0 +1,29 @@
+src/cli/index.ts
+  s_ac4fbee437baa4::t_fdf62d19178626 279-283,285-289
+  s_ac4fbee437baa4::t_bfdbb6e566a7ed 21
+  s_ac4fbee437baa4::t_082dc627104cdc 32-35
+  s_ac4fbee437baa4::t_6616e3ca2899d6 194
+  s_ac4fbee437baa4::t_e50bc5847236d6 160-161
+  s_ac4fbee437baa4::t_5ff88df9ded7c8 175
+README.md
+  s_ac4fbee437baa4::t_11b291c6e74c5b 29-42
+src/server/index.ts
+  s_ac4fbee437baa4::t_fa26d35b65801f 149
+  s_ac4fbee437baa4::t_3b0696c7e5e0e5 20-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dceaf4f83636efdc5b24a1e2ebe70f7206c9e871",
+  "prompts": {},
+  "sessions": {
+    "s_ac4fbee437baa4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "382cc223-ecbf-404c-ae00-c255e1be501c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
