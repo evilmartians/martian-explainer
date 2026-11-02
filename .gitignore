@@ -3,3 +3,6 @@ dist/
 .mex/
 server.json
 fixtures/**/viewed.json
+# Playwright
+test-results/
+playwright-report/

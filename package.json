@@ -15,6 +15,7 @@
     "dev:ui": "vite",
     "typecheck": "tsc --noEmit",
     "test": "node --test --experimental-strip-types src/**/*.test.ts",
+    "test:e2e": "playwright test",
     "codex:install": "npm run build && codex plugin marketplace add \"$PWD\" && codex plugin remove mex@mex && codex plugin add mex@mex",
     "codex:uninstall": "codex plugin remove mex@mex && (codex plugin marketplace remove mex || true)"
   },
@@ -23,6 +24,7 @@
     "shiki": "^3.0.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.64.1",
     "@solidjs/router": "^0.15.0",
     "@types/node": "^22.0.0",
     "concurrently": "^9.0.0",

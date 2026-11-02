@@ -8,7 +8,9 @@ import { createCodeNav } from "../codeNav.ts";
 import { Diff, fileAnchor, type DiffMode } from "../components/Diff.tsx";
 import { FileTree, buildTree, treeFiles } from "../components/FileTree.tsx";
 import { useSelectionPopover } from "../components/TextComments.tsx";
+import { openFinishDialog } from "../components/FinishDialog.tsx";
 import type { DiffFile } from "../../core/types.ts";
+import { anchorFile } from "../../core/anchor.ts";
 
 /**
  * The whole diff of the round, GitHub-like, with a collapsible file tree on
@@ -44,7 +46,7 @@ export function CodePage() {
     };
   };
   const threadCount = (path: string) =>
-    whole() ? 0 : (comments.state()?.threads ?? []).filter((t) => t.anchor.kind === "line" && t.anchor.file === path).length;
+    whole() ? 0 : (comments.state()?.threads ?? []).filter((t) => anchorFile(t.anchor) === path).length;
 
   // Collapsed files: generated and viewed ones by default; toggling sets it explicitly.
   const [openState, setOpenState] = createStore<Record<string, boolean>>({});
@@ -135,12 +137,14 @@ export function CodePage() {
     else say("All files are viewed");
   };
 
+  /** Selects the lines of the current change, from its first `+` to its last (a shift+click), and opens the composer. */
   const commentOnChange = () => {
     if (nav.focusedRows().length === 0) nav.focusChange(nav.currentChange() ?? null);
     const rows = nav.focusedRows();
-    const button = rows.at(-1)?.querySelectorAll<HTMLButtonElement>(".add-comment");
-    if (button?.length) button[button.length - 1].click();
-    else say(rows.length ? "Comments are off in this view" : "No change here to comment on");
+    const buttons = rows.flatMap((r) => [...r.querySelectorAll<HTMLButtonElement>(".add-comment")]);
+    if (buttons.length === 0) return say(rows.length ? "Comments are off in this view" : "No change here to comment on");
+    buttons[0].click();
+    if (buttons.length > 1) buttons.at(-1)!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
   };
 
   const toggleMode = () => {
@@ -379,7 +383,7 @@ export function CodePage() {
               canFinish={review.isLatest() && !comments.state()?.finished}
               onFinish={() => {
                 setCelebrate(false);
-                if (confirm("Finish the review? The agent will close the server.")) void comments.finish();
+                openFinishDialog();
               }}
               onClose={() => setCelebrate(false)}
             />
@@ -397,7 +401,7 @@ const SHORTCUTS: Array<[string[], string]> = [
   [["v"], "mark the file viewed and go on to the next one"],
   [["x"], "collapse / expand the file"],
   [["]", "["], "next / previous comment thread"],
-  [["c"], "comment on the current change"],
+  [["c"], "comment on the lines of the current change"],
   [["/"], "filter files"],
   [["b"], "show / hide the file tree"],
   [["s"], "unified / split view"],

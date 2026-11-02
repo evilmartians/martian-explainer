@@ -136,7 +136,8 @@ async function threads(args: string[]) {
   const dir = reviewDir(values.review);
   const round = values.round?.padStart(2, "0") ?? listRounds(dir).at(-1);
   if (!round || !existsSync(path.join(dir, round))) fail(`mex threads: no round ${values.round ?? ""} in ${dir}`);
-  process.stdout.write(formatThreads(round, readThreadsFile(path.join(dir, round)).threads));
+  const file = readThreadsFile(path.join(dir, round));
+  process.stdout.write(formatThreads(round, file.threads, file.note));
 }
 
 /** The target directory: `--review`, else the one `mex start` last worked on. */

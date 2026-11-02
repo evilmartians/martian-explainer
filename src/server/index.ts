@@ -9,7 +9,8 @@ import { highlightFile } from "../core/highlight.ts";
 import { MEDIA_DIR, MEDIA_URL } from "../core/aspect.ts";
 import { THREADS_FILE } from "../core/threads.ts";
 import { VIEWED_FILE, readViewed, setViewed } from "../core/viewed.ts";
-import type { Review, Source, ThreadsState } from "../core/types.ts";
+import { parseAnchor } from "../core/anchor.ts";
+import type { Anchor, Review, Source, ThreadsState } from "../core/types.ts";
 import { Comments, HttpError } from "./comments.ts";
 
 export interface ServerOptions {
@@ -95,7 +96,13 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       }
       if (route === "POST /api/threads") {
         const body = await readJson<{ anchor: unknown; text: string }>(req);
-        return json(res, live().comment(requireText(body.text), { anchor: body.anchor as any }));
+        let anchor: Anchor;
+        try {
+          anchor = parseAnchor(body.anchor);
+        } catch (err) {
+          throw new HttpError(400, (err as Error).message);
+        }
+        return json(res, live().comment(requireText(body.text), { anchor }));
       }
       if (req.method === "POST" && threadMatch) {
         const id = Number(threadMatch[1]);
@@ -116,7 +123,8 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         return json(res, viewed);
       }
       if (route === "POST /api/finish") {
-        live().finish();
+        const body = await readJson<{ note?: unknown }>(req);
+        live().finish(typeof body.note === "string" ? body.note : undefined);
         return json(res, { ok: true });
       }
       if (route === "GET /api/wait") {

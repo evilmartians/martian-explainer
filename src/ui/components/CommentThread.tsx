@@ -53,16 +53,27 @@ export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
   );
 }
 
-/** Textarea plus Comment/Cancel. Cmd/Ctrl+Enter submits. A new `insert` opens it and appends its text. */
+/**
+ * Textarea plus Comment/Cancel. Cmd/Ctrl+Enter submits. A new `insert` opens
+ * it and appends its text. `initialText`/`onTextChange` keep a draft alive
+ * when the composer is re-created elsewhere (a line range being extended).
+ */
 export function CommentComposer(props: {
   placeholder?: string;
   compact?: boolean;
   autofocus?: boolean;
   insert?: { text: string };
+  initialText?: string;
+  onTextChange?: (text: string) => void;
   onSubmit: (text: string) => Promise<void>;
   onCancel?: () => void;
 }) {
-  const [text, setText] = createSignal("");
+  const [text, setTextSignal] = createSignal(props.initialText ?? "");
+  const setText = (value: string | ((prev: string) => string)) => {
+    // Not `onTextChange?.(setTextSignal(value))`: without a listener that would skip setting the text.
+    const next = setTextSignal(value);
+    props.onTextChange?.(next);
+  };
   const [busy, setBusy] = createSignal(false);
   const [open, setOpen] = createSignal(!props.compact);
   let textarea: HTMLTextAreaElement | undefined;

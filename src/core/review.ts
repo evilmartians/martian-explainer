@@ -333,7 +333,7 @@ async function previousRound(targetDir: string, id: string): Promise<string> {
     "",
     "## Discussion",
     "",
-    formatThreads(id, readThreadsFile(dir).threads),
+    formatThreads(id, readThreadsFile(dir).threads, readThreadsFile(dir).note),
     "## Summaries of its aspects",
     "",
     summaries.join("\n") || "None were written.\n",

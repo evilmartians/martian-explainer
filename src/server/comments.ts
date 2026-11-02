@@ -22,12 +22,13 @@ export class Comments {
   private lastWait = 0;
   private expiry: NodeJS.Timeout | null = null;
   private finished = false;
+  private note: string | undefined;
   private listeners: Array<() => void> = [];
   private roundDir: string;
 
   constructor(roundDir: string) {
     this.roundDir = roundDir;
-    ({ threads: this.threads, nextId: this.nextId } = readThreadsFile(roundDir));
+    ({ threads: this.threads, nextId: this.nextId, note: this.note } = readThreadsFile(roundDir));
     for (const t of this.threads) {
       const last = t.messages.at(-1);
       if (last?.author !== "user") continue;
@@ -41,7 +42,7 @@ export class Comments {
   }
 
   state(): ThreadsState {
-    return { threads: this.threads, agentConnected: this.agentConnected(), finished: this.finished, readOnly: false };
+    return { threads: this.threads, agentConnected: this.agentConnected(), finished: this.finished, note: this.note, readOnly: false };
   }
 
   agentConnected(): boolean {
@@ -77,9 +78,12 @@ export class Comments {
     return thread;
   }
 
-  finish() {
+  /** "Finish review", with the reviewer's final note (saved with the threads). */
+  finish(note?: string) {
     this.finished = true;
-    this.push({ type: "finished" });
+    this.note = note?.trim() || undefined;
+    this.push(this.note ? { type: "finished", note: this.note } : { type: "finished" });
+    this.save();
     this.changed();
   }
 
@@ -139,7 +143,7 @@ export class Comments {
   }
 
   private save() {
-    const file: ThreadsFile = { nextId: this.nextId, threads: this.threads };
+    const file: ThreadsFile = { nextId: this.nextId, threads: this.threads, ...(this.note ? { note: this.note } : {}) };
     writeFileSync(path.join(this.roundDir, THREADS_FILE), JSON.stringify(file, null, 2) + "\n");
   }
 

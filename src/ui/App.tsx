@@ -3,6 +3,7 @@ import { A, useLocation, useNavigate } from "@solidjs/router";
 import { ReviewProvider, useReview } from "./review.tsx";
 import { CommentsProvider, useComments } from "./comments.tsx";
 import { serverConnected } from "./events.ts";
+import { FinishDialog, openFinishDialog } from "./components/FinishDialog.tsx";
 import type { RoundInfo } from "../core/types.ts";
 
 export function App(props: { children?: JSX.Element }) {
@@ -18,9 +19,6 @@ export function App(props: { children?: JSX.Element }) {
 function Layout(props: { children?: JSX.Element }) {
   const review = useReview();
   const comments = useComments();
-  const finish = () => {
-    if (confirm("Finish the review? The agent will close the server.")) void comments.finish();
-  };
   return (
     <>
       <header class="topbar">
@@ -44,7 +42,7 @@ function Layout(props: { children?: JSX.Element }) {
             )}
           </Show>
           <Show when={review.isLatest() && !comments.state()?.finished}>
-            <button class="button" onClick={finish}>
+            <button class="button" onClick={openFinishDialog}>
               Finish review
             </button>
           </Show>
@@ -76,6 +74,7 @@ function Layout(props: { children?: JSX.Element }) {
       <Show when={!serverConnected()}>
         <div class="banner warning">Lost the connection to the mex server. It was closed or timed out; run /mex again to start a new review.</div>
       </Show>
+      <FinishDialog />
       <main class="page">
         <Show when={!review.error()} fallback={<p class="error">Could not load the review: {review.error()}</p>}>
           {props.children}
