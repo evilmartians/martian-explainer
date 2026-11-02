@@ -1,0 +1,79 @@
+src/core/anchor.ts
+  s_f53616a536609e::t_4707a8212c40ee 1-85
+src/ui/components/CommentThread.tsx
+  s_f53616a536609e::t_3a1614fa83a6ef 56-60,66-67,71
+  s_f53616a536609e::t_99ac760c590616 72-76
+MVP.md
+  s_f53616a536609e::t_186eb4a2b8cbd2 100
+  s_f53616a536609e::t_14cc7ff78b5047 85
+  s_f53616a536609e::t_5acf88474fa92c 99
+src/core/anchor.test.ts
+  s_f53616a536609e::t_e21d877db82430 1-52
+src/ui/styles.css
+  s_f53616a536609e::t_ce13566d424051 1320-1358
+  s_f53616a536609e::t_2bbcaddf7ab24e 1057-1092
+  s_f53616a536609e::t_4deeb86b117a5c 558-559,565-598,1319,1359
+codex/skills/mex/SKILL.md
+  s_f53616a536609e::t_5acf88474fa92c 87
+  s_f53616a536609e::t_186eb4a2b8cbd2 96
+src/ui/components/FinishDialog.tsx
+  s_f53616a536609e::t_186eb4a2b8cbd2 83
+  s_f53616a536609e::t_b4da8727baaa25 1-82,84-96
+src/ui/pages/AspectPage.tsx
+  s_f53616a536609e::t_14cc7ff78b5047 85
+  s_f53616a536609e::t_4b2cf3dbdad80b 9,119-120
+src/core/threads.ts
+  s_f53616a536609e::t_e5c309e10e20b5 14-15,30-34,43
+  s_f53616a536609e::t_43f7e24a3c91c4 3-6
+src/core/types.ts
+  s_f53616a536609e::t_43f7e24a3c91c4 117,119-125,131-140
+  s_f53616a536609e::t_e5c309e10e20b5 172-173,181
+src/ui/components/Diff.tsx
+  s_f53616a536609e::t_ce13566d424051 1,333-336,390,430,436-437,444,480-536,581-582
+  s_f53616a536609e::t_d8e2a13fbc7a3f 7,52,83,85-96,101-114,212-227,235-239,247,254-255,257,260-261,264,267-270,274,276-286,301,322,325-327,337,350-352,354-355,358-368,370-376,384,435,571-576,579-580,583-584,597-606,608-619
+  s_f53616a536609e::t_14cc7ff78b5047 391-429,445-479
+  s_f53616a536609e::t_0bd034ecdd4532 229-233,240-245,256,258-259,262-263,265-266,271-273,275,287-300,302-321,323-324,330,332,338-349,353,356-357,369
+  s_f53616a536609e::t_f6b4c0cd1fec70 228
+src/ui/codeNav.ts
+  s_f53616a536609e::t_3a1614fa83a6ef 9
+src/server/index.ts
+  s_f53616a536609e::t_e5c309e10e20b5 126-127
+  s_f53616a536609e::t_e21d877db82430 12-13
+  s_f53616a536609e::t_43f7e24a3c91c4 99-105
+skills/mex/SKILL.md
+  s_f53616a536609e::t_5acf88474fa92c 86
+  s_f53616a536609e::t_186eb4a2b8cbd2 95
+src/ui/pages/CodePage.tsx
+  s_f53616a536609e::t_2bbcaddf7ab24e 11,386
+  s_f53616a536609e::t_4deeb86b117a5c 140,144-147,404
+  s_f53616a536609e::t_4b2cf3dbdad80b 13,49
+src/server/comments.test.ts
+  s_f53616a536609e::t_e5c309e10e20b5 29-42
+src/cli/index.ts
+  s_f53616a536609e::t_e5c309e10e20b5 139-140
+src/core/review.ts
+  s_f53616a536609e::t_e5c309e10e20b5 336
+src/ui/comments.tsx
+  s_f53616a536609e::t_2bbcaddf7ab24e 22-23,56-57
+  s_f53616a536609e::t_4b2cf3dbdad80b 6,16,18-19,47
+src/ui/App.tsx
+  s_f53616a536609e::t_2bbcaddf7ab24e 6,45,77
+src/server/comments.ts
+  s_f53616a536609e::t_e5c309e10e20b5 25,31,45,81-82,84-86,146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ffb5cbddc9f65795b088930c1ee73664306a54c9",
+  "prompts": {},
+  "sessions": {
+    "s_f53616a536609e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "539a8559-c9d0-4c82-8600-6ebdb8cbad13",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
