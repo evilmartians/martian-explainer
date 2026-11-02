@@ -18,7 +18,7 @@ const USAGE = `Usage:
                                             since the previous round when there is one (--full: the whole change anyway)
   git diff ... | mex start "<subject>"      start a round from a diff on stdin (always reviews the whole change)
   mex start --reuse [--clear]               keep the latest round's diff, refresh aspects.md; --clear also removes aspects/
-  mex serve [--review <dir>] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>]
+  mex serve [--review <dir>] [--host H] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>]
   mex wait  [--timeout <seconds>]           print the next UI event as JSON (or {"type":"timeout"})
   mex answer <thread-id> [text]             reply to a comment thread (text from the argument or stdin)
   mex threads [--round NN]                  print the comments of a round (default: the latest) as markdown
@@ -29,6 +29,10 @@ Options:
   --aspects <file>   prompt for full rounds (default: .mex/aspects.md in the project, else the built-in one)
   --followup <file>  prompt for incremental rounds (default: .mex/aspects-followup.md, else the built-in one)
   --review <dir>     target directory (default: the one \`mex start\` last used, in ./${REVIEWS_DIR})
+  --host <addr>      interface to listen on (default: $MEX_HOST, else 127.0.0.1; 0.0.0.0 inside a container)
+  --port <n>         port to listen on (default: $MEX_PORT, else a random free one)
+
+The browser is opened with $BROWSER when it is set (VS Code dev containers and Codespaces set it).
 `;
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -154,7 +158,8 @@ async function serve(args: string[]) {
     allowNegative: true, // --no-open
     options: {
       review: { type: "string" },
-      port: { type: "string", default: "0" },
+      host: { type: "string", default: process.env.MEX_HOST || "127.0.0.1" },
+      port: { type: "string", default: process.env.MEX_PORT || "0" },
       open: { type: "boolean", default: true },
       foreground: { type: "boolean", default: false },
       "idle-timeout": { type: "string", default: "30" },
@@ -168,6 +173,7 @@ async function serve(args: string[]) {
     const info = await startServer({
       reviewDir: dir,
       port: Number(values.port),
+      host: values.host,
       uiDir: defaultUiDir(),
       idleTimeoutMs: Number(values["idle-timeout"]) * 60_000,
     });
@@ -186,6 +192,7 @@ async function serve(args: string[]) {
   const childArgs = [
     "serve", "--foreground", "--no-open",
     "--review", dir,
+    "--host", values.host,
     "--port", values.port,
     "--idle-timeout", values["idle-timeout"],
   ];
@@ -270,9 +277,17 @@ async function waitFor<T>(probe: () => Promise<T | null>, timeoutMs: number): Pr
   return null;
 }
 
+/**
+ * Best effort: the URL is printed anyway. `$BROWSER` comes first because in a
+ * VS Code dev container or Codespaces it is a helper that opens the page on the
+ * host (through the forwarded port), while `xdg-open` is usually not installed.
+ */
 function openBrowser(url: string) {
-  const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "start" : "xdg-open";
-  spawn(cmd, [url], { stdio: "ignore", detached: true, shell: process.platform === "win32" }).unref();
+  const cmd = process.env.BROWSER
+    || (process.platform === "darwin" ? "open" : process.platform === "win32" ? "start" : "xdg-open");
+  const child = spawn(cmd, [url], { stdio: "ignore", detached: true, shell: process.platform === "win32" });
+  child.on("error", () => {}); // no opener (e.g. a container without xdg-open): not an error of `mex serve`
+  child.unref();
 }
 
 async function readStdin(): Promise<string> {

@@ -18,6 +18,8 @@ export interface ServerOptions {
   reviewDir: string;
   /** 0 = random free port. */
   port: number;
+  /** Interface to listen on; `0.0.0.0` makes the server reachable from outside a container. */
+  host: string;
   /** Directory with the prebuilt UI (index.html + assets). */
   uiDir: string;
   /** Exit when nobody has the page open for this long. 0 disables. */
@@ -152,7 +154,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
     }
   });
 
-  await new Promise<void>((resolve) => server.listen(opts.port, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) => server.listen(opts.port, opts.host, resolve));
   const address = server.address();
   const port = typeof address === "object" && address ? address.port : opts.port;
   const info: ServerInfo = { port, pid: process.pid, url: `http://localhost:${port}/` };

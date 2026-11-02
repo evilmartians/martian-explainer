@@ -26,6 +26,20 @@ codex plugin add mex@mex
 
 Then `$mex:mex uncommitted changes` and so on, and `$mex:customize`. The review server runs on localhost, which Codex's sandbox blocks, so Codex asks to run the `mex` commands outside of it; approve the `mex` prefix once for the session. To get the latest build: `codex plugin marketplace upgrade mex`, then `codex plugin add mex@mex` again.
 
+## In a dev container
+
+When the agent runs inside a container, Node 22+ and access to this repository are needed in the container, and the review server runs there too, so the browser on the host has to reach it:
+
+- VS Code Dev Containers and Codespaces need nothing: the new port is forwarded automatically and the page opens on the host through `$BROWSER`. If the printed `localhost` URL does not open (VS Code picked another local port, or in Codespaces), use the forwarded address from the Ports panel.
+- Other setups (plain `docker run`, the `devcontainer` CLI) do not forward ports by themselves. Make the server listen on all interfaces on a fixed port and publish that port, e.g. in `devcontainer.json`:
+
+  ```json
+  "containerEnv": { "MEX_HOST": "0.0.0.0", "MEX_PORT": "3719" },
+  "appPort": [3719]
+  ```
+
+  then open `http://localhost:3719/` on the host. One server runs per reviewed target, so with a fixed port review one thing at a time. The server has no authentication: bind it to `0.0.0.0` only in a container whose port is published to your machine alone.
+
 # Core principles
 - Present changes from different aspects, each answering one question a reviewer would ask
 - Everything the agent generates is plain markdown on disk: readable, editable, and reloadable without restarting anything
