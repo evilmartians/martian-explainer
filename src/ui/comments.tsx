@@ -3,6 +3,7 @@
 
 import { createContext, useContext, type JSX } from "solid-js";
 import type { Anchor, LineAnchor, Thread, ThreadsState } from "../core/types.ts";
+import { sameAnchor } from "../core/anchor.ts";
 import { createLiveStore, postJson } from "./events.ts";
 import { useReview } from "./review.tsx";
 
@@ -12,11 +13,14 @@ export interface CommentsApi {
   readOnly: () => boolean;
   threadsFor: (anchor: Anchor) => Thread[];
   threadsForAspect: (aspect: string) => Thread[];
-  /** Line threads of a file, keyed by `${side}:${line}`. */
+  /** Line threads of a file, keyed by `${side}:${line}` of their last line. */
   lineThreads: (file: string) => Map<string, Thread[]>;
+  /** Threads on a file as a whole. */
+  fileThreads: (file: string) => Thread[];
   start: (anchor: Anchor, text: string) => Promise<void>;
   reply: (threadId: number, text: string) => Promise<void>;
-  finish: () => Promise<void>;
+  /** "Finish review" with the final review note. */
+  finish: (note: string) => Promise<void>;
 }
 
 const CommentsContext = createContext<CommentsApi>();
@@ -40,6 +44,7 @@ export function CommentsProvider(props: { children: JSX.Element }) {
       }
       return map;
     },
+    fileThreads: (file) => threads().filter((t) => t.anchor.kind === "file" && t.anchor.file === file),
     start: async (anchor, text) => {
       await postJson("/api/threads", { anchor, text });
       await refetch();
@@ -48,8 +53,8 @@ export function CommentsProvider(props: { children: JSX.Element }) {
       await postJson(`/api/threads/${threadId}/messages`, { text });
       await refetch();
     },
-    finish: async () => {
-      await postJson("/api/finish", {});
+    finish: async (note) => {
+      await postJson("/api/finish", { note });
       await refetch();
     },
   };
@@ -64,10 +69,4 @@ export function useComments(): CommentsApi {
 
 export function lineKey(a: Pick<LineAnchor, "side" | "line">): string {
   return `${a.side}:${a.line}`;
-}
-
-function sameAnchor(a: Anchor, b: Anchor): boolean {
-  if (a.kind === "line" && b.kind === "line") return a.file === b.file && a.side === b.side && a.line === b.line;
-  if (a.kind === "text" && b.kind === "text") return a.aspect === b.aspect && a.quote === b.quote;
-  return false;
 }

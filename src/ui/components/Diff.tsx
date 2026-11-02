@@ -1,9 +1,10 @@
-import { For, Show, createMemo, createSignal, type JSX } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import { createStore } from "solid-js/store";
 import { A } from "@solidjs/router";
 import { EXPAND_STEP, layoutSlots, sections, windowsOf, type Extensions, type Slot } from "../../core/expand.ts";
 import { useReview } from "../review.tsx";
 import type { DiffFile, DiffLine, Hunk, LineAnchor, Source, Thread } from "../../core/types.ts";
+import { isRange, lineLabel, rangeStart } from "../../core/anchor.ts";
 import { lineKey, useComments } from "../comments.tsx";
 import { CommentComposer, CommentThread } from "./CommentThread.tsx";
 
@@ -48,6 +49,7 @@ export function Diff(props: {
     return `/api/source?${q}`;
   };
   const expansion = useExpansion(full, () => props.file.hunks, sourceUrl);
+  const fc = useFileComments(() => props.file.path, () => !!props.wholeChange);
 
   return (
     <section
@@ -78,12 +80,38 @@ export function Diff(props: {
             Open in Code
           </A>
         </Show>
-        <Show when={props.actions}>
+        <Show when={fc.canComment() || props.actions}>
           <span class="diff-actions" onClick={(e) => e.stopPropagation()}>
+            <Show when={fc.canComment()}>
+              <button
+                class="file-comment"
+                title="Comment on the whole file"
+                onClick={() => {
+                  if (!open()) toggle();
+                  fc.compose();
+                }}
+              >
+                Comment on file
+              </button>
+            </Show>
             {props.actions}
           </span>
         </Show>
       </header>
+      <Show when={open() && (fc.threads().length > 0 || fc.composing())}>
+        <div class="file-threads">
+          <For each={fc.threads()}>{(t) => <CommentThread thread={t} />}</For>
+          <Show when={fc.composing()}>
+            <div class="range-label">Whole file</div>
+            <CommentComposer
+              autofocus
+              placeholder="Ask about the file as a whole or leave a comment"
+              onSubmit={fc.start}
+              onCancel={fc.cancel}
+            />
+          </Show>
+        </div>
+      </Show>
       <Show when={open()}>
         <Show when={!props.file.binary} fallback={<div class="diff-note">Binary file not shown.</div>}>
           <Show when={mode() === "unified"} fallback={<SplitTable file={props.file} blocks={expansion.blocks()} expansion={expansion} noComments={props.wholeChange} />}>
@@ -181,28 +209,171 @@ function headerHunk(lines: DiffLine[], hunk: Hunk | null): Hunk {
 
 type Expansion = ReturnType<typeof useExpansion>;
 
+/** Threads on the file as a whole and their composer, opened from the file header. */
+function useFileComments(file: () => string, disabled: () => boolean) {
+  const comments = useComments();
+  const [composing, setComposing] = createSignal(false);
+  return {
+    threads: () => (disabled() ? [] : comments.fileThreads(file())),
+    canComment: () => !disabled() && !comments.readOnly(),
+    composing,
+    compose: () => setComposing(true),
+    cancel: () => setComposing(false),
+    start: async (text: string) => {
+      await comments.start({ kind: "file", file: file() }, text);
+      setComposing(false);
+    },
+  };
+}
+
+/** How far the pointer must move after pressing before a press becomes a drag. */
+const DRAG_THRESHOLD = 4;
+
+type Selection = { from: DiffLine; to: DiffLine };
+
 /**
- * Comment state shared by both table layouts: existing threads per line and
- * the line being commented on. `disabled`: no threads and no new comments.
+ * Comment state shared by both table layouts: existing threads per line, the
+ * lines being commented on, and the lines of the thread under the pointer.
+ * `lines` are the shown lines in the unified diff's order, which is the order
+ * of a range. `disabled`: no threads and no new comments.
+ *
+ * A comment starts in the line-number gutter: a click selects a line,
+ * dragging selects a range, and shift+click extends the current selection.
+ * The composer opens under the last selected line once the pointer is
+ * released. While dragging, the open composer stays where it is (`committed`)
+ * and only the selection being dragged (`live`) changes, so no rows move
+ * under the pointer.
  */
-function useLineComments(file: () => DiffFile, disabled: () => boolean) {
+function useLineComments(file: () => DiffFile, lines: () => DiffLine[], disabled: () => boolean) {
   const comments = useComments();
   const threads = createMemo(() => (disabled() ? new Map<string, Thread[]>() : comments.lineThreads(file().path)));
-  const [composing, setComposing] = createSignal<string | null>(null);
   const anchorOf = (line: DiffLine): LineAnchor =>
     line.kind === "del"
       ? { kind: "line", file: file().path, side: "old", line: line.oldNumber! }
       : { kind: "line", file: file().path, side: "new", line: line.newNumber! };
+  const keyOf = (line: DiffLine) => lineKey(anchorOf(line));
+  const order = createMemo(() => new Map(lines().map((l, i) => [keyOf(l), i])));
+  const byKey = createMemo(() => new Map(lines().map((l) => [keyOf(l), l])));
+
+  const [committed, setCommitted] = createSignal<Selection | null>(null);
+  const [live, setLive] = createSignal<Selection | null>(null);
+  const [draft, setDraft] = createSignal("");
+  const [hovered, setHovered] = createSignal<LineAnchor | null>(null);
+  /** The element holding the table: drags only extend over its lines. */
+  let host: HTMLElement | undefined;
+
+  /** A selection in diff order, with the index range it covers. */
+  const spanOf = (s: Selection | null) => {
+    if (!s) return null;
+    const a = order().get(keyOf(s.from)) ?? 0;
+    const b = order().get(keyOf(s.to)) ?? 0;
+    return a <= b ? { first: s.from, last: s.to, lo: a, hi: b } : { first: s.to, last: s.from, lo: b, hi: a };
+  };
+  const shown = createMemo(() => spanOf(live() ?? committed()));
+  const composed = createMemo(() => spanOf(committed()));
+  const selectionAnchor = (): LineAnchor => {
+    const { first, last } = composed()!;
+    const end = anchorOf(last);
+    if (first === last) return end;
+    const start = anchorOf(first);
+    return { ...end, startSide: start.side, startLine: start.line };
+  };
+  const within = (line: DiffLine, lo: number, hi: number) => {
+    const i = order().get(keyOf(line));
+    return i !== undefined && i >= lo && i <= hi;
+  };
+
+  const begin = (line: DiffLine, extend: boolean) => {
+    const base = extend ? committed() : null;
+    setLive(base ? { from: base.from, to: line } : { from: line, to: line });
+  };
+  const commit = () => {
+    const s = live();
+    if (!s) return;
+    const extended = committed() && s.from === committed()!.from && s !== committed();
+    if (!extended) setDraft("");
+    setCommitted(s);
+    setLive(null);
+  };
+  const extendTo = (line: DiffLine) => {
+    const s = live();
+    if (s && s.to !== line) setLive({ from: s.from, to: line });
+  };
+
+  // A press in the gutter: pointer moves over this table's lines extend the
+  // selection once the pointer has really moved; release commits it.
+  let origin: { x: number; y: number } | null = null;
+  let moved = false;
+  const move = (e: PointerEvent) => {
+    if (!origin) return;
+    if (!moved && Math.hypot(e.clientX - origin.x, e.clientY - origin.y) < DRAG_THRESHOLD) return;
+    moved = true;
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-line-key]");
+    const line = el && host?.contains(el) ? byKey().get(el.dataset.lineKey!) : undefined;
+    if (line) extendTo(line);
+  };
+  const release = () => {
+    origin = null;
+    window.removeEventListener("pointermove", move);
+    document.body.classList.remove("selecting-lines");
+    commit();
+  };
+
+  const cancel = () => {
+    setCommitted(null);
+    setLive(null);
+    setDraft("");
+  };
+
   return {
     anchorOf,
+    keyOf,
     canComment: () => !disabled() && !comments.readOnly(),
-    threadsOf: (line: DiffLine): Thread[] => threads().get(lineKey(anchorOf(line))) ?? [],
-    isComposing: (line: DiffLine) => composing() === lineKey(anchorOf(line)),
-    compose: (line: DiffLine) => setComposing(lineKey(anchorOf(line))),
-    cancel: () => setComposing(null),
-    start: async (line: DiffLine, text: string) => {
-      await comments.start(anchorOf(line), text);
-      setComposing(null);
+    setHost: (el: HTMLElement) => (host = el),
+    /** The shown line with this `data-line-key`. */
+    lineOf: (key: string) => byKey().get(key),
+    hasSelection: () => !!shown(),
+    hasHover: () => !!hovered(),
+    threadsOf: (line: DiffLine): Thread[] => threads().get(keyOf(line)) ?? [],
+    /** Pointer down in a line's gutter: starts a selection there, or extends the current one with shift. */
+    press: (e: PointerEvent, line: DiffLine) => {
+      if (e.button !== 0 || disabled() || comments.readOnly()) return;
+      // No text selection, and no focus jump, while dragging over the lines.
+      e.preventDefault();
+      begin(line, e.shiftKey);
+      origin = { x: e.clientX, y: e.clientY };
+      moved = false;
+      document.body.classList.add("selecting-lines");
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", release, { once: true });
+    },
+    /** A `+` clicked from the keyboard or by the `c` shortcut: select at once, no drag. */
+    select: (line: DiffLine, extend: boolean) => {
+      begin(line, extend);
+      commit();
+    },
+    isSelected: (line: DiffLine) => {
+      const sp = shown();
+      return !!sp && within(line, sp.lo, sp.hi);
+    },
+    /** In the range of the thread under the pointer. */
+    isHighlighted: (line: DiffLine) => {
+      const a = hovered();
+      if (!a) return false;
+      const hi = order().get(lineKey(a));
+      if (hi === undefined) return false;
+      const s = rangeStart(a);
+      return within(line, order().get(lineKey(s)) ?? hi, hi);
+    },
+    hover: setHovered,
+    isComposing: (line: DiffLine) => composed()?.last === line,
+    selectionAnchor,
+    draft,
+    setDraft,
+    cancel,
+    start: async (text: string) => {
+      await comments.start(selectionAnchor(), text);
+      cancel();
     },
   };
 }
@@ -210,87 +381,159 @@ function useLineComments(file: () => DiffFile, disabled: () => boolean) {
 type LineComments = ReturnType<typeof useLineComments>;
 
 function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansion; noComments?: boolean }) {
-  const lc = useLineComments(() => props.file, () => !!props.noComments);
+  const lc = useLineComments(() => props.file, () => shownLines(props.blocks), () => !!props.noComments);
   const rows = createMemo(() =>
     props.blocks.flatMap((b): UnifiedRow[] => (b.kind === "header" ? [b] : b.lines.map(unifiedRow))),
   );
   const starts = createMemo(() => changeStarts(rows(), (row) => row.kind === "line" && row.line.kind !== "context"));
   return (
-    <table class="diff-table unified">
-      <colgroup>
-        <col class="col-num" />
-        <col class="col-num" />
-        <col class="col-marker" />
-        <col />
-      </colgroup>
-      <tbody>
-        <For each={rows()}>
-          {(row) =>
-            row.kind === "header" ? (
-              <HunkRow header={row} expansion={props.expansion} numCols={2} cols={4} />
-            ) : (
-              <>
-                <tr class={`line ${row.line.kind}`} classList={{ chg: row.line.kind !== "context", "chg-start": starts().has(row) }}>
-                  <td class="num">{row.line.oldNumber}</td>
-                  <td class="num">{row.line.newNumber}</td>
-                  <td class="marker">
-                    {marker(row.line)}
-                    <AddCommentButton lc={lc} onClick={() => lc.compose(row.line)} />
-                  </td>
-                  <td class="code" innerHTML={row.line.html} />
-                </tr>
-                <LineThreads line={row.line} lc={lc} cols={4} />
-              </>
-            )
-          }
-        </For>
-      </tbody>
-    </table>
+    <div class="diff-body" ref={lc.setHost}>
+      <table class="diff-table unified" classList={{ commentable: lc.canComment() }}>
+        <colgroup>
+          <col class="col-num" />
+          <col class="col-num" />
+          <col class="col-marker" />
+          <col />
+        </colgroup>
+        <tbody>
+          <For each={rows()}>
+            {(row) =>
+              row.kind === "header" ? (
+                <HunkRow header={row} expansion={props.expansion} numCols={2} cols={4} />
+              ) : (
+                <>
+                  <tr
+                    class={`line ${row.line.kind}`}
+                    classList={{ chg: row.line.kind !== "context", "chg-start": starts().has(row) }}
+                    data-line-key={lc.keyOf(row.line)}
+                  >
+                    <td class="num" onPointerDown={(e) => lc.press(e, row.line)}>
+                      {row.line.oldNumber}
+                    </td>
+                    <td class="num" onPointerDown={(e) => lc.press(e, row.line)}>
+                      {row.line.newNumber}
+                    </td>
+                    <td class="marker" onPointerDown={(e) => lc.press(e, row.line)}>
+                      {marker(row.line)}
+                      <AddCommentButton lc={lc} line={row.line} />
+                    </td>
+                    <td class="code" innerHTML={row.line.html} />
+                  </tr>
+                  <LineThreads line={row.line} lc={lc} cols={4} />
+                </>
+              )
+            }
+          </For>
+        </tbody>
+      </table>
+      <SelectionFrames lc={lc} rows={rows} />
+    </div>
   );
 }
 
 function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansion; noComments?: boolean }) {
-  const lc = useLineComments(() => props.file, () => !!props.noComments);
+  const lc = useLineComments(() => props.file, () => shownLines(props.blocks), () => !!props.noComments);
+  const key = (line: DiffLine | null) => (line ? lc.keyOf(line) : undefined);
+  const press = (e: PointerEvent, line: DiffLine | null) => line && lc.press(e, line);
   const rows = createMemo(() =>
     props.blocks.flatMap((b): SplitRow[] => (b.kind === "header" ? [b] : pairLines(b.lines).map(([left, right]) => pairRow(left, right)))),
   );
   const changed = (row: SplitRow) => row.kind === "pair" && (row.left?.kind ?? "add") !== "context";
   const starts = createMemo(() => changeStarts(rows(), changed));
   return (
-    <table class="diff-table split">
-      <colgroup>
-        <col class="col-num" />
-        <col />
-        <col class="col-num" />
-        <col />
-      </colgroup>
-      <tbody>
-        <For each={rows()}>
-          {(row) =>
-            row.kind === "header" ? (
-              <HunkRow header={row} expansion={props.expansion} numCols={1} cols={4} />
-            ) : (
-              <>
-                <tr class="line" classList={{ chg: changed(row), "chg-start": starts().has(row) }}>
-                  <td class={`num ${row.left?.kind ?? "empty"}`}>
-                    {row.left?.oldNumber}
-                    <Show when={row.left}>{(l) => <AddCommentButton lc={lc} onClick={() => lc.compose(l())} />}</Show>
-                  </td>
-                  <td class={`code ${row.left?.kind ?? "empty"}`} innerHTML={row.left?.html ?? ""} />
-                  <td class={`num ${row.right?.kind ?? "empty"}`}>
-                    {row.right?.newNumber}
-                    <Show when={row.right !== row.left && row.right}>{(r) => <AddCommentButton lc={lc} onClick={() => lc.compose(r())} />}</Show>
-                  </td>
-                  <td class={`code ${row.right?.kind ?? "empty"}`} innerHTML={row.right?.html ?? ""} />
-                </tr>
-                <Show when={row.left}>{(l) => <LineThreads line={l()} lc={lc} cols={4} />}</Show>
-                <Show when={row.right !== row.left && row.right}>{(r) => <LineThreads line={r()} lc={lc} cols={4} />}</Show>
-              </>
-            )
-          }
-        </For>
-      </tbody>
-    </table>
+    <div class="diff-body" ref={lc.setHost}>
+      <table class="diff-table split" classList={{ commentable: lc.canComment() }}>
+        <colgroup>
+          <col class="col-num" />
+          <col />
+          <col class="col-num" />
+          <col />
+        </colgroup>
+        <tbody>
+          <For each={rows()}>
+            {(row) =>
+              row.kind === "header" ? (
+                <HunkRow header={row} expansion={props.expansion} numCols={1} cols={4} />
+              ) : (
+                <>
+                  <tr class="line" classList={{ chg: changed(row), "chg-start": starts().has(row) }}>
+                    <td class={`num ${row.left?.kind ?? "empty"}`} data-line-key={key(row.left)} onPointerDown={(e) => press(e, row.left)}>
+                      {row.left?.oldNumber}
+                      <Show when={row.left}>{(l) => <AddCommentButton lc={lc} line={l()} />}</Show>
+                    </td>
+                    <td class={`code ${row.left?.kind ?? "empty"}`} innerHTML={row.left?.html ?? ""} data-line-key={key(row.left)} />
+                    <td class={`num ${row.right?.kind ?? "empty"}`} data-line-key={key(row.right)} onPointerDown={(e) => press(e, row.right)}>
+                      {row.right?.newNumber}
+                      <Show when={row.right !== row.left && row.right}>{(r) => <AddCommentButton lc={lc} line={r()} />}</Show>
+                    </td>
+                    <td class={`code ${row.right?.kind ?? "empty"}`} innerHTML={row.right?.html ?? ""} data-line-key={key(row.right)} />
+                  </tr>
+                  <Show when={row.left}>{(l) => <LineThreads line={l()} lc={lc} cols={4} />}</Show>
+                  <Show when={row.right !== row.left && row.right}>{(r) => <LineThreads line={r()} lc={lc} cols={4} />}</Show>
+                </>
+              )
+            }
+          </For>
+        </tbody>
+      </table>
+      <SelectionFrames lc={lc} rows={rows} />
+    </div>
+  );
+}
+
+/**
+ * Frames drawn over the table: around the lines selected for a new comment
+ * (with a bar on the left) and around the lines of the thread under the
+ * pointer. Measured from the cells marked with `data-line-key`, so the frame
+ * keeps the diff's colours visible and spans whatever cells the lines occupy
+ * (one side or both in the split view). Re-measured when the selection or
+ * the rows change, and when the table resizes (threads opening, expanding).
+ */
+function SelectionFrames(props: { lc: LineComments; rows: () => unknown }) {
+  type Box = { top: number; left: number; width: number; height: number };
+  const [tick, setTick] = createSignal(0);
+  const [selected, setSelected] = createSignal<Box | null>(null);
+  const [hovered, setHovered] = createSignal<Box | null>(null);
+  let frames!: HTMLDivElement;
+  const host = () => frames?.parentElement ?? undefined;
+
+  onMount(() => {
+    const observer = new ResizeObserver(() => setTick((n) => n + 1));
+    observer.observe(host()!);
+    onCleanup(() => observer.disconnect());
+  });
+
+  const measure = (active: boolean, test: (line: DiffLine) => boolean): Box | null => {
+    const el = host();
+    if (!active || !el) return null;
+    const base = el.getBoundingClientRect();
+    let top = Infinity, left = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const cell of el.querySelectorAll<HTMLElement>("[data-line-key]")) {
+      const line = props.lc.lineOf(cell.dataset.lineKey!);
+      if (!line || !test(line)) continue;
+      const r = cell.getBoundingClientRect();
+      top = Math.min(top, r.top);
+      left = Math.min(left, r.left);
+      right = Math.max(right, r.right);
+      bottom = Math.max(bottom, r.bottom);
+    }
+    if (top === Infinity) return null;
+    return { top: top - base.top, left: left - base.left, width: right - left, height: bottom - top };
+  };
+  // Effects run after the DOM is updated, so the cells are where they will be shown.
+  createEffect(() => {
+    tick();
+    props.rows();
+    setSelected(measure(props.lc.hasSelection(), props.lc.isSelected));
+    setHovered(measure(props.lc.hasHover(), props.lc.isHighlighted));
+  });
+
+  const style = (b: Box) => ({ top: `${b.top}px`, left: `${b.left}px`, width: `${b.width}px`, height: `${b.height}px` });
+  return (
+    <div ref={frames} class="line-frames" aria-hidden="true">
+      <Show when={hovered()}>{(b) => <div class="line-frame hover" style={style(b())} />}</Show>
+      <Show when={selected()}>{(b) => <div class="line-frame" style={style(b())} />}</Show>
+    </div>
   );
 }
 
@@ -325,10 +568,20 @@ function pairRow(left: DiffLine | null, right: DiffLine | null): SplitRow {
   return row;
 }
 
-function AddCommentButton(props: { lc: LineComments; onClick: () => void }) {
+/** The lines of the blocks in the unified diff's order. */
+function shownLines(blocks: Block[]): DiffLine[] {
+  return blocks.flatMap((b) => (b.kind === "lines" ? b.lines : []));
+}
+
+function AddCommentButton(props: { lc: LineComments; line: DiffLine }) {
   return (
     <Show when={props.lc.canComment()}>
-      <button class="add-comment" title="Comment on this line" onClick={props.onClick}>
+      <button
+        class="add-comment"
+        title="Comment on this line. Drag along the line numbers to select several lines; shift+click extends the selection"
+        // A pointer press is handled by the gutter cell; `detail` 0 is a keyboard or scripted click.
+        onClick={(e) => e.detail === 0 && props.lc.select(props.line, e.shiftKey)}
+      >
         +
       </button>
     </Show>
@@ -341,9 +594,29 @@ function LineThreads(props: { line: DiffLine; lc: LineComments; cols: number }) 
     <Show when={props.lc.threadsOf(props.line).length > 0 || props.lc.isComposing(props.line)}>
       <tr class="comment-row">
         <td colSpan={props.cols}>
-          <For each={props.lc.threadsOf(props.line)}>{(t) => <CommentThread thread={t} />}</For>
+          <For each={props.lc.threadsOf(props.line)}>
+            {(t) => (
+              <div class="line-thread" onMouseEnter={() => props.lc.hover(t.anchor as LineAnchor)} onMouseLeave={() => props.lc.hover(null)}>
+                <Show when={isRange(t.anchor as LineAnchor)}>
+                  <div class="range-label">{lineLabel(t.anchor as LineAnchor)}</div>
+                </Show>
+                <CommentThread thread={t} />
+              </div>
+            )}
+          </For>
           <Show when={props.lc.isComposing(props.line)}>
-            <CommentComposer autofocus onSubmit={(text) => props.lc.start(props.line, text)} onCancel={props.lc.cancel} />
+            <div class="line-composer">
+              <Show when={isRange(props.lc.selectionAnchor())}>
+                <div class="range-label">{lineLabel(props.lc.selectionAnchor())}</div>
+              </Show>
+              <CommentComposer
+                autofocus
+                initialText={props.lc.draft()}
+                onTextChange={props.lc.setDraft}
+                onSubmit={props.lc.start}
+                onCancel={props.lc.cancel}
+              />
+            </div>
           </Show>
         </td>
       </tr>

@@ -6,6 +6,7 @@ import { MarginThreads, useSelectionPopover } from "../components/TextComments.t
 import { CommentThread } from "../components/CommentThread.tsx";
 import { fileAnchor } from "../components/Diff.tsx";
 import { useComments } from "../comments.tsx";
+import { describeAnchor } from "../../core/anchor.ts";
 import type { DiffRef, TextAnchor, Thread, ThreadRef } from "../../core/types.ts";
 
 /** One aspect in full: summary, then details with embedded diffs; its discussion in the margin beside them. */
@@ -81,7 +82,7 @@ export function AspectPage() {
                 quoting={selection.quoting()}
                 onDone={() => selection.setQuoting(null)}
                 rerenderKey={aspect}
-                empty={comments.readOnly() ? "No comments were left." : "Select any text to ask about it, or press + on a line of code."}
+                empty={comments.readOnly() ? "No comments were left." : "Select any text to ask about it, or click a line number in the code (drag along them for several lines)."}
               />
             </div>
             <selection.Popover />
@@ -115,8 +116,8 @@ function MissingDiff(props: { ref: DiffRef }) {
 function ThreadRefBlock(props: { ref: ThreadRef; thread: Thread | null }) {
   const review = useReview();
   const where = (t: Thread) => {
-    if (t.anchor.kind === "line") {
-      return { label: `${t.anchor.file}:${t.anchor.line}`, href: review.link(`/code#${fileAnchor(t.anchor.file)}`, props.ref.round) };
+    if (t.anchor.kind !== "text") {
+      return { label: describeAnchor(t.anchor), href: review.link(`/code#${fileAnchor(t.anchor.file)}`, props.ref.round) };
     }
     return { label: "a passage of the review", href: review.link(`/aspects/${t.anchor.aspect}`, props.ref.round) };
   };

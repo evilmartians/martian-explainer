@@ -6,7 +6,7 @@
 
 const CHANGE = "tr.chg-start";
 const FILE = "section.diff";
-const THREAD = "tr.comment-row";
+const THREAD = "tr.comment-row, .file-threads";
 
 /** Gap between the sticky headers and a target scrolled to. */
 const MARGIN = 64;

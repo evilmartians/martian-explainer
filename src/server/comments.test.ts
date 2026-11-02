@@ -26,3 +26,17 @@ test("an event that could not be delivered is handed out again", async () => {
   comments.undeliver(lost);
   assert.deepEqual(await comments.wait(1_000), lost);
 });
+
+test("finishing hands the final note to the agent and saves it", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const comments = new Comments(dir);
+  comments.finish("  Looks good, ship it after the rename.  ");
+  assert.deepEqual(await comments.wait(1_000), { type: "finished", note: "Looks good, ship it after the rename." });
+  assert.equal(new Comments(dir).state().note, "Looks good, ship it after the rename.");
+});
+
+test("finishing without a note sends a plain finished event", async () => {
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  comments.finish("   ");
+  assert.deepEqual(await comments.wait(1_000), { type: "finished" });
+});

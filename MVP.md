@@ -82,7 +82,7 @@ Code page:
 - keyboard: `j`/`k` next/previous change (a run of changed lines, highlighted on the left edge), `n`/`p` file, `u` next unviewed file, `v` viewed and on to the next file, `x` collapse, `]`/`[` comment threads, `c` comment on the current change, `/` filter, `b` tree, `s` unified/split, `?` help
 
 Comments:
-- github-like threads; anchored either to a line of the diff or to a selected piece of aspect text
+- github-like threads; anchored to a line or a range of lines of the diff (click a line number; drag along the numbers or shift+click for a range), to a whole file (the file header's "Comment on file"), or to a selected piece of aspect text
 - a new comment or a reply in a thread is forwarded to the agent, the answer is appended to the thread
 - saved per round in `threads.json`; reopening a round shows its discussion, and questions left without an answer are handed to the agent again. `mex threads [--round NN]` prints them as markdown (to hand to whoever works on them)
 - only the latest round takes comments; earlier rounds are read-only
@@ -96,8 +96,8 @@ Agent ↔ UI loop (agent-agnostic, CLI-based):
 - agent writes `aspects/NN-slug.md` files one by one; right after the first one it runs `mex serve`, which starts the server in the background and opens the browser
 - after the last aspect the agent runs `mex wait` in a loop
 - `mex wait` blocks until the UI emits an event and prints it as JSON to stdout:
-  - `{type: "comment", id, anchor, text, history}` where `id` is the thread, `anchor` is `{kind: "line", file, side, line}` or `{kind: "text", aspect, quote}` and `history` the earlier messages of the thread - agent answers with `mex answer <id> "<text>"` (or text on stdin), then calls `mex wait` again
-  - `{type: "finished"}` - loop ends, agent runs `mex stop`
+  - `{type: "comment", id, anchor, text, history}` where `id` is the thread, `anchor` is `{kind: "line", file, side, line, startSide?, startLine?}` (a range when `startLine` is set), `{kind: "file", file}` or `{kind: "text", aspect, quote}` and `history` the earlier messages of the thread - agent answers with `mex answer <id> "<text>"` (or text on stdin), then calls `mex wait` again
+  - `{type: "finished", note?}` - loop ends, agent runs `mex stop`; `note` is the final review note the user wrote in the "Finish review" dialog (saved in `threads.json`, included in `mex threads` and the next round's `previous.md`)
 - `mex wait` returns periodically with `{type: "timeout"}` so it fits shell command time limits; agent just calls it again
 - while the review is open the terminal is busy: user talks to the agent through the UI until "Finish review" is pressed
 - the server remembers when `mex wait` was last called; the UI shows "agent connected" / "agent away" from that, and a thread waiting for an answer says so

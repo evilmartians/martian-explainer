@@ -114,14 +114,30 @@ export interface DiffLine {
 
 // Comment threads. Saved per round in `threads.json`.
 
-export type Anchor = LineAnchor | TextAnchor;
+export type Anchor = LineAnchor | FileAnchor | TextAnchor;
 
-/** A line of the diff. Deleted lines are on the `old` side, everything else on `new`. */
+/**
+ * A line of the diff, or a range of lines ending at it. Deleted lines are on
+ * the `old` side, everything else on `new`. A range starts at
+ * `startSide`/`startLine` (as on GitHub) and runs to `side`/`line` in the
+ * order of the unified diff, so it may begin with deleted lines and end with
+ * added ones. The thread is shown under its last line.
+ */
 export interface LineAnchor {
   kind: "line";
   file: string;
   side: "old" | "new";
   line: number;
+  /** First line of a multi-line range; absent for a single line. */
+  startLine?: number;
+  /** Side of `startLine`; defaults to `side`. */
+  startSide?: "old" | "new";
+}
+
+/** A file of the diff as a whole. */
+export interface FileAnchor {
+  kind: "file";
+  file: string;
 }
 
 /** A piece of an aspect's text, identified by the quoted text itself. */
@@ -153,6 +169,8 @@ export interface ThreadsState {
   agentConnected: boolean;
   /** "Finish review" was pressed. */
   finished: boolean;
+  /** The final review note left when finishing, if any. */
+  note?: string;
   /** A past round: its threads can be read but not added to. */
   readOnly: boolean;
 }
@@ -160,7 +178,7 @@ export interface ThreadsState {
 /** What `mex wait` prints, one JSON object per call. */
 export type AgentEvent =
   | { type: "comment"; id: number; anchor: Anchor; text: string; history: Array<{ author: Message["author"]; text: string }> }
-  | { type: "finished" }
+  | { type: "finished"; note?: string }
   | { type: "timeout" };
 
 /**

@@ -555,11 +555,46 @@ button.margin-card-head {
 .comment-row .composer {
   margin-bottom: 0;
 }
-.comment-row > td > .composer {
+.line-composer > .composer,
+.file-threads > .composer {
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg);
   max-width: 760px;
+}
+.line-thread + .line-thread,
+.line-thread + .line-composer,
+.file-threads > .thread + .range-label {
+  margin-top: 8px;
+}
+/* "Lines 12–15" above a thread or composer on several lines, or the whole file. */
+.range-label {
+  margin-bottom: 4px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+/* Comments on the file as a whole, between its header and its lines. */
+.file-threads {
+  padding: 8px 12px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+}
+.file-comment {
+  padding: 1px 8px;
+  font-family: var(--sans);
+  font-size: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
+}
+.file-comment:hover {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .add-comment {
@@ -1019,6 +1054,42 @@ kbd + kbd {
   width: 90px;
   white-space: nowrap;
 }
+/* "Finish review": the final review note. */
+.finish-modal {
+  width: min(720px, calc(100vw - 32px));
+}
+.finish-summary {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+.finish-note {
+  display: block;
+  width: 100%;
+  min-height: 260px;
+  max-height: 60vh;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  resize: vertical;
+}
+.finish-note:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.finish-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+.finish-hint {
+  margin-right: auto;
+  font-size: 12px;
+}
 .modal-note {
   font-size: 12px;
   margin: 10px 0 0;
@@ -1244,4 +1315,45 @@ kbd + kbd {
 }
 .split .code {
   border-left: 1px solid var(--border);
+}
+
+/* Selecting lines to comment on: the line-number gutter takes presses and drags. */
+.diff-table.commentable.unified tr.line > td.num,
+.diff-table.commentable.unified tr.line > td.marker,
+.diff-table.commentable.split tr.line > td.num:not(.empty) {
+  cursor: pointer;
+}
+.diff-table.commentable tr.line:hover > td.num {
+  color: var(--accent);
+}
+body.selecting-lines,
+body.selecting-lines * {
+  cursor: ns-resize !important;
+  user-select: none !important;
+}
+
+/*
+ * Frames over a diff (see SelectionFrames): the lines selected for a new
+ * comment, with a bar on the left, and the lines of the thread under the
+ * pointer. They sit over the cells, so the diff's colours stay visible.
+ */
+.diff-body {
+  position: relative;
+}
+.line-frames {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.line-frame {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #d4a72c;
+  border-left: 5px solid #bf8700;
+  border-radius: 6px;
+  /* below the sticky file header (z-index 2) */
+  z-index: 1;
+}
+.line-frame.hover {
+  border: 2px solid rgb(212 167 44 / 55%);
 }
