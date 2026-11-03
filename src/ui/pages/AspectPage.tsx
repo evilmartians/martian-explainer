@@ -50,7 +50,7 @@ export function AspectPage() {
               <A href={review.link("/")}>Review</A> / {a().question}
             </p>
             <h1>{a().question}</h1>
-            <div class="with-margin" ref={root} onMouseUp={selection.onMouseUp}>
+            <div class="with-margin" ref={root}>
               <div class="aspect-text" ref={textRoot} data-aspect={a().id}>
                 <div class="prose summary" innerHTML={a().summaryHtml} />
                 <Show when={a().details.length > 0}>

@@ -27,6 +27,10 @@ const REPHRASE = "Say this again in different words: it is not clear what it mea
  * which aspect a selection belongs to; `.thread[data-thread]` marks a thread
  * a selection can be quoted into. Returns the popover element to render and
  * the passage the user chose to comment on.
+ *
+ * Listens for mouseup on the whole document, not just `root`: a drag that
+ * selects text in `root` can end anywhere, e.g. left of the column or on the
+ * heading above it when selecting from the end back to the start.
  */
 export function useSelectionPopover(root: () => HTMLElement | undefined) {
   const comments = useComments();
@@ -37,17 +41,20 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
     setTimeout(() => {
       const el = root();
       const sel = window.getSelection();
-      const text = sel?.toString().replace(/\s+/g, " ").trim() ?? "";
-      if (!el || !sel || sel.isCollapsed || !text) return setPopover(null);
-      const range = sel.getRangeAt(0);
+      if (!el || !sel || sel.isCollapsed || sel.rangeCount === 0) return setPopover(null);
+      const range = clipTo(sel.getRangeAt(0), el);
+      const text = range?.toString().replace(/\s+/g, " ").trim();
+      if (!range || !text) return setPopover(null);
       const ends = selectedTextEnds(range);
-      if (!ends || !el.contains(ends[0]) || !el.contains(ends[1])) return setPopover(null);
+      if (!ends) return setPopover(null);
       const target = selectionTarget(...ends);
       if (!target || comments.readOnly()) return setPopover(null);
       const rect = range.getBoundingClientRect();
       setPopover({ target, quote: text.slice(0, 500), x: rect.left + rect.width / 2 + window.scrollX, y: rect.top + window.scrollY });
     });
   };
+  document.addEventListener("mouseup", onMouseUp);
+  onCleanup(() => document.removeEventListener("mouseup", onMouseUp));
   const close = () => {
     setPopover(null);
     window.getSelection()?.removeAllRanges();
@@ -83,7 +90,23 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
     </Show>
   );
 
-  return { onMouseUp, Popover, quoting, setQuoting };
+  return { Popover, quoting, setQuoting };
+}
+
+/**
+ * The part of `range` inside `el`, or null if they do not overlap. Dragging
+ * past the text can carry a selection out of `el`, e.g. onto the page heading
+ * when selecting from the end of a paragraph back to its start.
+ */
+function clipTo(range: Range, el: HTMLElement): Range | null {
+  const clipped = document.createRange();
+  clipped.selectNodeContents(el);
+  const start = clipped.comparePoint(range.startContainer, range.startOffset);
+  const end = clipped.comparePoint(range.endContainer, range.endOffset);
+  if (start > 0 || end < 0) return null;
+  if (start === 0) clipped.setStart(range.startContainer, range.startOffset);
+  if (end === 0) clipped.setEnd(range.endContainer, range.endOffset);
+  return clipped.collapsed ? null : clipped;
 }
 
 /**
