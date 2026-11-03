@@ -21,33 +21,43 @@ function Layout(props: { children?: JSX.Element }) {
   const comments = useComments();
   return (
     <>
-      <header class="topbar">
-        <nav class="topbar-nav">
-          <A href={review.link("/")} end activeClass="active">
-            Review
-          </A>
-          <A href={review.link("/code")} activeClass="active">
-            Code
-            <Show when={review()}>{(r) => <span class="count">{r().diff.length}</span>}</Show>
-          </A>
-        </nav>
-        <div class="topbar-subject">{review()?.subject}</div>
-        <RoundPicker />
-        <div class="topbar-status">
-          <Show when={review.isLatest() && comments.state()}>
-            {(s) => (
-              <span class="agent-status" classList={{ connected: s().agentConnected }} title={s().agentConnected ? "The agent is waiting for your comments" : "The agent is not running mex wait"}>
-                {s().agentConnected ? "agent connected" : "agent away"}
-              </span>
-            )}
-          </Show>
-          <Show when={review.isLatest() && !comments.state()?.finished}>
-            <button class="button" onClick={openFinishDialog}>
-              Finish review
-            </button>
-          </Show>
-        </div>
-      </header>
+      <div class="masthead" classList={{ finished: comments.state()?.finished }}>
+        <header class="topbar">
+          <nav class="topbar-nav">
+            <A href={review.link("/")} end activeClass="active">
+              Review
+            </A>
+            <A href={review.link("/code")} activeClass="active">
+              Code
+              <Show when={review()}>{(r) => <span class="count">{r().diff.length}</span>}</Show>
+            </A>
+          </nav>
+          <div class="topbar-subject">{review()?.subject}</div>
+          <RoundPicker />
+          <div class="topbar-status">
+            <Show when={review.isLatest() && !comments.state()?.finished && comments.state()}>
+              {(s) => (
+                <span class="agent-status" classList={{ connected: s().agentConnected }} title={s().agentConnected ? "The agent is waiting for your comments" : "The agent is not running mex wait"}>
+                  {s().agentConnected ? "agent connected" : "agent away"}
+                </span>
+              )}
+            </Show>
+            <Show when={review.isLatest() && !comments.state()?.finished}>
+              <button class="button" onClick={openFinishDialog}>
+                Finish review
+              </button>
+            </Show>
+          </div>
+        </header>
+        <Show when={comments.state()?.finished}>
+          <div class="banner finished">
+            <svg class="finished-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path fill="currentColor" d="M8 16A8 8 0 1 1 8 0a8 8 0 0 1 0 16Zm3.78-9.72a.75.75 0 0 0-1.06-1.06L6.75 9.19 5.28 7.72a.75.75 0 0 0-1.06 1.06l2 2a.75.75 0 0 0 1.06 0l4.5-4.5Z" />
+            </svg>
+            Review finished. The agent is closing the server; this page will stop updating.
+          </div>
+        </Show>
+      </div>
       <Show when={!review.isLatest() && review()}>
         {(r) => (
           <div class="banner">
@@ -68,10 +78,7 @@ function Layout(props: { children?: JSX.Element }) {
           </div>
         )}
       </Show>
-      <Show when={comments.state()?.finished}>
-        <div class="banner">Review finished. The agent is closing the server; this page will stop updating.</div>
-      </Show>
-      <Show when={!serverConnected()}>
+      <Show when={!serverConnected() && !comments.state()?.finished}>
         <div class="banner warning">Lost the connection to the mex server. It was closed or timed out; run /mex again to start a new review.</div>
       </Show>
       <FinishDialog />
