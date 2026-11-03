@@ -11,6 +11,7 @@
   --del-num-bg: #ffcecb;
   --hunk-bg: #ddf4ff;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --topbar-h: 52px;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
 }
 
@@ -66,9 +67,17 @@ code {
   height: 52px;
   background: var(--bg-subtle);
   border-bottom: 1px solid var(--border);
+}
+
+/* The topbar plus, once the review is finished, its banner: stays on screen. */
+.masthead {
   position: sticky;
   top: 0;
   z-index: 10;
+}
+:root:has(.masthead.finished) {
+  /* topbar + finished banner, so sticky elements below clear both */
+  --topbar-h: 93px;
 }
 
 .topbar-nav {
@@ -138,6 +147,20 @@ code {
   border-bottom: 1px solid var(--border);
   padding: 8px 24px;
   text-align: center;
+}
+.banner.finished {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 41px;
+  padding-block: 0;
+  background: var(--add-bg);
+  font-weight: 600;
+}
+.finished-icon {
+  color: #1a7f37;
+  flex: none;
 }
 .banner.warning {
   background: #fff8c5;
@@ -266,7 +289,7 @@ code {
   margin: 1.4em 0 0.5em;
   font-size: 18px;
   /* Clear the sticky header when a `#section` link scrolls here. */
-  scroll-margin-top: 68px;
+  scroll-margin-top: calc(var(--topbar-h) + 16px);
 }
 .prose blockquote {
   margin: 0 0 1em;
@@ -633,7 +656,6 @@ button.margin-card-head {
 /* Code page */
 
 .code-layout {
-  --topbar-h: 52px;
   --toolbar-h: 45px;
   --sidebar-w: 300px;
   display: grid;
@@ -1173,7 +1195,7 @@ kbd + kbd {
   font-size: 12px;
   cursor: pointer;
   position: sticky;
-  top: 52px;
+  top: var(--topbar-h);
   /* above the positioned cells of the diff (.marker, .num) scrolling under it */
   z-index: 2;
   border-radius: 6px 6px 0 0;
