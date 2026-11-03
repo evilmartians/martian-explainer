@@ -1,0 +1,22 @@
+skills/mex/aspects.md
+  s_aa3eacb24684dc::t_ccea98a860612c 70,72-73,75-77
+  s_aa3eacb24684dc::t_c2c7fc149fc42c 71
+fixtures/sample/01/aspects/05-explain-compromises-and-questionable.md
+  s_aa3eacb24684dc::t_034ba2206ee584 3-13,17,29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d24d8f4f025e5ee7904c9ffbed74a3f5e9c0e269",
+  "prompts": {},
+  "sessions": {
+    "s_aa3eacb24684dc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dfefef69-8455-469e-8971-c757aa57fa57",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
