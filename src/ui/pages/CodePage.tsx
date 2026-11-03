@@ -294,7 +294,7 @@ export function CodePage() {
             <div class="sidebar-resize" onPointerDown={startResize} title="Drag to resize" />
           </aside>
 
-          <div class="code-main" ref={main} onMouseUp={selection.onMouseUp}>
+          <div class="code-main" ref={main}>
             <div class="code-toolbar">
               <Show when={!sidebar()}>
                 <button class="icon-button" title="Show the file tree (b)" onClick={() => setSidebar(true)}>

@@ -23,7 +23,7 @@ export function MainPage() {
   return (
     <Show when={review()} fallback={<p class="muted">Loading…</p>}>
       {(r) => (
-        <div class="with-margin" ref={root} onMouseUp={selection.onMouseUp}>
+        <div class="with-margin" ref={root}>
           <div class="aspects" ref={list}>
             <Show when={r().aspects.length === 0 && !inProgress()}>
               <p class="muted">No aspects yet. They appear here as the agent writes them.</p>

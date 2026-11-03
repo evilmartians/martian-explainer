@@ -1,0 +1,58 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures.ts";
+
+// Selecting a passage of aspect text brings up the "Comment" popover, wherever
+// the drag ends: selecting a paragraph from its end back to its start often
+// overshoots past the text, out of the element the selection is watched in.
+
+const popover = (page: Page) => page.locator(".selection-popover");
+
+/** Drags from the end of `paragraph` back to (x, y) given relative to its first line's left edge. */
+async function dragBack(page: Page, paragraph: ReturnType<Page["locator"]>, dx: number, dy: number) {
+  const r = await paragraph.evaluate((p) => {
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    const rects = range.getClientRects();
+    const first = rects[0], last = rects[rects.length - 1];
+    return { sx: first.left, sy: first.top + first.height / 2, ex: last.right - 1, ey: last.top + last.height / 2 };
+  });
+  await page.mouse.move(r.ex, r.ey);
+  await page.mouse.down();
+  await page.mouse.move(r.sx + dx, r.sy + dy, { steps: 12 });
+  await page.mouse.up();
+}
+
+/** The popover is up and "Comment" quotes the whole of `paragraph`. */
+async function expectQuoteOf(page: Page, paragraph: ReturnType<Page["locator"]>) {
+  await expect(popover(page)).toBeVisible();
+  await popover(page).getByRole("button", { name: "Comment" }).click();
+  const text = (await paragraph.innerText()).replace(/\s+/g, " ").trim();
+  await expect(page.locator(".margin-card.active .margin-quote")).toContainText(text.slice(0, 40));
+  await expect(page.locator(".margin-card.active .margin-quote")).toContainText(text.slice(-40));
+}
+
+for (const [name, dx, dy] of [
+  ["at the start", 1, 0],
+  ["left of the text", -30, 0],
+  ["far left, outside the column", -400, 0],
+  ["above, on the heading", 0, -30],
+  ["above and left", -60, -40],
+] as const) {
+  test(`main page: selecting a paragraph backwards, released ${name}`, async ({ page, mex }) => {
+    await page.goto(mex.url);
+    const p = page.locator(".aspect-card .prose p").first();
+    await expect(p).toBeVisible();
+    await dragBack(page, p, dx, dy);
+    await expectQuoteOf(page, p);
+  });
+
+  test(`aspect page: selecting a paragraph backwards, released ${name}`, async ({ page, mex }) => {
+    await page.goto(mex.url);
+    await page.locator(".aspect-card h2 a").first().click();
+    const p = page.locator(".aspect-text .prose p").first();
+    await expect(p).toBeVisible();
+    await dragBack(page, p, dx, dy);
+    await expectQuoteOf(page, p);
+    await expect(page.locator(".margin-card.active .margin-quote")).not.toContainText(await page.locator("h1").innerText());
+  });
+}
