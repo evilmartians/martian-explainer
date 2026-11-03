@@ -453,7 +453,12 @@ button.margin-card-head {
   border-top: 1px solid var(--border);
   border-radius: 0 0 6px 6px;
 }
-.margin-card .message:last-child {
+/* A long discussion scrolls inside its card instead of growing it; the reply box stays below. */
+.margin-card .thread-messages {
+  max-height: 420px;
+  overflow-y: auto;
+}
+.margin-card .thread-messages:last-child .message:last-child {
   border-bottom: 0;
 }
 .margin-card .prose pre {

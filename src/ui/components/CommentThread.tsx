@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createSignal } from "solid-js";
+import { For, Show, createEffect, createSignal, on } from "solid-js";
 import type { Thread } from "../../core/types.ts";
 import { useComments } from "../comments.tsx";
 
@@ -26,26 +26,36 @@ export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
     setInsert({ text: `> ${q.quote}\n\n` });
     setQuoted(null);
   });
+  // Keep the latest message in view when the list scrolls: on open and as new messages arrive.
+  let messages: HTMLDivElement | undefined;
+  createEffect(
+    on([() => props.thread.messages.length, waiting], () => {
+      if (messages) messages.scrollTop = messages.scrollHeight;
+    }),
+  );
   return (
     // `data-thread` lets a selection inside the thread be quoted in a reply.
     <div class="thread" data-thread={readOnly() ? undefined : props.thread.id}>
-      <For each={props.thread.messages}>
-        {(m) => (
-          <div class={`message ${m.author}`}>
-            <div class="message-author">{m.author === "agent" ? "agent" : "you"}</div>
-            <div class="prose message-body" innerHTML={m.html} />
-          </div>
-        )}
-      </For>
-      <Show when={waiting()}>
-        <div class="message pending">
-          <Show when={!readOnly()} fallback={<span>Not answered.</span>}>
-            <Show when={comments.state()?.agentConnected} fallback={<span>Waiting for the agent. It is not listening right now; the answer comes when it reconnects.</span>}>
-              <span>Agent is thinking…</span>
+      {/* Scrolls inside a margin card once a discussion gets long (see styles.css). */}
+      <div class="thread-messages" ref={messages}>
+        <For each={props.thread.messages}>
+          {(m) => (
+            <div class={`message ${m.author}`}>
+              <div class="message-author">{m.author === "agent" ? "agent" : "you"}</div>
+              <div class="prose message-body" innerHTML={m.html} />
+            </div>
+          )}
+        </For>
+        <Show when={waiting()}>
+          <div class="message pending">
+            <Show when={!readOnly()} fallback={<span>Not answered.</span>}>
+              <Show when={comments.state()?.agentConnected} fallback={<span>Waiting for the agent. It is not listening right now; the answer comes when it reconnects.</span>}>
+                <span>Agent is thinking…</span>
+              </Show>
             </Show>
-          </Show>
-        </div>
-      </Show>
+          </div>
+        </Show>
+      </div>
       <Show when={!readOnly()}>
         <CommentComposer placeholder="Reply…" compact insert={insert()} onSubmit={(text) => comments.reply(props.thread.id, text)} />
       </Show>
@@ -139,7 +149,16 @@ export function CommentComposer(props: {
   );
 }
 
+/**
+ * Focuses the textarea with the caret at the end and brings the whole
+ * composer (with its buttons) into view: opening a reply box at the bottom of
+ * a margin card often puts it below the fold. Waits two frames so the margin
+ * layout, which runs on the next frame after the card grows, has settled.
+ */
 function focusEnd(el: HTMLTextAreaElement) {
-  el.focus();
+  el.focus({ preventScroll: true });
   el.setSelectionRange(el.value.length, el.value.length);
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => (el.closest(".composer") ?? el).scrollIntoView({ block: "nearest", behavior: "smooth" })),
+  );
 }
