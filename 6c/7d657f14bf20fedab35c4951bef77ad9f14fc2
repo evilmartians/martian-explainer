@@ -1,0 +1,23 @@
+src/ui/styles.css
+  s_5e894db30d4179::t_13cb53115abfcf 456-461
+src/ui/components/CommentThread.tsx
+  s_5e894db30d4179::t_13cb53115abfcf 1,29-35,39-40,58
+  s_5e894db30d4179::t_29de1ede521eb9 41-54,56-57
+  s_5e894db30d4179::t_a17b38049e7f54 152-157,159,161-163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6c7d657f14bf20fedab35c4951bef77ad9f14fc2",
+  "prompts": {},
+  "sessions": {
+    "s_5e894db30d4179": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "29295309-d697-4200-99c2-f686c4f56009",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
