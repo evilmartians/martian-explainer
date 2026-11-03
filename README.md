@@ -15,15 +15,6 @@ A prototype, not a release. Needs Node 22+ and read access to this repository (C
 
 Then, in any git project: `/mex uncommitted changes`, `/mex this branch`, `/mex PR 12`, `/mex last 3 commits`.
 
-The `plugin` branch is built by CI on every push to `main`. To get the latest build: `/plugin` → Marketplaces → mex → Update marketplace (or turn on auto-update there), or from the shell:
-
-```
-claude plugin marketplace update mex
-claude plugin update mex@mex
-```
-
-Then restart the session (or run `/reload-plugins`) to load the new version.
-
 In Codex:
 
 ```
@@ -31,7 +22,27 @@ codex plugin marketplace add 11bit/mex --ref plugin
 codex plugin add mex@mex
 ```
 
-Then `$mex:mex uncommitted changes` and so on, and `$mex:customize`. The review server runs on localhost, which Codex's sandbox blocks, so Codex asks to run the `mex` commands outside of it; approve the `mex` prefix once for the session. To get the latest build: `codex plugin marketplace upgrade mex`, then `codex plugin add mex@mex` again.
+Then `$mex:mex uncommitted changes` and so on, and `$mex:customize`. The review server runs on localhost, which Codex's sandbox blocks, so Codex asks to run the `mex` commands outside of it; approve the `mex` prefix once for the session.
+
+## Update
+
+Claude Code (or `/plugin` → Marketplaces → mex → Update marketplace):
+
+```
+claude plugin marketplace update mex
+claude plugin update mex@mex
+```
+
+Then restart the session or run `/reload-plugins`.
+
+Codex:
+
+```
+codex plugin marketplace upgrade mex
+codex plugin add mex@mex
+```
+
+Then restart the session.
 
 ## In a dev container
 
