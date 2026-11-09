@@ -1,0 +1,245 @@
+fixtures/sliced/01/source/MVP.md
+  s_a076eb63269fa9::t_d182da6079759e 1-139
+fixtures/sliced/01/source/src/cli/index.ts
+  s_a076eb63269fa9::t_d182da6079759e 1-290
+fixtures/sliced/01/source/src/ui/pages/CodePage.tsx
+  s_a076eb63269fa9::t_d182da6079759e 1-492
+fixtures/sliced/01/slices/01-comment-anchors-line-ranges-and-whole/aspects/01-explain-on-high-level.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-13
+fixtures/sliced/01/source/src/ui/styles.css
+  s_a076eb63269fa9::t_d182da6079759e 1-1359
+fixtures/sliced/01/slices/01-comment-anchors-line-ranges-and-whole/aspects/06-point-out-changes-with-a-wide-blast.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-9
+fixtures/sliced/01/slices/01-comment-anchors-line-ranges-and-whole/aspects/08-tell-about-assumptions-and-rules-which.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+fixtures/sliced/02/aspects/04-what-needs-another-look.md
+  s_a076eb63269fa9::t_c80c3062004b65 1-7
+fixtures/sliced/01/source/src/ui/comments.tsx
+  s_a076eb63269fa9::t_d182da6079759e 1-72
+package.json
+  s_a076eb63269fa9::t_d6406c499d6971 16-17
+src/server/index.ts
+  s_a076eb63269fa9::t_8b952904257c25 15,83-86
+fixtures/sliced/01/slices/03-final-review-note/aspects/07-explain-compromises-and-questionable.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+src/ui/pages/CodePage.tsx
+  s_a076eb63269fa9::t_ef53ad49be54f6 35
+  s_a076eb63269fa9::t_709d39380bcc93 320,362
+fixtures/sliced/01/aspects/01-explain-on-high-level.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-17
+fixtures/sliced/01/slices/01-comment-anchors-line-ranges-and-whole/aspects/03-explain-data-changes.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+fixtures/sliced/01/slices.md
+  s_a076eb63269fa9::t_30f42b54bfb17e 1-64
+fixtures/sliced/01/slices/04-end-to-end-tests-and-ci/aspects/01-explain-on-high-level.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-13
+fixtures/sliced/01/aspects/07-explain-compromises-and-questionable.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-3
+fixtures/sliced/01/slices/04-end-to-end-tests-and-ci/aspects/05-explain-architecture-and-api-changes.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+fixtures/sliced/01/slices/04-end-to-end-tests-and-ci/aspects/02-explain-whether-the-bugfix-addresses-the.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+src/ui/components/Ribbon.tsx
+  s_a076eb63269fa9::t_6985e53c3de7ae 1,5-6,9-12,17-54,56-61,64-72
+  s_a076eb63269fa9::t_2b3d71235bbec4 2-4,7-8,13-16,55,62-63,73-74
+fixtures/sliced/01/source/e2e/global-setup.ts
+  s_a076eb63269fa9::t_d182da6079759e 1-11
+fixtures/sliced/01/source/src/ui/components/CommentThread.tsx
+  s_a076eb63269fa9::t_d182da6079759e 1-145
+fixtures/sliced/01/source/src/ui/App.tsx
+  s_a076eb63269fa9::t_d182da6079759e 1-107
+src/ui/styles.css
+  s_a076eb63269fa9::t_e2e057b96e3d67 172-173,176-180,182,186-188,190-194,197,199-258
+  s_a076eb63269fa9::t_6985e53c3de7ae 171,174-175,181,183-185,189
+fixtures/sliced/01/diff.patch
+  s_a076eb63269fa9::t_d182da6079759e 1-1967
+fixtures/sliced/01/slices/01-comment-anchors-line-ranges-and-whole/aspects/02-explain-whether-the-bugfix-addresses-the.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+fixtures/sliced/01/slices/04-end-to-end-tests-and-ci/aspects/07-explain-compromises-and-questionable.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-7
+fixtures/sliced/02/aspects.md
+  s_a076eb63269fa9::t_bcab22db264eb8 1-42
+fixtures/sliced/02/diff.patch
+  s_a076eb63269fa9::t_bcab22db264eb8 1-165
+fixtures/sliced/01/slices/03-final-review-note/aspects/01-explain-on-high-level.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-13
+fixtures/sliced/01/source/package.json
+  s_a076eb63269fa9::t_d182da6079759e 1-37
+fixtures/sliced/02/full.patch
+  s_a076eb63269fa9::t_bcab22db264eb8 1-2539
+fixtures/sliced/01/source/src/core/types.ts
+  s_a076eb63269fa9::t_d182da6079759e 1-191
+fixtures/sliced/01/source/src/server/index.ts
+  s_a076eb63269fa9::t_d182da6079759e 1-317
+fixtures/sliced/02/aspects/01-what-changed-since-the-last-review.md
+  s_a076eb63269fa9::t_c80c3062004b65 1-11
+fixtures/sliced/01/threads.json
+  s_a076eb63269fa9::t_c80c3062004b65 1-55
+fixtures/sliced/01/source/.github/workflows/test.yml
+  s_a076eb63269fa9::t_d182da6079759e 1-51
+fixtures/sliced/01/source/src/server/comments.test.ts
+  s_a076eb63269fa9::t_d182da6079759e 1-42
+src/ui/pages/AspectPage.tsx
+  s_a076eb63269fa9::t_ef53ad49be54f6 17-20,23,52-53,94,96,123,125
+src/ui/main.tsx
+  s_a076eb63269fa9::t_ef53ad49be54f6 13
+fixtures/sliced/01/source/src/core/review.ts
+  s_a076eb63269fa9::t_d182da6079759e 1-366
+fixtures/sliced/01/source/src/ui/pages/AspectPage.tsx
+  s_a076eb63269fa9::t_d182da6079759e 1-149
+fixtures/sliced/01/source/tsconfig.json
+  s_a076eb63269fa9::t_d182da6079759e 1-18
+src/core/review.ts
+  s_a076eb63269fa9::t_f51c63914a18cd 6-7,11,24-25,35,97-142,153
+fixtures/sliced/01/source/src/core/threads.ts
+  s_a076eb63269fa9::t_d182da6079759e 1-44
+src/ui/pages/MainPage.tsx
+  s_a076eb63269fa9::t_ef53ad49be54f6 21-22,25,29-45,52,56,80
+fixtures/sliced/01/slices/02-selecting-lines-and-files-in-the-diff/aspects/02-explain-whether-the-bugfix-addresses-the.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+fixtures/sliced/01/slices/02-selecting-lines-and-files-in-the-diff/aspects/08-tell-about-assumptions-and-rules-which.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+fixtures/sliced/01/slices/04-end-to-end-tests-and-ci/aspects/03-explain-data-changes.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+fixtures/sliced/01/slices/02-selecting-lines-and-files-in-the-diff/aspects/05-explain-architecture-and-api-changes.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-6,8-11
+  s_a076eb63269fa9::t_f5733649faace9 7
+fixtures/sliced/01/slices/03-final-review-note/aspects/06-point-out-changes-with-a-wide-blast.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-7
+fixtures/sliced/01/slices/02-selecting-lines-and-files-in-the-diff/aspects/06-point-out-changes-with-a-wide-blast.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+fixtures/sliced/01/aspects/05-explain-architecture-and-api-changes.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-13
+fixtures/sliced/01/source/e2e/fixtures.ts
+  s_a076eb63269fa9::t_d182da6079759e 1-62
+src/core/slices.ts
+  s_a076eb63269fa9::t_04af01b3247bc8 1-6,8-135,151
+  s_a076eb63269fa9::t_8b952904257c25 7,136-150
+fixtures/sliced/01/slices/02-selecting-lines-and-files-in-the-diff/aspects/04-explain-ui-changes-and-how-to-see-them.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-15
+fixtures/sliced/01/slices/04-end-to-end-tests-and-ci/aspects/04-explain-ui-changes-and-how-to-see-them.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+fixtures/sliced/02/aspects/02-how-the-review-comments-were-addressed.md
+  s_a076eb63269fa9::t_c80c3062004b65 1-15
+fixtures/sliced/01/source/skills/mex/SKILL.md
+  s_a076eb63269fa9::t_d182da6079759e 1-97
+src/ui/viewed.ts
+  s_a076eb63269fa9::t_fe7e2b69a76b78 7-9
+fixtures/sliced/01/slices/02-selecting-lines-and-files-in-the-diff/aspects/03-explain-data-changes.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+fixtures/sliced/01/source/src/ui/codeNav.ts
+  s_a076eb63269fa9::t_d182da6079759e 1-124
+fixtures/sliced/01/slices/04-end-to-end-tests-and-ci/aspects/06-point-out-changes-with-a-wide-blast.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-7
+fixtures/sliced/01/source/src/ui/components/Diff.tsx
+  s_a076eb63269fa9::t_d182da6079759e 1-689
+fixtures/sliced/02/source/src/ui/App.tsx
+  s_a076eb63269fa9::t_bcab22db264eb8 1-114
+fixtures/sliced/02/aspects/03-changes-nobody-asked-for.md
+  s_a076eb63269fa9::t_c80c3062004b65 1
+e2e/slices.spec.ts
+  s_a076eb63269fa9::t_fdbc66beeeed43 53-54
+  s_a076eb63269fa9::t_8067e071608f9c 1-22,24-25,27-52,55-65,67,69-71,82
+  s_a076eb63269fa9::t_8853b83abd2c81 23,26,66,68,72-81
+src/core/viewedKey.ts
+  s_a076eb63269fa9::t_fe7e2b69a76b78 1-24
+fixtures/sliced/01/slices/04-end-to-end-tests-and-ci/aspects/08-tell-about-assumptions-and-rules-which.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+fixtures/sliced/01/slices/03-final-review-note/aspects/05-explain-architecture-and-api-changes.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+fixtures/sliced/01/aspects/04-explain-ui-changes-and-how-to-see-them.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-9
+fixtures/sliced/01/source/src/ui/components/FinishDialog.tsx
+  s_a076eb63269fa9::t_d182da6079759e 1-96
+MVP.md
+  s_a076eb63269fa9::t_b9bbcb53868934 30,95-100
+  s_a076eb63269fa9::t_1728b0080951ba 92
+  s_a076eb63269fa9::t_4cc29e969d4883 101
+fixtures/sliced/02/source/src/ui/styles.css
+  s_a076eb63269fa9::t_bcab22db264eb8 1-1386
+fixtures/sliced/01/slices/01-comment-anchors-line-ranges-and-whole/aspects/05-explain-architecture-and-api-changes.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-15
+fixtures/sliced/01/aspects/08-tell-about-assumptions-and-rules-which.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+fixtures/sliced/01/slices/03-final-review-note/aspects/04-explain-ui-changes-and-how-to-see-them.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-7
+fixtures/sliced/01/source/src/server/comments.ts
+  s_a076eb63269fa9::t_d182da6079759e 1-162
+fixtures/sliced/01/slices/03-final-review-note/aspects/03-explain-data-changes.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-9
+fixtures/sliced/01/slices/03-final-review-note/aspects/08-tell-about-assumptions-and-rules-which.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+src/server/ribbon.ts
+  s_a076eb63269fa9::t_6985e53c3de7ae 21-22
+  s_a076eb63269fa9::t_8b952904257c25 1-20,23-64
+fixtures/sliced/01/aspects/06-point-out-changes-with-a-wide-blast.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-11
+fixtures/sliced/01/aspects.md
+  s_a076eb63269fa9::t_d182da6079759e 1-98
+fixtures/sliced/01/aspects/03-explain-data-changes.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-11
+src/ui/review.tsx
+  s_a076eb63269fa9::t_709d39380bcc93 38-43,92-99
+  s_a076eb63269fa9::t_ce1d1a7a60adbf 4-5,7,9-10,13-22,30-37,44-45,51,60-85,90-91,100-102
+src/ui/components/Diff.tsx
+  s_a076eb63269fa9::t_ef53ad49be54f6 81-85
+fixtures/sliced/01/source/codex/skills/mex/SKILL.md
+  s_a076eb63269fa9::t_d182da6079759e 1-98
+fixtures/sliced/02/previous.md
+  s_a076eb63269fa9::t_c80c3062004b65 1-3
+fixtures/sliced/01/review.json
+  s_a076eb63269fa9::t_30f42b54bfb17e 1-5
+fixtures/sliced/01/slices/02-selecting-lines-and-files-in-the-diff/aspects/07-explain-compromises-and-questionable.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-7
+fixtures/sliced/01/source/src/core/anchor.ts
+  s_a076eb63269fa9::t_d182da6079759e 1-85
+src/core/types.ts
+  s_a076eb63269fa9::t_fe7e2b69a76b78 58-79
+  s_a076eb63269fa9::t_a689157bb26beb 17-41,80
+  s_a076eb63269fa9::t_2322c431b06c87 81
+fixtures/sliced/01/source/playwright.config.ts
+  s_a076eb63269fa9::t_d182da6079759e 1-22
+src/core/slices.test.ts
+  s_a076eb63269fa9::t_068c1dc05cd1d3 1-77
+fixtures/sliced/01/slices/01-comment-anchors-line-ranges-and-whole/aspects/04-explain-ui-changes-and-how-to-see-them.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+fixtures/sliced/02/review.json
+  s_a076eb63269fa9::t_c80c3062004b65 1-6
+fixtures/sliced/01/source/e2e/line-comments.spec.ts
+  s_a076eb63269fa9::t_d182da6079759e 1-211
+fixtures/sliced/01/aspects/02-explain-whether-the-bugfix-addresses-the.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+fixtures/sliced/01/source/src/core/anchor.test.ts
+  s_a076eb63269fa9::t_d182da6079759e 1-52
+src/ui/App.tsx
+  s_a076eb63269fa9::t_e2e057b96e3d67 2,7,32,60,65
+  s_a076eb63269fa9::t_709d39380bcc93 64,72
+fixtures/sliced/01/slices/02-selecting-lines-and-files-in-the-diff/aspects/01-explain-on-high-level.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-17
+e2e/fixtures.ts
+  s_a076eb63269fa9::t_6f72ef1ab6a11c 10,21-22,27-29,31
+fixtures/sliced/01/slices/03-final-review-note/aspects/02-explain-whether-the-bugfix-addresses-the.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1
+fixtures/sliced/01/source/.gitignore
+  s_a076eb63269fa9::t_d182da6079759e 1-8
+fixtures/sliced/01/slices/01-comment-anchors-line-ranges-and-whole/aspects/07-explain-compromises-and-questionable.md
+  s_a076eb63269fa9::t_0a9fbdadc27b28 1-7
+fixtures/sliced/01/source/package-lock.json
+  s_a076eb63269fa9::t_681a6efd45a1db 1-2908
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2b6debfc7ae21683dccdd4e984c88f37d093a048",
+  "prompts": {},
+  "sessions": {
+    "s_a076eb63269fa9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f2ea5105-eb79-4e11-b7b8-5d2bf200c37f",
+        "model": "unknown"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
