@@ -107,3 +107,14 @@ test("reuse and clear manage the generated aspects and media of the latest round
 
   await assert.rejects(startReview({ ...opts, projectDir: await mkdtemp(path.join(tmpdir(), "mex-")), reuse: true }), /Nothing to reuse/);
 });
+
+test("a round's source/ snapshot gives the full files, as for the fixture review", async () => {
+  const fixture = path.resolve(import.meta.dirname, "../../fixtures/sample");
+  for (const round of listRounds(fixture)) {
+    const review = await loadReview(fixture, round, { full: true });
+    for (const f of [...review.diff, ...(review.fullDiff ?? [])]) {
+      if (f.status === "deleted") continue;
+      assert.ok(f.lineCount, `round ${round}: ${f.path} has no source`);
+    }
+  }
+});

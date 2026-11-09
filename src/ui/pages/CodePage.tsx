@@ -15,16 +15,19 @@ import { anchorFile } from "../../core/anchor.ts";
 /**
  * The whole diff of the round, GitHub-like, with a collapsible file tree on
  * the left, files marked as viewed, and keyboard navigation (see SHORTCUTS).
- * `?mode=split` switches the view; in an incremental round `?diff=full` shows
+ * `?mode=split` switches the view, `?context=file` shows whole files instead
+ * of the hunks and the lines around them; in an incremental round `?diff=full` shows
  * the whole change instead of the changes since the previous round.
  */
 export function CodePage() {
   const review = useReview();
   const comments = useComments();
   const viewed = useViewed();
-  const [params, setParams] = useSearchParams<{ mode?: string; diff?: string }>();
+  const [params, setParams] = useSearchParams<{ mode?: string; diff?: string; context?: string }>();
   const mode = (): DiffMode => (params.mode === "split" ? "split" : "unified");
   const setMode = (m: DiffMode) => setParams({ mode: m === "unified" ? undefined : m });
+  const wholeFile = () => params.context === "file";
+  const setWholeFile = (on: boolean) => setParams({ context: on ? "file" : undefined });
   const incremental = () => review()?.round.kind === "incremental";
   const whole = () => incremental() && params.diff === "full";
 
@@ -88,7 +91,7 @@ export function CodePage() {
     });
   });
   // Anything that changes the rows changes the positions.
-  createEffect(on([files, mode, viewedCount, () => ({ ...openState }), () => review()], track));
+  createEffect(on([files, mode, wholeFile, viewedCount, () => ({ ...openState }), () => review()], track));
 
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
   const say = (text: string) => {
@@ -153,6 +156,12 @@ export function CodePage() {
     if (path) requestAnimationFrame(() => nav.showFile(path));
   };
 
+  const toggleWholeFile = () => {
+    const path = nav.currentFile();
+    setWholeFile(!wholeFile());
+    if (path) requestAnimationFrame(() => nav.showFile(path));
+  };
+
   const keys: Record<string, () => void> = {
     j: () => nav.change(1) || say("Last change. u jumps to the next unviewed file"),
     k: () => nav.change(-1) || say("First change"),
@@ -176,6 +185,7 @@ export function CodePage() {
     },
     c: commentOnChange,
     s: toggleMode,
+    f: toggleWholeFile,
     b: () => setSidebar(!sidebar()),
     "/": () => {
       setSidebar(true);
@@ -328,6 +338,14 @@ export function CodePage() {
                   ↓
                 </button>
               </div>
+              <div class="segmented" title="f switches">
+                <button classList={{ active: !wholeFile() }} onClick={() => setWholeFile(false)} title="Only the changes and the lines around them">
+                  Changes
+                </button>
+                <button classList={{ active: wholeFile() }} onClick={() => setWholeFile(true)} title="Every line of each file">
+                  Whole file
+                </button>
+              </div>
               <div class="segmented" title="s switches">
                 <button classList={{ active: mode() === "unified" }} onClick={() => setMode("unified")}>
                   Unified
@@ -348,6 +366,7 @@ export function CodePage() {
                 <Diff
                   file={file}
                   mode={mode()}
+                  wholeFile={wholeFile()}
                   wholeChange={whole()}
                   open={isOpen(file)}
                   onToggle={() => setOpen(file, !isOpen(file))}
@@ -405,6 +424,7 @@ const SHORTCUTS: Array<[string[], string]> = [
   [["/"], "filter files"],
   [["b"], "show / hide the file tree"],
   [["s"], "unified / split view"],
+  [["f"], "changes only / whole files"],
   [["Esc"], "clear the highlight, close this"],
 ];
 

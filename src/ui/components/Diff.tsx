@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { createStore } from "solid-js/store";
 import { A } from "@solidjs/router";
 import { EXPAND_STEP, layoutSlots, sections, windowsOf, type Extensions, type Slot } from "../../core/expand.ts";
@@ -23,7 +23,8 @@ export function fileAnchor(path: string): string {
  * `wholeChange`: a file of an incremental round's whole change, which takes
  * no comments (they are anchored to the round's own diff).
  * `open`/`onToggle` let the Code page control collapsing; `actions` go to the
- * right end of the header.
+ * right end of the header. `wholeFile`: show every line of the file, not just
+ * the hunks and their context (when the file's new version is available).
  */
 export function Diff(props: {
   file: DiffFile;
@@ -33,6 +34,7 @@ export function Diff(props: {
   open?: boolean;
   onToggle?: () => void;
   actions?: JSX.Element;
+  wholeFile?: boolean;
 }) {
   const mode = () => props.mode ?? "unified";
   const [ownOpen, setOwnOpen] = createSignal(props.embedded || !props.file.noise);
@@ -48,7 +50,7 @@ export function Diff(props: {
     if (props.wholeChange) q.set("full", "1");
     return `/api/source?${q}`;
   };
-  const expansion = useExpansion(full, () => props.file.hunks, sourceUrl);
+  const expansion = useExpansion(full, () => props.file.hunks, sourceUrl, () => !!props.wholeFile && open());
   const fc = useFileComments(() => props.file.path, () => !!props.wholeChange);
 
   return (
@@ -114,6 +116,13 @@ export function Diff(props: {
       </Show>
       <Show when={open()}>
         <Show when={!props.file.binary} fallback={<div class="diff-note">Binary file not shown.</div>}>
+          {/* A deleted file's diff already has every line; anything else without its new version stays in hunks. */}
+          <Show when={props.wholeFile && props.file.lineCount === undefined && props.file.status !== "deleted"}>
+            <div class="diff-note">Only the changes are shown: the full file is not available (the code on disk may no longer match this diff).</div>
+          </Show>
+          <Show when={expansion.error()?.action === "whole" && expansion.error()}>
+            {(e) => <div class="diff-note error">{e().message}</div>}
+          </Show>
           <Show when={mode() === "unified"} fallback={<SplitTable file={props.file} blocks={expansion.blocks()} expansion={expansion} noComments={props.wholeChange} />}>
             <UnifiedTable file={props.file} blocks={expansion.blocks()} expansion={expansion} noComments={props.wholeChange} />
           </Show>
@@ -129,18 +138,48 @@ type LinesBlock = { kind: "lines"; lines: DiffLine[] };
 type Block = HeaderBlock | LinesBlock;
 
 /**
+ * A failed load of the file's new version and what it was for: showing the
+ * whole file (reported above the file) or expanding section `target`
+ * (reported in that section's header row, next to the arrow clicked).
+ */
+type LoadError = { action: "whole"; message: string } | { action: "expand"; target: number; message: string };
+
+/**
  * The rows of a diff as expandable sections (see `core/expand.ts`). `file` is
  * the full file from the review; `shown` the hunks to start from - the file's
  * own, or a snippet's trimmed ones. The file's new version is fetched on the
- * first expand that needs it.
+ * first expand that needs it, or as soon as `wholeFile` asks for every line.
  */
-function useExpansion(file: () => DiffFile, shown: () => Hunk[], sourceUrl: () => string) {
+function useExpansion(file: () => DiffFile, shown: () => Hunk[], sourceUrl: () => string, wholeFile: () => boolean) {
   const [source, setSource] = createSignal<Source["lines"] | null>(null);
-  const [error, setError] = createSignal<string | null>(null);
+  const [error, setError] = createSignal<LoadError | null>(null);
   const [ext, setExt] = createStore<Extensions>({});
   const layout = createMemo(() => layoutSlots(file()));
-  const base = createMemo(() => windowsOf(layout(), shown()));
+  /** The whole file is shown: every slot, once the unchanged lines are loaded. */
+  const whole = createMemo(() => wholeFile() && !!source() && layout().breaks.length === 0 && layout().slots.length > 0);
+  const base = createMemo(() => (whole() ? [{ start: 0, end: layout().slots.length - 1 }] : windowsOf(layout(), shown())));
   const current = createMemo(() => sections(layout(), base(), ext));
+
+  /** Fetches the file's new version once; `failed` describes the error if that fails. */
+  const loadSource = async (failed: (message: string) => LoadError): Promise<boolean> => {
+    if (file().lineCount === undefined || source()) return true;
+    try {
+      const res = await fetch(sourceUrl());
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error ?? res.status);
+      setSource((body as Source).lines);
+      setError(null);
+      return true;
+    } catch (err) {
+      setError(failed(String(err instanceof Error ? err.message : err)));
+      return false;
+    }
+  };
+  createEffect(() => {
+    // The error of a failed whole-file load goes with the mode; a failed expand keeps its own.
+    if (wholeFile()) void loadSource((reason) => ({ action: "whole", message: `Cannot show the whole file: ${reason}` }));
+    else if (untrack(error)?.action === "whole") setError(null);
+  });
 
   const unchanged = new Map<number, DiffLine>();
   const lineOf = (slot: Slot): DiffLine => {
@@ -160,6 +199,7 @@ function useExpansion(file: () => DiffFile, shown: () => Hunk[], sourceUrl: () =
     const out: Block[] = [];
     list.forEach((sec, k) => {
       const lines = slots.slice(sec.start, sec.end + 1).map(lineOf);
+      if (whole()) return out.push({ kind: "lines", lines });
       const hunk = slots.slice(sec.start, sec.end + 1).find((s) => s.hunk)?.hunk ?? null;
       out.push({ kind: "header", hunk: headerHunk(lines, hunk), target: k, up: sec.up > 0, down: sec.down > 0, all: sec.all });
       out.push({ kind: "lines", lines });
@@ -169,18 +209,7 @@ function useExpansion(file: () => DiffFile, shown: () => Hunk[], sourceUrl: () =
   });
 
   const expand = async (target: number, direction: "up" | "down" | "all") => {
-    if (file().lineCount !== undefined && !source()) {
-      try {
-        const res = await fetch(sourceUrl());
-        const body = await res.json();
-        if (!res.ok) throw new Error(body.error ?? res.status);
-        setSource((body as Source).lines);
-        setError(null);
-      } catch (err) {
-        setError(`Cannot expand: ${err instanceof Error ? err.message : err}`);
-        return;
-      }
-    }
+    if (!(await loadSource((reason) => ({ action: "expand", target, message: `Cannot expand: ${reason}` })))) return;
     const { sections: list, trailing, trailingOwner } = current();
     const grow = (owner: number, side: "up" | "down", by: number) => {
       const e = ext[owner] ?? { up: 0, down: 0 };
@@ -628,6 +657,11 @@ function LineThreads(props: { line: DiffLine; lc: LineComments; cols: number }) 
 function HunkRow(props: { header: HeaderBlock; expansion: Expansion; numCols: number; cols: number }) {
   const h = () => props.header.hunk;
   const expand = (direction: "up" | "down" | "all") => props.expansion.expand(props.header.target, direction);
+  /** A failed expand from this row's arrows. */
+  const failed = () => {
+    const e = props.expansion.error();
+    return e?.action === "expand" && e.target === props.header.target ? e : null;
+  };
   return (
     <tr class="hunk">
       <td class="hunk-expand" colSpan={props.numCols}>
@@ -648,9 +682,7 @@ function HunkRow(props: { header: HeaderBlock; expansion: Expansion; numCols: nu
             </>
           )}
         </Show>
-        <Show when={props.expansion.error()}>
-          <span class="error"> {props.expansion.error()}</span>
-        </Show>
+        <Show when={failed()}>{(e) => <span class="error"> {e().message}</span>}</Show>
       </td>
     </tr>
   );
