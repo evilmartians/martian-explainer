@@ -29,6 +29,14 @@ Good: "Moving to another screen can now be expressed relative to the current scr
 
 The details part walks through the change in the order a reader should look at it, not in file order, staying at the level of what each part does rather than how.
 
+## Explain whether the bugfix addresses the root cause
+
+First determine whether any part of the change fixes incorrect existing behaviour, using the diff and available issue or review context rather than relying only on the change's title. If there is no bugfix, write only this aspect's heading so the UI hides it. For a mixed change, cover only the bugfixes here.
+
+For each bugfix, explain the failure and what triggers it, then trace the symptom back to the underlying cause. State whether the change removes that cause, only suppresses or works around the symptom, or leaves too little evidence to tell. The summary should make that assessment and its practical consequence clear.
+
+In the details, show the relevant code by reference and explain why the fix does or does not prevent the same underlying failure in other inputs, callers or paths that share the cause. Identify any remaining route to the same kind of bug and what would need to change to close it. Point to regression tests or other evidence that exercise the cause and related cases; if that evidence is missing, say so. Do not claim that similar bugs cannot recur just because the reported example now passes, and do not invent a root cause when the available context does not establish one.
+
 ## Explain data changes
 
 Data that outlives the process or leaves it: database schema and migrations, stored records, files the program writes and reads back and their formats, persistent caches, messages on queues, payloads of APIs that other systems or older clients depend on. Say what existing data looks like after the change, whether old data is still read correctly, and whether anything needs a backfill or a migration step at deploy.
