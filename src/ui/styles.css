@@ -1248,6 +1248,9 @@ kbd + kbd {
   padding: 12px;
   color: var(--fg-muted);
 }
+.diff-note.error {
+  color: #d1242f;
+}
 
 .diff-table {
   width: 100%;

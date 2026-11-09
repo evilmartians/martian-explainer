@@ -22,6 +22,8 @@ import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts"
  *   <target>/NN/aspects/NN-slug.md
  *   <target>/NN/media/       screenshots and videos the aspects reference
  *   <target>/NN/threads.json comment threads
+ *   <target>/NN/source/      optional: the changed files as of this round, used instead
+ *                            of the reviewed project (the fixtures have no project)
  *
  * `.mex/reviews/current` names the target the other `mex` commands work on.
  */
@@ -65,13 +67,13 @@ export function currentTarget(projectDir: string): string | null {
 export async function loadReview(targetDir: string, round: string, opts: { full?: boolean } = {}): Promise<Review> {
   const dir = path.join(targetDir, round);
   const meta = readMetaSync(dir);
-  const projectDir = projectDirOf(targetDir);
+  const source = roundSource(targetDir, round);
   const load = async (file: string): Promise<DiffFile[]> => {
     const diff = parseDiff(await readOptional(path.join(dir, file)));
     await highlightDiff(diff);
-    if (projectDir) {
+    if (source) {
       for (const f of diff) {
-        const lines = await readSource(projectDir, f, meta.head);
+        const lines = await readSource(source.dir, f, source.head);
         if (lines) f.lineCount = lines.length;
       }
     }
@@ -116,9 +118,16 @@ export function projectDirOf(targetDir: string): string | null {
   return parent.endsWith(path.sep + path.normalize(REVIEWS_DIR)) ? path.resolve(parent, "..", "..") : null;
 }
 
-/** The commit a round's diff ends at, if it was taken from git. */
-export function roundHead(targetDir: string, round: string): string | undefined {
-  return readMetaSync(path.join(targetDir, round)).head;
+/**
+ * Where the full versions of a round's changed files are read from: the
+ * round's own `source/` snapshot if it has one, else the reviewed project and
+ * the commit the round's diff ends at (if it was taken from git).
+ */
+export function roundSource(targetDir: string, round: string): { dir: string; head?: string } | null {
+  const snapshot = path.resolve(targetDir, round, "source");
+  if (existsSync(snapshot)) return { dir: snapshot };
+  const projectDir = projectDirOf(targetDir);
+  return projectDir ? { dir: projectDir, head: readMetaSync(path.join(targetDir, round)).head } : null;
 }
 
 function readMetaSync(dir: string): ReviewMeta {
