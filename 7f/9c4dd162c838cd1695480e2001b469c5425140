@@ -1,0 +1,64 @@
+fixtures/sample/02/source/src/ui/OrderRow.tsx
+  s_f947ab2eb97f4c::t_aa12d6c52a365e 1-18
+fixtures/sample/01/source/src/ui/OrderRow.tsx
+  s_f947ab2eb97f4c::t_aa12d6c52a365e 1-17
+src/core/review.test.ts
+  s_f947ab2eb97f4c::t_f92801093d25c5 110-120
+e2e/whole-file.spec.ts
+  s_f947ab2eb97f4c::t_227aca6ba101f3 1-39
+  s_bee1e11966a887::t_9b19c610383c3b 59-65
+  s_bee1e11966a887::t_f4153e26c80be1 74-85
+  s_bee1e11966a887::t_ee111370a9b7f7 40-58,66-73
+fixtures/sample/01/source/db/migrations/20240501_add_order_status.sql
+  s_f947ab2eb97f4c::t_aa12d6c52a365e 1-2
+fixtures/sample/02/source/src/api/orders.ts
+  s_f947ab2eb97f4c::t_aa12d6c52a365e 1-35
+fixtures/sample/02/source/db/migrations/20240501_add_order_status.sql
+  s_f947ab2eb97f4c::t_aa12d6c52a365e 1-2
+src/server/index.ts
+  s_f947ab2eb97f4c::t_2789ccd96bdcba 6,87-88
+src/ui/components/Diff.tsx
+  s_bee1e11966a887::t_8ad2e0e9675e1b 125,146,179
+  s_bee1e11966a887::t_b68a680fcbc03b 123-124,140-145,155,163-164,174,180-181
+  s_bee1e11966a887::t_c21b5c9a97e0a9 119-121
+  s_bee1e11966a887::t_7296d26dc89e15 212,660-664,685
+  s_f947ab2eb97f4c::t_290cd6c7022797 26-27,37,53,151,153,158-160,165-173,175-178,182-183,202
+  s_bee1e11966a887::t_d6a3a8711a11cb 122
+  s_bee1e11966a887::t_9b19c610383c3b 1
+src/ui/styles.css
+  s_bee1e11966a887::t_9b19c610383c3b 1251-1253
+src/ui/pages/CodePage.tsx
+  s_f947ab2eb97f4c::t_290cd6c7022797 18-19,26,29-30,94,159-164,188,341-348,369,427
+fixtures/sample/01/source/src/api/orders.ts
+  s_f947ab2eb97f4c::t_aa12d6c52a365e 1-30
+src/core/review.ts
+  s_f947ab2eb97f4c::t_2789ccd96bdcba 25-26,70,74,76,121-130
+fixtures/sample/01/source/package-lock.json
+  s_f947ab2eb97f4c::t_cbfff32b383048 1-7
+fixtures/sample/02/source/package-lock.json
+  s_f947ab2eb97f4c::t_bee365380dfc78 1-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7f9c4dd162c838cd1695480e2001b469c5425140",
+  "prompts": {},
+  "sessions": {
+    "s_bee1e11966a887": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5bd847af-46f4-4947-9d5d-fece3871b68a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    },
+    "s_f947ab2eb97f4c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a38fe065-71bf-474f-a1cc-31ce92d77eaf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
