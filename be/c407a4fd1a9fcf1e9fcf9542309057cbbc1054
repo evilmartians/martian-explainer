@@ -1,0 +1,42 @@
+src/ui/codeNav.ts
+  s_d87523ce41477a::t_4b3071f3e278b1 6-12,28-29,32-33,39,41-68,70,88
+  s_d87523ce41477a::t_d93c31bc1a0ca7 38,40
+src/ui/highlight.ts
+  s_d87523ce41477a::t_e1e9f006a6e6b6 51
+  s_d87523ce41477a::t_bcb690c67d0acd 1,4-6,8,10,18-20,22-37,39-48
+  s_d87523ce41477a::t_e3b0c3f4afdd93 2-3,7,9,11-17,21,38,49-50,52-53
+src/core/highlight.ts
+  s_d87523ce41477a::t_07080a6e69a2a0 34-38,40,42-44,47-51,53,56-58
+src/core/types.ts
+  s_d87523ce41477a::t_379a2bb1f1dfcc 90-94
+  s_d87523ce41477a::t_63d6f57ecf3f59 116-117,120
+  s_d87523ce41477a::t_4270b4bf4bf143 118-119
+src/ui/components/Diff.tsx
+  s_d87523ce41477a::t_63d6f57ecf3f59 55-56,61,63,68-71,73
+  s_d87523ce41477a::t_2c0b11020a7571 66
+  s_d87523ce41477a::t_e1e9f006a6e6b6 33-34,65,162-163,479,516,530,560,565
+  s_d87523ce41477a::t_d93c31bc1a0ca7 172-185,486,540
+  s_d87523ce41477a::t_155e5bb7d835c4 10,67,72
+src/core/highlight.test.ts
+  s_d87523ce41477a::t_6f052300a55524 1-22
+src/server/index.ts
+  s_d87523ce41477a::t_379a2bb1f1dfcc 13,252-260
+  s_d87523ce41477a::t_07080a6e69a2a0 8,82-87
+  s_d87523ce41477a::t_2a9a3d8708903e 261-262
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bec407a4fd1a9fcf1e9fcf9542309057cbbc1054",
+  "prompts": {},
+  "sessions": {
+    "s_d87523ce41477a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "876e7b1e-0e9a-4240-9396-aef768512296",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
