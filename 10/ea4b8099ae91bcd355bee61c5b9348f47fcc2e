@@ -1,0 +1,35 @@
+e2e/fixtures.ts
+  s_d87523ce41477a::t_10c42999c11cf1 10,16-17,56
+src/core/review.ts
+  s_d87523ce41477a::t_04caed6ca21851 72
+src/core/types.ts
+  s_d87523ce41477a::t_84f7fe4a6eb2a1 63-69
+src/ui/highlight.ts
+  s_d87523ce41477a::t_84f7fe4a6eb2a1 5-7,45-46,50-53
+src/ui/pages/CodePage.tsx
+  s_d87523ce41477a::t_5c3be3fe70a73a 16-18,170-195,199,226,232
+  s_d87523ce41477a::t_2e77a6ff404acf 68-69,71
+e2e/highlight.spec.ts
+  s_d87523ce41477a::t_10c42999c11cf1 2-4,7-9,55-71
+src/ui/components/Diff.tsx
+  s_d87523ce41477a::t_01a4e7991f0427 77,193-197,199,201-203
+  s_d87523ce41477a::t_5c3be3fe70a73a 186,188
+src/ui/events.ts
+  s_d87523ce41477a::t_84f7fe4a6eb2a1 5,26-28,38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "10ea4b8099ae91bcd355bee61c5b9348f47fcc2e",
+  "prompts": {},
+  "sessions": {
+    "s_d87523ce41477a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "876e7b1e-0e9a-4240-9396-aef768512296",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
