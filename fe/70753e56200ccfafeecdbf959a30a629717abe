@@ -1,0 +1,31 @@
+src/ui/pages/CodePage.tsx
+  s_d87523ce41477a::t_23cb87bbbd7ed0 14,60-80,104,115-130,167,205-212,217-224,423-424
+src/core/diff.ts
+  s_d87523ce41477a::t_5a88904c3a1cb0 104-119
+  s_d87523ce41477a::t_25e14c58d6084f 103
+src/ui/codeNav.ts
+  s_d87523ce41477a::t_23cb87bbbd7ed0 114-118
+src/ui/components/Diff.tsx
+  s_d87523ce41477a::t_d4f3fcb84f7a8a 28-31,42-43,59-60,62-74,78,147-150,158-173,451,458,502,512
+src/ui/styles.css
+  s_d87523ce41477a::t_b3783085dc9967 979-986
+src/core/diff.test.ts
+  s_d87523ce41477a::t_2498a4324a7208 4,101-122
+  s_d87523ce41477a::t_aaf6c43b5313aa 123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fe70753e56200ccfafeecdbf959a30a629717abe",
+  "prompts": {},
+  "sessions": {
+    "s_d87523ce41477a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "876e7b1e-0e9a-4240-9396-aef768512296",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
