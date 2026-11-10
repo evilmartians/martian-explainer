@@ -1,0 +1,51 @@
+src/cli/index.ts
+  s_609718a9e7e2aa::t_abdd7aba5948cc 193
+  s_609718a9e7e2aa::t_2e0488bd0cbc81 13,31,68,162-165,169-175,178
+  s_609718a9e7e2aa::t_5b82909472a04a 14,29-30,32,65-67,69-70,150-161,166-168,176-177,179-192,194-198
+  s_609718a9e7e2aa::t_793233939aa361 199
+src/core/git.ts
+  s_609718a9e7e2aa::t_de06b172256833 2-4,56-74
+  s_609718a9e7e2aa::t_ee9b9fa76d990f 75
+src/core/breadcrumbs.test.ts
+  s_609718a9e7e2aa::t_dbadf778e72e84 133
+  s_609718a9e7e2aa::t_33f249a2f4ab2a 9
+  s_609718a9e7e2aa::t_e94061d9e10741 4,8,22-30,33,114-121,126
+  s_609718a9e7e2aa::t_00b0f433ad08ed 1-2,5-7,10-21,31-32,34-113,122-125,127-132,134-135
+  s_609718a9e7e2aa::t_99fc0c6cbbd6a3 3
+src/core/breadcrumbs.ts
+  s_609718a9e7e2aa::t_33f249a2f4ab2a 16
+  s_609718a9e7e2aa::t_15367cf3a86b21 1-14,18-68,76,78-84,99-128,133-134,137-155
+  s_609718a9e7e2aa::t_2e0488bd0cbc81 15,17,69-75,77,85-98,129-132,135-136
+src/core/review.ts
+  s_609718a9e7e2aa::t_de06b172256833 220
+  s_609718a9e7e2aa::t_f71f6e70dc0c98 1
+src/core/hooks.ts
+  s_609718a9e7e2aa::t_db44b397596591 2-11,15-28,30-77,79,81-89,91
+  s_609718a9e7e2aa::t_abdd7aba5948cc 78,80
+  s_609718a9e7e2aa::t_2e0488bd0cbc81 12-14,29
+  s_609718a9e7e2aa::t_ce39136c446c5a 1
+  s_609718a9e7e2aa::t_33f249a2f4ab2a 90
+hooks/hooks.json
+  s_609718a9e7e2aa::t_33f249a2f4ab2a 5,8
+  s_609718a9e7e2aa::t_9393af2cc8a359 1-4,6-7,9-11
+README.md
+  s_609718a9e7e2aa::t_e1a937a125d5ff 139-143,145,154-168
+  s_609718a9e7e2aa::t_80ed79cf0485ac 153
+  s_609718a9e7e2aa::t_33f249a2f4ab2a 144,146-152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5f3446ca607b1f58f71e5425bdd316325ce815d6",
+  "prompts": {},
+  "sessions": {
+    "s_609718a9e7e2aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8c2459c0-205a-412b-af53-61db314790d7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
