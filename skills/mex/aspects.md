@@ -1,6 +1,6 @@
 You are explaining a code change to a reviewer who has not seen it yet. The reviewer is an experienced engineer on this project; do not explain the language or the framework, explain *this change*.
 
-For each aspect below write one markdown file (the exact file names are printed by `mex start`) in this format:
+For each aspect below write one markdown text in this format:
 
 ```
 # <the aspect question, verbatim>
@@ -17,7 +17,8 @@ Rules:
 - Embed code by reference, never by pasting. A line of the form `@diff path/to/file.ts:12-40` (new-file line numbers; `:12` for a single line; no range for the whole file) is replaced by the actual diff. Put a reference right after the sentence that talks about that code.
 - Show screenshots and recordings by reference too: save the file into `media/` of the round directory printed by `mex start` and put `![what it shows](media/name.png)` on its own line where the text talks about it. `.png`, `.jpg`, `.gif`, `.webp` are shown as images, `.mp4`, `.webm`, `.mov` as a video player. Only reference files you have actually saved.
 - Mention files only when the reader needs to open them; otherwise talk about behaviour.
-- If an aspect has nothing to show for this change, write its file with the `# <question>` line and nothing else; the UI then leaves the aspect out. Do not explain why it does not apply, and do not fill it with something that belongs to another aspect or that the reviewer gains nothing from knowing. Do not invent content.
+- Separate the summary from the details with the `---` line in every aspect that has text, even when its own instructions describe the summary and the details without mentioning it, and even when the details are empty. The UI tells the two apart only by that line.
+- If an aspect has nothing to show for this change, write the `# <question>` line and nothing else; the UI then leaves the aspect out. Do not explain why it does not apply, and do not fill it with something that belongs to another aspect or that the reviewer gains nothing from knowing. Do not invent content.
 - Be concrete: names of functions, tables, routes, components. No filler, no praise, no "this change introduces".
 
 ## Explain on high level

@@ -44,11 +44,11 @@ git diff --cached | mex start "staged changes"
 
 If the request ends with `full` (or asks for the whole change, a full review), add `--full`; with `fresh` (start over, forget earlier reviews), add `--fresh`.
 
-`mex start` prints the round directory (e.g. `.mex/reviews/branch-iterate/02`), what kind of round it is, the prompt file it copied there, and the exact list of aspect files to write. Rounds of the same target build on each other:
+`mex start` prints the round directory (e.g. `.mex/reviews/branch-iterate/02`), what kind of round it is, the prompt file it copied there, and the exact list of aspects to write. Rounds of the same target build on each other:
 
 - `Round NN: reviews the whole change` - the first review of this target, or `--full`.
 - `Round NN: incremental` - the target was reviewed before and has changed since. `diff.patch` holds only the changes since the previous round, `previous.md` the previous round's comments and summaries, and the prompt is a follow-up prompt that asks how the comments were addressed.
-- `Unchanged: ...` - nothing changed since the latest round. Write nothing: run `mex serve` (step 2, without writing files) so the reviewer gets that round with its discussion back, and continue with step 3.
+- `Unchanged: ...` - nothing changed since the latest round. Write nothing: run `mex serve` (step 2, without writing aspects) so the reviewer gets that round with its discussion back, and continue with step 3.
 
 It fails on an empty diff; in that case tell the user there is nothing to review and stop. Untracked files are not part of the diff; if `git status --short` lists `??` entries, mention that in your final message.
 
@@ -56,20 +56,29 @@ It fails on an empty diff; in that case tell the user there is nothing to review
 
 Read `aspects.md` in the round directory. It is the prompt: the text before the first `##` is the rules and the output format, every `##` is one aspect to write. Read `diff.patch` there (and `previous.md` for an incremental round). Read the source files around the change when you need them to understand it, but explain the change, not the files.
 
-Write the aspect files into `aspects/` of the round directory with the exact names `mex start` printed, in order, one file at a time. For `rerun <aspect>` write only the matching file (match by its number or by words of its question); for plain `rerun` write all of them. These are review notes, not code: do not modify any other file of the project.
+Write the aspects in the order `mex start` printed them, one at a time, and save each through the CLI, never by writing the file yourself:
 
-Right after the first file is written, open the UI:
+```
+mex aspect NN <<'EOF'
+# <question>
+...
+EOF
+```
+
+`NN` is the aspect's number. The command checks that the text follows the aspect file format and saves it only then; otherwise it saves nothing and prints what is wrong. Fix it and run the command again; do not move on to the next aspect until it is saved. To change a saved aspect, save it again the same way. For `rerun <aspect>` write only the matching aspect (match by its number or by words of its question); for plain `rerun` write all of them. These are review notes, not code: do not modify any other file of the project.
+
+Right after the first aspect is saved, open the UI:
 
 ```
 mex serve
 ```
 
-This starts the server in the background (or reuses a running one) and opens the browser. The page shows the written aspects with "Review is in progress…" below them and picks up each next file as soon as it exists, so the reviewer starts reading while you write the rest. Do not run it before the first file exists: the reviewer would get an empty page.
+This starts the server in the background (or reuses a running one) and opens the browser. The page shows the saved aspects with "Review is in progress…" below them and picks up each next one as soon as it is saved, so the reviewer starts reading while you write the rest. Do not run it before the first aspect is saved: the reviewer would get an empty page.
 
 Format reminders (the full rules are in `aspects.md`):
-- `# <question>` first, then the summary, then a line with `---`, then the details.
-- An aspect with nothing to show for this change is a file with the `# <question>` line alone; the UI hides it. Still write the file, or the page keeps waiting for it.
-- `![caption](media/name.png)` on its own line embeds a screenshot or video saved into `media/` of the round directory. Capture them only for the UI aspect, only when the project gives you a way to, and before writing that aspect's file so it never references a missing image.
+- `# <question>` first, then the summary, then a line with `---` (with an empty line before it), then the details. The `---` line is required in every aspect that has text, whatever its own instructions say about the summary and the details; it is the only way the page tells them apart.
+- An aspect with nothing to show for this change is the `# <question>` line alone; the UI hides it. Still save it, or the page keeps waiting for it.
+- `![caption](media/name.png)` on its own line embeds a screenshot or video saved into `media/` of the round directory. Capture them only for the UI aspect, only when the project gives you a way to, and before saving that aspect so it never references a missing image.
 - `@diff path:from-to` on its own line embeds that part of the round's `diff.patch`. Line numbers are new-file numbers: take them from the hunk headers `@@ -old,len +new,len @@` and count from `new`. Every range you reference must contain changed lines; the UI shows a red placeholder for a reference that matches nothing.
 - `@thread NN/id` on its own line embeds a comment thread of an earlier round (ids as in `previous.md`).
 

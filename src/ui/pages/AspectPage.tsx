@@ -4,6 +4,7 @@ import { useReview } from "../review.tsx";
 import { Diff } from "../components/Diff.tsx";
 import { MarginThreads, useSelectionPopover } from "../components/TextComments.tsx";
 import { CommentThread } from "../components/CommentThread.tsx";
+import { AspectProblems } from "../components/AspectProblems.tsx";
 import { fileAnchor } from "../components/Diff.tsx";
 import { useComments } from "../comments.tsx";
 import { describeAnchor } from "../../core/anchor.ts";
@@ -50,11 +51,14 @@ export function AspectPage() {
               <A href={review.link("/")}>Review</A> / {a().question}
             </p>
             <h1>{a().question}</h1>
+            <Show when={a().problems}>{(problems) => <AspectProblems problems={problems()} />}</Show>
             <div class="with-margin" ref={root}>
               <div class="aspect-text" ref={textRoot} data-aspect={a().id}>
                 <div class="prose summary" innerHTML={a().summaryHtml} />
                 <Show when={a().details.length > 0}>
-                  <hr />
+                  <Show when={a().summaryHtml !== ""}>
+                    <hr />
+                  </Show>
                   <For each={a().details}>
                     {(block) => (
                       <Switch>

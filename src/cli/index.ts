@@ -4,10 +4,11 @@
 import { parseArgs } from "node:util";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, readFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { REVIEWS_DIR, currentTarget, listRounds, startReview } from "../core/review.ts";
+import { REVIEWS_DIR, aspectSpecs, currentTarget, listRounds, startReview } from "../core/review.ts";
+import { checkAspect } from "../core/aspect.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { WORKTREE } from "../core/git.ts";
 import { startServer, defaultUiDir, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
@@ -18,6 +19,8 @@ const USAGE = `Usage:
                                             since the previous round when there is one (--full: the whole change anyway)
   git diff ... | mex start "<subject>"      start a round from a diff on stdin (always reviews the whole change)
   mex start --reuse [--clear]               keep the latest round's diff, refresh aspects.md; --clear also removes aspects/
+  mex aspect <NN> < text                    save aspect NN of the latest round (its markdown on stdin); refused, with
+                                            the reasons, when the text does not follow the aspect file format
   mex serve [--review <dir>] [--host H] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>]
   mex wait  [--timeout <seconds>]           print the next UI event as JSON (or {"type":"timeout"})
   mex answer <thread-id> [text]             reply to a comment thread (text from the argument or stdin)
@@ -44,6 +47,8 @@ async function main(argv: string[]) {
   switch (command) {
     case "start":
       return start(rest);
+    case "aspect":
+      return aspect(rest);
     case "serve":
       return serve(rest);
     case "wait":
@@ -113,7 +118,7 @@ async function start(args: string[]) {
     console.log(`Round ${round.id}: reviews the whole change.`);
   }
   console.log(`Prompt file: ${result.aspectsFile}`);
-  console.log(`Aspects to write (in ${path.join(dir, "aspects")}):`);
+  console.log("Aspects to write, each saved with `mex aspect NN`:");
   for (const a of result.aspects) console.log(`  ${a.file}  # ${a.question}`);
 }
 
@@ -133,6 +138,38 @@ async function customize() {
   }
   if (copied.length === 0) fail(`mex customize: ${PROMPTS.map((n) => path.join(".mex", n)).join(" and ")} already exist`);
   for (const file of copied) console.log(`Prompt file: ${file}`);
+}
+
+/**
+ * Saves an aspect of the latest round from stdin into `aspects/`, after
+ * `checkAspect`. Nothing is written when the text breaks the format, so the
+ * page never shows a malformed aspect the agent could have fixed.
+ */
+async function aspect(args: string[]) {
+  const { values, positionals } = parseArgs({ args, options: { review: { type: "string" } }, allowPositionals: true });
+  const [name] = positionals;
+  if (!name || positionals.length > 1) fail("mex aspect: the aspect number is required, its text goes to stdin");
+  const dir = reviewDir(values.review);
+  const round = listRounds(dir).at(-1);
+  if (!round) fail(`mex aspect: no round in ${dir} (run \`mex start\` first)`);
+  const roundDir = path.join(dir, round);
+  const specs = aspectSpecs(await readFile(path.join(roundDir, "aspects.md"), "utf8").catch(() => ""));
+  const wanted = name.replace(/\.md$/, "");
+  const spec = /^\d+$/.test(wanted) ? specs[Number(wanted) - 1] : specs.find((s) => s.file === `${wanted}.md`);
+  if (!spec) fail(`mex aspect: round ${round} has no aspect ${name}; its aspects are:\n${specs.map((s) => `  ${s.file}`).join("\n")}`);
+  const source = await readStdin();
+  if (!source.trim()) fail("mex aspect: empty text on stdin");
+  const problems = checkAspect(source);
+  if (problems.length > 0) {
+    fail(`mex aspect: ${spec.file} was not saved. Fix this and run the command again:\n${problems.map((p) => `- ${p}`).join("\n")}`);
+  }
+  const target = path.join(roundDir, "aspects", spec.file);
+  await mkdir(path.dirname(target), { recursive: true });
+  // Written whole, so the page never picks up half an aspect.
+  const tmp = path.join(path.dirname(target), `.${spec.file}.tmp`);
+  await writeFile(tmp, source.endsWith("\n") ? source : source + "\n");
+  await rename(tmp, target);
+  console.log(`mex: saved ${target}`);
 }
 
 async function threads(args: string[]) {

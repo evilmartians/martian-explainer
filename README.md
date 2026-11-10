@@ -98,7 +98,7 @@ For every aspect the agent writes one markdown file with two parts:
 - summary - 1-2 paragraphs, shown on the main page
 - details - a broader explanation that reads as prose, with diffs of the related code embedded where they help
 
-An aspect that has nothing to show for a change is written as its heading alone, and the UI leaves it out.
+A `---` line separates the two. The agent saves every aspect through `mex aspect`, which refuses text that breaks this format and tells the agent what to fix, so a forgotten separator never spills the details onto the main page. An aspect that has nothing to show for a change is written as its heading alone, and the UI leaves it out.
 
 Diffs are not pasted into the text. The agent references them and the server renders them from the stored diff:
 
@@ -128,7 +128,7 @@ As an input the skill receives what has to be reviewed. Examples:
 - uncommitted changes
 - etc
 
-The skill turns that into a git diff, stores it together with a copy of `aspects.md` in the review directory, starts the server and generates the aspects one by one (the UI picks each one up as soon as its file is written). Then it stays connected to the UI until the review is finished: it answers comments (see MVP.md, "Agent ↔ UI loop").
+The skill turns that into a git diff, stores it together with a copy of `aspects.md` in the review directory, starts the server and generates the aspects one by one (the UI picks each one up as soon as it is saved). Then it stays connected to the UI until the review is finished: it answers comments (see MVP.md, "Agent ↔ UI loop").
 
 `/mex rerun [aspect]` regenerates all aspects (or one) for the same diff with the current `aspects.md`, without collecting the diff again.
 
@@ -141,6 +141,6 @@ Running `/mex` again on something that was reviewed before (same uncommitted cha
 The whole point of the second prototype is to make this loop fast:
 
 - Prompts: edit `aspects.md` or `aspects-followup.md` (the built-in ones, or a project's own copies made by `/mex:customize`), run `/mex rerun` (or `/mex rerun <aspect>`), look at the result.
-- Output: every aspect is a markdown file in the review directory. Edit it by hand and the browser updates - useful to check how something would look before touching the prompt.
+- Output: every aspect is a markdown file in the review directory. Edit it by hand and the browser updates - useful to check how something would look before touching the prompt. A file that breaks the format is shown with what is wrong with it instead of its summary.
 - UI: the repo ships a fixture review (a saved real review directory), and the UI dev server runs against it with hot reload, no agent involved. Any real review directory can be copied into fixtures.
 - Different projects: the plugin is loaded in place from the local checkout (`claude --plugin-dir`), so edits to the skill and `aspects.md` apply on the next `/mex` run in any project; UI and CLI changes need `npm run build` first. See MVP.md, "Setup".
