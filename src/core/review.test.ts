@@ -54,7 +54,7 @@ test("rounds: full, then incremental since the previous snapshot, unchanged reop
   assert.match(previous, /shout less/);
   assert.match(previous, /The summary\./);
 
-  await writeFile(path.join(r2.dir, "aspects", "01-addressed.md"), "# Addressed\n\n![shot](media/a.png)\n");
+  await writeFile(path.join(r2.dir, "aspects", "01-addressed.md"), "# Addressed\n\n![shot](media/a.png)\n\n---\n");
   const review = await loadReview(path.dirname(r2.dir), "02", { full: true });
   assert.match(review.aspects[0].summaryHtml, /src="\/api\/media\/02\/a\.png"/, "media are served per round");
   assert.deepEqual(review.rounds.map((r) => r.id), ["01", "02"]);

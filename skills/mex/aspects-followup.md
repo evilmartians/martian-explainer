@@ -5,7 +5,7 @@ Inputs, all in the round directory printed by `mex start`:
 - `previous.md` - the previous round's comment threads (each with its id, e.g. `01/3`, and where it was left) and the summaries of its aspects.
 - `full.patch` - the whole change as it is now, for context only.
 
-For each aspect below write one markdown file (the exact file names are printed by `mex start`) in this format:
+For each aspect below write one markdown text in this format:
 
 ```
 # <the aspect question, verbatim>
@@ -22,7 +22,8 @@ Rules:
 - Embed code by reference, never by pasting. A line of the form `@diff path/to/file.ts:12-40` (new-file line numbers of `diff.patch`; `:12` for a single line; no range for the whole file) is replaced by the actual diff of this round. Put a reference right after the sentence that talks about that code.
 - Embed a comment of the previous round with a line `@thread 01/3` (the id from `previous.md`); it is replaced by the comment and its discussion. Use it right before explaining what was done about that comment, usually followed by the `@diff` of the fix.
 - Judge, do not advocate. If a comment was addressed only in part, or the fix is not what the reviewer asked for, say so plainly.
-- If an aspect has nothing to show for this change, write its file with the `# <question>` line and nothing else; the UI then leaves the aspect out. Do not explain why it does not apply, and do not fill it with something that belongs to another aspect or that the reviewer gains nothing from knowing. Do not invent content.
+- Separate the summary from the details with the `---` line in every aspect that has text, even when its own instructions describe the summary and the details without mentioning it, and even when the details are empty. The UI tells the two apart only by that line.
+- If an aspect has nothing to show for this change, write the `# <question>` line and nothing else; the UI then leaves the aspect out. Do not explain why it does not apply, and do not fill it with something that belongs to another aspect or that the reviewer gains nothing from knowing. Do not invent content.
 - Be concrete: names of functions, tables, routes, components. No filler, no praise, no "this change introduces".
 
 ## What changed since the last review

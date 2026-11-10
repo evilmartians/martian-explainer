@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isSkipped, parseAspect } from "./aspect.ts";
+import { checkAspect, isSkipped, parseAspect } from "./aspect.ts";
 import { parseDiff } from "./diff.ts";
 import { aspectSpecs } from "./review.ts";
 
@@ -18,10 +18,32 @@ test("splits question, summary and details", () => {
   );
 });
 
-test("keeps everything as summary when there is no separator", () => {
-  const a = parseAspect("01-x", "# Q\n\nOnly a summary.\n", diff);
-  assert.match(a.summaryHtml, /Only a summary/);
-  assert.deepEqual(a.details, []);
+test("an aspect without a separator shows nothing on the main page and everything on its own", () => {
+  const a = parseAspect("07-x", "# Q\n\n- [Item](#item): costly.\n\n## Item\n\n@diff a.ts:2\n", diff);
+  assert.equal(a.summaryHtml, "");
+  assert.deepEqual(a.details.map((b) => b.type), ["html", "diff"]);
+  assert.match((a.details[0] as { html: string }).html, /<h2 id="item">/);
+  assert.equal(a.problems?.length, 1);
+  assert.match(a.problems![0], /no "---" line/);
+});
+
+test("a well-formed aspect has no problems", () => {
+  assert.equal(parseAspect("01-x", "# Q\n\nSummary.\n\n---\n\nDetails.\n", diff).problems, undefined);
+  assert.equal(parseAspect("01-x", "# Q\n\nSummary.\n\n---\n", diff).problems, undefined);
+});
+
+test("checks the aspect file format", () => {
+  assert.deepEqual(checkAspect("# Q\n"), []);
+  assert.deepEqual(checkAspect("# Q\n\n---\n\n"), []);
+  assert.deepEqual(checkAspect("# Q\n\nSummary.\n\n---\n"), []);
+  assert.deepEqual(checkAspect("# Q\n\nSummary.\n\n---\n\n## Details\n"), []);
+  assert.match(checkAspect("# Q\n\nOnly a summary.\n").join(), /no "---" line/);
+  // `---` right under text is a setext heading underline, not a separator.
+  assert.match(checkAspect("# Q\n\nSummary.\n---\n\nDetails.\n").join(), /^Line 4: .*empty line before it/);
+  assert.match(checkAspect("# Q\n\n---\n\nDetails.\n").join(), /summary .* is empty/);
+  assert.match(checkAspect("Summary.\n\n---\n\nDetails.\n").join(), /"# <question>" heading/);
+  // A `---` inside fenced code does not count.
+  assert.match(checkAspect("# Q\n\n```\n\n---\n```\n").join(), /no "---" line/);
 });
 
 test("an aspect with only its heading is skipped", () => {
@@ -43,7 +65,7 @@ test("marks unresolved references instead of failing", () => {
 });
 
 test("points media references at the server and renders videos as players", () => {
-  const a = parseAspect("01-x", "# Q\n\n![The new button](media/button.png)\n\n![Cancelling](media/cancel.mp4)\n\n![ext](https://e.com/x.png)\n", diff);
+  const a = parseAspect("01-x", "# Q\n\n![The new button](media/button.png)\n\n![Cancelling](media/cancel.mp4)\n\n![ext](https://e.com/x.png)\n\n---\n", diff);
   assert.match(a.summaryHtml, /<a href="\/api\/media\/button\.png"[^>]*><img class="media" src="\/api\/media\/button\.png" alt="The new button"><\/a>/);
   assert.match(a.summaryHtml, /<video class="media" src="\/api\/media\/cancel\.mp4" controls/);
   assert.match(a.summaryHtml, /<img class="media" src="https:\/\/e\.com\/x\.png" alt="ext">/);

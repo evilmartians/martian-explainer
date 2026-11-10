@@ -3,6 +3,7 @@ import { A } from "@solidjs/router";
 import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
 import { MarginThreads, threadCount, useSelectionPopover } from "../components/TextComments.tsx";
+import { AspectProblems } from "../components/AspectProblems.tsx";
 
 /**
  * The list of aspects: each question followed by its summary. Text in a
@@ -34,7 +35,9 @@ export function MainPage() {
                   <h2>
                     <A href={review.link(`/aspects/${aspect.id}`)}>{aspect.question}</A>
                   </h2>
-                  <div class="prose" innerHTML={aspect.summaryHtml} />
+                  <Show when={aspect.problems} fallback={<div class="prose" innerHTML={aspect.summaryHtml} />}>
+                    {(problems) => <AspectProblems problems={problems()} />}
+                  </Show>
                   <div class="aspect-card-footer">
                     <A class="more" href={review.link(`/aspects/${aspect.id}`)}>
                       Details →

@@ -38,6 +38,8 @@ export interface Aspect {
   summaryHtml: string;
   /** Details split into prose and embedded diffs (`@diff` references). */
   details: DetailsBlock[];
+  /** Why the file does not follow the aspect format (see `checkAspect`); the UI shows them instead of the summary. */
+  problems?: string[];
 }
 
 export type DetailsBlock =

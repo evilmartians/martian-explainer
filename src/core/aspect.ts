@@ -74,6 +74,9 @@ function escapeHtml(s: string): string {
  *   ---
  *   details, with `@diff path[:from-to]` and `@thread NN/id` lines
  *
+ * A file that breaks the format (see `checkAspect`) is still rendered, but with
+ * its `problems` and no summary, so its text never lands on the main page.
+ *
  * `thread` looks up a thread of an earlier round for `@thread`; `mediaUrl` is
  * where the round's `media/` is served; `linkQuery` is kept in `#section` links.
  */
@@ -83,20 +86,26 @@ export function parseAspect(
   diff: DiffFile[],
   opts: { thread?: (ref: ThreadRef) => Thread | null; mediaUrl?: string; linkQuery?: string } = {},
 ): Aspect {
-  const { question, summary, details } = aspectParts(source);
+  const { question, body } = splitHeading(source);
+  const { summary, details, separator } = splitSummary(body);
+  const problems = checkAspect(source);
   const md = aspectMarked(id, opts.mediaUrl ?? MEDIA_URL, opts.linkQuery ?? "");
-  return {
+  const aspect: Aspect = {
     id,
     question: question || id,
-    summaryHtml: render(md, summary),
-    details: renderDetails(md, details, diff, opts.thread ?? (() => null)),
+    // Without a separator there is no telling where the summary ends: all of it is details.
+    summaryHtml: separator ? render(md, summary) : "",
+    details: renderDetails(md, separator ? details : body, diff, opts.thread ?? (() => null)),
   };
+  if (problems.length > 0) aspect.problems = problems;
+  return aspect;
 }
 
-/** The raw markdown parts of an aspect file. */
+/** The raw markdown parts of an aspect file; without a `---` line it is all summary. */
 export function aspectParts(source: string): { question: string; summary: string; details: string } {
   const { question, body } = splitHeading(source);
-  return { question, ...splitSummary(body) };
+  const { summary, details } = splitSummary(body);
+  return { question, summary, details };
 }
 
 /**
@@ -109,25 +118,64 @@ export function isSkipped(source: string): boolean {
   return summary.trim() === "" && details.trim() === "";
 }
 
-function splitHeading(source: string): { question: string; body: string } {
+/**
+ * What keeps an aspect file from being shown as its author meant, as messages
+ * for whoever fixes it; empty when the file is fine. The rules are the file
+ * format's, the same for every aspect: the `# question` line first, then
+ * either nothing (the aspect has nothing to show) or a summary, a `---` line
+ * and the details (which may be empty).
+ */
+export function checkAspect(source: string): string[] {
+  const problems: string[] = [];
+  const { question, body, bodyLine } = splitHeading(source);
+  if (!question) problems.push('The first line must be the "# <question>" heading.');
+  const { summary, details, separator, underline } = splitSummary(body);
+  if (summary.trim() === "" && details.trim() === "") return problems; // nothing to show, as `isSkipped`
+  if (!separator && underline !== undefined) {
+    problems.push(
+      `Line ${bodyLine + underline + 1}: "---" right under a line of text underlines it as a heading and does not separate ` +
+        "the summary from the details. Put an empty line before it.",
+    );
+  } else if (!separator) {
+    problems.push(
+      'There is no "---" line between the summary and the details, so the main page cannot tell where the summary ends. ' +
+        'Put a line with "---", with empty lines around it, right after the summary (even when there are no details). ' +
+        'An aspect with nothing to show is the "# <question>" line alone.',
+    );
+  } else if (summary.trim() === "") {
+    problems.push('The summary before the "---" line is empty; it is what the main page shows. Write it there.');
+  }
+  return problems;
+}
+
+/** `bodyLine` is the 0-based line of `source` where `body` starts. */
+function splitHeading(source: string): { question: string; body: string; bodyLine: number } {
   const lines = source.split("\n");
   const idx = lines.findIndex((l) => l.trim() !== "");
   if (idx >= 0 && /^#\s+/.test(lines[idx])) {
-    return { question: lines[idx].replace(/^#\s+/, "").trim(), body: lines.slice(idx + 1).join("\n") };
+    return { question: lines[idx].replace(/^#\s+/, "").trim(), body: lines.slice(idx + 1).join("\n"), bodyLine: idx + 1 };
   }
-  return { question: "", body: source };
+  return { question: "", body: source, bodyLine: 0 };
 }
 
-function splitSummary(body: string): { summary: string; details: string } {
+/**
+ * Splits at the first `---` line outside code that starts a paragraph (an empty
+ * line or the heading above it); Markdown reads a `---` right under text as a
+ * heading underline instead, and the first one of those is `underline`.
+ */
+function splitSummary(body: string): { summary: string; details: string; separator: boolean; underline?: number } {
   const lines = body.split("\n");
   let inFence = false;
+  let underline: number | undefined;
   for (let i = 0; i < lines.length; i++) {
     if (/^\s*(```|~~~)/.test(lines[i])) inFence = !inFence;
-    if (!inFence && /^\s*---+\s*$/.test(lines[i]) && lines[i - 1]?.trim() === "") {
-      return { summary: lines.slice(0, i).join("\n"), details: lines.slice(i + 1).join("\n") };
+    if (inFence || !/^\s*---+\s*$/.test(lines[i])) continue;
+    if (i === 0 || lines[i - 1].trim() === "") {
+      return { summary: lines.slice(0, i).join("\n"), details: lines.slice(i + 1).join("\n"), separator: true };
     }
+    underline ??= i;
   }
-  return { summary: body, details: "" };
+  return { summary: body, details: "", separator: false, underline };
 }
 
 function renderDetails(md: Marked, details: string, diff: DiffFile[], thread: (ref: ThreadRef) => Thread | null): DetailsBlock[] {

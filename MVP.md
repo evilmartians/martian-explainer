@@ -63,7 +63,8 @@ More prose...
 @diff src/models/order.ts:12-40
 ```
 - the `#` heading is the question (same as in `aspects.md`)
-- text before the first `---` is the summary, after it the details
+- text before the first `---` line (outside code, with an empty line before it) is the summary, after it the details. The line is required whenever there is text under the heading, even with no details; without it the file is malformed
+- `mex aspect NN` (text on stdin) saves the file only when it follows these rules and otherwise prints what to fix. A malformed file that gets into `aspects/` anyway (edited by hand, or from before the check) shows the problems instead of a summary on the main page, and all its text as details on its own page
 - a file with nothing but the heading means the aspect has nothing to show for this change: it counts as written but is not shown, nor listed in the next round's `previous.md`
 - `![caption](media/<name>)` embeds a file from `media/`: images (`.png`, `.jpg`, `.gif`, `.webp`, `.svg`) as `<img>` linking to the full-size file, `.mp4`/`.webm`/`.mov` as a `<video>` player. Other image URLs are left as they are
 - headings get ids made of their text (lowercase, runs of non-letters/digits replaced by `-`, repeats suffixed `-2`, `-3`...), and links to `#id` are rewritten to `/aspects/<aspect>#id` (`/aspects/<aspect>?round=NN#id` on a past round), so a summary item can link to its section of the details from the main page as well
@@ -93,7 +94,7 @@ Rounds in the UI:
 
 Agent ↔ UI loop (agent-agnostic, CLI-based):
 - `mex start "<subject>" --target <name> --base <rev> --head <rev|WORKTREE>` (or `git diff ... | mex start "<subject>"`) - creates the next round of the target (see "Rounds"), copies the prompt into it, prints the kind of round and the list of aspects to generate. `mex start --reuse` works on the latest round of the current target: keeps `diff.patch` and the subject, refreshes `aspects.md` and keeps generated aspects for overwrite (dropping files the prompt no longer defines); `--reuse --clear` removes them. `/mex rerun <aspect>` uses the former, `/mex rerun` the latter
-- agent writes `aspects/NN-slug.md` files one by one; right after the first one it runs `mex serve`, which starts the server in the background and opens the browser
+- agent saves the aspects one by one with `mex aspect NN`, which writes `aspects/NN-slug.md`; right after the first one it runs `mex serve`, which starts the server in the background and opens the browser
 - after the last aspect the agent runs `mex wait` in a loop
 - `mex wait` blocks until the UI emits an event and prints it as JSON to stdout:
   - `{type: "comment", id, anchor, text, history}` where `id` is the thread, `anchor` is `{kind: "line", file, side, line, startSide?, startLine?}` (a range when `startLine` is set), `{kind: "file", file}` or `{kind: "text", aspect, quote}` and `history` the earlier messages of the thread - agent answers with `mex answer <id> "<text>"` (or text on stdin), then calls `mex wait` again

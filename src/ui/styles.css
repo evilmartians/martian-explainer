@@ -650,6 +650,21 @@ button.margin-card-head {
   opacity: 1;
 }
 
+.aspect-problems {
+  border: 1px dashed #d1242f;
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin: 12px 0;
+  color: #d1242f;
+}
+.aspect-problems p {
+  margin: 0;
+}
+.aspect-problems ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
 .diff-missing {
   border: 1px dashed #d1242f;
   border-radius: 6px;
