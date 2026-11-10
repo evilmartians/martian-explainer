@@ -136,6 +136,36 @@ The skill turns that into a git diff, stores it together with a copy of `aspects
 
 Running `/mex` again on something that was reviewed before (same uncommitted changes, branch or PR) starts a new round: only the changes since the previous round, explained by the follow-up prompt. `/mex <what> full` reviews the whole change, `/mex <what> fresh` forgets the earlier rounds.
 
+# Breadcrumbs: the decisions behind a change
+
+While an agent implements something it settles questions: some the user answers (in a planning session, in discussion, in AskUserQuestion), many it answers itself with a sensible default. The plugin logs them so the review can check the decisions, not only the code. Claude Code only for now, through the plugin's hooks (`hooks/hooks.json`, `src/core/hooks.ts`):
+
+- AskUserQuestion answers and plans approved in plan mode are logged by a `PostToolUse` hook, with no help from the model.
+- Answers given in conversation and the agent's own defaults only the agent knows about: a `SessionStart` hook tells it to log each one with `mex breadcrumb` as it goes.
+
+Logging is opt-in per repository: `mex breadcrumbs on` creates `.mex/breadcrumbs/`, and the hooks do nothing without it (delete the directory to turn it off again).
+
+`mex breadcrumb` is a Bash command, so Claude Code asks before each one unless the permission mode lets Bash run. To skip the prompts, allow it in `~/.claude/settings.json` with the path the session context shows (the installed plugin's `bin/mex`; it changes when the plugin is updated):
+
+```json
+{ "permissions": { "allow": ["Bash(/path/to/mex/bin/mex breadcrumb:*)"] } }
+```
+
+The log is `.mex/breadcrumbs/<branch>.jsonl` (`/` in the branch name becomes `-`, a detached HEAD logs to `detached.jsonl`), excluded from git like the reviews. One JSON object per line:
+
+| field | |
+|---|---|
+| `id`, `time`, `head`, `session` | filled in by mex: a random id, when, HEAD at that moment, the Claude Code session (hook entries only) |
+| `source` | `asked` (AskUserQuestion), `discussed` (the user decided in conversation), `default` (the agent decided), `plan` (approved plan) |
+| `question` | the question, phrased to read on its own |
+| `answer` | the decision, one line |
+| `reason` | optional: the user's notes or the agent's reasoning |
+| `alternatives` | optional: `[{"option", "note"}]`, the options not taken and why (for `asked`, the option descriptions) |
+| `files` | optional: project-relative paths the decision shaped |
+| `details` | optional markdown: the full plan, the description of the chosen option |
+
+`mex breadcrumbs` prints the current branch's log.
+
 # Iterating on prompts and UI
 
 The whole point of the second prototype is to make this loop fast:

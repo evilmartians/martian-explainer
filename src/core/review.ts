@@ -1,4 +1,4 @@
-import { readFile, readdir, writeFile, mkdir, rm, copyFile, appendFile } from "node:fs/promises";
+import { readFile, readdir, writeFile, mkdir, rm, copyFile } from "node:fs/promises";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseDiff } from "./diff.ts";
@@ -217,7 +217,7 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   const name = slugify(opts.target ?? opts.subject) || "review";
   const targetDir = path.join(opts.projectDir, REVIEWS_DIR, name);
   const refs = `refs/mex/${name}/`;
-  const inGit = await excludeFromGit(opts.projectDir);
+  const inGit = await git.excludeFromGit(opts.projectDir, `${REVIEWS_DIR}/`);
   if (opts.fresh) {
     await rm(targetDir, { recursive: true, force: true });
     if (inGit) await git.unpinAll(opts.projectDir, refs);
@@ -352,24 +352,4 @@ async function previousRound(targetDir: string, id: string): Promise<string> {
 async function writeCurrent(projectDir: string, name: string): Promise<void> {
   await mkdir(path.join(projectDir, REVIEWS_DIR), { recursive: true });
   await writeFile(path.join(projectDir, REVIEWS_DIR, CURRENT_FILE), name + "\n");
-}
-
-/**
- * Adds `.mex/reviews/` to the repository's `info/exclude` so it never shows
- * up in the project's own diff. Resolved through git because `.git` is a file
- * in worktrees. Returns false outside a git repository.
- */
-async function excludeFromGit(projectDir: string): Promise<boolean> {
-  let exclude: string;
-  try {
-    exclude = path.resolve(projectDir, (await git.git(projectDir, ["rev-parse", "--git-path", "info/exclude"])).trim());
-  } catch {
-    return false;
-  }
-  const current = existsSync(exclude) ? await readFile(exclude, "utf8") : "";
-  const entry = `${REVIEWS_DIR}/`;
-  if (current.split("\n").some((l) => l.trim() === entry || l.trim() === ".mex/")) return true;
-  await mkdir(path.dirname(exclude), { recursive: true });
-  await appendFile(exclude, (current.endsWith("\n") || current === "" ? "" : "\n") + entry + "\n");
-  return true;
 }
