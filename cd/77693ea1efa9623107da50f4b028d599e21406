@@ -1,0 +1,25 @@
+e2e/highlight.spec.ts
+  s_d87523ce41477a::t_992234773739b7 1-10,12-20,27-41,43-45,47-51
+  s_d87523ce41477a::t_1997056d1c581d 11
+  s_d87523ce41477a::t_cdd0bdb618b26a 21-26,42,46
+src/ui/highlight.ts
+  s_d87523ce41477a::t_8a774a972baded 5-8,10,25-26,51
+src/ui/events.ts
+  s_d87523ce41477a::t_8a774a972baded 5,26-32,36,43-48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cd77693ea1efa9623107da50f4b028d599e21406",
+  "prompts": {},
+  "sessions": {
+    "s_d87523ce41477a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "876e7b1e-0e9a-4240-9396-aef768512296",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
