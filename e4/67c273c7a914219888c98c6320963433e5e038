@@ -1,0 +1,52 @@
+src/ui/components/AspectProblems.tsx
+  s_4118b649cc9274::t_49258a5abb8ce4 1-16
+codex/skills/mex/SKILL.md
+  s_4118b649cc9274::t_1129ad4b8b5f47 51
+  s_4118b649cc9274::t_a07325f2b29f5e 47,59,61-70,76,79-81
+src/ui/styles.css
+  s_4118b649cc9274::t_b3bcf908e8db2b 653-667
+src/cli/index.ts
+  s_4118b649cc9274::t_045706019cfa05 7,10-11,22-23,50-51,121,143-172
+  s_4118b649cc9274::t_0e067a623b7b92 173-174
+MVP.md
+  s_4118b649cc9274::t_bf7ebd07987d9b 66-67,97
+README.md
+  s_4118b649cc9274::t_bf7ebd07987d9b 101,131,144
+src/core/types.ts
+  s_4118b649cc9274::t_96de0c71f984d8 41-42
+skills/mex/aspects.md
+  s_4118b649cc9274::t_bf7ebd07987d9b 3,20-21
+skills/mex/aspects-followup.md
+  s_4118b649cc9274::t_bf7ebd07987d9b 8,25-26
+src/ui/pages/MainPage.tsx
+  s_4118b649cc9274::t_49258a5abb8ce4 6,38-40
+src/core/aspect.test.ts
+  s_4118b649cc9274::t_b9035ebad5cba1 68
+  s_4118b649cc9274::t_907807e7af2dfa 3,21-46
+src/core/review.test.ts
+  s_4118b649cc9274::t_b9035ebad5cba1 57
+src/core/aspect.ts
+  s_4118b649cc9274::t_6075d2bc20f2a2 132-133
+  s_4118b649cc9274::t_96de0c71f984d8 77-79,89-91,93,96-98,100-101,104,107-108,121-131,134-152,156,158,161-166,169,172-174,176,178
+src/ui/pages/AspectPage.tsx
+  s_4118b649cc9274::t_b3bcf908e8db2b 7,54,59-61
+skills/mex/SKILL.md
+  s_4118b649cc9274::t_a07325f2b29f5e 46,58,60-69,75,78-80
+  s_4118b649cc9274::t_1129ad4b8b5f47 50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e467c273c7a914219888c98c6320963433e5e038",
+  "prompts": {},
+  "sessions": {
+    "s_4118b649cc9274": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4b63d0e1-cfcf-4610-9722-c33d02a7aab1",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
