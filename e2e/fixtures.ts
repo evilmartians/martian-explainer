@@ -11,6 +11,8 @@ const FIXTURE = path.join(ROOT, "fixtures/sample");
 const CLI = path.join(ROOT, "dist/cli.js");
 
 export interface Mex {
+  /** The served copy of the fixture (the target directory). */
+  dir: string;
   /** Base URL of the server, ending in `/`. */
   url: string;
   /** Threads of the live round, as the server stores them. */
@@ -50,6 +52,7 @@ export const test = base.extend<{ mex: Mex }>({
     });
 
     await use({
+      dir,
       url,
       threads: async () => (await (await fetch(`${url}api/threads`)).json()).threads,
     });

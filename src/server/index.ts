@@ -3,7 +3,9 @@ import { watch, existsSync, createReadStream } from "node:fs";
 import { readFile, writeFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { listRounds, loadReview, roundSource } from "../core/review.ts";
+import { listRounds, loadReview, projectDirOf, roundSource } from "../core/review.ts";
+import { BREADCRUMBS_DIR } from "../core/breadcrumbs.ts";
+import { loadDecisions } from "../core/decisions.ts";
 import { readSource } from "../core/source.ts";
 import { highlightFile } from "../core/highlight.ts";
 import { MEDIA_DIR, MEDIA_URL } from "../core/aspect.ts";
@@ -69,6 +71,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
     return round;
   };
   state.onChange(() => sse.broadcast("reload", {}));
+  watchDecisions(opts.reviewDir, () => sse.broadcast("decisions", {}));
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -79,6 +82,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
 
       if (route === "GET /api/review") return json(res, await state.get(roundParam(url), full));
       if (route === "GET /api/updates") return sse.subscribe(req, res);
+      if (route === "GET /api/decisions") return json(res, await loadDecisions(opts.reviewDir, roundParam(url)));
       if (route === "GET /api/source") {
         const round = roundParam(url);
         const review = await state.get(round, full);
@@ -213,6 +217,26 @@ class TargetState {
   onChange(listener: () => void) {
     this.listeners.push(listener);
   }
+}
+
+/**
+ * The agent appends to the decision log while the review is open, and its
+ * first decision creates the log directory. So the watch is on `.mex/`, which
+ * holds the reviews and always exists here, and reacts only to changes under
+ * `breadcrumbs/`. The fixtures' snapshot never changes.
+ */
+function watchDecisions(reviewDir: string, listener: () => void) {
+  const projectDir = projectDirOf(reviewDir);
+  if (!projectDir) return;
+  const mexDir = path.join(projectDir, path.dirname(BREADCRUMBS_DIR));
+  const prefix = path.basename(BREADCRUMBS_DIR);
+  let debounce: NodeJS.Timeout | null = null;
+  watch(mexDir, { recursive: true }, (_event, file) => {
+    // No file name (some platforms): it may be the log, so refetch anyway.
+    if (file && file.toString().split(path.sep)[0] !== prefix) return;
+    if (debounce) clearTimeout(debounce);
+    debounce = setTimeout(listener, 150);
+  });
 }
 
 class SseHub {

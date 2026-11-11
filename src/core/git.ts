@@ -1,10 +1,18 @@
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { appendFile, mkdir, readFile } from "node:fs/promises";
+import path from "node:path";
 import { promisify } from "node:util";
 
 /** Runs git in `cwd` and returns its stdout. */
 export async function git(cwd: string, args: string[]): Promise<string> {
   const { stdout } = await promisify(execFile)("git", args, { cwd, maxBuffer: 256 * 1024 * 1024 });
   return stdout;
+}
+
+/** The checked-out branch, or null on a detached HEAD or outside git. */
+export async function currentBranch(cwd: string): Promise<string | null> {
+  return (await git(cwd, ["branch", "--show-current"]).catch(() => "")).trim() || null;
 }
 
 /** Pseudo revision for the working tree (tracked files, staged or not), as `git diff HEAD` sees it. */
@@ -49,4 +57,24 @@ export async function unpinAll(cwd: string, prefix: string): Promise<void> {
 
 function fail(message: string): never {
   throw new Error(message);
+}
+
+/**
+ * Adds `entry` (a directory under `.mex/`, with a trailing slash) to the
+ * repository's `info/exclude` so it never shows up in the project's own diff.
+ * Resolved through git because `.git` is a file in worktrees. Returns false
+ * outside a git repository.
+ */
+export async function excludeFromGit(projectDir: string, entry: string): Promise<boolean> {
+  let exclude: string;
+  try {
+    exclude = path.resolve(projectDir, (await git(projectDir, ["rev-parse", "--git-path", "info/exclude"])).trim());
+  } catch {
+    return false;
+  }
+  const current = existsSync(exclude) ? await readFile(exclude, "utf8") : "";
+  if (current.split("\n").some((l) => l.trim() === entry || l.trim() === ".mex/")) return true;
+  await mkdir(path.dirname(exclude), { recursive: true });
+  await appendFile(exclude, (current.endsWith("\n") || current === "" ? "" : "\n") + entry + "\n");
+  return true;
 }

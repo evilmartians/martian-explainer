@@ -191,3 +191,56 @@ export type AgentEvent =
 export interface ViewedState {
   files: string[];
 }
+
+/**
+ * Who settled a logged decision (see core/breadcrumbs.ts):
+ *
+ * - `asked`     the user picked an answer in AskUserQuestion (logged by the hook)
+ * - `discussed` the user answered in conversation or a planning session (logged by the agent)
+ * - `default`   the agent decided on its own; the ones a reviewer most needs to see
+ * - `plan`      the user approved a plan in plan mode (logged by the hook)
+ */
+export type BreadcrumbSource = "asked" | "discussed" | "default" | "plan";
+
+export interface Alternative {
+  option: string;
+  /** Why it was not chosen, or what it meant (the option's description for `asked`). */
+  note?: string;
+}
+
+/** One logged decision: a line of `.mex/breadcrumbs/<branch>.jsonl`. */
+export interface Breadcrumb {
+  id: string;
+  time: string;
+  source: BreadcrumbSource;
+  /** The question, phrased so it stands on its own. */
+  question: string;
+  /** The decision, in one line. */
+  answer: string;
+  /** Why this answer: the user's words, or the agent's reasoning for a default. */
+  reason?: string;
+  alternatives?: Alternative[];
+  /** Project-relative paths the decision shaped. */
+  files?: string[];
+  /** Longer markdown: the approved plan, the user's notes on an answer. */
+  details?: string;
+  /** HEAD when the entry was written, to place it among the commits. */
+  head?: string;
+  session?: string;
+}
+
+/** `GET /api/decisions`: the decision log of the branch a round was started on. */
+export interface Decisions {
+  /** The branch whose log this is; null when the round has none (a PR that is not checked out, a detached HEAD, the fixtures). */
+  branch: string | null;
+  entries: DecisionView[];
+}
+
+/** A Breadcrumb with its texts rendered: the one-line ones as inline markdown. */
+export interface DecisionView extends Breadcrumb {
+  questionHtml: string;
+  answerHtml: string;
+  reasonHtml?: string;
+  detailsHtml?: string;
+  alternatives?: (Alternative & { optionHtml: string; noteHtml?: string })[];
+}

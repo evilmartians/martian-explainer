@@ -1,12 +1,19 @@
 {
   "name": "mex",
   "description": "Martian Explainer for trying out. Add it from the built branch: /plugin marketplace add 11bit/mex#plugin",
-  "owner": { "name": "Ivan Buryak" },
+  "owner": {
+    "name": "Ivan Buryak"
+  },
   "plugins": [
     {
       "name": "mex",
       "description": "Martian Explainer: review code changes by aspects in a local web UI",
       "source": "./"
+    },
+    {
+      "name": "mex-breadcrumbs",
+      "description": "Alpha: log the decisions behind a change for the mex Decisions page. Install it only per project (--scope project or --scope local): installed for your user it runs in every project and session, untested.",
+      "source": "./plugins/breadcrumbs"
     }
   ]
 }

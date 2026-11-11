@@ -1,0 +1,11 @@
+{
+  "description": "mex breadcrumbs: log the decisions that steer an implementation (see src/core/hooks.ts)",
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/breadcrumbs\" hook", "timeout": 10 }] }
+    ],
+    "PostToolUse": [
+      { "matcher": "AskUserQuestion|ExitPlanMode", "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/breadcrumbs\" hook", "timeout": 10 }] }
+    ]
+  }
+}

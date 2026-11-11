@@ -1,4 +1,4 @@
-import { readFile, readdir, writeFile, mkdir, rm, copyFile, appendFile } from "node:fs/promises";
+import { readFile, readdir, writeFile, mkdir, rm, copyFile } from "node:fs/promises";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseDiff } from "./diff.ts";
@@ -40,6 +40,8 @@ export interface ReviewMeta {
   base?: string;
   head?: string;
   baseMoved?: boolean;
+  /** The branch the change was made on, whose decision log goes with the round (null: none; absent: a round from before). */
+  branch?: string | null;
 }
 
 /** Round directories of a target, oldest first. */
@@ -130,7 +132,7 @@ export function roundSource(targetDir: string, round: string): { dir: string; he
   return projectDir ? { dir: projectDir, head: readMetaSync(path.join(targetDir, round)).head } : null;
 }
 
-function readMetaSync(dir: string): ReviewMeta {
+export function readMetaSync(dir: string): ReviewMeta {
   const file = path.join(dir, "review.json");
   if (!existsSync(file)) return { subject: path.basename(dir), createdAt: "" };
   return JSON.parse(readFileSync(file, "utf8"));
@@ -192,6 +194,13 @@ export interface StartOptions {
   fresh?: boolean;
   /** Keep the latest round's diff and subject; only refresh aspects.md. */
   reuse?: boolean;
+  /**
+   * The branch the change was made on, whose decision log the round shows
+   * (e.g. a PR's head branch). Default: the checked-out branch when the round
+   * reviews it (the working tree, a diff on stdin, or a head that is HEAD),
+   * else none.
+   */
+  branch?: string | null;
   /** With `reuse`: remove all generated aspects instead of keeping them for overwrite. */
   clear?: boolean;
 }
@@ -217,7 +226,7 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   const name = slugify(opts.target ?? opts.subject) || "review";
   const targetDir = path.join(opts.projectDir, REVIEWS_DIR, name);
   const refs = `refs/mex/${name}/`;
-  const inGit = await excludeFromGit(opts.projectDir);
+  const inGit = await git.excludeFromGit(opts.projectDir, `${REVIEWS_DIR}/`);
   if (opts.fresh) {
     await rm(targetDir, { recursive: true, force: true });
     if (inGit) await git.unpinAll(opts.projectDir, refs);
@@ -242,7 +251,7 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   };
   if (prevId && !opts.full && (await fullPatchOf(path.join(targetDir, prevId))) === fullPatch) return unchanged();
 
-  const meta: ReviewMeta = { subject: opts.subject, createdAt: new Date().toISOString(), kind: "full", base, head };
+  const meta: ReviewMeta = { subject: opts.subject, createdAt: new Date().toISOString(), kind: "full", base, head, branch: await reviewedBranch(opts, head) };
   let patch = fullPatch;
   if (prevId && prev?.head && head && !opts.full) {
     // A moved base brings upstream changes into prev.head..head; keep at least to the files of the change itself.
@@ -269,6 +278,17 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   if (head) await git.pin(opts.projectDir, refs + id, head);
   await writeCurrent(opts.projectDir, name);
   return describeRound(targetDir, id, opts);
+}
+
+/**
+ * The branch whose decisions go with a round (see `StartOptions.branch`). A
+ * head other than HEAD (a PR fetched without checking it out, an older
+ * commit) gets none: the checked-out branch's log would not be about it.
+ */
+async function reviewedBranch(opts: StartOptions, head: string | undefined): Promise<string | null> {
+  if (opts.branch !== undefined) return opts.branch;
+  const local = opts.head === undefined || opts.head === git.WORKTREE || head === (await git.resolveCommit(opts.projectDir, "HEAD").catch(() => null));
+  return local ? git.currentBranch(opts.projectDir) : null;
 }
 
 /**
@@ -352,24 +372,4 @@ async function previousRound(targetDir: string, id: string): Promise<string> {
 async function writeCurrent(projectDir: string, name: string): Promise<void> {
   await mkdir(path.join(projectDir, REVIEWS_DIR), { recursive: true });
   await writeFile(path.join(projectDir, REVIEWS_DIR, CURRENT_FILE), name + "\n");
-}
-
-/**
- * Adds `.mex/reviews/` to the repository's `info/exclude` so it never shows
- * up in the project's own diff. Resolved through git because `.git` is a file
- * in worktrees. Returns false outside a git repository.
- */
-async function excludeFromGit(projectDir: string): Promise<boolean> {
-  let exclude: string;
-  try {
-    exclude = path.resolve(projectDir, (await git.git(projectDir, ["rev-parse", "--git-path", "info/exclude"])).trim());
-  } catch {
-    return false;
-  }
-  const current = existsSync(exclude) ? await readFile(exclude, "utf8") : "";
-  const entry = `${REVIEWS_DIR}/`;
-  if (current.split("\n").some((l) => l.trim() === entry || l.trim() === ".mex/")) return true;
-  await mkdir(path.dirname(exclude), { recursive: true });
-  await appendFile(exclude, (current.endsWith("\n") || current === "" ? "" : "\n") + entry + "\n");
-  return true;
 }

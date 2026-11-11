@@ -218,6 +218,11 @@ export function renderMarkdown(text: string): string {
   return render(plain, text);
 }
 
+/** Inline markdown (code spans, emphasis, links) of a one-line text, without a wrapping paragraph. */
+export function renderInline(text: string): string {
+  return plain.parseInline(text, { async: false }) as string;
+}
+
 function render(md: Marked, text: string): string {
   return md.parse(text, { async: false }) as string;
 }

@@ -14,7 +14,7 @@ import { WORKTREE } from "../core/git.ts";
 import { startServer, defaultUiDir, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
 
 const USAGE = `Usage:
-  mex start "<subject>" --target <name> --base <rev> --head <rev|${WORKTREE}> [--full] [--fresh]
+  mex start "<subject>" --target <name> --base <rev> --head <rev|${WORKTREE}> [--full] [--fresh] [--branch <name>]
                                             start a round of the review of <name>: the whole change, or the changes
                                             since the previous round when there is one (--full: the whole change anyway)
   git diff ... | mex start "<subject>"      start a round from a diff on stdin (always reviews the whole change)
@@ -31,6 +31,8 @@ const USAGE = `Usage:
 Options:
   --aspects <file>   prompt for full rounds (default: .mex/aspects.md in the project, else the built-in one)
   --followup <file>  prompt for incremental rounds (default: .mex/aspects-followup.md, else the built-in one)
+  --branch <name>    the branch the change was made on, for the Decisions page (default: the checked-out
+                     branch when the round reviews it: the working tree, stdin, or a head that is HEAD)
   --review <dir>     target directory (default: the one \`mex start\` last used, in ./${REVIEWS_DIR})
   --host <addr>      interface to listen on (default: $MEX_HOST, else 127.0.0.1; 0.0.0.0 inside a container)
   --port <n>         port to listen on (default: $MEX_PORT, else a random free one)
@@ -61,6 +63,7 @@ async function main(argv: string[]) {
       return threads(rest);
     case "customize":
       return customize();
+
     default:
       process.stderr.write(USAGE);
       process.exit(command === undefined || command === "help" ? 0 : 1);
@@ -80,6 +83,7 @@ async function start(args: string[]) {
       head: { type: "string" },
       aspects: { type: "string" },
       followup: { type: "string" },
+      branch: { type: "string" },
     },
     allowPositionals: true,
   });
@@ -102,6 +106,7 @@ async function start(args: string[]) {
     full: values.full,
     fresh: values.fresh,
     reuse: values.reuse,
+    branch: values.branch,
     clear: values.clear,
   }).catch((err) => fail(`mex start: ${err.message}`));
   const { dir, round } = result;
