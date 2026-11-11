@@ -1,0 +1,65 @@
+src/ui/events.ts
+  s_609718a9e7e2aa::t_10b413d4ed1953 2-3
+  s_609718a9e7e2aa::t_ffec0f911eb965 14
+src/ui/App.tsx
+  s_609718a9e7e2aa::t_fd9fb16562076c 5,14-16,25,38-41,107-108
+src/ui/main.tsx
+  s_609718a9e7e2aa::t_fd9fb16562076c 8,16
+src/core/breadcrumbs.test.ts
+  s_609718a9e7e2aa::t_20f0a341c63ee9 8-9,137-153,155-166,168-170,173
+  s_609718a9e7e2aa::t_3f066a54cb7c7b 154,167,171-172
+src/core/types.ts
+  s_609718a9e7e2aa::t_73572eabf4cf75 194-195,209
+  s_609718a9e7e2aa::t_32476061801332 192-193,196-208,210-238,240,243-244,246
+  s_609718a9e7e2aa::t_3f066a54cb7c7b 239,241-242,245
+src/ui/pages/DecisionsPage.tsx
+  s_609718a9e7e2aa::t_3790a18439a34a 112-114,116-117
+  s_609718a9e7e2aa::t_74bf10bd8b5bad 1-105,107-111,118-130,133-206
+  s_609718a9e7e2aa::t_3f066a54cb7c7b 106,115,131-132
+src/ui/styles.css
+  s_609718a9e7e2aa::t_ed1412945db007 1390-1508,1512-1520,1522-1532,1534-1542,1553-1564
+  s_609718a9e7e2aa::t_3790a18439a34a 1543-1552
+  s_609718a9e7e2aa::t_97daf55475de82 1533
+  s_609718a9e7e2aa::t_69e205a7c1f8cc 1509-1511,1521
+src/core/aspect.ts
+  s_609718a9e7e2aa::t_3f066a54cb7c7b 173-177
+src/core/review.ts
+  s_609718a9e7e2aa::t_42e2f104251813 135
+  s_609718a9e7e2aa::t_73572eabf4cf75 43-44,247
+src/server/index.ts
+  s_609718a9e7e2aa::t_ffec0f911eb965 6-7,73,84,221-234
+  s_609718a9e7e2aa::t_10a3a6b7b4188d 235-236
+src/ui/decisions.tsx
+  s_609718a9e7e2aa::t_1081fe9078eafc 1-22
+fixtures/sample/breadcrumbs.jsonl
+  s_609718a9e7e2aa::t_0470b8707c63a4 1-5
+src/core/breadcrumbs.ts
+  s_609718a9e7e2aa::t_73572eabf4cf75 7-8,56-77,79,83-93
+  s_609718a9e7e2aa::t_32476061801332 10,31
+  s_609718a9e7e2aa::t_fe225336146b0f 78,82
+  s_609718a9e7e2aa::t_3f066a54cb7c7b 6,80-81
+  s_609718a9e7e2aa::t_76cf20837f7b5f 9
+e2e/decisions.spec.ts
+  s_609718a9e7e2aa::t_369404dbebbfca 1-47
+src/core/git.ts
+  s_609718a9e7e2aa::t_73572eabf4cf75 13-17
+README.md
+  s_609718a9e7e2aa::t_f2e113af36418b 113,118
+  s_609718a9e7e2aa::t_72a007f350bcb7 119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ef3380940430774d123abba092b27aea67acd34f",
+  "prompts": {},
+  "sessions": {
+    "s_609718a9e7e2aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8c2459c0-205a-412b-af53-61db314790d7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
