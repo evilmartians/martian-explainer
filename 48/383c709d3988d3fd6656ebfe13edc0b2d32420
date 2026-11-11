@@ -1,0 +1,81 @@
+src/server/index.ts
+  s_609718a9e7e2aa::t_ff0d23ecd8483f 223-226,230-232,234
+  s_609718a9e7e2aa::t_a9827d4ceb62a8 235-236
+  s_609718a9e7e2aa::t_52cdce5a673e6a 7-8
+package.json
+  s_609718a9e7e2aa::t_2f1b2dd8d2b92d 10,13
+src/core/hooks.ts
+  s_609718a9e7e2aa::t_eff7be39d7f3ad 4-6,9,13-14,27,31-32,78-80,83
+  s_609718a9e7e2aa::t_f35deb9f92c84c 72
+README.md
+  s_609718a9e7e2aa::t_80b48f4a173bba 118,163
+  s_609718a9e7e2aa::t_f7dd07c35170f7 143,146,148,150-157,160,167,176
+codex/skills/mex/SKILL.md
+  s_609718a9e7e2aa::t_7e0e3ec2c3c12d 33-34,39
+plugins/breadcrumbs/hooks/hooks.json
+  s_609718a9e7e2aa::t_2f1b2dd8d2b92d 1-11
+src/cli/index.ts
+  s_609718a9e7e2aa::t_fbd135ef2d79d4 16,31-32,81,104
+  s_609718a9e7e2aa::t_2f1b2dd8d2b92d 61
+.github/workflows/plugin.yml
+  s_609718a9e7e2aa::t_0588bfd22dadae 3-4,42,50
+src/core/breadcrumbs.ts
+  s_609718a9e7e2aa::t_52cdce5a673e6a 6,18-23,25-26,101,115-116
+  s_609718a9e7e2aa::t_f35deb9f92c84c 36-40,42-44,49-52,55,63-64,67-69,102-105,109-111,114,121-125,131-132,138-143
+  s_609718a9e7e2aa::t_2d02d3a708cf71 144
+src/cli/breadcrumbs.ts
+  s_609718a9e7e2aa::t_d9e147e04fd37a 1-46,51-56,58-91
+  s_609718a9e7e2aa::t_fbd135ef2d79d4 47-50,57
+e2e/decisions.spec.ts
+  s_609718a9e7e2aa::t_a9827d4ceb62a8 1-2,50,52-58
+  s_609718a9e7e2aa::t_bdbf44886200bc 51,59-60
+  s_609718a9e7e2aa::t_3ea8ec8bc63753 61
+src/ui/pages/DecisionsPage.tsx
+  s_609718a9e7e2aa::t_7e0e3ec2c3c12d 185,188-189,193-203
+  s_609718a9e7e2aa::t_c3aa5111c302dd 60,181
+src/core/decisions.ts
+  s_609718a9e7e2aa::t_fbd135ef2d79d4 13-15,24
+  s_609718a9e7e2aa::t_52cdce5a673e6a 1-12,16-23,25-36
+src/core/breadcrumbs.test.ts
+  s_609718a9e7e2aa::t_71e3d146f7793c 8,22,25,127,130,132-133
+  s_609718a9e7e2aa::t_b0ea10f4836eea 24,28
+  s_609718a9e7e2aa::t_bdbf44886200bc 39,42-44,48-56,59-67,122,128
+e2e/fixtures.ts
+  s_609718a9e7e2aa::t_a9827d4ceb62a8 14-15,55
+skills/mex/SKILL.md
+  s_609718a9e7e2aa::t_7e0e3ec2c3c12d 32-33,38
+src/ui/decisions.tsx
+  s_609718a9e7e2aa::t_7e0e3ec2c3c12d 2-4,6,8,16
+src/core/review.ts
+  s_609718a9e7e2aa::t_fbd135ef2d79d4 43,197-203,254,283-291
+  s_609718a9e7e2aa::t_e2de6daf6d9748 292-293
+plugins/breadcrumbs/.claude-plugin/plugin.json
+  s_609718a9e7e2aa::t_2f1b2dd8d2b92d 1-6
+src/core/types.ts
+  s_609718a9e7e2aa::t_fbd135ef2d79d4 232
+plugins/breadcrumbs/bin/breadcrumbs
+  s_609718a9e7e2aa::t_2f1b2dd8d2b92d 1-4
+.claude-plugin/marketplace.json
+  s_609718a9e7e2aa::t_2f1b2dd8d2b92d 4-6,12-16
+src/core/decisions.test.ts
+  s_609718a9e7e2aa::t_71e3d146f7793c 1-54
+  s_609718a9e7e2aa::t_bdbf44886200bc 55-72
+src/ui/App.tsx
+  s_609718a9e7e2aa::t_ff0d23ecd8483f 38-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "48383c709d3988d3fd6656ebfe13edc0b2d32420",
+  "prompts": {},
+  "sessions": {
+    "s_609718a9e7e2aa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8c2459c0-205a-412b-af53-61db314790d7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
