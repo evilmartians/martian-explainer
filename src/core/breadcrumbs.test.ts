@@ -5,8 +5,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { git } from "./git.ts";
-import { startReview } from "./review.ts";
-import { appendBreadcrumbs, breadcrumbsLocation, breadcrumbsName, enableBreadcrumbs, loadDecisions, readBreadcrumbs, validateBreadcrumb } from "./breadcrumbs.ts";
+import { appendBreadcrumbs, breadcrumbsLocation, breadcrumbsName, readBreadcrumbs, validateBreadcrumb } from "./breadcrumbs.ts";
 import { breadcrumbsFromToolUse, runHook } from "./hooks.ts";
 
 async function project() {
@@ -20,21 +19,13 @@ async function project() {
   return dir;
 }
 
-test("logging is off until `on`: nothing is written, nothing is excluded", async () => {
+test("appends to the current branch's log from any subdirectory; the first write creates it, excluded from git", async () => {
   const dir = await project();
-  assert.equal((await breadcrumbsLocation(dir))!.enabled, false);
-  assert.equal(await appendBreadcrumbs(dir, [{ source: "default", question: "Q", answer: "A" }]), null);
-  assert.equal(existsSync(path.join(dir, ".mex")), false);
-  assert.doesNotMatch(await readFile(path.join(dir, ".git/info/exclude"), "utf8"), /breadcrumbs/);
-  assert.equal(await enableBreadcrumbs(await mkdtemp(path.join(tmpdir(), "mex-"))), null, "outside git");
-});
-
-test("appends to the current branch's log from any subdirectory, excluded from git", async () => {
-  const dir = await project();
-  assert.equal((await enableBreadcrumbs(dir))!.enabled, true);
+  assert.equal(await appendBreadcrumbs(dir, []), path.join(await realpath(dir), ".mex/breadcrumbs/feat%2Fdecisions.jsonl"));
+  assert.equal(existsSync(path.join(dir, ".mex")), false, "nothing to log, nothing created");
   await mkdir(path.join(dir, "sub"));
   const file = await appendBreadcrumbs(path.join(dir, "sub"), [{ source: "default", question: "Retry?", answer: "No" }]);
-  assert.equal(file, path.join(await realpath(dir), ".mex/breadcrumbs/feat-decisions.jsonl"));
+  assert.equal(file, path.join(await realpath(dir), ".mex/breadcrumbs/feat%2Fdecisions.jsonl"));
   await appendBreadcrumbs(dir, [{ source: "discussed", question: "Name?", answer: "breadcrumbs", files: ["a.txt"] }]);
 
   const entries = readBreadcrumbs(file!);
@@ -45,19 +36,35 @@ test("appends to the current branch's log from any subdirectory, excluded from g
   assert.match(await readFile(path.join(dir, ".git/info/exclude"), "utf8"), /^\.mex\/breadcrumbs\/$/m);
 });
 
-test("a detached HEAD logs to detached.jsonl; outside git there is no log", async () => {
+test("nothing is logged on a detached HEAD or outside git", async () => {
   const dir = await project();
   await git(dir, ["checkout", "-q", "--detach"]);
-  assert.equal(path.basename((await breadcrumbsLocation(dir))!.file), "detached.jsonl");
+  assert.deepEqual(await breadcrumbsLocation(dir), { projectDir: await realpath(dir), branch: null, file: null });
+  assert.equal(await appendBreadcrumbs(dir, [{ source: "default", question: "Q", answer: "A" }]), null);
+  assert.equal(existsSync(path.join(dir, ".mex")), false);
   assert.equal(await breadcrumbsLocation(await mkdtemp(path.join(tmpdir(), "mex-"))), null);
-  assert.equal(breadcrumbsName("me/feat x"), "me-feat-x");
 });
 
-test("unparsable lines are skipped", async () => {
+test("branch names map one-to-one to file names", () => {
+  assert.equal(breadcrumbsName("feat/api"), "feat%2Fapi");
+  assert.equal(breadcrumbsName("feat-api"), "feat-api");
+  assert.equal(breadcrumbsName("100%"), "100%25");
+  assert.equal(breadcrumbsName("фича"), "%D1%84%D0%B8%D1%87%D0%B0");
+  assert.notEqual(breadcrumbsName("фича"), breadcrumbsName("задача"));
+});
+
+test("lines that are not valid entries are skipped, the rest of the log is kept", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
   const file = path.join(dir, "log.jsonl");
-  await writeFile(file, `{"id":"1","question":"Q","answer":"A"}\n{"id":"2","quest\n`);
-  assert.deepEqual(readBreadcrumbs(file).map((e) => e.id), ["1"]);
+  const ok = (id: string) => JSON.stringify({ id, time: "t", source: "default", question: "Q", answer: "A" });
+  await writeFile(file, [ok("1"), `{"id":"2","quest`, "null", "{}", `{"id":"3","time":"t","source":"plan","question":"Q"}`, `{"id":"4","time":"t","source":"default","question":"Q","answer":"A","alternatives":"B"}`, ok("5")].join("\n") + "\n");
+  assert.deepEqual(readBreadcrumbs(file).map((e) => e.id), ["1", "5"]);
+});
+
+test("invalid entries from a writer that skips validation (the hooks) are dropped", async () => {
+  const dir = await project();
+  const file = await appendBreadcrumbs(dir, [{ source: "plan", question: "Q", answer: "" }, { source: "default", question: "Q", answer: "A" }]);
+  assert.deepEqual(readBreadcrumbs(file!).map((e) => e.answer), ["A"]);
 });
 
 test("validates what the agent sends", () => {
@@ -112,62 +119,16 @@ test("ExitPlanMode: the approved plan, titled by its first line", () => {
     { source: "plan", question: "Which implementation plan was approved?", answer: "Breadcrumbs hooks", details: plan.trim() },
   ]);
   assert.deepEqual(breadcrumbsFromToolUse({ tool_name: "ExitPlanMode", tool_input: {} }), []);
-});
-
-test("runHook: does nothing while logging is off", async () => {
-  const dir = await project();
-  const mex = "/p/bin/mex";
-  assert.equal(await runHook({ hook_event_name: "SessionStart", cwd: dir }, mex), null);
-  assert.equal(await runHook({ ...asked, cwd: dir }, mex), null);
-  assert.equal(existsSync(path.join(dir, ".mex")), false);
+  assert.equal(breadcrumbsFromToolUse({ tool_name: "ExitPlanMode", tool_input: { plan: "###\n" } })[0].answer, "An approved plan", "no title in the plan");
 });
 
 test("runHook: PostToolUse writes to the log of the event's cwd; SessionStart adds context", async () => {
   const dir = await project();
-  await enableBreadcrumbs(dir);
-  assert.equal(await runHook({ ...asked, cwd: dir }, "/p/bin/mex"), null);
-  assert.equal(readBreadcrumbs((await breadcrumbsLocation(dir))!.file).length, 2);
+  assert.equal(await runHook({ ...asked, cwd: dir }, "/p/bin/breadcrumbs"), null);
+  assert.equal(readBreadcrumbs((await breadcrumbsLocation(dir))!.file!).length, 2);
 
-  const start: any = await runHook({ hook_event_name: "SessionStart", cwd: dir }, "/my plugins/bin/mex");
+  const start: any = await runHook({ hook_event_name: "SessionStart", cwd: dir }, "/my plugins/bin/breadcrumbs");
   assert.equal(start.hookSpecificOutput.hookEventName, "SessionStart");
-  assert.match(start.hookSpecificOutput.additionalContext, /^"\/my plugins\/bin\/mex" breadcrumb <<'EOF'$/m);
-  assert.equal(await runHook({ hook_event_name: "SessionStart", cwd: await mkdtemp(path.join(tmpdir(), "mex-")) }, "/p/bin/mex"), null, "nothing outside git");
-});
-
-
-test("a round shows the log of the branch it was started on, wherever HEAD is now", async () => {
-  const dir = await project();
-  await enableBreadcrumbs(dir);
-  await appendBreadcrumbs(dir, [{ source: "default", question: "Retry?", answer: "No", reason: "*idempotent*" }]);
-  await writeFile(path.join(dir, "a.txt"), "two\n");
-  await writeFile(path.join(dir, "prompt.md"), "## One\n");
-  const opts = { projectDir: dir, subject: "s", target: "uncommitted", base: "HEAD", head: "WORKTREE", aspectsFile: path.join(dir, "prompt.md"), followupFile: path.join(dir, "prompt.md") };
-  const { dir: roundDir } = await startReview(opts);
-  const targetDir = path.dirname(roundDir);
-
-  await git(dir, ["checkout", "-q", "-b", "other"]);
-  const decisions = await loadDecisions(targetDir, "01");
-  assert.equal(decisions.branch, "feat/decisions");
-  assert.equal(decisions.logging, true);
-  assert.deepEqual(decisions.entries.map((e) => e.question), ["Retry?"]);
-  assert.match(decisions.entries[0].reasonHtml!, /<em>idempotent<\/em>/);
-  assert.equal(decisions.entries[0].answerHtml, "No");
-
-  // A round from before breadcrumbs has no branch: the project's current one is used.
-  const meta = path.join(roundDir, "review.json");
-  const { branch, ...old } = JSON.parse(await readFile(meta, "utf8"));
-  await writeFile(meta, JSON.stringify(old));
-  assert.deepEqual(await loadDecisions(targetDir, "01"), { branch: "other", logging: true, entries: [] });
-});
-
-test("a target without a project reads the breadcrumbs.jsonl next to its rounds", async () => {
-  const targetDir = await mkdtemp(path.join(tmpdir(), "mex-"));
-  await mkdir(path.join(targetDir, "01"));
-  assert.deepEqual(await loadDecisions(targetDir, "01"), { branch: null, logging: false, entries: [] });
-  await writeFile(path.join(targetDir, "breadcrumbs.jsonl"), JSON.stringify({ id: "1", time: "", source: "plan", question: "Use `x`?", answer: "A", alternatives: [{ option: "*B*" }], details: "# Plan" }) + "\n");
-  const decisions = await loadDecisions(targetDir, "01");
-  assert.equal(decisions.logging, true);
-  assert.equal(decisions.entries[0].detailsHtml, "<h1>Plan</h1>\n");
-  assert.equal(decisions.entries[0].questionHtml, "Use <code>x</code>?");
-  assert.deepEqual(decisions.entries[0].alternatives, [{ option: "*B*", optionHtml: "<em>B</em>" }]);
+  assert.match(start.hookSpecificOutput.additionalContext, /^"\/my plugins\/bin\/breadcrumbs" log <<'EOF'$/m);
+  assert.equal(await runHook({ hook_event_name: "SessionStart", cwd: await mkdtemp(path.join(tmpdir(), "mex-")) }, "/p/bin/breadcrumbs"), null, "nothing outside git");
 });

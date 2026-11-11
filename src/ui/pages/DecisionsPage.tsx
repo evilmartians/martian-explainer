@@ -57,7 +57,7 @@ export function DecisionsPage() {
             </p>
           </header>
 
-          <Show when={entries().length > 0} fallback={<EmptyState logging={d().logging} branch={d().branch} />}>
+          <Show when={entries().length > 0} fallback={<EmptyState branch={d().branch} />}>
             <div class="decisions-toolbar">
               <div class="decisions-filter" role="group" aria-label="Filter by who decided">
                 <button class="chip" classList={{ active: !filter() }} onClick={() => setFilter(null)}>
@@ -178,23 +178,29 @@ function Field(props: { label: string; children: any }) {
   );
 }
 
-function EmptyState(props: { logging: boolean; branch: string | null }) {
+function EmptyState(props: { branch: string | null }) {
   return (
     <div class="decisions-empty">
       <Show
-        when={props.logging}
+        when={props.branch}
         fallback={
           <>
-            <p>Decision logging is off in this project.</p>
-            <p class="muted">
-              Run <code>mex breadcrumbs on</code> in the project: Claude Code sessions started after that log the questions they settle, and they show up
-              here.
-            </p>
+            <p>This review has no decision log.</p>
+            <p class="muted">Decisions are logged per branch, and this round is not of a known branch: for example a PR that is not checked out.</p>
           </>
         }
       >
-        <p>No decisions logged{props.branch ? <> on branch <code>{props.branch}</code></> : null} yet.</p>
-        <p class="muted">They appear here as the agent logs them.</p>
+        {(branch) => (
+          <>
+            <p>
+              No decisions logged on branch <code>{branch()}</code> yet.
+            </p>
+            <p class="muted">
+              The mex-breadcrumbs plugin (alpha) logs them in projects that enable it: <code>/plugin install mex-breadcrumbs@mex --scope project</code>. With it
+              on, they appear here as the agent logs them.
+            </p>
+          </>
+        )}
       </Show>
     </div>
   );

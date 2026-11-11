@@ -4,7 +4,8 @@ import { readFile, writeFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { listRounds, loadReview, projectDirOf, roundSource } from "../core/review.ts";
-import { BREADCRUMBS_DIR, loadDecisions } from "../core/breadcrumbs.ts";
+import { BREADCRUMBS_DIR } from "../core/breadcrumbs.ts";
+import { loadDecisions } from "../core/decisions.ts";
 import { readSource } from "../core/source.ts";
 import { highlightFile } from "../core/highlight.ts";
 import { MEDIA_DIR, MEDIA_URL } from "../core/aspect.ts";
@@ -219,16 +220,20 @@ class TargetState {
 }
 
 /**
- * The agent appends to the decision log while the review is open. Only a log
- * that exists when the server starts is watched (`mex breadcrumbs on` later
- * needs a new `mex serve`); the fixtures' snapshot never changes.
+ * The agent appends to the decision log while the review is open, and its
+ * first decision creates the log directory. So the watch is on `.mex/`, which
+ * holds the reviews and always exists here, and reacts only to changes under
+ * `breadcrumbs/`. The fixtures' snapshot never changes.
  */
 function watchDecisions(reviewDir: string, listener: () => void) {
   const projectDir = projectDirOf(reviewDir);
-  const dir = projectDir && path.join(projectDir, BREADCRUMBS_DIR);
-  if (!dir || !existsSync(dir)) return;
+  if (!projectDir) return;
+  const mexDir = path.join(projectDir, path.dirname(BREADCRUMBS_DIR));
+  const prefix = path.basename(BREADCRUMBS_DIR);
   let debounce: NodeJS.Timeout | null = null;
-  watch(dir, () => {
+  watch(mexDir, { recursive: true }, (_event, file) => {
+    // No file name (some platforms): it may be the log, so refetch anyway.
+    if (file && file.toString().split(path.sep)[0] !== prefix) return;
     if (debounce) clearTimeout(debounce);
     debounce = setTimeout(listener, 150);
   });

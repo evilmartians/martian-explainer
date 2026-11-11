@@ -1,17 +1,17 @@
 import { appendBreadcrumbs, breadcrumbsLocation, type Alternative, type BreadcrumbInput } from "./breadcrumbs.ts";
 
 /**
- * Claude Code hooks of the plugin (hooks/hooks.json runs `mex hook` with the
- * event as JSON on stdin):
+ * Claude Code hooks of the mex-breadcrumbs plugin (plugins/breadcrumbs/hooks/hooks.json
+ * runs `breadcrumbs hook` with the event as JSON on stdin). They load only in
+ * projects that enabled the plugin:
  *
  * - SessionStart: tells the agent to log the decisions only it knows about
- *   with `mex breadcrumb`.
+ *   with `breadcrumbs log`.
  * - PostToolUse on AskUserQuestion and ExitPlanMode: logs the answers and the
  *   approved plan, with no help from the model.
  *
- * All of them do nothing unless logging is on in the repository (see
- * breadcrumbs.ts). A hook must never get in the agent's way: every failure is
- * swallowed.
+ * Outside git there is nowhere to log, and they do nothing. A hook must never
+ * get in the agent's way: every failure is swallowed.
  */
 
 export interface HookEvent {
@@ -24,12 +24,12 @@ export interface HookEvent {
 }
 
 /** What the hook prints on stdout, or null for nothing. */
-export async function runHook(event: HookEvent, mex: string): Promise<object | null> {
+export async function runHook(event: HookEvent, command: string): Promise<object | null> {
   const cwd = event.cwd || process.cwd();
-  if (!(await breadcrumbsLocation(cwd))?.enabled) return null;
   switch (event.hook_event_name) {
     case "SessionStart":
-      return { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: sessionContext(mex) } };
+      if (!(await breadcrumbsLocation(cwd))) return null;
+      return { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: sessionContext(command) } };
     case "PostToolUse":
       await appendBreadcrumbs(cwd, breadcrumbsFromToolUse(event));
       return null;
@@ -69,18 +69,18 @@ export function breadcrumbsFromToolUse(event: HookEvent): BreadcrumbInput[] {
   if (event.tool_name === "ExitPlanMode") {
     const plan = event.tool_input?.plan ?? event.tool_response?.plan;
     if (typeof plan !== "string" || !plan.trim()) return [];
-    const title = plan.split("\n").map((l) => l.replace(/^#+\s*/, "").trim()).find(Boolean)!;
+    const title = plan.split("\n").map((l) => l.replace(/^#+\s*/, "").trim()).find(Boolean) ?? "An approved plan";
     return [{ source: "plan", question: "Which implementation plan was approved?", answer: title, details: plan.trim(), ...(session ? { session } : {}) }];
   }
   return [];
 }
 
-/** `mex` is the path of bin/mex; it is shown double-quoted when it has whitespace. */
-export function sessionContext(mex: string): string {
-  if (/\s/.test(mex)) mex = `"${mex}"`;
+/** `command` is the path of the plugin's bin/breadcrumbs; it is shown double-quoted when it has whitespace. */
+export function sessionContext(command: string): string {
+  if (/\s/.test(command)) command = `"${command}"`;
   return `mex breadcrumbs: this project keeps a log of the decisions that steer an implementation, so the code review can check them. Whenever you settle an open question while working on the code (the user answered it in conversation or while planning, or you picked a default on your own: behaviour in an edge case, naming, a data shape, a library, error handling, what is in or out of scope), log it right away:
 
-${mex} breadcrumb <<'EOF'
+${command} log <<'EOF'
 {"source": "default", "question": "...", "answer": "...", "reason": "...", "alternatives": [{"option": "...", "note": "why not"}], "files": ["src/..."]}
 EOF
 

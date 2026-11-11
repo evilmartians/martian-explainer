@@ -40,7 +40,7 @@ export interface ReviewMeta {
   base?: string;
   head?: string;
   baseMoved?: boolean;
-  /** The branch checked out when the round was started (null: detached HEAD); its decision log goes with the round. */
+  /** The branch the change was made on, whose decision log goes with the round (null: none; absent: a round from before). */
   branch?: string | null;
 }
 
@@ -194,6 +194,13 @@ export interface StartOptions {
   fresh?: boolean;
   /** Keep the latest round's diff and subject; only refresh aspects.md. */
   reuse?: boolean;
+  /**
+   * The branch the change was made on, whose decision log the round shows
+   * (e.g. a PR's head branch). Default: the checked-out branch when the round
+   * reviews it (the working tree, a diff on stdin, or a head that is HEAD),
+   * else none.
+   */
+  branch?: string | null;
   /** With `reuse`: remove all generated aspects instead of keeping them for overwrite. */
   clear?: boolean;
 }
@@ -244,7 +251,7 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   };
   if (prevId && !opts.full && (await fullPatchOf(path.join(targetDir, prevId))) === fullPatch) return unchanged();
 
-  const meta: ReviewMeta = { subject: opts.subject, createdAt: new Date().toISOString(), kind: "full", base, head, branch: await git.currentBranch(opts.projectDir) };
+  const meta: ReviewMeta = { subject: opts.subject, createdAt: new Date().toISOString(), kind: "full", base, head, branch: await reviewedBranch(opts, head) };
   let patch = fullPatch;
   if (prevId && prev?.head && head && !opts.full) {
     // A moved base brings upstream changes into prev.head..head; keep at least to the files of the change itself.
@@ -271,6 +278,17 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   if (head) await git.pin(opts.projectDir, refs + id, head);
   await writeCurrent(opts.projectDir, name);
   return describeRound(targetDir, id, opts);
+}
+
+/**
+ * The branch whose decisions go with a round (see `StartOptions.branch`). A
+ * head other than HEAD (a PR fetched without checking it out, an older
+ * commit) gets none: the checked-out branch's log would not be about it.
+ */
+async function reviewedBranch(opts: StartOptions, head: string | undefined): Promise<string | null> {
+  if (opts.branch !== undefined) return opts.branch;
+  const local = opts.head === undefined || opts.head === git.WORKTREE || head === (await git.resolveCommit(opts.projectDir, "HEAD").catch(() => null));
+  return local ? git.currentBranch(opts.projectDir) : null;
 }
 
 /**

@@ -3,9 +3,7 @@ import { appendFile, mkdir } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import * as git from "./git.ts";
-import { renderInline, renderMarkdown } from "./aspect.ts";
-import { projectDirOf, readMetaSync } from "./review.ts";
-import type { Breadcrumb, BreadcrumbSource, DecisionView, Decisions } from "./types.ts";
+import type { Breadcrumb, BreadcrumbSource } from "./types.ts";
 
 export type { Alternative, Breadcrumb, BreadcrumbSource } from "./types.ts";
 
@@ -17,13 +15,15 @@ export type { Alternative, Breadcrumb, BreadcrumbSource } from "./types.ts";
  *
  *   .mex/breadcrumbs/<branch>.jsonl   one Breadcrumb per line, oldest first
  *
- * Logging is opt-in per repository: the directory itself is the switch
- * (`mex breadcrumbs on` creates it). Without it the hooks do nothing.
+ * Entries come from the mex-breadcrumbs plugin (plugins/breadcrumbs), which a
+ * project opts into by enabling it: its hooks log AskUserQuestion answers and
+ * approved plans with no help from the model, and the agent itself logs what
+ * only it knows about (`breadcrumbs log`): answers given in plain discussion
+ * and defaults it chose on its own. The mex review UI reads the log
+ * (core/decisions.ts).
  *
- * Entries come from two writers: the agent hooks (`mex hook`), which log
- * AskUserQuestion answers and approved plans with no help from the model, and
- * the agent itself (`mex breadcrumb`), which logs what only it knows about:
- * answers given in plain discussion and defaults it chose on its own.
+ * This module is bundled into the plugin as a standalone file: it must not
+ * import anything that pulls in npm packages.
  */
 
 export const BREADCRUMBS_DIR = ".mex/breadcrumbs";
@@ -33,19 +33,26 @@ export const SOURCES = ["asked", "discussed", "default", "plan"] as const satisf
 /** What a writer supplies; the rest is filled in by `appendBreadcrumb`. */
 export type BreadcrumbInput = Omit<Breadcrumb, "id" | "time" | "head">;
 
-/** The file name for a branch: anything outside `[A-Za-z0-9._-]` becomes `-` (`feat/x` -> `feat-x`). */
+/**
+ * The file name for a branch, one-to-one so that no two branches share a log:
+ * `[A-Za-z0-9._-]` stays, every other byte of the UTF-8 name becomes `%XX`
+ * (`feat/api` -> `feat%2Fapi`, while `feat-api` stays `feat-api`).
+ */
 export function breadcrumbsName(branch: string): string {
-  return branch.replace(/[^A-Za-z0-9._-]+/g, "-");
+  return [...Buffer.from(branch, "utf8")]
+    .map((byte) => (/[A-Za-z0-9._-]/.test(String.fromCharCode(byte)) ? String.fromCharCode(byte) : `%${byte.toString(16).toUpperCase().padStart(2, "0")}`))
+    .join("");
 }
 
 export interface BreadcrumbsLocation {
   projectDir: string;
-  file: string;
-  /** Whether logging is on in this repository: `.mex/breadcrumbs/` exists. */
-  enabled: boolean;
+  /** The checked-out branch; null on a detached HEAD. */
+  branch: string | null;
+  /** Its log; null on a detached HEAD, where nothing is logged: a decision there belongs to no branch a review could show. */
+  file: string | null;
 }
 
-/** The repository root and the log file for its current branch (`detached` on a detached HEAD); null outside git. */
+/** The repository root and the log of its current branch; null outside git. */
 export async function breadcrumbsLocation(cwd: string): Promise<BreadcrumbsLocation | null> {
   let projectDir: string;
   try {
@@ -53,53 +60,13 @@ export async function breadcrumbsLocation(cwd: string): Promise<BreadcrumbsLocat
   } catch {
     return null;
   }
-  return { projectDir, file: breadcrumbsFile(projectDir, await git.currentBranch(projectDir)), enabled: isEnabled(projectDir) };
+  const branch = await git.currentBranch(projectDir);
+  return { projectDir, branch, file: branch === null ? null : breadcrumbsFile(projectDir, branch) };
 }
 
-/** The log of `branch` in a project; null is a detached HEAD. */
-export function breadcrumbsFile(projectDir: string, branch: string | null): string {
-  return path.join(projectDir, BREADCRUMBS_DIR, breadcrumbsName(branch ?? "detached") + ".jsonl");
-}
-
-function isEnabled(projectDir: string): boolean {
-  return existsSync(path.join(projectDir, BREADCRUMBS_DIR));
-}
-
-/** A fixture without a project keeps its log next to the rounds. */
-export const SNAPSHOT_FILE = "breadcrumbs.jsonl";
-
-/**
- * The decision log a round shows: the log of the branch that was checked out
- * when the round was started (rounds from before breadcrumbs: the project's
- * current branch), rendered for the UI. A target without a project (the
- * fixtures) reads `breadcrumbs.jsonl` in the target directory instead.
- */
-export async function loadDecisions(targetDir: string, round: string): Promise<Decisions> {
-  const render = (entries: Breadcrumb[]) => entries.map(({ alternatives, ...e }): DecisionView => ({
-    ...e,
-    questionHtml: renderInline(e.question),
-    answerHtml: renderInline(e.answer),
-    ...(alternatives ? { alternatives: alternatives.map((a) => ({ ...a, optionHtml: renderInline(a.option), ...(a.note ? { noteHtml: renderInline(a.note) } : {}) })) } : {}),
-    ...(e.reason ? { reasonHtml: renderMarkdown(e.reason) } : {}),
-    ...(e.details ? { detailsHtml: renderMarkdown(e.details) } : {}),
-  }));
-  const projectDir = projectDirOf(targetDir);
-  if (!projectDir) {
-    const file = path.join(targetDir, SNAPSHOT_FILE);
-    return { branch: null, logging: existsSync(file), entries: render(readBreadcrumbs(file)) };
-  }
-  const meta = readMetaSync(path.join(targetDir, round));
-  const branch = meta.branch !== undefined ? meta.branch : await git.currentBranch(projectDir);
-  return { branch, logging: isEnabled(projectDir), entries: render(readBreadcrumbs(breadcrumbsFile(projectDir, branch))) };
-}
-
-/** Turns logging on for the repository at `cwd`; null outside git. */
-export async function enableBreadcrumbs(cwd: string): Promise<BreadcrumbsLocation | null> {
-  const where = await breadcrumbsLocation(cwd);
-  if (!where) return null;
-  await mkdir(path.join(where.projectDir, BREADCRUMBS_DIR), { recursive: true });
-  await git.excludeFromGit(where.projectDir, `${BREADCRUMBS_DIR}/`);
-  return { ...where, enabled: true };
+/** The log of `branch` in a project. */
+export function breadcrumbsFile(projectDir: string, branch: string): string {
+  return path.join(projectDir, BREADCRUMBS_DIR, breadcrumbsName(branch) + ".jsonl");
 }
 
 /** Checks an entry from the agent or a hook; returns the problems, empty when it is fine. */
@@ -131,29 +98,47 @@ export function validateBreadcrumb(input: unknown): string[] {
 }
 
 /**
- * Appends entries to the current branch's log of the repository at `cwd`.
- * Returns the file, or null when there is no log to write to: outside git, or logging is off.
+ * Appends entries to the current branch's log of the repository at `cwd`,
+ * creating the log (excluded from git) on the first write. Entries that do
+ * not validate are dropped, so the log only ever holds readable ones. Returns
+ * the file, or null when there is no log to write to: outside git or on a
+ * detached HEAD.
  */
 export async function appendBreadcrumbs(cwd: string, inputs: BreadcrumbInput[]): Promise<string | null> {
   const where = await breadcrumbsLocation(cwd);
-  if (!where?.enabled) return null;
-  if (inputs.length === 0) return where.file;
+  if (!where?.file) return null;
+  const valid = inputs.filter((input) => validateBreadcrumb(input).length === 0);
+  if (valid.length === 0) return where.file;
   const head = (await git.git(where.projectDir, ["rev-parse", "--verify", "--quiet", "HEAD"]).catch(() => "")).trim() || undefined;
   const time = new Date().toISOString();
-  const lines = inputs.map((input) => JSON.stringify({ id: randomBytes(4).toString("hex"), time, ...input, head } satisfies Breadcrumb));
+  const lines = valid.map((input) => JSON.stringify({ id: randomBytes(4).toString("hex"), time, ...input, head } satisfies Breadcrumb));
+  await mkdir(path.dirname(where.file), { recursive: true });
+  await git.excludeFromGit(where.projectDir, `${BREADCRUMBS_DIR}/`);
   await appendFile(where.file, lines.join("\n") + "\n");
   return where.file;
 }
 
-/** The entries of a log, oldest first. Lines that do not parse (a write cut short) are skipped. */
+/**
+ * The entries of a log, oldest first. Lines that are not a valid entry (a
+ * write cut short, a hand edit, an older format) are skipped: one bad line
+ * must not cost the reviewer the rest of the log.
+ */
 export function readBreadcrumbs(file: string): Breadcrumb[] {
   if (!existsSync(file)) return [];
   return readFileSync(file, "utf8").split("\n").flatMap((line) => {
     if (!line.trim()) return [];
     try {
-      return [JSON.parse(line) as Breadcrumb];
+      const entry: unknown = JSON.parse(line);
+      return isBreadcrumb(entry) ? [entry] : [];
     } catch {
       return [];
     }
   });
+}
+
+/** A stored entry: what a writer supplies, valid, plus the fields `appendBreadcrumbs` fills in. */
+function isBreadcrumb(entry: unknown): entry is Breadcrumb {
+  if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return false;
+  const { id, time, head, ...input } = entry as Record<string, unknown>;
+  return typeof id === "string" && typeof time === "string" && (head === undefined || typeof head === "string") && validateBreadcrumb(input).length === 0;
 }

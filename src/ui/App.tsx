@@ -35,10 +35,15 @@ function Layout(props: { children?: JSX.Element }) {
               Code
               <Show when={review()}>{(r) => <span class="count">{r().diff.length}</span>}</Show>
             </A>
-            <A href={review.link("/decisions")} activeClass="active">
-              Decisions
-              <Show when={decisions()?.entries.length}>{(n) => <span class="count">{n()}</span>}</Show>
-            </A>
+            {/* Only for projects that log decisions (the mex-breadcrumbs plugin): no extra UI for the rest. */}
+            <Show when={decisions()?.entries.length}>
+              {(n) => (
+                <A href={review.link("/decisions")} activeClass="active">
+                  Decisions
+                  <span class="count">{n()}</span>
+                </A>
+              )}
+            </Show>
           </nav>
           <div class="topbar-subject">{review()?.subject}</div>
           <RoundPicker />

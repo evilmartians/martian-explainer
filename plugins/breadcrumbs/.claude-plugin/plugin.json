@@ -1,0 +1,6 @@
+{
+  "name": "mex-breadcrumbs",
+  "description": "Alpha: log the decisions that steer an implementation (questions the user answered, defaults the agent chose) for the mex Decisions page. Enable it per project.",
+  "version": "0.1.0",
+  "author": { "name": "Ivan Buryak" }
+}

@@ -10,12 +10,10 @@ import { fileURLToPath } from "node:url";
 import { REVIEWS_DIR, currentTarget, listRounds, startReview } from "../core/review.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { WORKTREE } from "../core/git.ts";
-import { appendBreadcrumbs, breadcrumbsLocation, enableBreadcrumbs, readBreadcrumbs, validateBreadcrumb, type BreadcrumbInput } from "../core/breadcrumbs.ts";
-import { runHook } from "../core/hooks.ts";
 import { startServer, defaultUiDir, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
 
 const USAGE = `Usage:
-  mex start "<subject>" --target <name> --base <rev> --head <rev|${WORKTREE}> [--full] [--fresh]
+  mex start "<subject>" --target <name> --base <rev> --head <rev|${WORKTREE}> [--full] [--fresh] [--branch <name>]
                                             start a round of the review of <name>: the whole change, or the changes
                                             since the previous round when there is one (--full: the whole change anyway)
   git diff ... | mex start "<subject>"      start a round from a diff on stdin (always reviews the whole change)
@@ -26,14 +24,12 @@ const USAGE = `Usage:
   mex threads [--round NN]                  print the comments of a round (default: the latest) as markdown
   mex stop  [--review <dir>]
   mex customize                             copy the built-in prompts to .mex/ for editing
-  mex breadcrumb < entry.json               log a decision (a JSON object or array) for the current branch
-  mex breadcrumbs                           print the current branch's decision log
-  mex breadcrumbs on                        turn decision logging on in this repository (creates .mex/breadcrumbs/)
-  mex hook < event.json                     Claude Code hook entry point (hooks/hooks.json)
 
 Options:
   --aspects <file>   prompt for full rounds (default: .mex/aspects.md in the project, else the built-in one)
   --followup <file>  prompt for incremental rounds (default: .mex/aspects-followup.md, else the built-in one)
+  --branch <name>    the branch the change was made on, for the Decisions page (default: the checked-out
+                     branch when the round reviews it: the working tree, stdin, or a head that is HEAD)
   --review <dir>     target directory (default: the one \`mex start\` last used, in ./${REVIEWS_DIR})
   --host <addr>      interface to listen on (default: $MEX_HOST, else 127.0.0.1; 0.0.0.0 inside a container)
   --port <n>         port to listen on (default: $MEX_PORT, else a random free one)
@@ -62,12 +58,7 @@ async function main(argv: string[]) {
       return threads(rest);
     case "customize":
       return customize();
-    case "breadcrumb":
-      return breadcrumb();
-    case "breadcrumbs":
-      return breadcrumbs(rest);
-    case "hook":
-      return hook();
+
     default:
       process.stderr.write(USAGE);
       process.exit(command === undefined || command === "help" ? 0 : 1);
@@ -87,6 +78,7 @@ async function start(args: string[]) {
       head: { type: "string" },
       aspects: { type: "string" },
       followup: { type: "string" },
+      branch: { type: "string" },
     },
     allowPositionals: true,
   });
@@ -109,6 +101,7 @@ async function start(args: string[]) {
     full: values.full,
     fresh: values.fresh,
     reuse: values.reuse,
+    branch: values.branch,
     clear: values.clear,
   }).catch((err) => fail(`mex start: ${err.message}`));
   const { dir, round } = result;
@@ -145,56 +138,6 @@ async function customize() {
   }
   if (copied.length === 0) fail(`mex customize: ${PROMPTS.map((n) => path.join(".mex", n)).join(" and ")} already exist`);
   for (const file of copied) console.log(`Prompt file: ${file}`);
-}
-
-async function breadcrumb() {
-  const text = await readStdin();
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch (err) {
-    fail(`mex breadcrumb: stdin is not JSON: ${(err as Error).message}`);
-  }
-  const entries = Array.isArray(parsed) ? parsed : [parsed];
-  if (entries.length === 0) fail("mex breadcrumb: empty array");
-  const problems = entries.flatMap((e, i) => validateBreadcrumb(e).map((p) => (entries.length > 1 ? `entry ${i + 1}: ${p}` : p)));
-  if (problems.length > 0) fail(`mex breadcrumb: ${problems.join("; ")}`);
-  const where = await breadcrumbsLocation(process.cwd());
-  if (!where) fail("mex breadcrumb: not in a git repository");
-  if (!where.enabled) fail("mex breadcrumb: logging is off in this repository (`mex breadcrumbs on` turns it on)");
-  const file = (await appendBreadcrumbs(process.cwd(), entries as BreadcrumbInput[]))!;
-  console.log(`mex: logged ${entries.length} breadcrumb${entries.length > 1 ? "s" : ""} to ${path.relative(process.cwd(), file) || file}`);
-}
-
-async function breadcrumbs(args: string[]) {
-  if (args[0] === "on") {
-    const where = await enableBreadcrumbs(process.cwd());
-    if (!where) fail("mex breadcrumbs: not in a git repository");
-    return console.log(`mex: decision logging is on in ${where.projectDir}; new Claude Code sessions there log to ${path.relative(where.projectDir, path.dirname(where.file))}/`);
-  }
-  if (args.length > 0) fail(`mex breadcrumbs: unknown argument ${args[0]}`);
-  const where = await breadcrumbsLocation(process.cwd());
-  if (!where) fail("mex breadcrumbs: not in a git repository");
-  if (!where.enabled) return console.log("Decision logging is off in this repository (`mex breadcrumbs on` turns it on).");
-  const entries = readBreadcrumbs(where.file);
-  if (entries.length === 0) return console.log(`No breadcrumbs in ${where.file}`);
-  for (const e of entries) {
-    console.log(`## ${e.question}\n\n**${e.answer}** (${e.source}, ${e.time})\n`);
-    if (e.reason) console.log(`${e.reason}\n`);
-    for (const a of e.alternatives ?? []) console.log(`- not: ${a.option}${a.note ? ` - ${a.note}` : ""}`);
-    if (e.files?.length) console.log(`\nFiles: ${e.files.join(", ")}`);
-    console.log("");
-  }
-}
-
-/** Never fails the agent's action: errors go to stderr, which Claude Code shows only in debug mode. */
-async function hook() {
-  try {
-    const output = await runHook(JSON.parse(await readStdin()), path.join(PACKAGE_ROOT, "bin", "mex"));
-    if (output) console.log(JSON.stringify(output));
-  } catch (err) {
-    console.error(`mex hook: ${(err as Error).message}`);
-  }
 }
 
 async function threads(args: string[]) {

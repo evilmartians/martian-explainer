@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import path from "node:path";
 import { expect, test } from "./fixtures.ts";
 
 // The Decisions page lists the fixture's decision log (fixtures/sample/breadcrumbs.jsonl):
@@ -44,4 +46,16 @@ test("an approved plan shows the plan itself", async ({ page, mex }) => {
   await plan.locator("summary").click();
   await expect(plan.locator(".decision-details h1")).toHaveText("Order statuses and cancelling pending orders");
   await expect(plan.getByText("Decision", { exact: true })).toHaveCount(0);
+});
+
+test("without logged decisions there is no Decisions link; the page itself says why", async ({ page, mex }) => {
+  await rm(path.join(mex.dir, "breadcrumbs.jsonl"));
+  await page.goto(mex.url);
+  await expect(page.locator(".aspect-card").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Code" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Decisions/ })).toHaveCount(0);
+
+  await page.goto(`${mex.url}decisions`);
+  // The fixture has no project, so no branch.
+  await expect(page.getByText("This review has no decision log.")).toBeVisible();
 });

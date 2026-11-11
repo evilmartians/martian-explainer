@@ -115,7 +115,7 @@ A navigation bar on top switches between three pages:
 - Main - the list of aspects: the question followed by its summary. Each aspect is clickable and opens its details page.
 - Code - GitHub-like diff of all the changes, with a collapsible file tree on the left. Files can be marked as viewed (the tree shows how many are left), and the keyboard moves through it: `j`/`k` from change to change, `n`/`p` file to file, `v` marks the file viewed and goes on to the next one, `c` comments on the current change, `?` lists the rest.
 
-- Decisions - the technical decisions behind the change, from the decision log of the branch the round was started on (see "Breadcrumbs" below). Each is a collapsed block with the question on top; expanding it shows the decision, why, the options not taken, the files it shaped (linked to the Code page when they are in the diff) and details such as an approved plan. A filter narrows the list to one source: the agent's own calls, discussed, asked, approved plans. The page updates as the agent logs more.
+- Decisions - the technical decisions behind the change, from the decision log of the branch the round reviews (see "Breadcrumbs" below): the checked-out branch when the round reviews it (uncommitted changes, this branch, a head that is HEAD), the PR's head branch for a PR (`mex start --branch`), none otherwise. The link shows up only once that log has entries, so projects that do not log decisions see no trace of it. Each is a collapsed block with the question on top; expanding it shows the decision, why, the options not taken, the files it shaped (linked to the Code page when they are in the diff) and details such as an approved plan. A filter narrows the list to one source: the agent's own calls, discussed, asked, approved plans. The page updates as the agent logs more.
 
 Aspect details page - the details part of the aspect rendered as prose with the referenced diffs inline. Back link to Main.
 
@@ -140,24 +140,31 @@ Running `/mex` again on something that was reviewed before (same uncommitted cha
 
 # Breadcrumbs: the decisions behind a change
 
-While an agent implements something it settles questions: some the user answers (in a planning session, in discussion, in AskUserQuestion), many it answers itself with a sensible default. The plugin logs them so the review can check the decisions, not only the code. Claude Code only for now, through the plugin's hooks (`hooks/hooks.json`, `src/core/hooks.ts`):
+While an agent implements something it settles questions: some the user answers (in a planning session, in discussion, in AskUserQuestion), many it answers itself with a sensible default. A separate, alpha plugin, `mex-breadcrumbs` (`plugins/breadcrumbs`), logs them so the review can check the decisions, not only the code; the Decisions page shows them. Claude Code only for now, through the plugin's hooks (`plugins/breadcrumbs/hooks/hooks.json`, `src/core/hooks.ts`):
 
 - AskUserQuestion answers and plans approved in plan mode are logged by a `PostToolUse` hook, with no help from the model.
-- Answers given in conversation and the agent's own defaults only the agent knows about: a `SessionStart` hook tells it to log each one with `mex breadcrumb` as it goes.
+- Answers given in conversation and the agent's own defaults only the agent knows about: a `SessionStart` hook tells it to log each one with `breadcrumbs log` as it goes.
 
-Logging is opt-in per repository: `mex breadcrumbs on` creates `.mex/breadcrumbs/`, and the hooks do nothing without it (delete the directory to turn it off again).
+It is opt-in per project: enable the plugin there, and nothing of it loads anywhere else.
 
-`mex breadcrumb` is a Bash command, so Claude Code asks before each one unless the permission mode lets Bash run. To skip the prompts, allow it in `~/.claude/settings.json` with the path the session context shows (the installed plugin's `bin/mex`; it changes when the plugin is updated):
-
-```json
-{ "permissions": { "allow": ["Bash(/path/to/mex/bin/mex breadcrumb:*)"] } }
+```
+/plugin install mex-breadcrumbs@mex --scope project   # .claude/settings.json: for everyone on the project
+/plugin install mex-breadcrumbs@mex --scope local     # .claude/settings.local.json: only you
 ```
 
-The log is `.mex/breadcrumbs/<branch>.jsonl` (`/` in the branch name becomes `-`, a detached HEAD logs to `detached.jsonl`), excluded from git like the reviews. One JSON object per line:
+To try a local build, run `npm run build` (it bundles the plugin into `plugins/breadcrumbs/dist/breadcrumbs.js`, a single file with no dependencies) and start Claude Code in the test project with both plugins: `claude --plugin-dir <mex> --plugin-dir <mex>/plugins/breadcrumbs`. Without the second flag the hooks do not load at all, which is what every other project sees. Hooks and the bundle are read at session start: rebuild, then restart or `/reload-plugins`.
+
+`breadcrumbs log` is a Bash command, so Claude Code asks before each one unless the permission mode lets Bash run. To skip the prompts, allow it in `~/.claude/settings.json` with the path the session context shows (the installed plugin's `bin/breadcrumbs`; it changes when the plugin is updated):
+
+```json
+{ "permissions": { "allow": ["Bash(/path/to/breadcrumbs/bin/breadcrumbs log:*)"] } }
+```
+
+The log is `.mex/breadcrumbs/<branch>.jsonl`, excluded from git like the reviews. The branch name is encoded one-to-one: `[A-Za-z0-9._-]` stays, any other byte becomes `%XX` (`feat/api` -> `feat%2Fapi.jsonl`). Nothing is logged on a detached HEAD, since no review could tie it to a branch. One JSON object per line; lines that are not valid entries are skipped when the log is read:
 
 | field | |
 |---|---|
-| `id`, `time`, `head`, `session` | filled in by mex: a random id, when, HEAD at that moment, the Claude Code session (hook entries only) |
+| `id`, `time`, `head`, `session` | filled in by the plugin: a random id, when, HEAD at that moment, the Claude Code session (hook entries only) |
 | `source` | `asked` (AskUserQuestion), `discussed` (the user decided in conversation), `default` (the agent decided), `plan` (approved plan) |
 | `question` | the question, phrased to read on its own |
 | `answer` | the decision, one line |
@@ -166,7 +173,7 @@ The log is `.mex/breadcrumbs/<branch>.jsonl` (`/` in the branch name becomes `-`
 | `files` | optional: project-relative paths the decision shaped |
 | `details` | optional markdown: the full plan, the description of the chosen option |
 
-`mex breadcrumbs` prints the current branch's log.
+`breadcrumbs list` prints the current branch's log.
 
 # Iterating on prompts and UI
 

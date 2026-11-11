@@ -229,10 +229,8 @@ export interface Breadcrumb {
 
 /** `GET /api/decisions`: the decision log of the branch a round was started on. */
 export interface Decisions {
-  /** The branch whose log this is; null when it is unknown (detached HEAD, no project). */
+  /** The branch whose log this is; null when the round has none (a PR that is not checked out, a detached HEAD, the fixtures). */
   branch: string | null;
-  /** Logging is on in the project (`mex breadcrumbs on`). */
-  logging: boolean;
   entries: DecisionView[];
 }
 

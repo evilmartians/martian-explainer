@@ -29,11 +29,13 @@ Otherwise turn the request into a target (a stable name for what is reviewed), a
 | commit X | `commit-X` | `X~1` | `X` | `commit X: <first line of its message>` |
 | this PR, PR N | `pr-N` | `origin/<baseRefName>` | `<headRefOid>` | `PR #N: <title>` |
 
+Add `--branch <headRefName>` for a PR, so the review shows the decisions logged on the PR's branch, if any were logged in this checkout.
+
 ```
 ${CLAUDE_PLUGIN_ROOT}/bin/mex start "uncommitted changes" --target uncommitted --base HEAD --head WORKTREE
 ```
 
-For a PR, first `gh pr view [N] --json number,title,baseRefName,headRefOid`, then `git fetch origin <baseRefName> pull/N/head` so both commits exist locally.
+For a PR, first `gh pr view [N] --json number,title,baseRefName,headRefName,headRefOid`, then `git fetch origin <baseRefName> pull/N/head` so both commits exist locally.
 
 Anything else that is a valid `git diff` argument (staged changes: `--cached`) is piped instead; such a review always covers the whole change:
 
