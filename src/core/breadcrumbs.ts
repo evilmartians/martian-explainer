@@ -3,6 +3,11 @@ import { appendFile, mkdir } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import * as git from "./git.ts";
+import { renderInline, renderMarkdown } from "./aspect.ts";
+import { projectDirOf, readMetaSync } from "./review.ts";
+import type { Breadcrumb, BreadcrumbSource, DecisionView, Decisions } from "./types.ts";
+
+export type { Alternative, Breadcrumb, BreadcrumbSource } from "./types.ts";
 
 /**
  * Breadcrumbs: the questions that steered an implementation and their answers,
@@ -23,40 +28,7 @@ import * as git from "./git.ts";
 
 export const BREADCRUMBS_DIR = ".mex/breadcrumbs";
 
-export const SOURCES = ["asked", "discussed", "default", "plan"] as const;
-/**
- * - `asked`     the user picked an answer in AskUserQuestion (logged by the hook)
- * - `discussed` the user answered in conversation or a planning session (logged by the agent)
- * - `default`   the agent decided on its own; the ones a reviewer most needs to see
- * - `plan`      the user approved a plan in plan mode (logged by the hook)
- */
-export type BreadcrumbSource = (typeof SOURCES)[number];
-
-export interface Alternative {
-  option: string;
-  /** Why it was not chosen, or what it meant (the option's description for `asked`). */
-  note?: string;
-}
-
-export interface Breadcrumb {
-  id: string;
-  time: string;
-  source: BreadcrumbSource;
-  /** The question, phrased so it stands on its own. */
-  question: string;
-  /** The decision, in one line. */
-  answer: string;
-  /** Why this answer: the user's words, or the agent's reasoning for a default. */
-  reason?: string;
-  alternatives?: Alternative[];
-  /** Project-relative paths the decision shaped. */
-  files?: string[];
-  /** Longer markdown: the approved plan, the user's notes on an answer. */
-  details?: string;
-  /** HEAD when the entry was written, to place it among the commits. */
-  head?: string;
-  session?: string;
-}
+export const SOURCES = ["asked", "discussed", "default", "plan"] as const satisfies readonly BreadcrumbSource[];
 
 /** What a writer supplies; the rest is filled in by `appendBreadcrumb`. */
 export type BreadcrumbInput = Omit<Breadcrumb, "id" | "time" | "head">;
@@ -81,12 +53,44 @@ export async function breadcrumbsLocation(cwd: string): Promise<BreadcrumbsLocat
   } catch {
     return null;
   }
-  const branch = (await git.git(projectDir, ["branch", "--show-current"]).catch(() => "")).trim() || "detached";
-  return {
-    projectDir,
-    file: path.join(projectDir, BREADCRUMBS_DIR, breadcrumbsName(branch) + ".jsonl"),
-    enabled: existsSync(path.join(projectDir, BREADCRUMBS_DIR)),
-  };
+  return { projectDir, file: breadcrumbsFile(projectDir, await git.currentBranch(projectDir)), enabled: isEnabled(projectDir) };
+}
+
+/** The log of `branch` in a project; null is a detached HEAD. */
+export function breadcrumbsFile(projectDir: string, branch: string | null): string {
+  return path.join(projectDir, BREADCRUMBS_DIR, breadcrumbsName(branch ?? "detached") + ".jsonl");
+}
+
+function isEnabled(projectDir: string): boolean {
+  return existsSync(path.join(projectDir, BREADCRUMBS_DIR));
+}
+
+/** A fixture without a project keeps its log next to the rounds. */
+export const SNAPSHOT_FILE = "breadcrumbs.jsonl";
+
+/**
+ * The decision log a round shows: the log of the branch that was checked out
+ * when the round was started (rounds from before breadcrumbs: the project's
+ * current branch), rendered for the UI. A target without a project (the
+ * fixtures) reads `breadcrumbs.jsonl` in the target directory instead.
+ */
+export async function loadDecisions(targetDir: string, round: string): Promise<Decisions> {
+  const render = (entries: Breadcrumb[]) => entries.map(({ alternatives, ...e }): DecisionView => ({
+    ...e,
+    questionHtml: renderInline(e.question),
+    answerHtml: renderInline(e.answer),
+    ...(alternatives ? { alternatives: alternatives.map((a) => ({ ...a, optionHtml: renderInline(a.option), ...(a.note ? { noteHtml: renderInline(a.note) } : {}) })) } : {}),
+    ...(e.reason ? { reasonHtml: renderMarkdown(e.reason) } : {}),
+    ...(e.details ? { detailsHtml: renderMarkdown(e.details) } : {}),
+  }));
+  const projectDir = projectDirOf(targetDir);
+  if (!projectDir) {
+    const file = path.join(targetDir, SNAPSHOT_FILE);
+    return { branch: null, logging: existsSync(file), entries: render(readBreadcrumbs(file)) };
+  }
+  const meta = readMetaSync(path.join(targetDir, round));
+  const branch = meta.branch !== undefined ? meta.branch : await git.currentBranch(projectDir);
+  return { branch, logging: isEnabled(projectDir), entries: render(readBreadcrumbs(breadcrumbsFile(projectDir, branch))) };
 }
 
 /** Turns logging on for the repository at `cwd`; null outside git. */

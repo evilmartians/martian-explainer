@@ -5,6 +5,7 @@ import { App } from "./App.tsx";
 import { MainPage } from "./pages/MainPage.tsx";
 import { AspectPage } from "./pages/AspectPage.tsx";
 import { CodePage } from "./pages/CodePage.tsx";
+import { DecisionsPage } from "./pages/DecisionsPage.tsx";
 
 render(
   () => (
@@ -12,6 +13,7 @@ render(
       <Route path="/" component={MainPage} />
       <Route path="/aspects/:id" component={AspectPage} />
       <Route path="/code" component={CodePage} />
+      <Route path="/decisions" component={DecisionsPage} />
     </Router>
   ),
   document.getElementById("root")!,

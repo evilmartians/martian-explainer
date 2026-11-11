@@ -40,6 +40,8 @@ export interface ReviewMeta {
   base?: string;
   head?: string;
   baseMoved?: boolean;
+  /** The branch checked out when the round was started (null: detached HEAD); its decision log goes with the round. */
+  branch?: string | null;
 }
 
 /** Round directories of a target, oldest first. */
@@ -130,7 +132,7 @@ export function roundSource(targetDir: string, round: string): { dir: string; he
   return projectDir ? { dir: projectDir, head: readMetaSync(path.join(targetDir, round)).head } : null;
 }
 
-function readMetaSync(dir: string): ReviewMeta {
+export function readMetaSync(dir: string): ReviewMeta {
   const file = path.join(dir, "review.json");
   if (!existsSync(file)) return { subject: path.basename(dir), createdAt: "" };
   return JSON.parse(readFileSync(file, "utf8"));
@@ -242,7 +244,7 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   };
   if (prevId && !opts.full && (await fullPatchOf(path.join(targetDir, prevId))) === fullPatch) return unchanged();
 
-  const meta: ReviewMeta = { subject: opts.subject, createdAt: new Date().toISOString(), kind: "full", base, head };
+  const meta: ReviewMeta = { subject: opts.subject, createdAt: new Date().toISOString(), kind: "full", base, head, branch: await git.currentBranch(opts.projectDir) };
   let patch = fullPatch;
   if (prevId && prev?.head && head && !opts.full) {
     // A moved base brings upstream changes into prev.head..head; keep at least to the files of the change itself.

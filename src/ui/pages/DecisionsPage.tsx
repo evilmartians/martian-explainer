@@ -1,0 +1,206 @@
+import { For, Show, createMemo, createSignal } from "solid-js";
+import { A } from "@solidjs/router";
+import { useReview } from "../review.tsx";
+import { useDecisions } from "../decisions.tsx";
+import { fileAnchor } from "../components/Diff.tsx";
+import type { BreadcrumbSource, DecisionView } from "../../core/types.ts";
+
+/** In the order the filter shows them: the agent's own calls first, they need the closest look. */
+const SOURCES: { source: BreadcrumbSource; label: string; title: string }[] = [
+  { source: "default", label: "agent's call", title: "The agent decided on its own" },
+  { source: "discussed", label: "discussed", title: "The user decided in conversation or while planning" },
+  { source: "asked", label: "asked", title: "The user picked an answer when the agent asked" },
+  { source: "plan", label: "approved plan", title: "The user approved this plan in plan mode" },
+];
+const sourceInfo = (source: BreadcrumbSource) => SOURCES.find((s) => s.source === source) ?? { source, label: source, title: "" };
+
+/**
+ * Technical decisions: the questions that steered the implementation, as the
+ * agent logged them on the reviewed branch (see core/breadcrumbs.ts). Each is
+ * a collapsed block with the question on top; expanding it shows the
+ * decision and why, the options not taken, the files it shaped and details.
+ */
+export function DecisionsPage() {
+  const review = useReview();
+  const decisions = useDecisions();
+  const [filter, setFilter] = createSignal<BreadcrumbSource | null>(null);
+  const [open, setOpen] = createSignal<ReadonlySet<string>>(new Set());
+  const entries = () => decisions()?.entries ?? [];
+  const shown = createMemo(() => entries().filter((e) => !filter() || e.source === filter()));
+  const count = (source: BreadcrumbSource) => entries().filter((e) => e.source === source).length;
+  const allOpen = () => shown().length > 0 && shown().every((e) => open().has(e.id));
+  const toggle = (id: string, isOpen: boolean) => {
+    if (open().has(id) === isOpen) return;
+    const next = new Set(open());
+    isOpen ? next.add(id) : next.delete(id);
+    setOpen(next);
+  };
+  const toggleAll = () => setOpen(allOpen() ? new Set<string>() : new Set(shown().map((e) => e.id)));
+  const inDiff = (file: string) => review()?.diff.some((f) => f.path === file) ?? false;
+
+  return (
+    <Show when={decisions()} fallback={<p class="muted">Loading…</p>}>
+      {(d) => (
+        <div class="decisions-page">
+          <header class="decisions-header">
+            <h1>Technical decisions</h1>
+            <p class="muted">
+              The questions that steered the implementation and how they were answered
+              <Show when={d().branch}>
+                {(branch) => (
+                  <>
+                    , as logged on branch <code>{branch()}</code>
+                  </>
+                )}
+              </Show>
+              .
+            </p>
+          </header>
+
+          <Show when={entries().length > 0} fallback={<EmptyState logging={d().logging} branch={d().branch} />}>
+            <div class="decisions-toolbar">
+              <div class="decisions-filter" role="group" aria-label="Filter by who decided">
+                <button class="chip" classList={{ active: !filter() }} onClick={() => setFilter(null)}>
+                  All <span class="count">{entries().length}</span>
+                </button>
+                <For each={SOURCES.filter((s) => count(s.source) > 0)}>
+                  {(s) => (
+                    <button
+                      class="chip"
+                      classList={{ active: filter() === s.source, [`source-${s.source}`]: true }}
+                      title={s.title}
+                      onClick={() => setFilter(filter() === s.source ? null : s.source)}
+                    >
+                      {s.label} <span class="count">{count(s.source)}</span>
+                    </button>
+                  )}
+                </For>
+              </div>
+              <button class="link-button" onClick={toggleAll}>
+                {allOpen() ? "Collapse all" : "Expand all"}
+              </button>
+            </div>
+
+            <div class="decisions">
+              <For each={shown()}>
+                {(entry) => <Decision entry={entry} open={open().has(entry.id)} onToggle={(o) => toggle(entry.id, o)} inDiff={inDiff} />}
+              </For>
+            </div>
+          </Show>
+        </div>
+      )}
+    </Show>
+  );
+}
+
+function Decision(props: { entry: DecisionView; open: boolean; onToggle: (open: boolean) => void; inDiff: (file: string) => boolean }) {
+  const review = useReview();
+  const e = () => props.entry;
+  const info = () => sourceInfo(e().source);
+  return (
+    <details class="decision" classList={{ [`source-${e().source}`]: true }} open={props.open} onToggle={(ev) => props.onToggle(ev.currentTarget.open)}>
+      <summary>
+        <svg class="chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          <path fill="currentColor" d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z" />
+        </svg>
+        <span class="decision-question" innerHTML={e().questionHtml} />
+        <span class="badge source-badge" title={info().title}>
+          {info().label}
+        </span>
+      </summary>
+      <div class="decision-body">
+        {/* A plan's answer is its title, which the plan itself shows. */}
+        <Show when={e().source !== "plan" || !e().detailsHtml}>
+          <Field label="Decision">
+            <p class="decision-answer" innerHTML={e().answerHtml} />
+          </Field>
+        </Show>
+        <Show when={e().reasonHtml}>
+          {(html) => (
+            <Field label="Why">
+              <div class="prose" innerHTML={html()} />
+            </Field>
+          )}
+        </Show>
+        <Show when={e().alternatives?.length}>
+          <Field label="Not chosen">
+            <ul class="decision-alternatives">
+              <For each={e().alternatives}>
+                {(a) => (
+                  <li>
+                    <span class="alternative-option" innerHTML={a.optionHtml} />
+                    <Show when={a.noteHtml}>{(note) => <span class="muted"> — <span innerHTML={note()} /></span>}</Show>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Field>
+        </Show>
+        <Show when={e().files?.length}>
+          <Field label="Files">
+            <ul class="decision-files">
+              <For each={e().files}>
+                {(file) => (
+                  <li>
+                    <Show when={props.inDiff(file)} fallback={<code title="Not changed in this round">{file}</code>}>
+                      <A href={review.link(`/code#${fileAnchor(file)}`)}>
+                        <code>{file}</code>
+                      </A>
+                    </Show>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </Field>
+        </Show>
+        <Show when={e().detailsHtml}>
+          {(html) => (
+            <Field label={e().source === "plan" ? "The plan" : "Details"}>
+              <div class="prose decision-details" innerHTML={html()} />
+            </Field>
+          )}
+        </Show>
+        <p class="decision-meta muted">
+          Logged {formatTime(e().time)}
+          <Show when={e().head}>{(head) => <> at <code>{head().slice(0, 7)}</code></>}</Show>
+        </p>
+      </div>
+    </details>
+  );
+}
+
+function Field(props: { label: string; children: any }) {
+  return (
+    <section class="decision-field">
+      <h3>{props.label}</h3>
+      {props.children}
+    </section>
+  );
+}
+
+function EmptyState(props: { logging: boolean; branch: string | null }) {
+  return (
+    <div class="decisions-empty">
+      <Show
+        when={props.logging}
+        fallback={
+          <>
+            <p>Decision logging is off in this project.</p>
+            <p class="muted">
+              Run <code>mex breadcrumbs on</code> in the project: Claude Code sessions started after that log the questions they settle, and they show up
+              here.
+            </p>
+          </>
+        }
+      >
+        <p>No decisions logged{props.branch ? <> on branch <code>{props.branch}</code></> : null} yet.</p>
+        <p class="muted">They appear here as the agent logs them.</p>
+      </Show>
+    </div>
+  );
+}
+
+function formatTime(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : date.toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}

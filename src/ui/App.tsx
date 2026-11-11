@@ -2,6 +2,7 @@ import { For, Show, type JSX } from "solid-js";
 import { A, useLocation, useNavigate } from "@solidjs/router";
 import { ReviewProvider, useReview } from "./review.tsx";
 import { CommentsProvider, useComments } from "./comments.tsx";
+import { DecisionsProvider, useDecisions } from "./decisions.tsx";
 import { serverConnected } from "./events.ts";
 import { FinishDialog, openFinishDialog } from "./components/FinishDialog.tsx";
 import type { RoundInfo } from "../core/types.ts";
@@ -10,7 +11,9 @@ export function App(props: { children?: JSX.Element }) {
   return (
     <ReviewProvider>
       <CommentsProvider>
-        <Layout>{props.children}</Layout>
+        <DecisionsProvider>
+          <Layout>{props.children}</Layout>
+        </DecisionsProvider>
       </CommentsProvider>
     </ReviewProvider>
   );
@@ -19,6 +22,7 @@ export function App(props: { children?: JSX.Element }) {
 function Layout(props: { children?: JSX.Element }) {
   const review = useReview();
   const comments = useComments();
+  const decisions = useDecisions();
   return (
     <>
       <div class="masthead" classList={{ finished: comments.state()?.finished }}>
@@ -30,6 +34,10 @@ function Layout(props: { children?: JSX.Element }) {
             <A href={review.link("/code")} activeClass="active">
               Code
               <Show when={review()}>{(r) => <span class="count">{r().diff.length}</span>}</Show>
+            </A>
+            <A href={review.link("/decisions")} activeClass="active">
+              Decisions
+              <Show when={decisions()?.entries.length}>{(n) => <span class="count">{n()}</span>}</Show>
             </A>
           </nav>
           <div class="topbar-subject">{review()?.subject}</div>
@@ -96,7 +104,8 @@ function RoundPicker() {
   const location = useLocation();
   const navigate = useNavigate();
   // Aspects differ between rounds, so switching keeps only the page kind.
-  const go = (id: string) => navigate(review.link(location.pathname.startsWith("/code") ? "/code" : "/", id));
+  const page = () => ["/code", "/decisions"].find((p) => location.pathname.startsWith(p)) ?? "/";
+  const go = (id: string) => navigate(review.link(page(), id));
   return (
     <Show when={(review()?.rounds.length ?? 0) > 1 && review()}>
       {(r) => (

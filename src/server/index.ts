@@ -3,7 +3,8 @@ import { watch, existsSync, createReadStream } from "node:fs";
 import { readFile, writeFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { listRounds, loadReview, roundSource } from "../core/review.ts";
+import { listRounds, loadReview, projectDirOf, roundSource } from "../core/review.ts";
+import { BREADCRUMBS_DIR, loadDecisions } from "../core/breadcrumbs.ts";
 import { readSource } from "../core/source.ts";
 import { highlightFile } from "../core/highlight.ts";
 import { MEDIA_DIR, MEDIA_URL } from "../core/aspect.ts";
@@ -69,6 +70,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
     return round;
   };
   state.onChange(() => sse.broadcast("reload", {}));
+  watchDecisions(opts.reviewDir, () => sse.broadcast("decisions", {}));
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -79,6 +81,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
 
       if (route === "GET /api/review") return json(res, await state.get(roundParam(url), full));
       if (route === "GET /api/updates") return sse.subscribe(req, res);
+      if (route === "GET /api/decisions") return json(res, await loadDecisions(opts.reviewDir, roundParam(url)));
       if (route === "GET /api/source") {
         const round = roundParam(url);
         const review = await state.get(round, full);
@@ -213,6 +216,22 @@ class TargetState {
   onChange(listener: () => void) {
     this.listeners.push(listener);
   }
+}
+
+/**
+ * The agent appends to the decision log while the review is open. Only a log
+ * that exists when the server starts is watched (`mex breadcrumbs on` later
+ * needs a new `mex serve`); the fixtures' snapshot never changes.
+ */
+function watchDecisions(reviewDir: string, listener: () => void) {
+  const projectDir = projectDirOf(reviewDir);
+  const dir = projectDir && path.join(projectDir, BREADCRUMBS_DIR);
+  if (!dir || !existsSync(dir)) return;
+  let debounce: NodeJS.Timeout | null = null;
+  watch(dir, () => {
+    if (debounce) clearTimeout(debounce);
+    debounce = setTimeout(listener, 150);
+  });
 }
 
 class SseHub {

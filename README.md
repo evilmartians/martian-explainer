@@ -110,10 +110,12 @@ Line numbers refer to the new version of the file (the old one for deleted files
 
 # UI
 
-A navigation bar on top switches between two pages:
+A navigation bar on top switches between three pages:
 
 - Main - the list of aspects: the question followed by its summary. Each aspect is clickable and opens its details page.
 - Code - GitHub-like diff of all the changes, with a collapsible file tree on the left. Files can be marked as viewed (the tree shows how many are left), and the keyboard moves through it: `j`/`k` from change to change, `n`/`p` file to file, `v` marks the file viewed and goes on to the next one, `c` comments on the current change, `?` lists the rest.
+
+- Decisions - the technical decisions behind the change, from the decision log of the branch the round was started on (see "Breadcrumbs" below). Each is a collapsed block with the question on top; expanding it shows the decision, why, the options not taken, the files it shaped (linked to the Code page when they are in the diff) and details such as an approved plan. A filter narrows the list to one source: the agent's own calls, discussed, asked, approved plans. The page updates as the agent logs more.
 
 Aspect details page - the details part of the aspect rendered as prose with the referenced diffs inline. Back link to Main.
 

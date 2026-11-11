@@ -10,6 +10,11 @@ export async function git(cwd: string, args: string[]): Promise<string> {
   return stdout;
 }
 
+/** The checked-out branch, or null on a detached HEAD or outside git. */
+export async function currentBranch(cwd: string): Promise<string | null> {
+  return (await git(cwd, ["branch", "--show-current"]).catch(() => "")).trim() || null;
+}
+
 /** Pseudo revision for the working tree (tracked files, staged or not), as `git diff HEAD` sees it. */
 export const WORKTREE = "WORKTREE";
 
