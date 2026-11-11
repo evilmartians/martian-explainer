@@ -1,0 +1,25 @@
+README.md
+  s_d7308ad2358be9::t_32552024aff628 118
+  s_d7308ad2358be9::t_6cc1b94f209667 143-144,146,149-150,153
+  s_d7308ad2358be9::t_7e467ccfcd834a 163
+.claude-plugin/marketplace.json
+  s_d7308ad2358be9::t_e687a16a482637 15
+plugins/breadcrumbs/.claude-plugin/plugin.json
+  s_d7308ad2358be9::t_e687a16a482637 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ea2829e5b469517b0f3f1ddf666c759adaa5c0cf",
+  "prompts": {},
+  "sessions": {
+    "s_d7308ad2358be9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d6cff8ce-6a52-4dec-9c70-e9843ca88ada",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
