@@ -115,7 +115,7 @@ A navigation bar on top switches between three pages:
 - Main - the list of aspects: the question followed by its summary. Each aspect is clickable and opens its details page.
 - Code - GitHub-like diff of all the changes, with a collapsible file tree on the left. Files can be marked as viewed (the tree shows how many are left), and the keyboard moves through it: `j`/`k` from change to change, `n`/`p` file to file, `v` marks the file viewed and goes on to the next one, `c` comments on the current change, `?` lists the rest.
 
-- Decisions - the technical decisions behind the change, from the decision log of the branch the round reviews (see "Breadcrumbs" below): the checked-out branch when the round reviews it (uncommitted changes, this branch, a head that is HEAD), the PR's head branch for a PR (`mex start --branch`), none otherwise. The link shows up only once that log has entries, so projects that do not log decisions see no trace of it. Each is a collapsed block with the question on top; expanding it shows the decision, why, the options not taken, the files it shaped (linked to the Code page when they are in the diff) and details such as an approved plan. A filter narrows the list to one source: the agent's own calls, discussed, asked, approved plans. The page updates as the agent logs more.
+- Decisions (alpha, Claude Code only) - the technical decisions behind the change, logged on the reviewed branch (see "Breadcrumbs" below). The link shows up only once there are some, so projects that do not log decisions see no trace of it. Each is a collapsed block with the question on top; expanding it shows the decision, why, the options not taken, the files it shaped (linked to the Code page when they are in the diff) and details such as an approved plan. A filter narrows the list to one source: the agent's own calls, discussed, asked, approved plans. The page updates as the agent logs more.
 
 Aspect details page - the details part of the aspect rendered as prose with the referenced diffs inline. Back link to Main.
 
@@ -140,40 +140,17 @@ Running `/mex` again on something that was reviewed before (same uncommitted cha
 
 # Breadcrumbs: the decisions behind a change
 
-While an agent implements something it settles questions: some the user answers (in a planning session, in discussion, in AskUserQuestion), many it answers itself with a sensible default. A separate, alpha plugin, `mex-breadcrumbs` (`plugins/breadcrumbs`), logs them so the review can check the decisions, not only the code; the Decisions page shows them. Claude Code only for now, through the plugin's hooks (`plugins/breadcrumbs/hooks/hooks.json`, `src/core/hooks.ts`):
+> [!WARNING]
+> Install mex-breadcrumbs only per project (`--scope project` or `--scope local`). Installed for your user, it runs in every project and every Claude Code session: it adds instructions to each session and writes logs into every repository, which is untested.
 
-- AskUserQuestion answers and plans approved in plan mode are logged by a `PostToolUse` hook, with no help from the model.
-- Answers given in conversation and the agent's own defaults only the agent knows about: a `SessionStart` hook tells it to log each one with `breadcrumbs log` as it goes.
-
-It is opt-in per project: enable the plugin there, and nothing of it loads anywhere else.
+Alpha, Claude Code only. While an agent implements something it settles questions: some the user answers (in a planning session, in discussion, by picking an option), many it answers itself with a sensible default. A separate plugin, `mex-breadcrumbs`, logs them so the review can check the decisions, not only the code; the Decisions page shows them. Enable it in the project:
 
 ```
-/plugin install mex-breadcrumbs@mex --scope project   # .claude/settings.json: for everyone on the project
-/plugin install mex-breadcrumbs@mex --scope local     # .claude/settings.local.json: only you
+/plugin install mex-breadcrumbs@mex --scope project   # for everyone on the project
+/plugin install mex-breadcrumbs@mex --scope local     # only you
 ```
 
-To try a local build, run `npm run build` (it bundles the plugin into `plugins/breadcrumbs/dist/breadcrumbs.js`, a single file with no dependencies) and start Claude Code in the test project with both plugins: `claude --plugin-dir <mex> --plugin-dir <mex>/plugins/breadcrumbs`. Without the second flag the hooks do not load at all, which is what every other project sees. Hooks and the bundle are read at session start: rebuild, then restart or `/reload-plugins`.
-
-`breadcrumbs log` is a Bash command, so Claude Code asks before each one unless the permission mode lets Bash run. To skip the prompts, allow it in `~/.claude/settings.json` with the path the session context shows (the installed plugin's `bin/breadcrumbs`; it changes when the plugin is updated):
-
-```json
-{ "permissions": { "allow": ["Bash(/path/to/breadcrumbs/bin/breadcrumbs log:*)"] } }
-```
-
-The log is `.mex/breadcrumbs/<branch>.jsonl`, excluded from git like the reviews. The branch name is encoded one-to-one: `[A-Za-z0-9._-]` stays, any other byte becomes `%XX` (`feat/api` -> `feat%2Fapi.jsonl`). Nothing is logged on a detached HEAD, since no review could tie it to a branch. One JSON object per line; lines that are not valid entries are skipped when the log is read:
-
-| field | |
-|---|---|
-| `id`, `time`, `head`, `session` | filled in by the plugin: a random id, when, HEAD at that moment, the Claude Code session (hook entries only) |
-| `source` | `asked` (AskUserQuestion), `discussed` (the user decided in conversation), `default` (the agent decided), `plan` (approved plan) |
-| `question` | the question, phrased to read on its own |
-| `answer` | the decision, one line |
-| `reason` | optional: the user's notes or the agent's reasoning |
-| `alternatives` | optional: `[{"option", "note"}]`, the options not taken and why (for `asked`, the option descriptions) |
-| `files` | optional: project-relative paths the decision shaped |
-| `details` | optional markdown: the full plan, the description of the chosen option |
-
-`breadcrumbs list` prints the current branch's log.
+The agent logs the decisions only it knows about with a shell command, so Claude Code may ask for permission each time.
 
 # Iterating on prompts and UI
 
@@ -183,3 +160,4 @@ The whole point of the second prototype is to make this loop fast:
 - Output: every aspect is a markdown file in the review directory. Edit it by hand and the browser updates - useful to check how something would look before touching the prompt.
 - UI: the repo ships a fixture review (a saved real review directory), and the UI dev server runs against it with hot reload, no agent involved. Any real review directory can be copied into fixtures.
 - Different projects: the plugin is loaded in place from the local checkout (`claude --plugin-dir`), so edits to the skill and `aspects.md` apply on the next `/mex` run in any project; UI and CLI changes need `npm run build` first. See MVP.md, "Setup".
+- Breadcrumbs plugin: `npm run build` also bundles it into `plugins/breadcrumbs/dist/breadcrumbs.js`; load it next to mex with `claude --plugin-dir <mex> --plugin-dir <mex>/plugins/breadcrumbs`. Hooks and the bundle are read at session start: rebuild, then restart or `/reload-plugins`.
