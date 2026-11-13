@@ -60,7 +60,9 @@ export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
           <div class="message pending">
             <Show when={!readOnly()} fallback={<span>Not answered.</span>}>
               <Show when={comments.state()?.agentConnected} fallback={<span>Waiting for the agent. It is not listening right now; the answer comes when it reconnects.</span>}>
-                <span>Agent is thinking…</span>
+                <Show when={comments.state()?.unstreamed?.[props.thread.id]} fallback={<span>Agent is thinking…</span>}>
+                  {(reason) => <span>The agent in the terminal is answering this one, so the answer will arrive in one piece. It could not be streamed: {reason()}</span>}
+                </Show>
               </Show>
             </Show>
           </div>

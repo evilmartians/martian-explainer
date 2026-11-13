@@ -50,9 +50,18 @@ function Layout(props: { children?: JSX.Element }) {
           <div class="topbar-status">
             <Show when={review.isLatest() && !comments.state()?.finished && comments.state()}>
               {(s) => (
-                <span class="agent-status" classList={{ connected: s().agentConnected }} title={s().agentConnected ? "The agent is waiting for your comments" : "The agent is not running mex wait"}>
-                  {s().agentConnected ? "agent connected" : "agent away"}
-                </span>
+                <>
+                  <Show when={s().streamingOff}>
+                    {(reason) => (
+                      <span class="streaming-off" title={`Answers come from the agent in the terminal, each in one piece. Streaming them failed several times in a row: ${reason()}`}>
+                        answers are not streamed
+                      </span>
+                    )}
+                  </Show>
+                  <span class="agent-status" classList={{ connected: s().agentConnected }} title={s().agentConnected ? "The agent is waiting for your comments" : "The agent is not running mex wait"}>
+                    {s().agentConnected ? "agent connected" : "agent away"}
+                  </span>
+                </>
               )}
             </Show>
             <Show when={review.isLatest() && !comments.state()?.finished}>

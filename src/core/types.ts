@@ -175,6 +175,14 @@ export interface ThreadsState {
   note?: string;
   /** A past round: its threads can be read but not added to. */
   readOnly: boolean;
+  /**
+   * Threads whose last comment the streaming answerer could not answer, by
+   * thread id, with the reason: the agent's `mex wait` has them, and the
+   * answer arrives whole.
+   */
+  unstreamed?: Record<number, string>;
+  /** The streaming answerer gave up after failing several times in a row: the last reason. */
+  streamingOff?: string;
 }
 
 /**

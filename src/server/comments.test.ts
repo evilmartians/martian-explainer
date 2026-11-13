@@ -53,14 +53,27 @@ test("with an answerer, comments go to it and the agent still gets the finish", 
   assert.deepEqual(await comments.wait(1_000), { type: "finished" });
 });
 
-test("a comment the answerer hands back, and the ones after it, reach the agent", async () => {
+test("a comment the answerer hands back reaches the agent, and the page is told why until it is answered", async () => {
   const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
-  comments.answerWith((e) => comments.handBack(e));
-  comments.comment("first", { anchor });
+  const taken: string[] = [];
+  comments.answerWith((e) => (e.text === "first" ? comments.handBack(e, "no login") : taken.push(e.text)));
+  const thread = comments.comment("first", { anchor });
   comments.comment("second", { anchor });
-  assert.equal(comments.agentConnected(), false);
+  assert.deepEqual(taken, ["second"]);
+  assert.deepEqual(comments.state().unstreamed, { [thread.id]: "no login" });
   assert.equal(((await comments.wait(1_000)) as { text: string }).text, "first");
-  assert.equal(((await comments.wait(1_000)) as { text: string }).text, "second");
+  comments.answer(thread.id, "answer");
+  assert.equal(comments.state().unstreamed, undefined);
+});
+
+test("once the answerer has stopped answering, comments reach the agent and the page is told why", async () => {
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  comments.answerWith(() => assert.fail("not for the answerer"));
+  comments.stopAnswering("no login");
+  comments.comment("first", { anchor });
+  assert.equal(comments.agentConnected(), false);
+  assert.equal(comments.state().streamingOff, "no login");
+  assert.equal(((await comments.wait(1_000)) as { text: string }).text, "first");
 });
 
 test("a draft reaches the UI rendered, with the comment it answers, and not after the answer", async () => {

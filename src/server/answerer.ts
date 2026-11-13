@@ -8,8 +8,14 @@ import type { AgentSession, OpenSession } from "./session.ts";
 /** Above this many characters the review is not put into the first message; the agent reads the files itself. */
 const MAX_INLINE = 300_000;
 
-/** A turn that takes longer than this has hung. */
-const TURN_TIMEOUT_MS = 5 * 60_000;
+/** A turn that writes nothing for this long has hung. */
+const SILENCE_TIMEOUT_MS = 5 * 60_000;
+
+/** After this many failures in a row the answerer gives up. */
+const MAX_FAILURES = 3;
+
+/** A failure's reason is shown to the reviewer: one line of at most this many characters. */
+const MAX_REASON = 200;
 
 export interface AnswererOptions {
   /** Opens the headless session: Claude Code or Codex. */
@@ -21,7 +27,7 @@ export interface AnswererOptions {
   model?: string;
   /** The session's stderr and the reason of a failure go here. */
   log: string;
-  turnTimeoutMs?: number;
+  silenceTimeoutMs?: number;
 }
 
 interface Job {
@@ -37,15 +43,23 @@ interface Job {
  * round (the diff, the aspects, the earlier discussion, the logged decisions)
  * once and then every comment as a message; its reply is the answer.
  *
- * When the session cannot be started or fails on a comment, that comment and
- * all later ones go back to the main agent's `mex wait`, for good.
+ * When the session cannot be started or fails on a comment, that comment goes
+ * back to the main agent's `mex wait` and the next one gets a new session
+ * (the failure may be passing: a lapsed login, a rate limit). After
+ * `MAX_FAILURES` failures in a row the answerer gives up and all comments go
+ * to the main agent. The reviewer is told either way (`Comments.handBack`,
+ * `Comments.stopAnswering`).
  */
 export class Answerer {
   private opts: AnswererOptions;
   private jobs: Job[] = [];
   private busy = false;
-  private failed = false;
+  /** Failures since the last answer. */
+  private failures = 0;
+  /** Why it gave up; undefined while it answers. */
+  private off: string | undefined;
   private stopped = false;
+  private attached = new Set<Comments>();
   /** The running session and the review it was given. */
   private session: { agent: AgentSession; review: string } | null = null;
 
@@ -55,11 +69,11 @@ export class Answerer {
 
   /** The comments of `round` are answered here from now on. */
   attach(comments: Comments, round: string) {
-    if (this.failed || this.stopped) return;
+    if (this.off) return comments.stopAnswering(this.off);
+    if (this.stopped) return;
+    this.attached.add(comments);
     comments.answerWith((event) => {
-      const job = { comments, round, event };
-      if (this.failed || this.stopped) return comments.handBack(event);
-      this.jobs.push(job);
+      this.jobs.push({ comments, round, event });
       void this.work();
     });
   }
@@ -78,22 +92,60 @@ export class Answerer {
   }
 
   private async work(warmRound?: string) {
-    if (this.busy || this.failed || this.stopped) return;
+    if (this.busy || this.off || this.stopped) return;
     this.busy = true;
     try {
-      if (warmRound && this.jobs.length === 0) await this.sessionFor(warmRound);
-      for (let job = this.jobs[0]; job && !this.stopped; job = this.jobs[0]) {
-        const agent = await this.sessionFor(job.round);
-        const text = await this.turn(agent, question(job.event), (soFar) => job.comments.draft(job.event.id, soFar));
+      if (warmRound && this.jobs.length === 0) await this.attempt(() => this.sessionFor(warmRound));
+      for (let job = this.jobs[0]; job && !this.stopped && !this.off; job = this.jobs[0]) {
+        const failure = await this.attempt(async () => {
+          const agent = await this.sessionFor(job.round);
+          const text = await this.turn(agent, question(job.event), (soFar) => job.comments.draft(job.event.id, soFar));
+          if (!text.trim()) throw new Error("the answer is empty");
+          if (!this.stopped) job.comments.answer(job.event.id, text.trim());
+        });
         if (this.stopped) return;
-        if (!text.trim()) throw new Error("the answer is empty");
-        job.comments.answer(job.event.id, text.trim());
         this.jobs.shift();
+        if (failure) job.comments.handBack(job.event, failure);
       }
-    } catch (err) {
-      if (!this.stopped) this.fail(err as Error);
+      if (this.off) this.giveUp(this.off);
     } finally {
       this.busy = false;
+    }
+  }
+
+  /** Runs one step with the session. A failure costs the session (the next step opens a new one) and is returned as its reason. */
+  private async attempt(step: () => Promise<unknown>): Promise<string | undefined> {
+    try {
+      await step();
+      this.failures = 0;
+      return undefined;
+    } catch (err) {
+      if (this.stopped) return undefined;
+      this.session?.agent.stop();
+      this.session = null;
+      const reason = (err as Error).message.trim().split("\n")[0].slice(0, MAX_REASON);
+      const last = ++this.failures >= MAX_FAILURES;
+      if (last) this.off = reason;
+      this.log(`mex: the streaming answerer failed${last ? " again and gave up, the agent answers the comments from here" : ", the agent answers this comment"}: ${(err as Error).message}`);
+      return reason;
+    }
+  }
+
+  /** Hands every waiting comment, and all later ones, to the main agent. */
+  private giveUp(reason: string) {
+    const jobs = this.jobs;
+    this.jobs = [];
+    for (const job of jobs) job.comments.handBack(job.event, reason);
+    for (const comments of this.attached) comments.stopAnswering(reason);
+    this.attached.clear();
+  }
+
+  private log(note: string) {
+    console.error(note);
+    try {
+      appendFileSync(this.opts.log, note + "\n");
+    } catch {
+      // the log is a convenience
     }
   }
 
@@ -109,28 +161,21 @@ export class Answerer {
     return agent;
   }
 
-  private turn(agent: AgentSession, text: string, onText?: (soFar: string) => void): Promise<string> {
+  /** One message to the session. Fails when nothing has been written for `SILENCE_TIMEOUT_MS`: an answer that is still coming is never cut off. */
+  private turn(agent: AgentSession, text: string, onText: (soFar: string) => void = () => {}): Promise<string> {
     let timer: NodeJS.Timeout;
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error("the turn took too long")), this.opts.turnTimeoutMs ?? TURN_TIMEOUT_MS);
+    let hung: (err: Error) => void;
+    const silence = new Promise<never>((_, reject) => (hung = reject));
+    const listen = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => hung(new Error("the session went silent")), this.opts.silenceTimeoutMs ?? SILENCE_TIMEOUT_MS);
+    };
+    listen();
+    const reply = agent.ask(text, (soFar) => {
+      listen();
+      onText(soFar);
     });
-    return Promise.race([agent.ask(text, onText), timeout]).finally(() => clearTimeout(timer));
-  }
-
-  private fail(err: Error) {
-    this.failed = true;
-    this.session?.agent.stop();
-    this.session = null;
-    const note = `mex: the streaming answerer failed, the agent answers the comments from here: ${err.message}`;
-    console.error(note);
-    try {
-      appendFileSync(this.opts.log, note + "\n");
-    } catch {
-      // the log is a convenience
-    }
-    const jobs = this.jobs;
-    this.jobs = [];
-    for (const job of jobs) job.comments.handBack(job.event);
+    return Promise.race([reply, silence]).finally(() => clearTimeout(timer));
   }
 }
 

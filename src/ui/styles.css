@@ -125,6 +125,11 @@ code {
   gap: 12px;
   white-space: nowrap;
 }
+.streaming-off {
+  font-size: 12px;
+  color: #9a6700;
+  cursor: help;
+}
 .agent-status {
   font-size: 12px;
   color: var(--fg-muted);

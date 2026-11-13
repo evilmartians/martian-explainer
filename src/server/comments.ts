@@ -19,7 +19,8 @@ const DRAFT_INTERVAL_MS = 80;
  *
  * With a streaming answerer (`answerWith`) the comments go to it instead of
  * the queue, and what it has written so far reaches the UI through `draft`.
- * The agent still gets `finished`, and the comments the answerer hands back.
+ * The agent still gets `finished`, the comments the answerer hands back, and
+ * all of them once the answerer has given up (`stopAnswering`).
  */
 export class Comments {
   private threads: Thread[];
@@ -32,6 +33,9 @@ export class Comments {
   private note: string | undefined;
   private listeners: Array<() => void> = [];
   private answerer: ((event: CommentEvent) => void) | null = null;
+  /** Why the answerer handed back the last comment of a thread, by thread id; until it is answered. */
+  private unstreamed = new Map<number, string>();
+  private streamingOff: string | undefined;
   /** Texts of answers in progress that the UI has not been told about yet, by thread. */
   private drafts = new Map<number, string>();
   private draftTimer: NodeJS.Timeout | null = null;
@@ -66,12 +70,19 @@ export class Comments {
     this.changed();
   }
 
-  /** The answerer could not answer `event`: it and all later comments go to the agent's `mex wait`. */
-  handBack(event: CommentEvent) {
-    this.answerer = null;
+  /** The answerer could not answer `event` because of `reason`: the agent's `mex wait` gets it. */
+  handBack(event: CommentEvent, reason: string) {
+    this.unstreamed.set(event.id, reason);
     this.drafts.delete(event.id);
     this.emitDraft(event.id, "");
-    this.push(event);
+    this.queueForAgent(event);
+    this.changed();
+  }
+
+  /** The answerer gave up because of `reason`: from now on every comment goes to the agent's `mex wait`. */
+  stopAnswering(reason: string) {
+    this.answerer = null;
+    this.streamingOff = reason;
     this.changed();
   }
 
@@ -86,7 +97,15 @@ export class Comments {
   }
 
   state(): ThreadsState {
-    return { threads: this.threads, agentConnected: this.agentConnected(), finished: this.finished, note: this.note, readOnly: false };
+    return {
+      threads: this.threads,
+      agentConnected: this.agentConnected(),
+      finished: this.finished,
+      note: this.note,
+      readOnly: false,
+      ...(this.unstreamed.size > 0 ? { unstreamed: Object.fromEntries(this.unstreamed) } : {}),
+      ...(this.streamingOff ? { streamingOff: this.streamingOff } : {}),
+    };
   }
 
   agentConnected(): boolean {
@@ -117,6 +136,7 @@ export class Comments {
     const thread = this.threads.find((t) => t.id === threadId);
     if (!thread) throw new HttpError(404, `no thread ${threadId}`);
     this.drafts.delete(threadId);
+    this.unstreamed.delete(threadId);
     thread.messages.push(this.message("agent", text));
     this.save();
     this.changed();
@@ -186,6 +206,10 @@ export class Comments {
 
   private push(event: AgentEvent) {
     if (event.type === "comment" && this.answerer) return this.answerer(event);
+    this.queueForAgent(event);
+  }
+
+  private queueForAgent(event: AgentEvent) {
     const waiter = this.waiters.shift();
     if (waiter) waiter(event);
     else this.queue.push(event);
