@@ -1,0 +1,36 @@
+src/server/comments.ts
+  s_78bbb7cbfe2d13::t_66ae7b7567fa04 22-23,36-38,73-75,78-85,100-108,139,209-212
+src/server/answerer.ts
+  s_78bbb7cbfe2d13::t_7de6f4517995d7 72-73
+  s_78bbb7cbfe2d13::t_66ae7b7567fa04 11-18,30,46-51,57-60,62,74,76,95,98-105,108,110,116-151,164-165,167-176,178
+MVP.md
+  s_78bbb7cbfe2d13::t_b562e4600b32d3 102
+src/ui/App.tsx
+  s_78bbb7cbfe2d13::t_66ae7b7567fa04 53-64
+src/core/types.ts
+  s_78bbb7cbfe2d13::t_66ae7b7567fa04 178-185
+src/server/answerer.test.ts
+  s_78bbb7cbfe2d13::t_7de6f4517995d7 26,63-68,70-72,74-80,84-92,94-124
+src/ui/styles.css
+  s_78bbb7cbfe2d13::t_66ae7b7567fa04 128-132
+src/server/comments.test.ts
+  s_78bbb7cbfe2d13::t_7de6f4517995d7 56,58-60,62-73,75
+src/ui/components/CommentThread.tsx
+  s_78bbb7cbfe2d13::t_66ae7b7567fa04 63-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5839947c8a8c540e76ce73935f00a4d9bc1c3742",
+  "prompts": {},
+  "sessions": {
+    "s_78bbb7cbfe2d13": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fac52933-11a4-492f-afa3-4c5662bfc6d8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
