@@ -72,10 +72,10 @@ EOF
 Right after the first aspect is saved, open the UI:
 
 ```
-mex serve
+mex serve --agent codex
 ```
 
-This starts the server in the background (or reuses a running one) and opens the browser. The page shows the saved aspects with "Review is in progress…" below them and picks up each next one as soon as it is saved, so the reviewer starts reading while you write the rest. Do not run it before the first aspect is saved: the reviewer would get an empty page.
+This starts the server in the background (or reuses a running one) and opens the browser. With `--agent` the server answers the reviewer's comments itself, in a separate read-only session of the agent, so that an answer appears in the thread while it is being written. The page shows the saved aspects with "Review is in progress…" below them and picks up each next one as soon as it is saved, so the reviewer starts reading while you write the rest. Do not run it before the first aspect is saved: the reviewer would get an empty page.
 
 Format reminders (the full rules are in `aspects.md`):
 - `# <question>` first, then the summary, then a line with `---` (with an empty line before it), then the details. The `---` line is required in every aspect that has text, whatever its own instructions say about the summary and the details; it is the only way the page tells them apart.
@@ -95,7 +95,7 @@ mex wait
 It blocks up to 50 seconds and prints one JSON event. Give the command a timeout of at least 60 seconds; if your shell tool returns while it is still running, keep reading its output until the event arrives.
 
 - `{"type":"timeout"}` - nothing happened; call `mex wait` again. Keep looping silently, do not report timeouts.
-- `{"type":"comment","id":N,"anchor":{...},"text":"...","history":[...]}` - the user asked something. `anchor` is one of: lines of the diff (`{"kind":"line","file","side","line"}`; `side` is `old` for deleted lines, `new` otherwise; a range of lines also has `startSide` and `startLine` and runs from there to `side`/`line` in the order of the unified diff, so it may start in deleted lines and end in added ones - read the whole range), a file as a whole (`{"kind":"file","file"}`), or a passage of an aspect (`{"kind":"text","aspect","quote"}`). `history` holds the earlier messages of the same thread. Answer it from the code (read whatever you need), briefly and concretely, in markdown, then:
+- `{"type":"comment","id":N,"anchor":{...},"text":"...","history":[...]}` - the user asked something and the server could not answer it itself, so it is yours to answer (rare: normally you never see comments). `anchor` is one of: lines of the diff (`{"kind":"line","file","side","line"}`; `side` is `old` for deleted lines, `new` otherwise; a range of lines also has `startSide` and `startLine` and runs from there to `side`/`line` in the order of the unified diff, so it may start in deleted lines and end in added ones - read the whole range), a file as a whole (`{"kind":"file","file"}`), or a passage of an aspect (`{"kind":"text","aspect","quote"}`). `history` holds the earlier messages of the same thread. Answer it from the code (read whatever you need), briefly and concretely, in markdown, then:
 
   ```
   mex answer N <<'EOF'

@@ -2,10 +2,13 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { renderMarkdown } from "../core/aspect.ts";
 import { readThreadsFile, THREADS_FILE, type ThreadsFile } from "../core/threads.ts";
-import type { AgentEvent, Anchor, Message, Thread, ThreadsState } from "../core/types.ts";
+import type { AgentEvent, Anchor, CommentEvent, Draft, Message, Thread, ThreadsState } from "../core/types.ts";
 
 /** How long after its last `mex wait` the agent still counts as connected. */
 const AGENT_CONNECTED_MS = 90_000;
+
+/** The UI hears about an answer being written at most this often. */
+const DRAFT_INTERVAL_MS = 80;
 
 /**
  * The comment threads of one round plus the queue of events for the agent.
@@ -13,6 +16,10 @@ const AGENT_CONNECTED_MS = 90_000;
  * agent messages. Threads are saved to the round's `threads.json` on every
  * change and loaded from it on start; questions left without an answer are
  * queued for the agent again.
+ *
+ * With a streaming answerer (`answerWith`) the comments go to it instead of
+ * the queue, and what it has written so far reaches the UI through `draft`.
+ * The agent still gets `finished`, and the comments the answerer hands back.
  */
 export class Comments {
   private threads: Thread[];
@@ -24,6 +31,11 @@ export class Comments {
   private finished = false;
   private note: string | undefined;
   private listeners: Array<() => void> = [];
+  private answerer: ((event: CommentEvent) => void) | null = null;
+  /** Texts of answers in progress that the UI has not been told about yet, by thread. */
+  private drafts = new Map<number, string>();
+  private draftTimer: NodeJS.Timeout | null = null;
+  private draftListeners: Array<(draft: Draft) => void> = [];
   private roundDir: string;
 
   constructor(roundDir: string) {
@@ -41,12 +53,44 @@ export class Comments {
     this.listeners.push(listener);
   }
 
+  onDraft(listener: (draft: Draft) => void) {
+    this.draftListeners.push(listener);
+  }
+
+  /** From now on comments go to `take` (the streaming answerer), the ones already queued first. */
+  answerWith(take: (event: CommentEvent) => void) {
+    this.answerer = take;
+    const queued = this.queue.filter((e) => e.type === "comment");
+    this.queue = this.queue.filter((e) => e.type !== "comment");
+    queued.forEach(take);
+    this.changed();
+  }
+
+  /** The answerer could not answer `event`: it and all later comments go to the agent's `mex wait`. */
+  handBack(event: CommentEvent) {
+    this.answerer = null;
+    this.drafts.delete(event.id);
+    this.emitDraft(event.id, "");
+    this.push(event);
+    this.changed();
+  }
+
+  /** What the answerer has written so far in reply to thread `threadId`. */
+  draft(threadId: number, text: string) {
+    this.drafts.set(threadId, text);
+    this.draftTimer ??= setTimeout(() => {
+      this.draftTimer = null;
+      for (const [id, soFar] of this.drafts) this.emitDraft(id, soFar);
+      this.drafts.clear();
+    }, DRAFT_INTERVAL_MS);
+  }
+
   state(): ThreadsState {
     return { threads: this.threads, agentConnected: this.agentConnected(), finished: this.finished, note: this.note, readOnly: false };
   }
 
   agentConnected(): boolean {
-    return Date.now() - this.lastWait < AGENT_CONNECTED_MS;
+    return this.answerer !== null || Date.now() - this.lastWait < AGENT_CONNECTED_MS;
   }
 
   /** A new user comment; starts a thread when `threadId` is absent. */
@@ -68,10 +112,11 @@ export class Comments {
     return thread;
   }
 
-  /** The agent's reply to a thread (`mex answer`). */
+  /** The reply to a thread: the agent's (`mex answer`) or the answerer's. */
   answer(threadId: number, text: string): Thread {
     const thread = this.threads.find((t) => t.id === threadId);
     if (!thread) throw new HttpError(404, `no thread ${threadId}`);
+    this.drafts.delete(threadId);
     thread.messages.push(this.message("agent", text));
     this.save();
     this.changed();
@@ -132,7 +177,15 @@ export class Comments {
     if (!wasConnected) this.changed();
   }
 
+  private emitDraft(threadId: number, text: string) {
+    const question = this.threads.find((t) => t.id === threadId)?.messages.at(-1);
+    if (question?.author !== "user") return; // answered meanwhile
+    const draft: Draft = { thread: threadId, question: question.id, html: text.trim() ? renderMarkdown(text) : "" };
+    this.draftListeners.forEach((l) => l(draft));
+  }
+
   private push(event: AgentEvent) {
+    if (event.type === "comment" && this.answerer) return this.answerer(event);
     const waiter = this.waiters.shift();
     if (waiter) waiter(event);
     else this.queue.push(event);

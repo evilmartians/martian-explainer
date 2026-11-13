@@ -119,7 +119,7 @@ A navigation bar on top switches between three pages:
 
 Aspect details page - the details part of the aspect rendered as prose with the referenced diffs inline. Back link to Main.
 
-Comments - GitHub-like comment threads, available on any piece of text of an aspect (select text, comment) and on any line of a diff (on the Code page and in embedded snippets). A comment is forwarded to the agent, the answer appears in the thread, and the thread can continue.
+Comments - GitHub-like comment threads, available on any piece of text of an aspect (select text, comment) and on any line of a diff (on the Code page and in embedded snippets). A comment is answered by a separate read-only session of the agent that the server runs, so the answer appears in the thread as it is written, and the thread can continue. If that session cannot run, the agent in the terminal answers instead.
 
 # /mex skill
 

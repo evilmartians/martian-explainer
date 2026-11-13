@@ -11,7 +11,7 @@ import { REVIEWS_DIR, aspectSpecs, currentTarget, listRounds, startReview } from
 import { checkAspect } from "../core/aspect.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { WORKTREE } from "../core/git.ts";
-import { startServer, defaultUiDir, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
+import { startServer, defaultUiDir, AGENTS, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
 
 const USAGE = `Usage:
   mex start "<subject>" --target <name> --base <rev> --head <rev|${WORKTREE}> [--full] [--fresh] [--branch <name>]
@@ -21,7 +21,10 @@ const USAGE = `Usage:
   mex start --reuse [--clear]               keep the latest round's diff, refresh aspects.md; --clear also removes aspects/
   mex aspect <NN> < text                    save aspect NN of the latest round (its markdown on stdin); refused, with
                                             the reasons, when the text does not follow the aspect file format
-  mex serve [--review <dir>] [--host H] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>]
+  mex serve [--review <dir>] [--host H] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>] [--agent <claude|codex>]
+                                            --agent: comments are answered by a headless session of that agent and
+                                            shown as they are written (model: $MEX_ANSWER_MODEL, default the agent's
+                                            own); \`mex wait\` gets a comment only when that session fails
   mex wait  [--timeout <seconds>]           print the next UI event as JSON (or {"type":"timeout"})
   mex answer <thread-id> [text]             reply to a comment thread (text from the argument or stdin)
   mex threads [--round NN]                  print the comments of a round (default: the latest) as markdown
@@ -205,10 +208,12 @@ async function serve(args: string[]) {
       open: { type: "boolean", default: true },
       foreground: { type: "boolean", default: false },
       "idle-timeout": { type: "string", default: "30" },
+      agent: { type: "string" },
     },
   });
   const dir = reviewDir(values.review);
   if (!existsSync(dir)) fail(`mex serve: ${dir} does not exist (run \`mex start\` first)`);
+  if (values.agent && !AGENTS[values.agent]) fail(`mex serve: --agent is one of ${Object.keys(AGENTS).join(", ")}`);
   const open = values.open;
 
   if (values.foreground) {
@@ -218,6 +223,7 @@ async function serve(args: string[]) {
       host: values.host,
       uiDir: defaultUiDir(),
       idleTimeoutMs: Number(values["idle-timeout"]) * 60_000,
+      agent: values.agent,
     });
     console.log(`mex: serving ${dir} at ${info.url}`);
     if (open) openBrowser(info.url);
@@ -237,6 +243,7 @@ async function serve(args: string[]) {
     "--host", values.host,
     "--port", values.port,
     "--idle-timeout", values["idle-timeout"],
+    ...(values.agent ? ["--agent", values.agent] : []),
   ];
   const child = spawn(process.execPath, [...process.execArgv, process.argv[1], ...childArgs], {
     detached: true,

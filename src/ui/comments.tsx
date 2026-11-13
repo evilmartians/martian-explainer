@@ -1,10 +1,11 @@
 // Comment threads: the `ThreadsState` from `/api/threads`, refetched on the
-// server's `threads` event, plus the actions that change it.
+// server's `threads` event, plus the actions that change it and the answers
+// being written right now (the server's `draft` events).
 
-import { createContext, useContext, type JSX } from "solid-js";
-import type { Anchor, LineAnchor, Thread, ThreadsState } from "../core/types.ts";
+import { createContext, createSignal, onCleanup, useContext, type JSX } from "solid-js";
+import type { Anchor, Draft, LineAnchor, Thread, ThreadsState } from "../core/types.ts";
 import { sameAnchor } from "../core/anchor.ts";
-import { createLiveStore, postJson } from "./events.ts";
+import { createLiveStore, onServerEvent, postJson } from "./events.ts";
 import { useReview } from "./review.tsx";
 
 export interface CommentsApi {
@@ -17,6 +18,8 @@ export interface CommentsApi {
   lineThreads: (file: string) => Map<string, Thread[]>;
   /** Threads on a file as a whole. */
   fileThreads: (file: string) => Thread[];
+  /** The answer to the last comment of `thread` as far as it is written; undefined before its first words. */
+  draftFor: (thread: Thread) => Draft | undefined;
   start: (anchor: Anchor, text: string) => Promise<void>;
   reply: (threadId: number, text: string) => Promise<void>;
   /** "Finish review" with the final review note. */
@@ -28,6 +31,15 @@ const CommentsContext = createContext<CommentsApi>();
 export function CommentsProvider(props: { children: JSX.Element }) {
   const review = useReview();
   const { get: state, refetch } = createLiveStore<ThreadsState>(() => `/api/threads${review.round() ? `?round=${review.round()}` : ""}`, "threads", "id");
+
+  // The latest draft of each thread of the live round. An answered thread's draft stays here, unused.
+  const [drafts, setDrafts] = createSignal<Record<number, Draft>>({});
+  onCleanup(
+    onServerEvent("draft", (e) => {
+      const draft = JSON.parse(e.data) as Draft;
+      setDrafts((prev) => ({ ...prev, [draft.thread]: draft }));
+    }),
+  );
 
   const threads = () => state()?.threads ?? [];
   const api: CommentsApi = {
@@ -45,6 +57,11 @@ export function CommentsProvider(props: { children: JSX.Element }) {
       return map;
     },
     fileThreads: (file) => threads().filter((t) => t.anchor.kind === "file" && t.anchor.file === file),
+    draftFor: (thread) => {
+      if (api.readOnly()) return undefined; // drafts belong to the live round, whose thread ids are its own
+      const draft = drafts()[thread.id];
+      return draft?.html && draft.question === thread.messages.at(-1)?.id ? draft : undefined;
+    },
     start: async (anchor, text) => {
       await postJson("/api/threads", { anchor, text });
       await refetch();
