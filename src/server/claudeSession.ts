@@ -1,10 +1,12 @@
-import { jsonLines, type AgentSession, type OpenSession } from "./session.ts";
+import { jsonLines, projectPath, type AgentSession, type OpenSession } from "./session.ts";
 
 /** The lines of `claude --output-format stream-json` this reads. */
 interface StreamLine {
   type?: string;
   subtype?: string;
   event?: { type?: string; delta?: { type?: string; text?: string } };
+  /** A complete assistant message, tool calls with their input included. */
+  message?: { content?: Array<{ type?: string; name?: string; input?: { file_path?: string; pattern?: string } }> };
   result?: unknown;
   is_error?: boolean;
 }
@@ -13,7 +15,16 @@ interface Turn {
   resolve: (text: string) => void;
   reject: (err: Error) => void;
   onText: (soFar: string) => void;
+  onActivity: (activity: string) => void;
   text: string;
+}
+
+/** A call of one of the tools the session has, as the reviewer reads it. */
+function describe(cwd: string, name?: string, input: { file_path?: string; pattern?: string } = {}): string | null {
+  if (name === "Read" && input.file_path) return `Reading ${projectPath(cwd, input.file_path)}`;
+  if (name === "Grep" && input.pattern) return `Searching for ${input.pattern}`;
+  if (name === "Glob" && input.pattern) return `Looking for ${input.pattern}`;
+  return null;
 }
 
 /**
@@ -50,6 +61,11 @@ export const openClaude: OpenSession = ({ cwd, instructions, model, log }): Agen
       } else if (line.type === "stream_event" && line.event?.delta?.type === "text_delta") {
         turn.text += line.event.delta.text ?? "";
         turn.onText(turn.text);
+      } else if (line.type === "assistant") {
+        for (const block of line.message?.content ?? []) {
+          const activity = block.type === "tool_use" ? describe(cwd, block.name, block.input) : null;
+          if (activity) turn.onActivity(activity);
+        }
       } else if (line.type === "result") {
         const t = settle()!;
         if (line.is_error || typeof line.result !== "string") t.reject(new Error(`claude failed: ${String(line.result ?? line.subtype)}`));
@@ -62,10 +78,10 @@ export const openClaude: OpenSession = ({ cwd, instructions, model, log }): Agen
     },
   );
   return {
-    ask: (text, onText = () => {}) =>
+    ask: (text, onText = () => {}, onActivity = () => {}) =>
       new Promise((resolve, reject) => {
         if (gone) return reject(gone);
-        turn = { resolve, reject, onText, text: "" };
+        turn = { resolve, reject, onText, onActivity, text: "" };
         proc.send({ type: "user", message: { role: "user", content: text } });
       }),
     stop: () => proc.kill(),

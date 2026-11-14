@@ -91,3 +91,19 @@ test("a draft reaches the UI rendered, with the comment it answers, and not afte
   await new Promise((r) => setTimeout(r, 150));
   assert.equal(drafts.length, 1);
 });
+
+test("until the answer has words, the UI is told what the answerer is doing", async () => {
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  comments.answerWith(() => {});
+  const thread = comments.comment("why?", { anchor });
+  const drafts: Array<{ html: string; activity?: string }> = [];
+  comments.onDraft(({ html, activity }) => drafts.push({ html, ...(activity ? { activity } : {}) }));
+  const told = () => new Promise((r) => setTimeout(r, 150));
+  comments.activity(thread.id, "Reading a.txt");
+  await told();
+  comments.draft(thread.id, ""); // a new response after the tool call
+  await told();
+  comments.draft(thread.id, "Because");
+  await told();
+  assert.deepEqual(drafts, [{ html: "", activity: "Reading a.txt" }, { html: "", activity: "Reading a.txt" }, { html: "<p>Because</p>\n" }]);
+});

@@ -10,7 +10,7 @@ import type { AgentSession } from "./session.ts";
 const anchor = { kind: "line", file: "a.txt", side: "new", line: 1 } as const;
 
 /** A review with one round, an answerer on `reply` sessions, and what those sessions were asked. */
-async function setup(reply: (text: string, onText: (soFar: string) => void, session: number) => Promise<string>) {
+async function setup(reply: (text: string, onText: (soFar: string) => void, onActivity: (activity: string) => void) => Promise<string>) {
   const projectDir = await mkdtemp(path.join(tmpdir(), "mex-"));
   const reviewDir = path.join(projectDir, ".mex", "reviews", "t");
   const roundDir = path.join(reviewDir, "01");
@@ -20,8 +20,8 @@ async function setup(reply: (text: string, onText: (soFar: string) => void, sess
   const asked: string[][] = [];
   const open = (): AgentSession => {
     const mine: string[] = [];
-    const session = asked.push(mine) - 1;
-    return { ask: (text, onText = () => {}) => (mine.push(text), reply(text, onText, session)), stop: () => {} };
+    asked.push(mine);
+    return { ask: (text, onText = () => {}, onActivity = () => {}) => (mine.push(text), reply(text, onText, onActivity)), stop: () => {} };
   };
   const answerer = new Answerer({ open, reviewDir, projectDir, log: path.join(projectDir, "answerer.log"), silenceTimeoutMs: 200 });
   const comments = new Comments(roundDir);
@@ -47,6 +47,20 @@ test("the session gets the review once, then each comment, and its reply becomes
   assert.deepEqual(comments.state().threads.map((t) => t.messages.at(-1)!.text), ["Because of one", "Because of two"]);
   await new Promise((r) => setTimeout(r, 150));
   assert.deepEqual(drafts, []); // both were answered before the UI was due an update
+});
+
+test("what the session does before it writes is shown in the thread", async () => {
+  const { comments, answered } = await setup(async (text, _onText, onActivity) => {
+    if (text.includes("THE DIFF")) return "ready";
+    onActivity("Reading a.txt");
+    await new Promise((r) => setTimeout(r, 150));
+    return "answer";
+  });
+  const activities: Array<string | undefined> = [];
+  comments.onDraft((d) => activities.push(d.activity));
+  comments.comment("one", { anchor });
+  await answered();
+  assert.deepEqual(activities, ["Reading a.txt"]);
 });
 
 test("a round that was written further gets a new session", async () => {

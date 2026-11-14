@@ -1,4 +1,4 @@
-import { jsonLines, type AgentSession, type OpenSession } from "./session.ts";
+import { jsonLines, projectPath, type AgentSession, type OpenSession } from "./session.ts";
 
 /** The messages of `codex app-server` (JSON-RPC without the `jsonrpc` field) this reads. */
 interface Incoming {
@@ -9,15 +9,34 @@ interface Incoming {
   params?: {
     itemId?: string;
     delta?: string;
-    item?: { type?: string; id?: string; text?: string; phase?: string | null };
+    item?: { type?: string; id?: string; text?: string; phase?: string | null; command?: string; commandActions?: CommandAction[] };
     turn?: { status?: string; error?: { message?: string } | null };
   };
+}
+
+/** What Codex takes a shell command to be doing. */
+interface CommandAction {
+  type?: string;
+  command?: string;
+  path?: string | null;
+  query?: string | null;
+}
+
+/** A shell command of the session, as the reviewer reads it. */
+function describe(cwd: string, command = "", actions: CommandAction[] = []): string | null {
+  const action = actions.at(-1);
+  if (action?.type === "read" && action.path) return `Reading ${projectPath(cwd, action.path)}`;
+  if (action?.type === "search" && action.query) return `Searching for ${action.query}`;
+  if (action?.type === "listFiles") return `Listing ${action.path ? projectPath(cwd, action.path) : "files"}`;
+  const plain = action?.command ?? command;
+  return plain ? `Running ${plain}` : null;
 }
 
 interface Turn {
   resolve: (text: string) => void;
   reject: (err: Error) => void;
   onText: (soFar: string) => void;
+  onActivity: (activity: string) => void;
   /** The agent message being written, unless it is a note about what the agent is about to do. */
   item?: string;
   text: string;
@@ -63,6 +82,9 @@ export const openCodex: OpenSession = ({ cwd, instructions, model, log }): Agent
         // "I'll read the file" before a command is commentary, not the answer.
         turn.item = item.phase === "commentary" ? undefined : item.id;
         if (turn.text) turn.onText((turn.text = ""));
+      } else if (m.method === "item/started" && item?.type === "commandExecution") {
+        const activity = describe(cwd, item.command, item.commandActions);
+        if (activity) turn.onActivity(activity);
       } else if (m.method === "item/agentMessage/delta" && m.params?.itemId === turn.item) {
         turn.text += m.params?.delta ?? "";
         turn.onText(turn.text);
@@ -107,10 +129,10 @@ export const openCodex: OpenSession = ({ cwd, instructions, model, log }): Agent
   thread.catch(() => {}); // reported by the first `ask`
 
   return {
-    ask: async (text, onText = () => {}) => {
+    ask: async (text, onText = () => {}, onActivity = () => {}) => {
       const threadId = await thread;
       return new Promise<string>((resolve, reject) => {
-        turn = { resolve, reject, onText, text: "" };
+        turn = { resolve, reject, onText, onActivity, text: "" };
         call("turn/start", { threadId, input: [{ type: "text", text }] }).catch((err) => settle()?.reject(err));
       });
     },

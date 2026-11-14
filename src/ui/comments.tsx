@@ -18,7 +18,7 @@ export interface CommentsApi {
   lineThreads: (file: string) => Map<string, Thread[]>;
   /** Threads on a file as a whole. */
   fileThreads: (file: string) => Thread[];
-  /** The answer to the last comment of `thread` as far as it is written; undefined before its first words. */
+  /** The answer to the last comment of `thread` in progress: what is written of it, or what the answerer is doing before it writes. */
   draftFor: (thread: Thread) => Draft | undefined;
   start: (anchor: Anchor, text: string) => Promise<void>;
   reply: (threadId: number, text: string) => Promise<void>;
@@ -60,7 +60,7 @@ export function CommentsProvider(props: { children: JSX.Element }) {
     draftFor: (thread) => {
       if (api.readOnly()) return undefined; // drafts belong to the live round, whose thread ids are its own
       const draft = drafts()[thread.id];
-      return draft?.html && draft.question === thread.messages.at(-1)?.id ? draft : undefined;
+      return draft && (draft.html || draft.activity) && draft.question === thread.messages.at(-1)?.id ? draft : undefined;
     },
     start: async (anchor, text) => {
       await postJson("/api/threads", { anchor, text });

@@ -99,7 +99,12 @@ export class Answerer {
       for (let job = this.jobs[0]; job && !this.stopped && !this.off; job = this.jobs[0]) {
         const failure = await this.attempt(async () => {
           const agent = await this.sessionFor(job.round);
-          const text = await this.turn(agent, question(job.event), (soFar) => job.comments.draft(job.event.id, soFar));
+          const text = await this.turn(
+            agent,
+            question(job.event),
+            (soFar) => job.comments.draft(job.event.id, soFar),
+            (activity) => job.comments.activity(job.event.id, activity),
+          );
           if (!text.trim()) throw new Error("the answer is empty");
           if (!this.stopped) job.comments.answer(job.event.id, text.trim());
         });
@@ -161,8 +166,8 @@ export class Answerer {
     return agent;
   }
 
-  /** One message to the session. Fails when nothing has been written for `SILENCE_TIMEOUT_MS`: an answer that is still coming is never cut off. */
-  private turn(agent: AgentSession, text: string, onText: (soFar: string) => void = () => {}): Promise<string> {
+  /** One message to the session. Fails when it has neither written nor done anything for `SILENCE_TIMEOUT_MS`: an answer that is still coming is never cut off. */
+  private turn(agent: AgentSession, text: string, onText: (soFar: string) => void = () => {}, onActivity: (activity: string) => void = () => {}): Promise<string> {
     let timer: NodeJS.Timeout;
     let hung: (err: Error) => void;
     const silence = new Promise<never>((_, reject) => (hung = reject));
@@ -171,10 +176,17 @@ export class Answerer {
       timer = setTimeout(() => hung(new Error("the session went silent")), this.opts.silenceTimeoutMs ?? SILENCE_TIMEOUT_MS);
     };
     listen();
-    const reply = agent.ask(text, (soFar) => {
-      listen();
-      onText(soFar);
-    });
+    const reply = agent.ask(
+      text,
+      (soFar) => {
+        listen();
+        onText(soFar);
+      },
+      (activity) => {
+        listen();
+        onActivity(activity);
+      },
+    );
     return Promise.race([reply, silence]).finally(() => clearTimeout(timer));
   }
 }

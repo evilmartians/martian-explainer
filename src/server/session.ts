@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { openSync } from "node:fs";
+import path from "node:path";
 
 /**
  * A headless agent session the server talks to: one message in, the reply
@@ -10,11 +11,12 @@ export interface AgentSession {
   /**
    * Sends a message and resolves with the whole reply. `onText` gets the
    * reply written so far, and an empty string when the agent starts over
-   * (what it wrote before looking something up was not the answer). Rejects
-   * when the turn fails or the session is gone; the session is of no use then.
-   * One `ask` at a time.
+   * (what it wrote before looking something up was not the answer).
+   * `onActivity` gets what the agent does before it writes, in a few plain
+   * words (`Reading src/a.ts`). Rejects when the turn fails or the session is
+   * gone; the session is of no use then. One `ask` at a time.
    */
-  ask(text: string, onText?: (soFar: string) => void): Promise<string>;
+  ask(text: string, onText?: (soFar: string) => void, onActivity?: (activity: string) => void): Promise<string>;
   stop(): void;
 }
 
@@ -74,4 +76,10 @@ export function jsonLines(command: string, args: string[], opts: { cwd: string; 
       child.kill();
     },
   };
+}
+
+/** `file` as the reviewer knows it: relative to the project when it is inside. */
+export function projectPath(cwd: string, file: string): string {
+  const relative = path.relative(cwd, path.resolve(cwd, file));
+  return relative && !relative.startsWith("..") ? relative : file;
 }

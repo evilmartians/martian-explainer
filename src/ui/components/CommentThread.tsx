@@ -19,8 +19,9 @@ export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
   const comments = useComments();
   const readOnly = () => props.readOnly || comments.readOnly();
   const waiting = () => props.thread.messages.at(-1)?.author === "user";
-  // The answer while it is being written; the message replaces it.
-  const draft = () => (props.readOnly ? undefined : comments.draftFor(props.thread));
+  // The answer in progress: its text while it is being written (the message replaces it), before that what the answerer is doing.
+  const progress = () => (props.readOnly ? undefined : comments.draftFor(props.thread));
+  const draft = () => (progress()?.html ? progress() : undefined);
   const [insert, setInsert] = createSignal<{ text: string }>();
   createEffect(() => {
     const q = quoted();
@@ -60,7 +61,7 @@ export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
           <div class="message pending">
             <Show when={!readOnly()} fallback={<span>Not answered.</span>}>
               <Show when={comments.state()?.agentConnected} fallback={<span>Waiting for the agent. It is not listening right now; the answer comes when it reconnects.</span>}>
-                <Show when={comments.state()?.unstreamed?.[props.thread.id]} fallback={<span>Agent is thinking…</span>}>
+                <Show when={comments.state()?.unstreamed?.[props.thread.id]} fallback={<span>{progress()?.activity ?? "Agent is thinking"}…</span>}>
                   {(reason) => <span>The agent in the terminal is answering this one, so the answer will arrive in one piece. It could not be streamed: {reason()}</span>}
                 </Show>
               </Show>

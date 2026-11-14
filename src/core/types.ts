@@ -195,6 +195,8 @@ export interface Draft {
   question: number;
   /** What is written so far, rendered as markdown; empty while the answerer is looking something up. */
   html: string;
+  /** What the answerer is doing before it writes, in a few plain words: `Reading src/a.ts`. */
+  activity?: string;
 }
 
 /** What `mex wait` prints, one JSON object per call. */

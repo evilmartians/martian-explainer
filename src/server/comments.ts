@@ -36,8 +36,10 @@ export class Comments {
   /** Why the answerer handed back the last comment of a thread, by thread id; until it is answered. */
   private unstreamed = new Map<number, string>();
   private streamingOff: string | undefined;
-  /** Texts of answers in progress that the UI has not been told about yet, by thread. */
-  private drafts = new Map<number, string>();
+  /** Answers in progress, by thread: what is written, or what the answerer is doing before it writes. */
+  private drafts = new Map<number, { text: string; activity?: string }>();
+  /** The threads whose draft the UI has not been told the latest of. */
+  private staleDrafts = new Set<number>();
   private draftTimer: NodeJS.Timeout | null = null;
   private draftListeners: Array<(draft: Draft) => void> = [];
   private roundDir: string;
@@ -73,8 +75,9 @@ export class Comments {
   /** The answerer could not answer `event` because of `reason`: the agent's `mex wait` gets it. */
   handBack(event: CommentEvent, reason: string) {
     this.unstreamed.set(event.id, reason);
+    this.drafts.set(event.id, { text: "" });
+    this.emitDraft(event.id);
     this.drafts.delete(event.id);
-    this.emitDraft(event.id, "");
     this.queueForAgent(event);
     this.changed();
   }
@@ -86,13 +89,25 @@ export class Comments {
     this.changed();
   }
 
-  /** What the answerer has written so far in reply to thread `threadId`. */
+  /** What the answerer has written so far in reply to thread `threadId`; empty when it starts over. */
   draft(threadId: number, text: string) {
-    this.drafts.set(threadId, text);
+    // What it was doing stays on show until there are words to show instead.
+    this.drafts.set(threadId, text.trim() ? { text } : { text, activity: this.drafts.get(threadId)?.activity });
+    this.draftChanged(threadId);
+  }
+
+  /** What the answerer is doing before it writes its reply to thread `threadId`: `Reading src/a.ts`. */
+  activity(threadId: number, activity: string) {
+    this.drafts.set(threadId, { text: this.drafts.get(threadId)?.text ?? "", activity });
+    this.draftChanged(threadId);
+  }
+
+  private draftChanged(threadId: number) {
+    this.staleDrafts.add(threadId);
     this.draftTimer ??= setTimeout(() => {
       this.draftTimer = null;
-      for (const [id, soFar] of this.drafts) this.emitDraft(id, soFar);
-      this.drafts.clear();
+      for (const id of this.staleDrafts) this.emitDraft(id);
+      this.staleDrafts.clear();
     }, DRAFT_INTERVAL_MS);
   }
 
@@ -197,10 +212,17 @@ export class Comments {
     if (!wasConnected) this.changed();
   }
 
-  private emitDraft(threadId: number, text: string) {
+  private emitDraft(threadId: number) {
+    const state = this.drafts.get(threadId);
     const question = this.threads.find((t) => t.id === threadId)?.messages.at(-1);
-    if (question?.author !== "user") return; // answered meanwhile
-    const draft: Draft = { thread: threadId, question: question.id, html: text.trim() ? renderMarkdown(text) : "" };
+    if (!state || question?.author !== "user") return; // answered meanwhile
+    const written = state.text.trim() !== "";
+    const draft: Draft = {
+      thread: threadId,
+      question: question.id,
+      html: written ? renderMarkdown(state.text) : "",
+      ...(!written && state.activity ? { activity: state.activity } : {}),
+    };
     this.draftListeners.forEach((l) => l(draft));
   }
 
