@@ -167,7 +167,7 @@ export interface Thread {
 /** `GET /api/threads` */
 export interface ThreadsState {
   threads: Thread[];
-  /** The agent has called `mex wait` recently. */
+  /** Somebody answers comments: the streaming answerer runs, or the agent has called `mex wait` recently. */
   agentConnected: boolean;
   /** "Finish review" was pressed. */
   finished: boolean;
@@ -175,6 +175,28 @@ export interface ThreadsState {
   note?: string;
   /** A past round: its threads can be read but not added to. */
   readOnly: boolean;
+  /**
+   * Threads whose last comment the streaming answerer could not answer, by
+   * thread id, with the reason: the agent's `mex wait` has them, and the
+   * answer arrives whole.
+   */
+  unstreamed?: Record<number, string>;
+  /** The streaming answerer gave up after failing several times in a row: the last reason. */
+  streamingOff?: string;
+}
+
+/**
+ * An answer being written by the streaming answerer (the server's `draft`
+ * event); the message replaces it when it is complete.
+ */
+export interface Draft {
+  thread: number;
+  /** The user message it answers. */
+  question: number;
+  /** What is written so far, rendered as markdown; empty while the answerer is looking something up. */
+  html: string;
+  /** What the answerer is doing before it writes, in a few plain words: `Reading src/a.ts`. */
+  activity?: string;
 }
 
 /** What `mex wait` prints, one JSON object per call. */
@@ -182,6 +204,8 @@ export type AgentEvent =
   | { type: "comment"; id: number; anchor: Anchor; text: string; history: Array<{ author: Message["author"]; text: string }> }
   | { type: "finished"; note?: string }
   | { type: "timeout" };
+
+export type CommentEvent = Extract<AgentEvent, { type: "comment" }>;
 
 /**
  * `GET /api/viewed` - files marked as viewed on the Code page. Each entry is

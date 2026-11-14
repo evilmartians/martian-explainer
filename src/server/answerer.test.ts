@@ -1,0 +1,155 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { Answerer } from "./answerer.ts";
+import { Comments } from "./comments.ts";
+import type { AgentSession } from "./session.ts";
+
+const anchor = { kind: "line", file: "a.txt", side: "new", line: 1 } as const;
+
+/** A review with one round, an answerer on `reply` sessions, and what those sessions were asked. */
+async function setup(reply: (text: string, onText: (soFar: string) => void, onActivity: (activity: string) => void) => Promise<string>) {
+  const projectDir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const reviewDir = path.join(projectDir, ".mex", "reviews", "t");
+  const roundDir = path.join(reviewDir, "01");
+  await mkdir(path.join(roundDir, "aspects"), { recursive: true });
+  await writeFile(path.join(roundDir, "diff.patch"), "THE DIFF");
+  await writeFile(path.join(roundDir, "aspects", "01.md"), "# What?\nTHE ASPECT");
+  const asked: string[][] = [];
+  const open = (): AgentSession => {
+    const mine: string[] = [];
+    asked.push(mine);
+    return { ask: (text, onText = () => {}, onActivity = () => {}) => (mine.push(text), reply(text, onText, onActivity)), stop: () => {} };
+  };
+  const answerer = new Answerer({ open, reviewDir, projectDir, log: path.join(projectDir, "answerer.log"), silenceTimeoutMs: 200 });
+  const comments = new Comments(roundDir);
+  answerer.attach(comments, "01");
+  const answered = () => new Promise<void>((resolve) => comments.onChange(() => comments.state().threads.every((t) => t.messages.at(-1)?.author === "agent") && resolve()));
+  return { roundDir, comments, asked, answered, answerer };
+}
+
+test("the session gets the review once, then each comment, and its reply becomes the answer", async () => {
+  const { comments, asked, answered } = await setup(async (text, onText) => {
+    if (text.includes("THE DIFF")) return "ready";
+    onText("Because");
+    return `Because of ${JSON.parse(text).text}`;
+  });
+  const drafts: string[] = [];
+  comments.onDraft((d) => drafts.push(d.html));
+  comments.comment("one", { anchor });
+  comments.comment("two", { anchor });
+  await answered();
+  assert.equal(asked.length, 1);
+  assert.match(asked[0][0], /THE DIFF[^]*THE ASPECT/);
+  assert.deepEqual(asked[0].slice(1).map((q) => JSON.parse(q).text), ["one", "two"]);
+  assert.deepEqual(comments.state().threads.map((t) => t.messages.at(-1)!.text), ["Because of one", "Because of two"]);
+  await new Promise((r) => setTimeout(r, 150));
+  assert.deepEqual(drafts, []); // both were answered before the UI was due an update
+});
+
+test("what the session does before it writes is shown in the thread", async () => {
+  const { comments, answered } = await setup(async (text, _onText, onActivity) => {
+    if (text.includes("THE DIFF")) return "ready";
+    onActivity("Reading a.txt");
+    await new Promise((r) => setTimeout(r, 150));
+    return "answer";
+  });
+  const activities: Array<string | undefined> = [];
+  comments.onDraft((d) => activities.push(d.activity));
+  comments.comment("one", { anchor });
+  await answered();
+  assert.deepEqual(activities, ["Reading a.txt"]);
+});
+
+test("a round that was written further gets a new session", async () => {
+  const { roundDir, comments, asked, answered } = await setup(async (text) => (text.includes("THE DIFF") ? "ready" : "answer"));
+  comments.comment("one", { anchor });
+  await answered();
+  await writeFile(path.join(roundDir, "aspects", "02.md"), "# Why?\nANOTHER ASPECT");
+  comments.comment("two", { anchor });
+  await answered();
+  assert.equal(asked.length, 2);
+  assert.match(asked[1][0], /ANOTHER ASPECT/);
+});
+
+const text = async (event: Promise<unknown>) => ((await event) as { text: string }).text;
+
+for (const [name, reply, reason] of [
+  ["fails", () => Promise.reject(new Error("boom\nwith details")), "boom"],
+  ["goes silent", () => new Promise<string>(() => {}), "the session went silent"],
+  ["replies with nothing", () => Promise.resolve(" "), "the answer is empty"],
+] as const) {
+  test(`when the session ${name}, the agent gets that comment and the next one gets a new session`, async () => {
+    const { comments, asked, answered } = await setup(async (q) => (q.includes("THE DIFF") ? "ready" : JSON.parse(q).text === "one" ? reply() : "answer"));
+    const one = comments.comment("one", { anchor });
+    comments.comment("two", { anchor });
+    assert.equal(await text(comments.wait(2_000)), "one");
+    assert.deepEqual(comments.state().unstreamed, { [one.id]: reason });
+    comments.answer(one.id, "the agent's answer");
+    await answered();
+    assert.deepEqual(comments.state().threads.map((t) => t.messages.at(-1)!.text), ["the agent's answer", "answer"]);
+    assert.equal(asked.length, 2);
+    assert.equal(comments.state().streamingOff, undefined);
+  });
+}
+
+test("a session that keeps writing is not cut off, however long the answer takes", async () => {
+  const { comments, answered } = await setup(async (q, onText) => {
+    if (q.includes("THE DIFF")) return "ready";
+    for (let i = 1; i <= 5; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      onText("word ".repeat(i));
+    }
+    return "a long answer";
+  });
+  comments.comment("one", { anchor });
+  await answered();
+  assert.equal(comments.state().threads[0].messages.at(-1)!.text, "a long answer");
+});
+
+test("after three failures in a row the answerer gives up and the agent gets every comment", async () => {
+  const { comments, asked } = await setup(() => Promise.reject(new Error("could not start claude")));
+  for (const q of ["one", "two", "three", "four"]) comments.comment(q, { anchor });
+  for (const q of ["one", "two", "three", "four"]) assert.equal(await text(comments.wait(2_000)), q);
+  assert.equal(asked.length, 3);
+  assert.equal(comments.state().streamingOff, "could not start claude");
+  comments.comment("five", { anchor });
+  assert.equal(await text(comments.wait(2_000)), "five");
+  assert.equal(asked.length, 3);
+});
+
+test("an answer between failures starts the count again", async () => {
+  let n = 0;
+  const { comments, asked, answered } = await setup(async (q) => {
+    if (q.includes("THE DIFF")) return "ready";
+    if (++n % 2) throw new Error("boom");
+    return "answer";
+  });
+  for (let i = 0; i < 3; i++) {
+    const failed = comments.comment("fails", { anchor });
+    comments.comment("works", { anchor });
+    assert.equal(await text(comments.wait(2_000)), "fails");
+    comments.answer(failed.id, "the agent's answer");
+    await answered();
+  }
+  assert.equal(comments.state().streamingOff, undefined);
+  assert.equal(asked.length, 4);
+});
+
+test("a session that starts but answers nothing does not start the count again", async () => {
+  const { comments, asked, answerer } = await setup(async (q) => {
+    if (q.includes("THE DIFF")) return "ready";
+    throw new Error("boom");
+  });
+  for (const q of ["one", "two", "three"]) {
+    comments.comment(q, { anchor });
+    assert.equal(await text(comments.wait(2_000)), q);
+    // The agent's next `mex wait` starts a new session, and that works.
+    answerer.warm("01");
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  assert.equal(comments.state().streamingOff, "boom");
+  assert.equal(asked.length, 3);
+});

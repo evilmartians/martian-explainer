@@ -1,4 +1,5 @@
 import http from "node:http";
+import { tmpdir } from "node:os";
 import { watch, existsSync, createReadStream } from "node:fs";
 import { readFile, writeFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
@@ -14,6 +15,13 @@ import { VIEWED_FILE, readViewed, setViewed } from "../core/viewed.ts";
 import { parseAnchor } from "../core/anchor.ts";
 import type { Anchor, Review, Source, ThreadsState } from "../core/types.ts";
 import { Comments, HttpError } from "./comments.ts";
+import { Answerer } from "./answerer.ts";
+import { openClaude } from "./claudeSession.ts";
+import { openCodex } from "./codexSession.ts";
+import type { OpenSession } from "./session.ts";
+
+/** The agents whose headless session can answer comments, by the name `mex serve --agent` takes. */
+export const AGENTS: Record<string, OpenSession> = { claude: openClaude, codex: openCodex };
 
 export interface ServerOptions {
   /** Target directory: the rounds of one review (`.mex/reviews/<target>`). */
@@ -26,6 +34,12 @@ export interface ServerOptions {
   uiDir: string;
   /** Exit when nobody has the page open for this long. 0 disables. */
   idleTimeoutMs: number;
+  /**
+   * The agent running the review (a key of `AGENTS`): comments are answered by
+   * a headless session of it, streamed into the thread (see answerer.ts).
+   * Absent: by the agent's own `mex wait` loop.
+   */
+  agent?: string;
 }
 
 /** Written next to the rounds so the other `mex` commands can find the server. */
@@ -56,11 +70,24 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
     if (!id) throw new HttpError(404, "no rounds yet");
     return id;
   };
+  const projectDir = projectDirOf(opts.reviewDir);
+  const answerer =
+    opts.agent && AGENTS[opts.agent] && projectDir
+      ? new Answerer({
+          open: AGENTS[opts.agent],
+          reviewDir: opts.reviewDir,
+          projectDir,
+          model: process.env.MEX_ANSWER_MODEL || undefined,
+          log: path.join(tmpdir(), `mex-answerer-${process.pid}.log`),
+        })
+      : null;
   const commentsOf = (round: string) => {
     let c = comments.get(round);
     if (!c) {
       comments.set(round, (c = new Comments(path.join(opts.reviewDir, round))));
       c.onChange(() => sse.broadcast("threads", {}));
+      c.onDraft((draft) => sse.broadcast("draft", draft));
+      if (round === latest()) answerer?.attach(c, round);
     }
     return c;
   };
@@ -131,11 +158,14 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       if (route === "POST /api/finish") {
         const body = await readJson<{ note?: unknown }>(req);
         live().finish(typeof body.note === "string" ? body.note : undefined);
+        answerer?.stop();
         return json(res, { ok: true });
       }
       if (route === "GET /api/wait") {
         const timeout = Number(url.searchParams.get("timeout") ?? 50_000);
         const comments = live();
+        // The agent has written the aspects and listens: time to get the answerer ready.
+        answerer?.warm(latest());
         const gone = new AbortController();
         res.on("close", () => gone.abort());
         const event = await comments.wait(timeout, gone.signal);
@@ -165,6 +195,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
   await writeFile(path.join(opts.reviewDir, SERVER_INFO_FILE), JSON.stringify(info, null, 2) + "\n");
 
   const shutdown = async () => {
+    answerer?.stop();
     await rm(path.join(opts.reviewDir, SERVER_INFO_FILE), { force: true });
     process.exit(0);
   };

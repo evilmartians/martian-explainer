@@ -19,6 +19,9 @@ export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
   const comments = useComments();
   const readOnly = () => props.readOnly || comments.readOnly();
   const waiting = () => props.thread.messages.at(-1)?.author === "user";
+  // The answer in progress: its text while it is being written (the message replaces it), before that what the answerer is doing.
+  const progress = () => (props.readOnly ? undefined : comments.draftFor(props.thread));
+  const draft = () => (progress()?.html ? progress() : undefined);
   const [insert, setInsert] = createSignal<{ text: string }>();
   createEffect(() => {
     const q = quoted();
@@ -26,10 +29,10 @@ export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
     setInsert({ text: `> ${q.quote}\n\n` });
     setQuoted(null);
   });
-  // Keep the latest message in view when the list scrolls: on open and as new messages arrive.
+  // Keep the latest message in view when the list scrolls: on open, as new messages arrive and as an answer grows.
   let messages: HTMLDivElement | undefined;
   createEffect(
-    on([() => props.thread.messages.length, waiting], () => {
+    on([() => props.thread.messages.length, waiting, () => draft()?.html], () => {
       if (messages) messages.scrollTop = messages.scrollHeight;
     }),
   );
@@ -46,11 +49,21 @@ export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
             </div>
           )}
         </For>
-        <Show when={waiting()}>
+        <Show when={draft()}>
+          {(d) => (
+            <div class="message agent draft">
+              <div class="message-author">agent</div>
+              <div class="prose message-body" innerHTML={d().html} />
+            </div>
+          )}
+        </Show>
+        <Show when={waiting() && !draft()}>
           <div class="message pending">
             <Show when={!readOnly()} fallback={<span>Not answered.</span>}>
               <Show when={comments.state()?.agentConnected} fallback={<span>Waiting for the agent. It is not listening right now; the answer comes when it reconnects.</span>}>
-                <span>Agent is thinking…</span>
+                <Show when={comments.state()?.unstreamed?.[props.thread.id]} fallback={<span>{progress()?.activity ?? "Agent is thinking"}…</span>}>
+                  {(reason) => <span>The agent in the terminal is answering this one, so the answer will arrive in one piece. It could not be streamed: {reason()}</span>}
+                </Show>
               </Show>
             </Show>
           </div>
