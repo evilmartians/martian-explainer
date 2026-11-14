@@ -1,0 +1,41 @@
+src/server/comments.ts
+  s_78bbb7cbfe2d13::t_87f0472b2a75c0 39-42,78-79,92,94-106,109-110,215-216,218-225
+src/ui/components/CommentThread.tsx
+  s_78bbb7cbfe2d13::t_87f0472b2a75c0 22-24,64
+MVP.md
+  s_78bbb7cbfe2d13::t_b0591bf3c1c199 102
+src/server/answerer.test.ts
+  s_78bbb7cbfe2d13::t_b0591bf3c1c199 13,23-24,52-63
+  s_78bbb7cbfe2d13::t_2f0b7372fa171c 64-65
+src/server/comments.test.ts
+  s_78bbb7cbfe2d13::t_b0591bf3c1c199 94-109
+src/core/types.ts
+  s_78bbb7cbfe2d13::t_87f0472b2a75c0 198-199
+src/server/claudeSession.ts
+  s_78bbb7cbfe2d13::t_87f0472b2a75c0 1,8-9,18,22-29,64-68,81,84
+src/ui/comments.tsx
+  s_78bbb7cbfe2d13::t_87f0472b2a75c0 21,63
+src/server/answerer.ts
+  s_78bbb7cbfe2d13::t_87f0472b2a75c0 102-107,169-170,179-189
+src/server/codexSession.ts
+  s_78bbb7cbfe2d13::t_87f0472b2a75c0 1,12,17-34,39,85-87,132,135
+src/server/session.ts
+  s_78bbb7cbfe2d13::t_87f0472b2a75c0 3,14-17,19,80-84
+  s_78bbb7cbfe2d13::t_44237d1d444f6e 85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c82fb0d6a7d85d08136d9957631c5fca6019dde0",
+  "prompts": {},
+  "sessions": {
+    "s_78bbb7cbfe2d13": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fac52933-11a4-492f-afa3-4c5662bfc6d8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
