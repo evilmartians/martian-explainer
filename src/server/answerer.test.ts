@@ -27,7 +27,7 @@ async function setup(reply: (text: string, onText: (soFar: string) => void, onAc
   const comments = new Comments(roundDir);
   answerer.attach(comments, "01");
   const answered = () => new Promise<void>((resolve) => comments.onChange(() => comments.state().threads.every((t) => t.messages.at(-1)?.author === "agent") && resolve()));
-  return { roundDir, comments, asked, answered };
+  return { roundDir, comments, asked, answered, answerer };
 }
 
 test("the session gets the review once, then each comment, and its reply becomes the answer", async () => {
@@ -136,4 +136,20 @@ test("an answer between failures starts the count again", async () => {
   }
   assert.equal(comments.state().streamingOff, undefined);
   assert.equal(asked.length, 4);
+});
+
+test("a session that starts but answers nothing does not start the count again", async () => {
+  const { comments, asked, answerer } = await setup(async (q) => {
+    if (q.includes("THE DIFF")) return "ready";
+    throw new Error("boom");
+  });
+  for (const q of ["one", "two", "three"]) {
+    comments.comment(q, { anchor });
+    assert.equal(await text(comments.wait(2_000)), q);
+    // The agent's next `mex wait` starts a new session, and that works.
+    answerer.warm("01");
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  assert.equal(comments.state().streamingOff, "boom");
+  assert.equal(asked.length, 3);
 });

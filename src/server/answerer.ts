@@ -106,7 +106,10 @@ export class Answerer {
             (activity) => job.comments.activity(job.event.id, activity),
           );
           if (!text.trim()) throw new Error("the answer is empty");
-          if (!this.stopped) job.comments.answer(job.event.id, text.trim());
+          if (this.stopped) return;
+          job.comments.answer(job.event.id, text.trim());
+          // Only an answer counts: a session that starts but cannot answer has not recovered.
+          this.failures = 0;
         });
         if (this.stopped) return;
         this.jobs.shift();
@@ -122,7 +125,6 @@ export class Answerer {
   private async attempt(step: () => Promise<unknown>): Promise<string | undefined> {
     try {
       await step();
-      this.failures = 0;
       return undefined;
     } catch (err) {
       if (this.stopped) return undefined;
