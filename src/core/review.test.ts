@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { git } from "./git.ts";
-import { currentTarget, listRounds, loadReview, startReview } from "./review.ts";
+import { currentTarget, listRounds, loadReview, loadRound, startReview } from "./review.ts";
 import { THREADS_FILE } from "./threads.ts";
 
 async function project() {
@@ -59,6 +59,9 @@ test("rounds: full, then incremental since the previous snapshot, unchanged reop
   assert.match(review.aspects[0].summaryHtml, /src="\/api\/media\/02\/a\.png"/, "media are served per round");
   assert.deepEqual(review.rounds.map((r) => r.id), ["01", "02"]);
   assert.equal(review.fullDiff?.length, 1);
+  const { newVersions } = await loadRound(path.dirname(r2.dir), "02", { full: true });
+  const a = ["one", "Two", "three", "four"];
+  assert.deepEqual([newVersions.diff.get("a.txt"), newVersions.fullDiff.get("a.txt")], [a, a], "the new versions read for both diffs");
   await writeFile(path.join(r1.dir, "aspects", "02-two.md"), "# Two\n\n[See](#why)\n\n---\n\n## Why\n");
   assert.match((await loadReview(path.dirname(r1.dir), "01", {})).aspects[1].summaryHtml, /href="\/aspects\/02-two\?round=01#why"/, "a past round keeps its round in #links");
   await writeFile(path.join(r1.dir, "aspects", "02-two.md"), "# Two\n");

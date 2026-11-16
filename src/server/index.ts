@@ -83,11 +83,8 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       if (route === "GET /api/updates") return sse.subscribe(req, res);
       if (route === "GET /api/decisions") return json(res, await loadDecisions(opts.reviewDir, roundParam(url)));
       if (route === "GET /api/source") {
-        const round = roundParam(url);
-        const review = await state.get(round, full);
-        const file = (full ? review.fullDiff : review.diff)?.find((f) => f.path === url.searchParams.get("path"));
-        if (!file) return json(res, { error: "not in the diff" }, 404);
-        const source = await state.source(round, full, file.path);
+        const source = await state.source(roundParam(url), full, url.searchParams.get("path") ?? "");
+        if (source === "not in the diff") return json(res, { error: source }, 404);
         if (!source) return json(res, { error: "the file no longer matches the diff" }, 409);
         return json(res, source);
       }
@@ -217,11 +214,13 @@ class TargetState {
   /**
    * The highlighted new version of `file` of the round's diff (`full`: of its
    * whole change), as read while loading the round; null when it was not
-   * found (the file has no `lineCount`) or is not in that diff. Highlighting
-   * a whole file is slow, so it is done once per loaded round.
+   * found (the file has no `lineCount`). Highlighting a whole file is slow,
+   * so it is done once per loaded round.
    */
-  async source(round: string, full: boolean, file: string): Promise<Source | null> {
+  async source(round: string, full: boolean, file: string): Promise<Source | null | "not in the diff"> {
     const loaded = await this.load(round, full);
+    const diff = full ? loaded.review.fullDiff : loaded.review.diff;
+    if (!diff?.some((f) => f.path === file)) return "not in the diff";
     const lines = (full ? loaded.newVersions.fullDiff : loaded.newVersions.diff).get(file);
     if (!lines) return null;
     const key = `${full}:${file}`;

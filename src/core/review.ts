@@ -72,9 +72,8 @@ const SOURCE_READS = 8;
 /**
  * A loaded round: the review, and the lines of the new versions of its
  * files found while loading it (read to set `lineCount`), by path, for the
- * round's diff and, when loaded, its whole change. The server shows them for
- * whole files and expanded context; they stay out of the `Review` sent to
- * the browser.
+ * round's diff and, when loaded, its whole change. They are not part of the
+ * `Review`, which has only the diff's own lines.
  */
 export interface LoadedRound {
   review: Review;
@@ -110,8 +109,7 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
           versions.set(f.path, lines);
         })
       : null;
-    await highlightDiff(diff);
-    await read;
+    await Promise.all([highlightDiff(diff), read]);
     return diff;
   };
   const diff = await load("diff.patch", newVersions.diff);
