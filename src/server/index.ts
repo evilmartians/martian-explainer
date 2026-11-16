@@ -3,7 +3,7 @@ import { watch, existsSync, createReadStream } from "node:fs";
 import { readFile, writeFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { listRounds, loadReview, newVersionOf, projectDirOf } from "../core/review.ts";
+import { listRounds, loadRound, projectDirOf, type LoadedRound } from "../core/review.ts";
 import { BREADCRUMBS_DIR } from "../core/breadcrumbs.ts";
 import { loadDecisions } from "../core/decisions.ts";
 import { highlightFile } from "../core/highlight.ts";
@@ -11,7 +11,7 @@ import { MEDIA_DIR, MEDIA_URL } from "../core/aspect.ts";
 import { THREADS_FILE } from "../core/threads.ts";
 import { VIEWED_FILE, readViewed, setViewed } from "../core/viewed.ts";
 import { parseAnchor } from "../core/anchor.ts";
-import type { Anchor, DiffFile, Review, Source, ThreadsState } from "../core/types.ts";
+import type { Anchor, Review, Source, ThreadsState } from "../core/types.ts";
 import { Comments, HttpError } from "./comments.ts";
 
 export interface ServerOptions {
@@ -87,7 +87,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         const review = await state.get(round, full);
         const file = (full ? review.fullDiff : review.diff)?.find((f) => f.path === url.searchParams.get("path"));
         if (!file) return json(res, { error: "not in the diff" }, 404);
-        const source = await sourceOf(file);
+        const source = await state.source(round, full, file.path);
         if (!source) return json(res, { error: "the file no longer matches the diff" }, 409);
         return json(res, source);
       }
@@ -181,31 +181,19 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
   return info;
 }
 
-/**
- * The highlighted new version of a file of a loaded review (read by
- * `loadReview`, see `newVersionOf`). Highlighting a whole file is slow, so
- * it is done once per file object; a reloaded review has new ones.
- */
-const sources = new WeakMap<DiffFile, Promise<Source>>();
-function sourceOf(file: DiffFile): Promise<Source> | null {
-  const lines = newVersionOf(file);
-  if (!lines) return null;
-  let source = sources.get(file);
-  if (!source) {
-    source = highlightFile(file.path, lines).then((html) => ({ lines: lines.map((text, i) => ({ text, html: html[i] })) }));
-    sources.set(file, source);
-    source.catch(() => sources.delete(file));
-  }
-  return source;
+/** A loaded round and the highlighted new versions of its files shown so far, by diff and path. */
+interface CachedRound extends LoadedRound {
+  highlighted: Map<string, Promise<Source>>;
 }
 
 /**
- * Caches parsed rounds and invalidates them when anything in the target
- * directory changes (a new round included). Thread and viewed files are not
- * content: their changes reach the UI as `threads` and `viewed` events.
+ * Caches parsed rounds, with the new versions of their files, and
+ * invalidates them when anything in the target directory changes (a new
+ * round included). Thread and viewed files are not content: their changes
+ * reach the UI as `threads` and `viewed` events.
  */
 class TargetState {
-  private cached = new Map<string, Promise<Review>>();
+  private cached = new Map<string, Promise<CachedRound>>();
   private listeners: Array<() => void> = [];
   private debounce: NodeJS.Timeout | null = null;
   private dir: string;
@@ -222,11 +210,38 @@ class TargetState {
     });
   }
 
-  get(round: string, full: boolean): Promise<Review> {
+  async get(round: string, full: boolean): Promise<Review> {
+    return (await this.load(round, full)).review;
+  }
+
+  /**
+   * The highlighted new version of `file` of the round's diff (`full`: of its
+   * whole change), as read while loading the round; null when it was not
+   * found (the file has no `lineCount`) or is not in that diff. Highlighting
+   * a whole file is slow, so it is done once per loaded round.
+   */
+  async source(round: string, full: boolean, file: string): Promise<Source | null> {
+    const loaded = await this.load(round, full);
+    const lines = (full ? loaded.newVersions.fullDiff : loaded.newVersions.diff).get(file);
+    if (!lines) return null;
+    const key = `${full}:${file}`;
+    let source = loaded.highlighted.get(key);
+    if (!source) {
+      source = highlightFile(file, lines).then((html) => ({ lines: lines.map((text, i) => ({ text, html: html[i] })) }));
+      loaded.highlighted.set(key, source);
+      source.catch(() => loaded.highlighted.delete(key));
+    }
+    return source;
+  }
+
+  private load(round: string, full: boolean): Promise<CachedRound> {
     const key = `${round}:${full}`;
-    let review = this.cached.get(key);
-    if (!review) this.cached.set(key, (review = loadReview(this.dir, round, { full })));
-    return review;
+    let loaded = this.cached.get(key);
+    if (!loaded) {
+      loaded = loadRound(this.dir, round, { full }).then((r) => ({ ...r, highlighted: new Map() }));
+      this.cached.set(key, loaded);
+    }
+    return loaded;
   }
 
   onChange(listener: () => void) {

@@ -1,6 +1,7 @@
 import { createHighlighter, bundledLanguages, type Highlighter } from "shiki";
 import type { DiffFile, Hunk } from "./types.ts";
 
+/** Its foreground colour is also `--code-fg` in the UI's styles.css. */
 const THEME = "github-light";
 
 let highlighterPromise: Promise<Highlighter> | null = null;

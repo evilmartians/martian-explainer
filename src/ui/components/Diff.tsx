@@ -553,7 +553,7 @@ function Chunks<T>(props: { chunks: Chunked<T>; class: string; commentable: bool
       {(id) => {
         const rows = () => props.chunks.byId.get(id) ?? [];
         return (
-          <div class="diff-chunk" style={{ "contain-intrinsic-size": `auto ${rows().length * ROW_HEIGHT}px` }}>
+          <div class="diff-chunk" style={{ "contain-intrinsic-block-size": `auto ${rows().length * ROW_HEIGHT}px` }}>
             <table class={`diff-table ${props.class}`} classList={{ commentable: props.commentable }}>
               <colgroup>
                 <For each={props.cols}>{(c) => <col class={c === "code" ? undefined : `col-${c}`} />}</For>
