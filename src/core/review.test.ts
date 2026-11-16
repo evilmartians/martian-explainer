@@ -118,3 +118,29 @@ test("a round's source/ snapshot gives the full files, as for the fixture review
     }
   }
 });
+
+test("the working tree snapshot includes untracked files, but not ignored ones, and leaves the index alone", async () => {
+  const { dir, opts } = await project();
+  await writeFile(path.join(dir, ".gitignore"), "ignored.txt\n");
+  await git(dir, ["add", "."]);
+  await git(dir, ["commit", "-q", "-m", "ignore"]);
+  await writeFile(path.join(dir, "new.txt"), "brand new\n");
+  await writeFile(path.join(dir, "ignored.txt"), "secret\n");
+  const status = await git(dir, ["status", "--porcelain"]);
+
+  const r1 = await startReview(opts);
+  const patch = await readFile(path.join(r1.dir, "diff.patch"), "utf8");
+  assert.match(patch, /^\+\+\+ b\/new\.txt$/m, "a change that is only an untracked file is still a change");
+  assert.match(patch, /^\+brand new$/m);
+  assert.doesNotMatch(patch, /ignored\.txt|\.mex/);
+  assert.equal(await git(dir, ["status", "--porcelain"]), status, "new.txt is still untracked");
+  const review = await loadReview(path.dirname(r1.dir), "01");
+  assert.equal(review.diff.find((f) => f.path === "new.txt")?.lineCount, 1, "the file is readable from the snapshot");
+
+  await writeFile(path.join(dir, "new.txt"), "brand new\nand more\n");
+  const r2 = await startReview(opts);
+  assert.equal(r2.round.kind, "incremental");
+  const inc = await readFile(path.join(r2.dir, "diff.patch"), "utf8");
+  assert.match(inc, /^\+and more$/m);
+  assert.doesNotMatch(inc, /^\+brand new$/m, "the untracked file was part of round 01's snapshot");
+});

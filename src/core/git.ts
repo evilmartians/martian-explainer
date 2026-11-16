@@ -1,12 +1,13 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { appendFile, mkdir, readFile } from "node:fs/promises";
+import { appendFile, copyFile, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
 /** Runs git in `cwd` and returns its stdout. */
-export async function git(cwd: string, args: string[]): Promise<string> {
-  const { stdout } = await promisify(execFile)("git", args, { cwd, maxBuffer: 256 * 1024 * 1024 });
+export async function git(cwd: string, args: string[], env?: NodeJS.ProcessEnv): Promise<string> {
+  const { stdout } = await promisify(execFile)("git", args, { cwd, maxBuffer: 256 * 1024 * 1024, env: env && { ...process.env, ...env } });
   return stdout;
 }
 
@@ -15,20 +16,43 @@ export async function currentBranch(cwd: string): Promise<string | null> {
   return (await git(cwd, ["branch", "--show-current"]).catch(() => "")).trim() || null;
 }
 
-/** Pseudo revision for the working tree (tracked files, staged or not), as `git diff HEAD` sees it. */
+/** Pseudo revision for the working tree: tracked files, staged or not, and untracked ones that are not ignored. */
 export const WORKTREE = "WORKTREE";
 
-/**
- * The commit a revision points to. `WORKTREE` is snapshotted with
- * `git stash create`, which makes a commit object without touching the stash
- * list (HEAD itself when there is nothing uncommitted).
- */
+/** The commit a revision points to. `WORKTREE` is snapshotted, see `snapshotWorktree`. */
 export async function resolveCommit(cwd: string, rev: string): Promise<string> {
-  if (rev === WORKTREE) {
-    const stash = (await git(cwd, ["stash", "create"])).trim();
-    return stash || resolveCommit(cwd, "HEAD");
-  }
+  if (rev === WORKTREE) return snapshotWorktree(cwd);
   return (await git(cwd, ["rev-parse", "--verify", "--quiet", `${rev}^{commit}`]).catch(() => "")).trim() || fail(`not a commit: ${rev}`);
+}
+
+const SNAPSHOT_IDENTITY = {
+  GIT_AUTHOR_NAME: "mex",
+  GIT_AUTHOR_EMAIL: "mex@localhost",
+  GIT_COMMITTER_NAME: "mex",
+  GIT_COMMITTER_EMAIL: "mex@localhost",
+};
+
+/**
+ * A commit on top of HEAD with the working tree as it is on disk (HEAD itself
+ * when nothing differs). `git stash create` would leave out untracked files,
+ * so everything is staged into a throwaway index instead: the real index, the
+ * stash list and the working tree are not touched. The index starts as a copy
+ * of the real one, which keeps git from rehashing unchanged files.
+ */
+async function snapshotWorktree(cwd: string): Promise<string> {
+  const head = await resolveCommit(cwd, "HEAD");
+  const tmp = await mkdtemp(path.join(tmpdir(), "mex-index-"));
+  try {
+    const env = { ...SNAPSHOT_IDENTITY, GIT_INDEX_FILE: path.join(tmp, "index") };
+    const index = path.resolve(cwd, (await git(cwd, ["rev-parse", "--git-path", "index"])).trim());
+    if (existsSync(index)) await copyFile(index, env.GIT_INDEX_FILE);
+    await git(cwd, ["add", "--all"], env);
+    const tree = (await git(cwd, ["write-tree"], env)).trim();
+    if (tree === (await git(cwd, ["rev-parse", `${head}^{tree}`])).trim()) return head;
+    return (await git(cwd, ["commit-tree", tree, "-p", head, "-m", "mex: working tree snapshot"], env)).trim();
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
 }
 
 export async function mergeBase(cwd: string, a: string, b: string): Promise<string> {
