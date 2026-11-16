@@ -1,0 +1,41 @@
+codex/skills/mex/agents/openai.yaml
+  s_6ffb5731759317::t_d1d2a9d12d215b 2
+.claude-plugin/plugin.json
+  s_6ffb5731759317::t_d1d2a9d12d215b 3
+codex/skills/mex/SKILL.md
+  s_6ffb5731759317::t_d1d2a9d12d215b 3
+skills/customize/SKILL.md
+  s_6ffb5731759317::t_d1d2a9d12d215b 3
+.codex-plugin/plugin.json
+  s_6ffb5731759317::t_d1d2a9d12d215b 4,10
+README.md
+  s_6ffb5731759317::t_d1d2a9d12d215b 1
+.agents/plugins/marketplace.json
+  s_6ffb5731759317::t_d1d2a9d12d215b 3
+package.json
+  s_6ffb5731759317::t_d1d2a9d12d215b 5
+skills/mex/SKILL.md
+  s_6ffb5731759317::t_d1d2a9d12d215b 3
+codex/skills/customize/SKILL.md
+  s_6ffb5731759317::t_d1d2a9d12d215b 3
+.claude-plugin/marketplace.json
+  s_6ffb5731759317::t_d1d2a9d12d215b 3,10
+codex/skills/customize/agents/openai.yaml
+  s_6ffb5731759317::t_d1d2a9d12d215b 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "73e77974860d50d9ce94df21772b54ee7614cbb3",
+  "prompts": {},
+  "sessions": {
+    "s_6ffb5731759317": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ae3b23df-f6d6-4d9d-8893-0f761753a9e2",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
