@@ -58,7 +58,7 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
   const focusChange = (start: HTMLElement | null) => {
     for (const row of focused) row.classList.remove("chg-focus");
     focused = [];
-    for (let row: Element | null = start; row; row = row.nextElementSibling) {
+    for (let row: Element | null = start; row; row = nextRow(row)) {
       if (row.matches("tr.comment-row")) continue;
       if (row !== start && !row.matches("tr.chg")) break;
       focused.push(row as HTMLElement);
@@ -122,3 +122,8 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
 }
 
 export type CodeNav = ReturnType<typeof createCodeNav>;
+
+/** The row after `row`, going on into the next chunk's table (see Chunks in Diff.tsx). */
+function nextRow(row: Element): Element | null {
+  return row.nextElementSibling ?? row.closest(".diff-chunk")?.nextElementSibling?.querySelector("tr") ?? null;
+}

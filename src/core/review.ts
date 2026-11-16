@@ -66,19 +66,47 @@ export function currentTarget(projectDir: string): string | null {
   return existsSync(dir) ? dir : null;
 }
 
+/** How many new versions of files are read at once when loading a review. */
+const SOURCE_READS = 8;
+
+/** The new versions of the files of loaded reviews: read once, to count their lines. */
+const newVersions = new WeakMap<DiffFile, string[]>();
+
+/**
+ * The lines of the new version of a file of a review loaded by `loadReview`,
+ * if they were found (`lineCount` is then set). The server shows them for
+ * whole files and expanded context.
+ */
+export function newVersionOf(file: DiffFile): string[] | undefined {
+  return newVersions.get(file);
+}
+
+/** Runs `fn` over `items`, at most `limit` at a time. */
+async function eachLimited<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) await fn(items[next++]);
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}
+
 export async function loadReview(targetDir: string, round: string, opts: { full?: boolean } = {}): Promise<Review> {
   const dir = path.join(targetDir, round);
   const meta = readMetaSync(dir);
   const source = roundSource(targetDir, round);
   const load = async (file: string): Promise<DiffFile[]> => {
     const diff = parseDiff(await readOptional(path.join(dir, file)));
+    // The new versions are read while the diff is highlighted (a `git show` each).
+    const read = source
+      ? eachLimited(diff, SOURCE_READS, async (f) => {
+          const lines = await readSource(source.dir, f, source.head);
+          if (!lines) return;
+          f.lineCount = lines.length;
+          newVersions.set(f, lines);
+        })
+      : null;
     await highlightDiff(diff);
-    if (source) {
-      for (const f of diff) {
-        const lines = await readSource(source.dir, f, source.head);
-        if (lines) f.lineCount = lines.length;
-      }
-    }
+    await read;
     return diff;
   };
   const diff = await load("diff.patch");

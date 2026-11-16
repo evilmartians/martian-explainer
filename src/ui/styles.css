@@ -1194,11 +1194,19 @@ kbd + kbd {
   border-radius: 6px;
   margin-bottom: 16px;
 }
-.diff-table tr:last-child td:first-child {
+.diff-chunk:last-child tr:last-child td:first-child {
   border-bottom-left-radius: 6px;
 }
-.diff-table tr:last-child td:last-child {
+.diff-chunk:last-child tr:last-child td:last-child {
   border-bottom-right-radius: 6px;
+}
+/*
+ * A diff table is split in chunks (see Chunks in Diff.tsx); the browser skips
+ * styling and laying out the ones off screen. Their size until then comes
+ * from an inline contain-intrinsic-size.
+ */
+.diff-chunk {
+  content-visibility: auto;
 }
 .diff.embedded {
   margin: 12px 0 20px;
@@ -1297,6 +1305,8 @@ kbd + kbd {
   user-select: none;
 }
 .diff-table .code {
+  /* The highlighting theme's (github-light) foreground: its text has no span of its own. */
+  color: #24292e;
   white-space: pre-wrap;
   word-break: break-all;
   padding: 0 12px 0 8px;

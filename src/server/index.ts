@@ -3,16 +3,15 @@ import { watch, existsSync, createReadStream } from "node:fs";
 import { readFile, writeFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { listRounds, loadReview, projectDirOf, roundSource } from "../core/review.ts";
+import { listRounds, loadReview, newVersionOf, projectDirOf } from "../core/review.ts";
 import { BREADCRUMBS_DIR } from "../core/breadcrumbs.ts";
 import { loadDecisions } from "../core/decisions.ts";
-import { readSource } from "../core/source.ts";
 import { highlightFile } from "../core/highlight.ts";
 import { MEDIA_DIR, MEDIA_URL } from "../core/aspect.ts";
 import { THREADS_FILE } from "../core/threads.ts";
 import { VIEWED_FILE, readViewed, setViewed } from "../core/viewed.ts";
 import { parseAnchor } from "../core/anchor.ts";
-import type { Anchor, Review, Source, ThreadsState } from "../core/types.ts";
+import type { Anchor, DiffFile, Review, Source, ThreadsState } from "../core/types.ts";
 import { Comments, HttpError } from "./comments.ts";
 
 export interface ServerOptions {
@@ -88,11 +87,9 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         const review = await state.get(round, full);
         const file = (full ? review.fullDiff : review.diff)?.find((f) => f.path === url.searchParams.get("path"));
         if (!file) return json(res, { error: "not in the diff" }, 404);
-        const source = roundSource(opts.reviewDir, round);
-        const lines = source ? await readSource(source.dir, file, source.head) : null;
-        if (!lines) return json(res, { error: "the file no longer matches the diff" }, 409);
-        const html = await highlightFile(file.path, lines);
-        return json(res, { lines: lines.map((text, i) => ({ text, html: html[i] })) } satisfies Source);
+        const source = await sourceOf(file);
+        if (!source) return json(res, { error: "the file no longer matches the diff" }, 409);
+        return json(res, source);
       }
       if (route === "GET /api/threads") {
         const round = roundParam(url);
@@ -182,6 +179,24 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
     }, 30_000).unref();
   }
   return info;
+}
+
+/**
+ * The highlighted new version of a file of a loaded review (read by
+ * `loadReview`, see `newVersionOf`). Highlighting a whole file is slow, so
+ * it is done once per file object; a reloaded review has new ones.
+ */
+const sources = new WeakMap<DiffFile, Promise<Source>>();
+function sourceOf(file: DiffFile): Promise<Source> | null {
+  const lines = newVersionOf(file);
+  if (!lines) return null;
+  let source = sources.get(file);
+  if (!source) {
+    source = highlightFile(file.path, lines).then((html) => ({ lines: lines.map((text, i) => ({ text, html: html[i] })) }));
+    sources.set(file, source);
+    source.catch(() => sources.delete(file));
+  }
+  return source;
 }
 
 /**

@@ -132,9 +132,13 @@ export function Diff(props: {
   );
 }
 
-/** A hunk header row, with what can be expanded above it (`target` is the section index). */
-type HeaderBlock = { kind: "header"; hunk: Hunk | null; target: number; up: boolean; down: boolean; all: boolean };
-type LinesBlock = { kind: "lines"; lines: DiffLine[] };
+/**
+ * A hunk header row, with what can be expanded above it (`target` is the
+ * section index). `slot`: the layout slot it stands before, for chunking.
+ */
+type HeaderBlock = { kind: "header"; hunk: Hunk | null; target: number; up: boolean; down: boolean; all: boolean; slot: number };
+/** Lines of consecutive slots, the first at slot `first`. */
+type LinesBlock = { kind: "lines"; lines: DiffLine[]; first: number };
 type Block = HeaderBlock | LinesBlock;
 
 /**
@@ -199,12 +203,13 @@ function useExpansion(file: () => DiffFile, shown: () => Hunk[], sourceUrl: () =
     const out: Block[] = [];
     list.forEach((sec, k) => {
       const lines = slots.slice(sec.start, sec.end + 1).map(lineOf);
-      if (whole()) return out.push({ kind: "lines", lines });
+      if (whole()) return out.push({ kind: "lines", lines, first: sec.start });
       const hunk = slots.slice(sec.start, sec.end + 1).find((s) => s.hunk)?.hunk ?? null;
-      out.push({ kind: "header", hunk: headerHunk(lines, hunk), target: k, up: sec.up > 0, down: sec.down > 0, all: sec.all });
-      out.push({ kind: "lines", lines });
+      out.push({ kind: "header", hunk: headerHunk(lines, hunk), target: k, up: sec.up > 0, down: sec.down > 0, all: sec.all, slot: sec.start });
+      out.push({ kind: "lines", lines, first: sec.start });
     });
-    if (trailing > 0) out.push({ kind: "header", hunk: null, target: list.length, up: false, down: true, all: trailing <= EXPAND_STEP });
+    if (trailing > 0)
+      out.push({ kind: "header", hunk: null, target: list.length, up: false, down: true, all: trailing <= EXPAND_STEP, slot: slots.length });
     return out;
   });
 
@@ -411,21 +416,15 @@ type LineComments = ReturnType<typeof useLineComments>;
 
 function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansion; noComments?: boolean }) {
   const lc = useLineComments(() => props.file, () => shownLines(props.blocks), () => !!props.noComments);
-  const rows = createMemo(() =>
-    props.blocks.flatMap((b): UnifiedRow[] => (b.kind === "header" ? [b] : b.lines.map(unifiedRow))),
+  const chunks = createMemo(() =>
+    chunked(props.blocks, (lines, first) => lines.map((line, i): [UnifiedRow, number] => [unifiedRow(line), first + i])),
   );
+  const rows = () => chunks().rows;
   const starts = createMemo(() => changeStarts(rows(), (row) => row.kind === "line" && row.line.kind !== "context"));
   return (
     <div class="diff-body" ref={lc.setHost}>
-      <table class="diff-table unified" classList={{ commentable: lc.canComment() }}>
-        <colgroup>
-          <col class="col-num" />
-          <col class="col-num" />
-          <col class="col-marker" />
-          <col />
-        </colgroup>
-        <tbody>
-          <For each={rows()}>
+      <SelectionFrames lc={lc} rows={rows} />
+      <Chunks chunks={chunks()} class="unified" commentable={lc.canComment()} cols={UNIFIED_COLS}>
             {(row) =>
               row.kind === "header" ? (
                 <HunkRow header={row} expansion={props.expansion} numCols={2} cols={4} />
@@ -452,10 +451,7 @@ function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expan
                 </>
               )
             }
-          </For>
-        </tbody>
-      </table>
-      <SelectionFrames lc={lc} rows={rows} />
+      </Chunks>
     </div>
   );
 }
@@ -464,22 +460,20 @@ function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansi
   const lc = useLineComments(() => props.file, () => shownLines(props.blocks), () => !!props.noComments);
   const key = (line: DiffLine | null) => (line ? lc.keyOf(line) : undefined);
   const press = (e: PointerEvent, line: DiffLine | null) => line && lc.press(e, line);
-  const rows = createMemo(() =>
-    props.blocks.flatMap((b): SplitRow[] => (b.kind === "header" ? [b] : pairLines(b.lines).map(([left, right]) => pairRow(left, right)))),
+  const chunks = createMemo(() =>
+    chunked(props.blocks, (lines, first) => {
+      // A pair is placed by its first line's slot.
+      const slot = new Map(lines.map((l, i) => [l, first + i]));
+      return pairLines(lines).map(([left, right]): [SplitRow, number] => [pairRow(left, right), slot.get((left ?? right)!)!]);
+    }),
   );
+  const rows = () => chunks().rows;
   const changed = (row: SplitRow) => row.kind === "pair" && (row.left?.kind ?? "add") !== "context";
   const starts = createMemo(() => changeStarts(rows(), changed));
   return (
     <div class="diff-body" ref={lc.setHost}>
-      <table class="diff-table split" classList={{ commentable: lc.canComment() }}>
-        <colgroup>
-          <col class="col-num" />
-          <col />
-          <col class="col-num" />
-          <col />
-        </colgroup>
-        <tbody>
-          <For each={rows()}>
+      <SelectionFrames lc={lc} rows={rows} />
+      <Chunks chunks={chunks()} class="split" commentable={lc.canComment()} cols={SPLIT_COLS}>
             {(row) =>
               row.kind === "header" ? (
                 <HunkRow header={row} expansion={props.expansion} numCols={1} cols={4} />
@@ -502,11 +496,76 @@ function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansi
                 </>
               )
             }
-          </For>
-        </tbody>
-      </table>
-      <SelectionFrames lc={lc} rows={rows} />
+      </Chunks>
     </div>
+  );
+}
+
+/** Slots per chunk of a diff table. */
+const CHUNK_SLOTS = 100;
+/** Height of a line row, for the size of a chunk not laid out yet. */
+const ROW_HEIGHT = 20;
+
+/** The rows of a table, and the same rows grouped by chunk (`ids` in order). */
+type Chunked<T> = { rows: T[]; ids: number[]; byId: Map<number, T[]> };
+
+/**
+ * Groups the rows of the blocks into chunks by the layout slot they show: a
+ * chunk holds the rows of `CHUNK_SLOTS` consecutive slots, so expanding adds
+ * rows to chunks and never moves rows between them (which would recreate the
+ * rows, an open comment composer among them). `lineRows` makes the rows of a
+ * lines block, each with its slot; a header goes with the slot after it.
+ */
+function chunked<T>(blocks: Block[], lineRows: (lines: DiffLine[], first: number) => Array<[T, number]>): Chunked<T | HeaderBlock> {
+  const rows: Array<T | HeaderBlock> = [];
+  const ids: number[] = [];
+  const byId = new Map<number, Array<T | HeaderBlock>>();
+  const add = (row: T | HeaderBlock, slot: number) => {
+    const id = Math.floor(slot / CHUNK_SLOTS);
+    let chunk = byId.get(id);
+    if (!chunk) {
+      byId.set(id, (chunk = []));
+      ids.push(id);
+    }
+    chunk.push(row);
+    rows.push(row);
+  };
+  for (const b of blocks) {
+    if (b.kind === "header") add(b, b.slot);
+    else for (const [row, slot] of lineRows(b.lines, b.first)) add(row, slot);
+  }
+  return { rows, ids, byId };
+}
+
+type Cols = Array<"num" | "marker" | "code">;
+const UNIFIED_COLS: Cols = ["num", "num", "marker", "code"];
+const SPLIT_COLS: Cols = ["num", "code", "num", "code"];
+
+/**
+ * A diff table as one table per chunk, all with the same fixed columns so
+ * they line up as one. Chunks off screen are skipped by the browser
+ * (`content-visibility: auto`): a whole file of thousands of lines is then
+ * styled and laid out only around the viewport.
+ */
+function Chunks<T>(props: { chunks: Chunked<T>; class: string; commentable: boolean; cols: Cols; children: (row: T) => JSX.Element }) {
+  return (
+    <For each={props.chunks.ids}>
+      {(id) => {
+        const rows = () => props.chunks.byId.get(id) ?? [];
+        return (
+          <div class="diff-chunk" style={{ "contain-intrinsic-size": `auto ${rows().length * ROW_HEIGHT}px` }}>
+            <table class={`diff-table ${props.class}`} classList={{ commentable: props.commentable }}>
+              <colgroup>
+                <For each={props.cols}>{(c) => <col class={c === "code" ? undefined : `col-${c}`} />}</For>
+              </colgroup>
+              <tbody>
+                <For each={rows()}>{props.children}</For>
+              </tbody>
+            </table>
+          </div>
+        );
+      }}
+    </For>
   );
 }
 
