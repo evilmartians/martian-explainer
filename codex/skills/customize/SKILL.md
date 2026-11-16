@@ -1,6 +1,6 @@
 ---
 name: customize
-description: Martian Explainer - copy the built-in prompts into the project as .mex/aspects.md and .mex/aspects-followup.md so they can be edited. Use when the user invokes $mex:customize.
+description: Martian Explicator - copy the built-in prompts into the project as .mex/aspects.md and .mex/aspects-followup.md so they can be edited. Use when the user invokes $mex:customize.
 ---
 
 Give this project its own copy of the mex prompt. The `mex` CLI is `bin/mex` in the plugin root, three directories above this SKILL.md (`<this skill's directory>/../../../bin/mex`); resolve it with `realpath` (the skill directory may be a symlink, so do not shorten the `..` by hand). Run from the root of the project:

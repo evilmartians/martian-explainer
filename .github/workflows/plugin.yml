@@ -1,9 +1,9 @@
 # Builds the plugin and publishes it, ready to run, to the `plugin` branch.
 # That branch is also the marketplace (.claude-plugin/marketplace.json with
 # mex at "./" and the alpha mex-breadcrumbs at "./plugins/breadcrumbs", which a
-# project enables on its own): /plugin marketplace add 11bit/mex#plugin
+# project enables on its own): /plugin marketplace add evilmartians/martian-explicator#plugin
 # For Codex the same branch carries .codex-plugin/plugin.json and the
-# marketplace .agents/plugins/marketplace.json: codex plugin marketplace add 11bit/mex --ref plugin
+# marketplace .agents/plugins/marketplace.json: codex plugin marketplace add evilmartians/martian-explicator --ref plugin
 # The branch holds a single force-pushed commit: the built UI and CLI plus
 # production node_modules, so users need only Node.
 name: Build plugin
