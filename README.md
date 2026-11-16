@@ -9,7 +9,7 @@ The agent explains a change from several *aspects* (high level, data, UI, archit
 A prototype, not a release. Needs Node 22+ and read access to this repository (Claude Code uses your git credentials; for HTTPS run `gh auth login && gh auth setup-git` once). In Claude Code:
 
 ```
-/plugin marketplace add 11bit/mex#plugin
+/plugin marketplace add evilmartians/martian-explicator#plugin
 /plugin install mex@mex
 ```
 
@@ -18,7 +18,7 @@ Then, in any git project: `/mex uncommitted changes`, `/mex this branch`, `/mex 
 In Codex:
 
 ```
-codex plugin marketplace add 11bit/mex --ref plugin
+codex plugin marketplace add evilmartians/martian-explicator --ref plugin
 codex plugin add mex@mex
 ```
 
