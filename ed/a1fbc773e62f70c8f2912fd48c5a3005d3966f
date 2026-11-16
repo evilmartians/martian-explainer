@@ -1,0 +1,23 @@
+src/core/review.test.ts
+  s_c3fa5bb45baf8f::t_8efc3e8e88e73b 121-146
+src/core/git.ts
+  s_c3fa5bb45baf8f::t_8efc3e8e88e73b 3-4,9-10,19,22-34,36-40,42-54
+MVP.md
+  s_c3fa5bb45baf8f::t_36ab0eff17eace 35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eda1fbc773e62f70c8f2912fd48c5a3005d3966f",
+  "prompts": {},
+  "sessions": {
+    "s_c3fa5bb45baf8f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "063ec515-d6aa-4606-a762-95cd916da61e",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
