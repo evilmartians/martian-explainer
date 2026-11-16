@@ -52,7 +52,7 @@ If the request ends with `full` (or asks for the whole change, a full review), a
 - `Round NN: incremental` - the target was reviewed before and has changed since. `diff.patch` holds only the changes since the previous round, `previous.md` the previous round's comments and summaries, and the prompt is a follow-up prompt that asks how the comments were addressed.
 - `Unchanged: ...` - nothing changed since the latest round. Write nothing: run `mex serve` (step 2, without writing aspects) so the reviewer gets that round with its discussion back, and continue with step 3.
 
-It fails on an empty diff; in that case tell the user there is nothing to review and stop. Untracked files are not part of the diff; if `git status --short` lists `??` entries, mention that in your final message.
+It fails on an empty diff; in that case tell the user there is nothing to review and stop. With `--head WORKTREE` the diff includes untracked files that are not ignored. A piped diff and a `--head <rev>` review do not; there, if `git status --short` lists `??` entries, mention in your final message that they were not reviewed.
 
 ## 2. Write the aspects and open the UI
 

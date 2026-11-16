@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, utimes, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -143,4 +143,50 @@ test("the working tree snapshot includes untracked files, but not ignored ones, 
   const inc = await readFile(path.join(r2.dir, "diff.patch"), "utf8");
   assert.match(inc, /^\+and more$/m);
   assert.doesNotMatch(inc, /^\+brand new$/m, "the untracked file was part of round 01's snapshot");
+});
+
+test("the working tree snapshot leaves out mex's reviews when run from a subdirectory", async () => {
+  const { dir, opts } = await project();
+  const sub = path.join(dir, "packages", "app");
+  await mkdir(sub, { recursive: true });
+  await writeFile(path.join(dir, "new.txt"), "at the root\n");
+  const subOpts = { ...opts, projectDir: sub };
+
+  const r1 = await startReview(subOpts);
+  assert.equal(r1.dir, path.join(sub, ".mex", "reviews", "uncommitted", "01"));
+  assert.match(await readFile(path.join(r1.dir, "diff.patch"), "utf8"), /^\+at the root$/m, "the snapshot covers the whole repository");
+  assert.equal((await startReview(subOpts)).unchanged, true, "round 01's own files are not a change");
+});
+
+test("the working tree snapshot leaves out untracked nested repositories", async () => {
+  const { dir, opts } = await project();
+  await writeFile(path.join(dir, "new.txt"), "brand new\n");
+  for (const name of ["empty", "vendor/full"]) {
+    const nested = path.join(dir, name);
+    await mkdir(nested, { recursive: true });
+    await git(nested, ["init", "-q"]);
+    await writeFile(path.join(nested, "inner.txt"), "inner\n");
+  }
+  await git(path.join(dir, "vendor/full"), ["add", "."]);
+  await git(path.join(dir, "vendor/full"), ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "inner"]);
+
+  const r1 = await startReview(opts);
+  const patch = await readFile(path.join(r1.dir, "diff.patch"), "utf8");
+  assert.match(patch, /^\+brand new$/m);
+  assert.doesNotMatch(patch, /empty|vendor|Subproject/);
+});
+
+test("the working tree snapshot sees an edit that leaves a file's size and timestamp as the index recorded them", async () => {
+  const { dir, opts } = await project();
+  // Git then tells the edit only by the file being no older than the index, which a copy of the index must not lose.
+  const then = new Date("2020-01-01T00:00:00Z");
+  const file = path.join(dir, "a.txt");
+  await utimes(file, then, then);
+  await git(dir, ["update-index", "--refresh"]);
+  await utimes(path.join(dir, ".git", "index"), then, then);
+  await writeFile(file, "one\nTWO\nthree\n");
+  await utimes(file, then, then);
+
+  const r1 = await startReview(opts);
+  assert.match(await readFile(path.join(r1.dir, "diff.patch"), "utf8"), /^\+TWO$/m);
 });

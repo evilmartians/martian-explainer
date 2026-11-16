@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { appendFile, copyFile, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { appendFile, copyFile, mkdir, mkdtemp, readFile, rm, stat, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -15,6 +15,9 @@ export async function git(cwd: string, args: string[], env?: NodeJS.ProcessEnv):
 export async function currentBranch(cwd: string): Promise<string | null> {
   return (await git(cwd, ["branch", "--show-current"]).catch(() => "")).trim() || null;
 }
+
+/** Where reviews are kept, relative to the directory `mex` runs in. */
+export const REVIEWS_DIR = ".mex/reviews";
 
 /** Pseudo revision for the working tree: tracked files, staged or not, and untracked ones that are not ignored. */
 export const WORKTREE = "WORKTREE";
@@ -38,6 +41,11 @@ const SNAPSHOT_IDENTITY = {
  * so everything is staged into a throwaway index instead: the real index, the
  * stash list and the working tree are not touched. The index starts as a copy
  * of the real one, which keeps git from rehashing unchanged files.
+ *
+ * Left out, besides what git ignores: mex's own review directories (at any
+ * depth: `cwd` may be a subdirectory, where the `info/exclude` entry does not
+ * reach) and untracked nested repositories, which git could only add as a
+ * gitlink, or not at all while they have no commit.
  */
 async function snapshotWorktree(cwd: string): Promise<string> {
   const head = await resolveCommit(cwd, "HEAD");
@@ -45,8 +53,18 @@ async function snapshotWorktree(cwd: string): Promise<string> {
   try {
     const env = { ...SNAPSHOT_IDENTITY, GIT_INDEX_FILE: path.join(tmp, "index") };
     const index = path.resolve(cwd, (await git(cwd, ["rev-parse", "--git-path", "index"])).trim());
-    if (existsSync(index)) await copyFile(index, env.GIT_INDEX_FILE);
-    await git(cwd, ["add", "--all"], env);
+    if (existsSync(index)) {
+      // Git takes a file whose mtime is not older than the index for possibly changed and rehashes it.
+      // A copy made now would be newer than a just-edited file, so it keeps the original's time, rounded down.
+      const written = Math.floor((await stat(index)).mtimeMs / 1000);
+      await copyFile(index, env.GIT_INDEX_FILE);
+      await utimes(env.GIT_INDEX_FILE, written, written);
+    }
+    const nested = (await git(cwd, ["ls-files", "--others", "--exclude-standard", "--full-name", "-z", "--", ":(top)"], env))
+      .split("\0")
+      .filter((p) => p.endsWith("/"));
+    const skip = [`:(top,exclude,glob)**/${REVIEWS_DIR}/**`, ...nested.map((p) => `:(top,exclude,literal)${p.slice(0, -1)}`)];
+    await git(cwd, ["add", "--all", "--", ":(top)", ...skip], env);
     const tree = (await git(cwd, ["write-tree"], env)).trim();
     if (tree === (await git(cwd, ["rev-parse", `${head}^{tree}`])).trim()) return head;
     return (await git(cwd, ["commit-tree", tree, "-p", head, "-m", "mex: working tree snapshot"], env)).trim();
