@@ -1,6 +1,6 @@
 ---
 name: customize
-description: Martian Explainer - copy the built-in prompts into the project as .mex/aspects.md and .mex/aspects-followup.md so they can be edited. Use when the user runs /mex:customize.
+description: Martian Explicator - copy the built-in prompts into the project as .mex/aspects.md and .mex/aspects-followup.md so they can be edited. Use when the user runs /mex:customize.
 disable-model-invocation: true
 allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/mex customize)
 ---

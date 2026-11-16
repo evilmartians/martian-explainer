@@ -1,5 +1,5 @@
 interface:
-  display_name: "Martian Explainer"
+  display_name: "Martian Explicator"
   short_description: "Explain a code change by aspects in a local web UI"
   default_prompt: "Use $mex:mex to review this branch."
 policy:

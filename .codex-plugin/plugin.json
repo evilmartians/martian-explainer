@@ -1,13 +1,13 @@
 {
   "name": "mex",
   "version": "0.2.0",
-  "description": "Martian Explainer: review code changes by aspects in a local web UI",
+  "description": "Martian Explicator: review code changes by aspects in a local web UI",
   "author": { "name": "Ivan Buryak" },
   "repository": "https://github.com/evilmartians/martian-explicator",
   "keywords": ["code review", "pull request", "diff", "explain"],
   "skills": "./codex/skills/",
   "interface": {
-    "displayName": "Martian Explainer",
+    "displayName": "Martian Explicator",
     "shortDescription": "Review code changes by aspects in a local web UI",
     "developerName": "Ivan Buryak",
     "category": "Developer Tools",

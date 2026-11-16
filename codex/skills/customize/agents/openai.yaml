@@ -1,5 +1,5 @@
 interface:
-  display_name: "Customize Martian Explainer"
+  display_name: "Customize Martian Explicator"
   short_description: "Copy the mex prompts into the project for editing"
 policy:
   allow_implicit_invocation: false

@@ -1,6 +1,6 @@
 {
   "name": "mex",
-  "interface": { "displayName": "Martian Explainer" },
+  "interface": { "displayName": "Martian Explicator" },
   "plugins": [
     {
       "name": "mex",
