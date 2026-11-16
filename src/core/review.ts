@@ -28,7 +28,7 @@ import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts"
  * `.mex/reviews/current` names the target the other `mex` commands work on.
  */
 
-export const REVIEWS_DIR = ".mex/reviews";
+export const REVIEWS_DIR = git.REVIEWS_DIR;
 const CURRENT_FILE = "current";
 
 export interface ReviewMeta {
