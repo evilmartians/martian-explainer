@@ -66,24 +66,55 @@ export function currentTarget(projectDir: string): string | null {
   return existsSync(dir) ? dir : null;
 }
 
+/** How many new versions of files are read at once when loading a review. */
+const SOURCE_READS = 8;
+
+/**
+ * A loaded round: the review, and the lines of the new versions of its
+ * files found while loading it (read to set `lineCount`), by path, for the
+ * round's diff and, when loaded, its whole change. They are not part of the
+ * `Review`, which has only the diff's own lines.
+ */
+export interface LoadedRound {
+  review: Review;
+  newVersions: { diff: Map<string, string[]>; fullDiff: Map<string, string[]> };
+}
+
+/** Runs `fn` over `items`, at most `limit` at a time. */
+async function eachLimited<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) await fn(items[next++]);
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}
+
 export async function loadReview(targetDir: string, round: string, opts: { full?: boolean } = {}): Promise<Review> {
+  return (await loadRound(targetDir, round, opts)).review;
+}
+
+export async function loadRound(targetDir: string, round: string, opts: { full?: boolean } = {}): Promise<LoadedRound> {
   const dir = path.join(targetDir, round);
   const meta = readMetaSync(dir);
   const source = roundSource(targetDir, round);
-  const load = async (file: string): Promise<DiffFile[]> => {
+  const newVersions: LoadedRound["newVersions"] = { diff: new Map(), fullDiff: new Map() };
+  const load = async (file: string, versions: Map<string, string[]>): Promise<DiffFile[]> => {
     const diff = parseDiff(await readOptional(path.join(dir, file)));
-    await highlightDiff(diff);
-    if (source) {
-      for (const f of diff) {
-        const lines = await readSource(source.dir, f, source.head);
-        if (lines) f.lineCount = lines.length;
-      }
-    }
+    // The new versions are read while the diff is highlighted (a `git show` each).
+    const read = source
+      ? eachLimited(diff, SOURCE_READS, async (f) => {
+          const lines = await readSource(source.dir, f, source.head);
+          if (!lines) return;
+          f.lineCount = lines.length;
+          versions.set(f.path, lines);
+        })
+      : null;
+    await Promise.all([highlightDiff(diff), read]);
     return diff;
   };
-  const diff = await load("diff.patch");
+  const diff = await load("diff.patch", newVersions.diff);
   const incremental = meta.kind === "incremental";
-  const fullDiff = opts.full && incremental ? await load("full.patch") : undefined;
+  const fullDiff = opts.full && incremental ? await load("full.patch", newVersions.fullDiff) : undefined;
 
   const threads = new Map<string, Thread[]>();
   const thread = (ref: ThreadRef): Thread | null => {
@@ -102,7 +133,7 @@ export async function loadReview(targetDir: string, round: string, opts: { full?
     .filter((spec) => !names.includes(spec.file))
     .map((spec) => spec.question);
   const rounds = listRounds(targetDir).map((id) => roundInfo(targetDir, id));
-  return {
+  const review: Review = {
     subject: meta.subject,
     createdAt: meta.createdAt,
     round: rounds.find((r) => r.id === round) ?? roundInfo(targetDir, round),
@@ -112,6 +143,7 @@ export async function loadReview(targetDir: string, round: string, opts: { full?
     diff,
     fullDiff,
   };
+  return { review, newVersions };
 }
 
 /** The reviewed project for a target directory at its standard place, `<project>/.mex/reviews/<target>`. */

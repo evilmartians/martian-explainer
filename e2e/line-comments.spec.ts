@@ -195,7 +195,7 @@ test("in the split view a drag down the deleted side frames only that side", asy
   await drag(page, cell("old:23"), cell("old:25"));
 
   await expect(composer(page).locator(".range-label")).toHaveText("Deleted lines 23–25");
-  const table = await box(file(page).locator(".diff-table"));
+  const table = await box(file(page).locator(".diff-body"));
   await expect.poll(async () => (await box(selectionFrame(page))).width).toBeLessThan(table.width * 0.6);
   await expect.poll(async () => Math.abs((await box(selectionFrame(page))).x - table.x)).toBeLessThanOrEqual(2);
 });

@@ -1,6 +1,7 @@
 import { createHighlighter, bundledLanguages, type Highlighter } from "shiki";
 import type { DiffFile, Hunk } from "./types.ts";
 
+/** Its foreground colour is also `--code-fg` in the UI's styles.css. */
 const THEME = "github-light";
 
 let highlighterPromise: Promise<Highlighter> | null = null;
@@ -71,13 +72,25 @@ export async function highlightFile(path: string, lines: string[]): Promise<stri
   return highlightBlock(highlighter, lines, lang);
 }
 
+/**
+ * One HTML string per line. A diff of whole files has tens of thousands of
+ * lines, so the markup is kept small: text in the theme's foreground colour
+ * (`.diff-table .code` has it) gets no span, nor does whitespace, and
+ * neighbouring tokens of one colour share a span.
+ */
 function highlightBlock(highlighter: Highlighter, lines: string[], lang: string): string[] {
   const tokens = highlighter.codeToTokensBase(lines.join("\n"), { lang: lang as any, theme: THEME });
-  return lines.map((_, k) =>
-    (tokens[k] ?? [])
-      .map((t) => (t.color ? `<span style="color:${t.color}">${escapeHtml(t.content)}</span>` : escapeHtml(t.content)))
-      .join(""),
-  );
+  const fg = highlighter.getTheme(THEME).fg.toLowerCase();
+  return lines.map((_, k) => {
+    const runs: Array<{ color: string | null; text: string }> = [];
+    for (const t of tokens[k] ?? []) {
+      const color = t.color && t.color.toLowerCase() !== fg && t.content.trim() ? t.color : null;
+      const last = runs[runs.length - 1];
+      if (last && (last.color === color || !t.content.trim())) last.text += t.content;
+      else runs.push({ color, text: t.content });
+    }
+    return runs.map((r) => (r.color ? `<span style="color:${r.color}">${escapeHtml(r.text)}</span>` : escapeHtml(r.text))).join("");
+  });
 }
 
 export function escapeHtml(s: string): string {
