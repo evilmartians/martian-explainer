@@ -642,12 +642,16 @@ button.margin-card-head {
 
 .add-comment {
   position: absolute;
-  left: 2px;
-  top: 1px;
+  left: 1px;
+  /* in the middle of the line's first row (24px) */
+  top: 3px;
   width: 18px;
   height: 18px;
-  line-height: 16px;
-  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  padding: 0 0 1px;
   border: 0;
   border-radius: 4px;
   background: var(--accent);
