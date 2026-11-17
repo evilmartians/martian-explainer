@@ -504,7 +504,7 @@ function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansi
 /** Slots per chunk of a diff table. */
 const CHUNK_SLOTS = 100;
 /** Height of a line row, for the size of a chunk not laid out yet. */
-const ROW_HEIGHT = 20;
+const ROW_HEIGHT = 24;
 
 /** The rows of a table, and the same rows grouped by chunk (`ids` in order). */
 type Chunked<T> = { rows: T[]; ids: number[]; byId: Map<number, T[]> };
