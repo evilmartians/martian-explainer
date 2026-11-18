@@ -111,11 +111,11 @@ export class Comments {
     }, DRAFT_INTERVAL_MS);
   }
 
-  state(): ThreadsState {
+  /** Everything but the agent's state, which is the server's to tell (see agentWatch.ts). */
+  state(): Omit<ThreadsState, "agent"> {
     return {
       threads: this.threads,
       agentConnected: this.agentConnected(),
-      agentWaiting: this.agentWaiting(),
       finished: this.finished,
       note: this.note,
       readOnly: false,
@@ -131,6 +131,11 @@ export class Comments {
   /** The agent is in its `mex wait` loop, whoever answers the comments. */
   agentWaiting(): boolean {
     return Date.now() - this.lastWait < AGENT_CONNECTED_MS;
+  }
+
+  /** When `mex wait` was last called; 0 = never. */
+  waitedAt(): number {
+    return this.lastWait;
   }
 
   /** A new user comment; starts a thread when `threadId` is absent. */

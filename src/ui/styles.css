@@ -145,8 +145,11 @@ code {
   background: #cf222e;
   margin-right: 6px;
 }
-.agent-status.connected::before {
+.agent-status.waiting::before {
   background: #1a7f37;
+}
+.agent-status.working::before {
+  background: #bf8700;
 }
 
 .banner {
@@ -355,6 +358,14 @@ code {
   border: 1px dashed var(--border);
   border-radius: 6px;
   padding: 16px 20px;
+}
+.in-progress.stopped {
+  border-style: solid;
+  border-color: #d4a72c66;
+  background: #fff8c5;
+}
+.nav-progress.stopped {
+  color: #9a6700;
 }
 .in-progress .spinner {
   flex: none;
@@ -1641,4 +1652,7 @@ body.selecting-lines * {
 }
 .decisions-empty p {
   margin: 0 0 4px;
+}
+.in-progress code {
+  white-space: nowrap;
 }

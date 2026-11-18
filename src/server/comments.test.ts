@@ -50,7 +50,7 @@ test("with an answerer, comments go to it and the agent still gets the finish", 
   comments.finish();
   assert.deepEqual(taken, ["asked before", "asked after"]);
   assert.equal(comments.agentConnected(), true);
-  assert.equal(comments.agentWaiting(), false, "the answerer answers, but the agent is still writing the aspects");
+  assert.deepEqual([comments.agentWaiting(), comments.waitedAt()], [false, 0], "the answerer answers, but the agent is still writing the aspects");
   assert.deepEqual(await comments.wait(1_000), { type: "finished" });
   assert.equal(comments.agentWaiting(), true);
 });

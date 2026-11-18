@@ -52,20 +52,38 @@ export function MainPage() {
             </For>
             <Show when={progress()}>
               {(p) => (
-                <div class="in-progress" role="status">
-                  <span class="spinner" aria-hidden="true" />
-                  <div>
-                    <strong>
-                      {p().left === p().total
-                        ? `The agent is writing the review: ${p().total} ${plural(p().total)} to come.`
-                        : `${p().left} of ${p().total} ${plural(p().total)} ${p().left === 1 ? "is" : "are"} still being written.`}
-                    </strong>{" "}
-                    <span class="muted">
-                      {p().done === 0 ? "They appear here one by one." : "They appear here as soon as they are ready."} Meanwhile the{" "}
-                      <A href={review.link("/code")}>code diff</A> is ready to read.
-                    </span>
+                <Show
+                  when={!p().stopped}
+                  fallback={
+                    <div class="in-progress stopped" role="status">
+                      <div>
+                        <strong>
+                          {p().stopped === "gone" ? "The agent stopped before finishing the review" : "The agent seems to have stopped"}:{" "}
+                          {p().left} of {p().total} {plural(p().total)} {p().left === 1 ? "was" : "were"} not written.
+                        </strong>{" "}
+                        <span class="muted">
+                          {p().stopped === "gone" ? "Its session has ended." : "It has not written anything for a while."} Run <code>/mex rerun</code> to
+                          write the review again.
+                        </span>
+                      </div>
+                    </div>
+                  }
+                >
+                  <div class="in-progress" role="status">
+                    <span class="spinner" aria-hidden="true" />
+                    <div>
+                      <strong>
+                        {p().left === p().total
+                          ? `The agent is writing the review: ${p().total} ${plural(p().total)} to come.`
+                          : `${p().left} of ${p().total} ${plural(p().total)} ${p().left === 1 ? "is" : "are"} still being written.`}
+                      </strong>{" "}
+                      <span class="muted">
+                        {p().done === 0 ? "They appear here one by one." : "They appear here as soon as they are ready."} Meanwhile the{" "}
+                        <A href={review.link("/code")}>code diff</A> is ready to read.
+                      </span>
+                    </div>
                   </div>
-                </div>
+                </Show>
               )}
             </Show>
           </div>

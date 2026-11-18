@@ -166,13 +166,22 @@ export interface Thread {
   messages: Message[];
 }
 
+/**
+ * The agent that runs the review (not the answerer, which is the server's own):
+ * - `working`: it is writing the aspects, or was heard of recently;
+ * - `waiting`: it is in its `mex wait` loop, done writing;
+ * - `gone`: its process has exited;
+ * - `silent`: no sign of it for a long time, or it left the `mex wait` loop - interrupted, most likely.
+ */
+export type AgentState = "working" | "waiting" | "gone" | "silent";
+
 /** `GET /api/threads` */
 export interface ThreadsState {
   threads: Thread[];
   /** Somebody answers comments: the streaming answerer runs, or the agent has called `mex wait` recently. */
   agentConnected: boolean;
-  /** The agent has called `mex wait` recently: it is done writing the aspects. */
-  agentWaiting: boolean;
+  /** What the agent that runs the review is doing. */
+  agent: AgentState;
   /** "Finish review" was pressed. */
   finished: boolean;
   /** The final review note left when finishing, if any. */

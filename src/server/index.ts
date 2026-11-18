@@ -15,6 +15,7 @@ import { parseAnchor } from "../core/anchor.ts";
 import type { Anchor, Review, Source, ThreadsState } from "../core/types.ts";
 import { Comments, HttpError } from "./comments.ts";
 import { Answerer } from "./answerer.ts";
+import { AgentWatch } from "./agentWatch.ts";
 import { openClaude } from "./claudeSession.ts";
 import { openCodex } from "./codexSession.ts";
 import type { OpenSession } from "./session.ts";
@@ -39,6 +40,8 @@ export interface ServerOptions {
    * Absent: by the agent's own `mex wait` loop.
    */
   agent?: string;
+  /** The process of the agent running the review, when `mex serve` found it: its exit is shown in the UI. */
+  agentPid?: number;
 }
 
 /** Written next to the rounds so the other `mex` commands can find the server. */
@@ -96,7 +99,24 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
     if (!listRounds(opts.reviewDir).includes(round)) throw new HttpError(404, `no round ${round}`);
     return round;
   };
-  state.onChange(() => sse.broadcast("reload", {}));
+  // Any change of the review's files is the agent's doing: comments and viewed marks are not watched.
+  const agent = new AgentWatch({ pid: opts.agentPid });
+  const agentState = () => {
+    const c = listRounds(opts.reviewDir).length > 0 ? live() : null;
+    return agent.state({ waiting: c?.agentWaiting() ?? false, lastWait: c?.waitedAt() ?? 0 });
+  };
+  state.onChange(() => {
+    agent.work();
+    sse.broadcast("reload", {});
+  });
+  // Nothing tells the server that the agent has exited or gone silent, so it looks.
+  let shownAgentState = agentState();
+  setInterval(() => {
+    const now = agentState();
+    if (now === shownAgentState) return;
+    shownAgentState = now;
+    sse.broadcast("threads", {});
+  }, 2_000).unref();
   watchDecisions(opts.reviewDir, () => sse.broadcast("decisions", {}));
   // The reviewer may comment on the code while the aspects are still being
   // written, so the answerer gets ready at once and not at the first comment.
@@ -123,7 +143,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         const round = roundParam(url);
         const own = commentsOf(round).state();
         const readOnly = round !== latest();
-        return json(res, { ...own, agentConnected: live().agentConnected(), agentWaiting: live().agentWaiting(), finished: readOnly ? false : own.finished, readOnly } satisfies ThreadsState);
+        return json(res, { ...own, agentConnected: live().agentConnected(), agent: agentState(), finished: readOnly ? false : own.finished, readOnly } satisfies ThreadsState);
       }
       if (route === "POST /api/threads") {
         const body = await readJson<{ anchor: unknown; text: string }>(req);
@@ -138,6 +158,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       if (req.method === "POST" && threadMatch) {
         const id = Number(threadMatch[1]);
         const body = await readJson<{ text: string }>(req);
+        if (threadMatch[2] === "answer") agent.work();
         const thread =
           threadMatch[2] === "messages"
             ? live().comment(requireText(body.text), { threadId: id })
@@ -157,6 +178,13 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         const body = await readJson<{ note?: unknown }>(req);
         live().finish(typeof body.note === "string" ? body.note : undefined);
         answerer?.stop();
+        return json(res, { ok: true });
+      }
+      if (route === "POST /api/agent") {
+        // `mex serve` found this server running: the agent that ran it is the one to watch now.
+        const body = await readJson<{ pid?: unknown }>(req);
+        agent.register(typeof body.pid === "number" ? body.pid : undefined);
+        sse.broadcast("threads", {});
         return json(res, { ok: true });
       }
       if (route === "GET /api/wait") {

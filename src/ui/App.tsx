@@ -6,7 +6,7 @@ import { DecisionsProvider, useDecisions } from "./decisions.tsx";
 import { serverConnected } from "./events.ts";
 import { useProgress } from "./progress.ts";
 import { FinishDialog, openFinishDialog } from "./components/FinishDialog.tsx";
-import type { RoundInfo } from "../core/types.ts";
+import type { AgentState, RoundInfo } from "../core/types.ts";
 
 export function App(props: { children?: JSX.Element }) {
   return (
@@ -35,8 +35,14 @@ function Layout(props: { children?: JSX.Element }) {
               {/* Shown on every page, so the Code page tells when the aspects are ready. */}
               <Show when={progress()}>
                 {(p) => (
-                  <span class="nav-progress" title={`The agent is writing the aspects: ${p().done} of ${p().total} ready`}>
-                    <span class="spinner" aria-hidden="true" />
+                  <span
+                    class="nav-progress"
+                    classList={{ stopped: !!p().stopped }}
+                    title={p().stopped ? `The agent stopped: ${p().done} of ${p().total} aspects written` : `The agent is writing the aspects: ${p().done} of ${p().total} ready`}
+                  >
+                    <Show when={!p().stopped}>
+                      <span class="spinner" aria-hidden="true" />
+                    </Show>
                     {p().done}/{p().total}
                   </span>
                 )}
@@ -69,8 +75,8 @@ function Layout(props: { children?: JSX.Element }) {
                       </span>
                     )}
                   </Show>
-                  <span class="agent-status" classList={{ connected: s().agentConnected }} title={s().agentConnected ? "The agent is waiting for your comments" : "The agent is not running mex wait"}>
-                    {s().agentConnected ? "agent connected" : "agent away"}
+                  <span class="agent-status" classList={{ [s().agent]: true }} title={AGENT_STATUS[s().agent].title + (s().agent !== "waiting" && s().agentConnected ? " Your comments are still answered." : "")}>
+                    {AGENT_STATUS[s().agent].label}
                   </span>
                 </>
               )}
@@ -123,6 +129,13 @@ function Layout(props: { children?: JSX.Element }) {
     </>
   );
 }
+
+const AGENT_STATUS: Record<AgentState, { label: string; title: string }> = {
+  working: { label: "agent working", title: "The agent is writing the review." },
+  waiting: { label: "agent connected", title: "The agent is waiting for your comments." },
+  gone: { label: "agent stopped", title: "The agent's session has ended. Run /mex again to continue the review." },
+  silent: { label: "agent away", title: "The agent has not been heard of for a while: it is not writing and not running mex wait." },
+};
 
 function RoundPicker() {
   const review = useReview();
