@@ -1,0 +1,47 @@
+README.md
+  s_a8791f3bb5e162::t_f78041e249a921 69
+src/server/comments.ts
+  s_a8791f3bb5e162::t_dfc344b6493bd7 118,128-133,211,213
+src/core/types.ts
+  s_a8791f3bb5e162::t_dfc344b6493bd7 174-175
+  s_a8791f3bb5e162::t_ffc5f10ebbcc12 13-14
+codex/skills/mex/SKILL.md
+  s_a8791f3bb5e162::t_f78041e249a921 53,57-65
+skills/mex/SKILL.md
+  s_a8791f3bb5e162::t_f78041e249a921 52,56-64
+src/server/index.ts
+  s_a8791f3bb5e162::t_b3e3596972740e 101-104,165
+  s_a8791f3bb5e162::t_dfc344b6493bd7 126
+src/ui/App.tsx
+  s_a8791f3bb5e162::t_ffc5f10ebbcc12 7,27,35-43
+src/core/review.ts
+  s_a8791f3bb5e162::t_ffc5f10ebbcc12 132-133,144
+src/ui/styles.css
+  s_a8791f3bb5e162::t_ffc5f10ebbcc12 352-354,359-391
+src/ui/progress.ts
+  s_a8791f3bb5e162::t_dfc344b6493bd7 25
+  s_a8791f3bb5e162::t_ffc5f10ebbcc12 1-24,26-30
+MVP.md
+  s_a8791f3bb5e162::t_f78041e249a921 11-12,97
+  s_a8791f3bb5e162::t_09efe9152a218e 102
+src/ui/pages/MainPage.tsx
+  s_a8791f3bb5e162::t_ffc5f10ebbcc12 7-9,23,30,53-69
+src/server/comments.test.ts
+  s_a8791f3bb5e162::t_a1b76d248c9889 53,55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d9928046269a3c3760642a5c5908e1a4468355eb",
+  "prompts": {},
+  "sessions": {
+    "s_a8791f3bb5e162": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b2836063-cc8d-41fe-979b-b35bf641f4e5",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
