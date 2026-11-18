@@ -1,4 +1,4 @@
-import { For, Show, type JSX } from "solid-js";
+import { For, Show, createEffect, type JSX } from "solid-js";
 import { A, useLocation, useNavigate } from "@solidjs/router";
 import { ReviewProvider, useReview } from "./review.tsx";
 import { CommentsProvider, useComments } from "./comments.tsx";
@@ -25,6 +25,11 @@ function Layout(props: { children?: JSX.Element }) {
   const comments = useComments();
   const decisions = useDecisions();
   const progress = useProgress();
+  // The tab tells how far the review is, so it can be left in the background while it is written.
+  createEffect(() => {
+    const p = progress();
+    document.title = p ? `[${p.done}/${p.total}${p.stopped ? " stopped" : ""}] ${TITLE}` : TITLE;
+  });
   const agentIsThere = () => comments.state()?.agent !== "gone" && comments.state()?.agent !== "silent";
   return (
     <>
@@ -132,6 +137,8 @@ function Layout(props: { children?: JSX.Element }) {
     </>
   );
 }
+
+const TITLE = "martian explainer";
 
 const AGENT_STATUS: Record<AgentState, { label: string; title: string }> = {
   working: { label: "agent working", title: "The agent is writing the review." },
