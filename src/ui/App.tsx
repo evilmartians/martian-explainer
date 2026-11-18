@@ -138,7 +138,7 @@ function Layout(props: { children?: JSX.Element }) {
   );
 }
 
-const TITLE = "martian explainer";
+const TITLE = "martian explicator";
 
 const AGENT_STATUS: Record<AgentState, { label: string; title: string }> = {
   working: { label: "agent working", title: "The agent is writing the review." },
