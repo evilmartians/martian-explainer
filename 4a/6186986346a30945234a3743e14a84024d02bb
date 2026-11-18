@@ -42,6 +42,7 @@ fixtures/sliced/01/slices/04-end-to-end-tests-and-ci/aspects/02-explain-whether-
 src/ui/components/Ribbon.tsx
   s_a076eb63269fa9::t_6985e53c3de7ae 1,5-6,9-12,17-25,27-54,56-61,64-72
   s_a076eb63269fa9::t_2b3d71235bbec4 2-4,7-8,13-16,55,62-63,73-74
+  s_61779498b5d688::t_060eb0f3c5426d 26
 fixtures/sliced/01/source/e2e/global-setup.ts
   s_a076eb63269fa9::t_d182da6079759e 1-11
 fixtures/sliced/01/source/src/ui/components/CommentThread.tsx
@@ -233,6 +234,14 @@ fixtures/sliced/01/source/package-lock.json
   "base_commit_sha": "4a6186986346a30945234a3743e14a84024d02bb",
   "prompts": {},
   "sessions": {
+    "s_61779498b5d688": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b2e87440-fb94-4d3d-9c4d-caf977fdc266",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    },
     "s_a076eb63269fa9": {
       "agent_id": {
         "tool": "claude",
