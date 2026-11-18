@@ -53,6 +53,9 @@ export interface ServerInfo {
 
 export const SERVER_INFO_FILE = "server.json";
 
+/** After "Finish review" with no agent to stop the server: how long the pages get to refetch the finished state. */
+const SELF_STOP_DELAY_MS = 1_500;
+
 export function defaultUiDir(): string {
   // dist/cli.js -> dist/ui ; src/server/index.ts -> dist/ui
   const here = path.dirname(fileURLToPath(import.meta.url));
@@ -176,8 +179,12 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       }
       if (route === "POST /api/finish") {
         const body = await readJson<{ note?: unknown }>(req);
+        // Asked first: the agent that takes the `finished` event runs `mex stop`.
+        const nobodyToStop = agentState() === "gone" || agentState() === "silent";
         live().finish(typeof body.note === "string" ? body.note : undefined);
         answerer?.stop();
+        // Nobody will: the server closes itself, once the pages have had time to show the review as finished.
+        if (nobodyToStop) setTimeout(() => void shutdown(), SELF_STOP_DELAY_MS);
         return json(res, { ok: true });
       }
       if (route === "POST /api/agent") {
