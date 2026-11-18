@@ -1,0 +1,45 @@
+src/server/agentWatch.ts
+  s_a8791f3bb5e162::t_f0c289317b801c 1-88
+src/server/comments.test.ts
+  s_a8791f3bb5e162::t_f0c289317b801c 53
+src/ui/pages/MainPage.tsx
+  s_a8791f3bb5e162::t_f0c289317b801c 55-84,86
+src/server/index.ts
+  s_a8791f3bb5e162::t_f0c289317b801c 18,43-44,102-119,146,161,183-187
+  s_a8791f3bb5e162::t_d565aaa37c6fe6 188-189
+src/ui/progress.ts
+  s_a8791f3bb5e162::t_f0c289317b801c 13-17,21-23,30-31,34
+src/core/types.ts
+  s_a8791f3bb5e162::t_f0c289317b801c 169-177,183-184
+src/cli/index.ts
+  s_a8791f3bb5e162::t_f0c289317b801c 15,213,229,237,240-245,257
+src/server/agentWatch.test.ts
+  s_a8791f3bb5e162::t_f0c289317b801c 1-37
+src/server/comments.ts
+  s_a8791f3bb5e162::t_f0c289317b801c 114-115,136-138
+  s_a8791f3bb5e162::t_42eb472eee3830 139-140
+src/ui/App.tsx
+  s_a8791f3bb5e162::t_f0c289317b801c 9,38-45,78-79,133-138
+  s_a8791f3bb5e162::t_88adf92324b524 139
+src/ui/styles.css
+  s_a8791f3bb5e162::t_f0c289317b801c 148,151-153,362-368
+  s_a8791f3bb5e162::t_a123a121ce5cf7 369,1656-1658
+MVP.md
+  s_a8791f3bb5e162::t_28022cbdc991b0 105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "74af8708deab5b193e9dd175c8b7492e46d56cd6",
+  "prompts": {},
+  "sessions": {
+    "s_a8791f3bb5e162": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b2836063-cc8d-41fe-979b-b35bf641f4e5",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
