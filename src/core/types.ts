@@ -10,6 +10,8 @@ export interface Review {
   aspects: Aspect[];
   /** Questions of the aspects `aspects.md` declares but the agent has not written yet. */
   pending: string[];
+  /** How many aspects `aspects.md` declares, written or not. */
+  declared: number;
   /** The diff this round reviews: the whole change, or for an incremental round the changes since `round.since`. */
   diff: DiffFile[];
   /** The whole change of an incremental round; sent only when asked for (`&full=1`). */
@@ -169,6 +171,8 @@ export interface ThreadsState {
   threads: Thread[];
   /** Somebody answers comments: the streaming answerer runs, or the agent has called `mex wait` recently. */
   agentConnected: boolean;
+  /** The agent has called `mex wait` recently: it is done writing the aspects. */
+  agentWaiting: boolean;
   /** "Finish review" was pressed. */
   finished: boolean;
   /** The final review note left when finishing, if any. */

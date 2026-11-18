@@ -349,9 +349,45 @@ code {
   font-size: 13px;
 }
 .in-progress {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
   border: 1px dashed var(--border);
   border-radius: 6px;
   padding: 16px 20px;
+}
+.in-progress .spinner {
+  flex: none;
+  align-self: center;
+}
+
+.spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(0, 0, 0, 0.15);
+  border-top-color: var(--fg-muted);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}
+.nav-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Aspect page */

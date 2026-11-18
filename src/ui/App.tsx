@@ -4,6 +4,7 @@ import { ReviewProvider, useReview } from "./review.tsx";
 import { CommentsProvider, useComments } from "./comments.tsx";
 import { DecisionsProvider, useDecisions } from "./decisions.tsx";
 import { serverConnected } from "./events.ts";
+import { useProgress } from "./progress.ts";
 import { FinishDialog, openFinishDialog } from "./components/FinishDialog.tsx";
 import type { RoundInfo } from "../core/types.ts";
 
@@ -23,6 +24,7 @@ function Layout(props: { children?: JSX.Element }) {
   const review = useReview();
   const comments = useComments();
   const decisions = useDecisions();
+  const progress = useProgress();
   return (
     <>
       <div class="masthead" classList={{ finished: comments.state()?.finished }}>
@@ -30,6 +32,15 @@ function Layout(props: { children?: JSX.Element }) {
           <nav class="topbar-nav">
             <A href={review.link("/")} end activeClass="active">
               Review
+              {/* Shown on every page, so the Code page tells when the aspects are ready. */}
+              <Show when={progress()}>
+                {(p) => (
+                  <span class="nav-progress" title={`The agent is writing the aspects: ${p().done} of ${p().total} ready`}>
+                    <span class="spinner" aria-hidden="true" />
+                    {p().done}/{p().total}
+                  </span>
+                )}
+              </Show>
             </A>
             <A href={review.link("/code")} activeClass="active">
               Code

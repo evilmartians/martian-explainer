@@ -98,6 +98,10 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
   };
   state.onChange(() => sse.broadcast("reload", {}));
   watchDecisions(opts.reviewDir, () => sse.broadcast("decisions", {}));
+  // The reviewer may comment on the code while the aspects are still being
+  // written, so the answerer gets ready at once and not at the first comment.
+  const firstRound = listRounds(opts.reviewDir).at(-1);
+  if (firstRound) answerer?.warm(firstRound);
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -119,7 +123,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         const round = roundParam(url);
         const own = commentsOf(round).state();
         const readOnly = round !== latest();
-        return json(res, { ...own, agentConnected: live().agentConnected(), finished: readOnly ? false : own.finished, readOnly } satisfies ThreadsState);
+        return json(res, { ...own, agentConnected: live().agentConnected(), agentWaiting: live().agentWaiting(), finished: readOnly ? false : own.finished, readOnly } satisfies ThreadsState);
       }
       if (route === "POST /api/threads") {
         const body = await readJson<{ anchor: unknown; text: string }>(req);
@@ -158,7 +162,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       if (route === "GET /api/wait") {
         const timeout = Number(url.searchParams.get("timeout") ?? 50_000);
         const comments = live();
-        // The agent has written the aspects and listens: time to get the answerer ready.
+        // The agent has written the aspects and listens: the answerer gets a session that knows them.
         answerer?.warm(latest());
         const gone = new AbortController();
         res.on("close", () => gone.abort());

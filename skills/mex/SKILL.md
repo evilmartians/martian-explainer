@@ -49,11 +49,19 @@ If `$ARGUMENTS` ends with `full` (or asks for the whole change, a full review), 
 
 - `Round NN: reviews the whole change` - the first review of this target, or `--full`.
 - `Round NN: incremental` - the target was reviewed before and has changed since. `diff.patch` holds only the changes since the previous round, `previous.md` the previous round's comments and summaries, and the prompt is a follow-up prompt that asks how the comments were addressed.
-- `Unchanged: ...` - nothing changed since the latest round. Write nothing: run `mex serve` (step 2, without writing aspects) so the reviewer gets that round with its discussion back, and continue with step 3.
+- `Unchanged: ...` - nothing changed since the latest round. Write nothing: run `mex serve` (the first command of step 2) so the reviewer gets that round with its discussion back, and continue with step 3.
 
 It fails on an empty diff; in that case tell the user there is nothing to review and stop. With `--head WORKTREE` the diff includes untracked files that are not ignored. A piped diff and a `--head <rev>` review do not; there, if `git status --short` lists `??` entries, mention in your final message that they were not reviewed.
 
-## 2. Write the aspects and open the UI
+## 2. Open the UI, then write the aspects
+
+Open the UI first, before reading anything:
+
+```
+${CLAUDE_PLUGIN_ROOT}/bin/mex serve --agent claude
+```
+
+This starts the server in the background (or reuses a running one) and opens the browser. The reviewer gets the code diff at once and reads it while you write; the page shows how many aspects are ready and picks up each one as soon as it is saved. With `--agent` the server answers the reviewer's comments itself, in a separate read-only session of the agent, so that an answer appears in the thread while it is being written.
 
 Read `aspects.md` in the round directory. It is the prompt: the text before the first `##` is the rules and the output format, every `##` is one aspect to write. Read `diff.patch` there (and `previous.md` for an incremental round). Read the source files around the change when you need them to understand it, but explain the change, not the files.
 
@@ -67,14 +75,6 @@ EOF
 ```
 
 `NN` is the aspect's number. The command checks that the text follows the aspect file format and saves it only then; otherwise it saves nothing and prints what is wrong. Fix it and run the command again; do not move on to the next aspect until it is saved. To change a saved aspect, save it again the same way. For `rerun <aspect>` write only the matching aspect (match by its number or by words of its question); for plain `rerun` write all of them.
-
-Right after the first aspect is saved, open the UI:
-
-```
-${CLAUDE_PLUGIN_ROOT}/bin/mex serve --agent claude
-```
-
-This starts the server in the background (or reuses a running one) and opens the browser. With `--agent` the server answers the reviewer's comments itself, in a separate read-only session of the agent, so that an answer appears in the thread while it is being written. The page shows the saved aspects with "Review is in progress…" below them and picks up each next one as soon as it is saved, so the reviewer starts reading while you write the rest. Do not run it before the first aspect is saved: the reviewer would get an empty page.
 
 Format reminders (the full rules are in `aspects.md`):
 - `# <question>` first, then the summary, then a line with `---` (with an empty line before it), then the details. The `---` line is required in every aspect that has text, whatever its own instructions say about the summary and the details; it is the only way the page tells them apart.
