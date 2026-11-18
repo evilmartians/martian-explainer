@@ -145,8 +145,11 @@ code {
   background: #cf222e;
   margin-right: 6px;
 }
-.agent-status.connected::before {
+.agent-status.waiting::before {
   background: #1a7f37;
+}
+.agent-status.working::before {
+  background: #bf8700;
 }
 
 .banner {
@@ -349,9 +352,53 @@ code {
   font-size: 13px;
 }
 .in-progress {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
   border: 1px dashed var(--border);
   border-radius: 6px;
   padding: 16px 20px;
+}
+.in-progress.stopped {
+  border-style: solid;
+  border-color: #d4a72c66;
+  background: #fff8c5;
+}
+.nav-progress.stopped {
+  color: #9a6700;
+}
+.in-progress .spinner {
+  flex: none;
+  align-self: center;
+}
+
+.spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(0, 0, 0, 0.15);
+  border-top-color: var(--fg-muted);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}
+.nav-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Aspect page */
@@ -1605,4 +1652,7 @@ body.selecting-lines * {
 }
 .decisions-empty p {
   margin: 0 0 4px;
+}
+.in-progress code {
+  white-space: nowrap;
 }

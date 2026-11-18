@@ -15,6 +15,7 @@ import { parseAnchor } from "../core/anchor.ts";
 import type { Anchor, Review, Source, ThreadsState } from "../core/types.ts";
 import { Comments, HttpError } from "./comments.ts";
 import { Answerer } from "./answerer.ts";
+import { AgentWatch } from "./agentWatch.ts";
 import { openClaude } from "./claudeSession.ts";
 import { openCodex } from "./codexSession.ts";
 import type { OpenSession } from "./session.ts";
@@ -39,6 +40,10 @@ export interface ServerOptions {
    * Absent: by the agent's own `mex wait` loop.
    */
   agent?: string;
+  /** The process of the agent running the review, when `mex serve` found it: its exit is shown in the UI. */
+  agentPid?: number;
+  /** See `FINISH_GRACE_MS`; shorter in tests. */
+  finishGraceMs?: number;
 }
 
 /** Written next to the rounds so the other `mex` commands can find the server. */
@@ -49,6 +54,14 @@ export interface ServerInfo {
 }
 
 export const SERVER_INFO_FILE = "server.json";
+
+/**
+ * After "Finish review" the agent takes the `finished` event and runs `mex stop`.
+ * When no `mex wait` has taken the event for this long, nobody will, and the
+ * server closes itself. Long enough for an agent that is in the middle of
+ * answering a comment or of writing an aspect to come back to `mex wait`.
+ */
+const FINISH_GRACE_MS = 5 * 60_000;
 
 export function defaultUiDir(): string {
   // dist/cli.js -> dist/ui ; src/server/index.ts -> dist/ui
@@ -96,8 +109,34 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
     if (!listRounds(opts.reviewDir).includes(round)) throw new HttpError(404, `no round ${round}`);
     return round;
   };
-  state.onChange(() => sse.broadcast("reload", {}));
+  // Any change of the review's files is the agent's doing: comments and viewed marks are not watched.
+  const agent = new AgentWatch({ pid: opts.agentPid });
+  const agentState = () => {
+    const c = listRounds(opts.reviewDir).length > 0 ? live() : null;
+    return agent.state({ waiting: c?.agentWaiting() ?? false, lastWait: c?.waitedAt() ?? 0 });
+  };
+  state.onChange(() => {
+    agent.work();
+    sse.broadcast("reload", {});
+  });
+  // Nothing tells the server that the agent has exited or gone silent, so it looks.
+  let shownAgentState = agentState();
+  /** "Finish review" was pressed: when, and whether a `mex wait` has taken the event. */
+  let finish: { at: number; taken: boolean } | null = null;
+  setInterval(() => {
+    const now = agentState();
+    // The agent that would run `mex stop` has exited, or never came for the event. Looked at
+    // on every tick and not once at the finish: the agent may exit, or prove to be alive, after it.
+    if (finish && (agent.exited() || (!finish.taken && Date.now() - finish.at > (opts.finishGraceMs ?? FINISH_GRACE_MS)))) return void shutdown();
+    if (now === shownAgentState) return;
+    shownAgentState = now;
+    sse.broadcast("threads", {});
+  }, 2_000).unref();
   watchDecisions(opts.reviewDir, () => sse.broadcast("decisions", {}));
+  // The reviewer may comment on the code while the aspects are still being
+  // written, so the answerer gets ready at once and not at the first comment.
+  const firstRound = listRounds(opts.reviewDir).at(-1);
+  if (firstRound) answerer?.warm(firstRound);
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -119,7 +158,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         const round = roundParam(url);
         const own = commentsOf(round).state();
         const readOnly = round !== latest();
-        return json(res, { ...own, agentConnected: live().agentConnected(), finished: readOnly ? false : own.finished, readOnly } satisfies ThreadsState);
+        return json(res, { ...own, agentConnected: live().agentConnected(), agent: agentState(), finishTaken: !readOnly && !!finish?.taken, finished: readOnly ? false : own.finished, readOnly } satisfies ThreadsState);
       }
       if (route === "POST /api/threads") {
         const body = await readJson<{ anchor: unknown; text: string }>(req);
@@ -134,6 +173,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       if (req.method === "POST" && threadMatch) {
         const id = Number(threadMatch[1]);
         const body = await readJson<{ text: string }>(req);
+        if (threadMatch[2] === "answer") agent.work();
         const thread =
           threadMatch[2] === "messages"
             ? live().comment(requireText(body.text), { threadId: id })
@@ -153,18 +193,31 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         const body = await readJson<{ note?: unknown }>(req);
         live().finish(typeof body.note === "string" ? body.note : undefined);
         answerer?.stop();
+        // The agent that takes the `finished` event runs `mex stop`; the interval above closes the server when there is none.
+        finish ??= { at: Date.now(), taken: false };
+        return json(res, { ok: true });
+      }
+      if (route === "POST /api/agent") {
+        // `mex serve` found this server running: the agent that ran it is the one to watch now.
+        const body = await readJson<{ pid?: unknown }>(req);
+        agent.register(typeof body.pid === "number" ? body.pid : undefined);
+        sse.broadcast("threads", {});
         return json(res, { ok: true });
       }
       if (route === "GET /api/wait") {
         const timeout = Number(url.searchParams.get("timeout") ?? 50_000);
         const comments = live();
-        // The agent has written the aspects and listens: time to get the answerer ready.
+        // The agent has written the aspects and listens: the answerer gets a session that knows them.
         answerer?.warm(latest());
         const gone = new AbortController();
         res.on("close", () => gone.abort());
         const event = await comments.wait(timeout, gone.signal);
         // The agent's `mex wait` went away (interrupted or killed) while waiting.
         if (gone.signal.aborted) return comments.undeliver(event);
+        if (event.type === "finished" && finish && !finish.taken) {
+          finish.taken = true;
+          sse.broadcast("threads", {});
+        }
         return json(res, event);
       }
       if (req.method === "GET" && url.pathname.startsWith(MEDIA_URL)) {

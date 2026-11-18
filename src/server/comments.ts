@@ -111,7 +111,8 @@ export class Comments {
     }, DRAFT_INTERVAL_MS);
   }
 
-  state(): ThreadsState {
+  /** Everything but the agent's state, which is the server's to tell (see agentWatch.ts). */
+  state(): Omit<ThreadsState, "agent" | "finishTaken"> {
     return {
       threads: this.threads,
       agentConnected: this.agentConnected(),
@@ -124,7 +125,17 @@ export class Comments {
   }
 
   agentConnected(): boolean {
-    return this.answerer !== null || Date.now() - this.lastWait < AGENT_CONNECTED_MS;
+    return this.answerer !== null || this.agentWaiting();
+  }
+
+  /** The agent is in its `mex wait` loop, whoever answers the comments. */
+  agentWaiting(): boolean {
+    return Date.now() - this.lastWait < AGENT_CONNECTED_MS;
+  }
+
+  /** When `mex wait` was last called; 0 = never. */
+  waitedAt(): number {
+    return this.lastWait;
   }
 
   /** A new user comment; starts a thread when `threadId` is absent. */
@@ -202,9 +213,9 @@ export class Comments {
     else this.queue.unshift(event);
   }
 
-  /** Records agent activity; notifies the UI only when `agentConnected` flips. */
+  /** Records agent activity; notifies the UI only when `agentWaiting` flips. */
   private touchAgent() {
-    const wasConnected = this.agentConnected();
+    const wasConnected = this.agentWaiting();
     this.lastWait = Date.now();
     if (this.expiry) clearTimeout(this.expiry);
     this.expiry = setTimeout(() => this.changed(), AGENT_CONNECTED_MS + 100);

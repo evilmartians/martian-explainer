@@ -1,11 +1,12 @@
-import { For, Show, type JSX } from "solid-js";
+import { For, Show, createEffect, type JSX } from "solid-js";
 import { A, useLocation, useNavigate } from "@solidjs/router";
 import { ReviewProvider, useReview } from "./review.tsx";
 import { CommentsProvider, useComments } from "./comments.tsx";
 import { DecisionsProvider, useDecisions } from "./decisions.tsx";
 import { serverConnected } from "./events.ts";
+import { useProgress } from "./progress.ts";
 import { FinishDialog, openFinishDialog } from "./components/FinishDialog.tsx";
-import type { RoundInfo } from "../core/types.ts";
+import type { AgentState, RoundInfo } from "../core/types.ts";
 
 export function App(props: { children?: JSX.Element }) {
   return (
@@ -23,6 +24,12 @@ function Layout(props: { children?: JSX.Element }) {
   const review = useReview();
   const comments = useComments();
   const decisions = useDecisions();
+  const progress = useProgress();
+  // The tab tells how far the review is, so it can be left in the background while it is written.
+  createEffect(() => {
+    const p = progress();
+    document.title = p ? `[${p.done}/${p.total}${p.stopped ? " stopped" : ""}] ${TITLE}` : TITLE;
+  });
   return (
     <>
       <div class="masthead" classList={{ finished: comments.state()?.finished }}>
@@ -30,6 +37,21 @@ function Layout(props: { children?: JSX.Element }) {
           <nav class="topbar-nav">
             <A href={review.link("/")} end activeClass="active">
               Review
+              {/* Shown on every page, so the Code page tells when the aspects are ready. */}
+              <Show when={progress()}>
+                {(p) => (
+                  <span
+                    class="nav-progress"
+                    classList={{ stopped: !!p().stopped }}
+                    title={p().stopped ? `The agent stopped: ${p().done} of ${p().total} aspects written` : `The agent is writing the aspects: ${p().done} of ${p().total} ready`}
+                  >
+                    <Show when={!p().stopped}>
+                      <span class="spinner" aria-hidden="true" />
+                    </Show>
+                    {p().done}/{p().total}
+                  </span>
+                )}
+              </Show>
             </A>
             <A href={review.link("/code")} activeClass="active">
               Code
@@ -58,8 +80,8 @@ function Layout(props: { children?: JSX.Element }) {
                       </span>
                     )}
                   </Show>
-                  <span class="agent-status" classList={{ connected: s().agentConnected }} title={s().agentConnected ? "The agent is waiting for your comments" : "The agent is not running mex wait"}>
-                    {s().agentConnected ? "agent connected" : "agent away"}
+                  <span class="agent-status" classList={{ [s().agent]: true }} title={AGENT_STATUS[s().agent].title + (s().agent !== "waiting" && s().agentConnected ? " Your comments are still answered." : "")}>
+                    {AGENT_STATUS[s().agent].label}
                   </span>
                 </>
               )}
@@ -76,7 +98,12 @@ function Layout(props: { children?: JSX.Element }) {
             <svg class="finished-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill="currentColor" d="M8 16A8 8 0 1 1 8 0a8 8 0 0 1 0 16Zm3.78-9.72a.75.75 0 0 0-1.06-1.06L6.75 9.19 5.28 7.72a.75.75 0 0 0-1.06 1.06l2 2a.75.75 0 0 0 1.06 0l4.5-4.5Z" />
             </svg>
-            Review finished. The agent is closing the server; this page will stop updating.
+            {/* Only what is known: whether the agent took the event, and whether the server still answers. */}
+            {!serverConnected()
+              ? "Review finished and saved. The server is closed; this page will not update any more."
+              : comments.state()?.finishTaken
+                ? "Review finished. The agent is closing the server; this page will stop updating."
+                : "Review finished and saved. The agent has not picked it up yet; if it does not, the server closes itself."}
           </div>
         </Show>
       </div>
@@ -112,6 +139,15 @@ function Layout(props: { children?: JSX.Element }) {
     </>
   );
 }
+
+const TITLE = "martian explicator";
+
+const AGENT_STATUS: Record<AgentState, { label: string; title: string }> = {
+  working: { label: "agent working", title: "The agent is writing the review." },
+  waiting: { label: "agent connected", title: "The agent is waiting for your comments." },
+  gone: { label: "agent stopped", title: "The agent's session has ended. Run /mex again to continue the review." },
+  silent: { label: "agent away", title: "The agent has not been heard of for a while: it is not writing and not running mex wait." },
+};
 
 function RoundPicker() {
   const review = useReview();

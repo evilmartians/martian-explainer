@@ -12,6 +12,7 @@ import { checkAspect } from "../core/aspect.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { WORKTREE } from "../core/git.ts";
 import { startServer, defaultUiDir, AGENTS, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
+import { findAgentPid } from "../server/agentWatch.ts";
 
 const USAGE = `Usage:
   mex start "<subject>" --target <name> --base <rev> --head <rev|${WORKTREE}> [--full] [--fresh] [--branch <name>]
@@ -209,6 +210,7 @@ async function serve(args: string[]) {
       foreground: { type: "boolean", default: false },
       "idle-timeout": { type: "string", default: "30" },
       agent: { type: "string" },
+      "agent-pid": { type: "string" }, // internal: passed to the background server
     },
   });
   const dir = reviewDir(values.review);
@@ -224,6 +226,7 @@ async function serve(args: string[]) {
       uiDir: defaultUiDir(),
       idleTimeoutMs: Number(values["idle-timeout"]) * 60_000,
       agent: values.agent,
+      agentPid: Number(values["agent-pid"]) || undefined,
     });
     console.log(`mex: serving ${dir} at ${info.url}`);
     if (open) openBrowser(info.url);
@@ -231,8 +234,15 @@ async function serve(args: string[]) {
   }
 
   // Background mode: a running server for this review is reused.
+  const agentPid = values.agent ? findAgentPid(values.agent) : undefined;
   const existing = await readServerInfo(dir);
   if (existing) {
+    // The review may have been left by another session of the agent: this one runs it now.
+    await fetch(`${existing.url}api/agent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pid: agentPid }),
+    }).catch(() => {});
     console.log(existing.url);
     if (open) openBrowser(existing.url);
     return;
@@ -244,6 +254,7 @@ async function serve(args: string[]) {
     "--port", values.port,
     "--idle-timeout", values["idle-timeout"],
     ...(values.agent ? ["--agent", values.agent] : []),
+    ...(agentPid ? ["--agent-pid", String(agentPid)] : []),
   ];
   const child = spawn(process.execPath, [...process.execArgv, process.argv[1], ...childArgs], {
     detached: true,

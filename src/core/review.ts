@@ -129,7 +129,8 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
   const aspects = sources
     .filter(({ source }) => !isSkipped(source))
     .map(({ name, source }) => parseAspect(name.replace(/\.md$/, ""), source, diff, { thread, mediaUrl: `${MEDIA_URL}${round}/`, linkQuery }));
-  const pending = aspectSpecs(await readOptional(path.join(dir, "aspects.md")))
+  const specs = aspectSpecs(await readOptional(path.join(dir, "aspects.md")));
+  const pending = specs
     .filter((spec) => !names.includes(spec.file))
     .map((spec) => spec.question);
   const rounds = listRounds(targetDir).map((id) => roundInfo(targetDir, id));
@@ -140,6 +141,7 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
     rounds,
     aspects,
     pending,
+    declared: specs.length,
     diff,
     fullDiff,
   };

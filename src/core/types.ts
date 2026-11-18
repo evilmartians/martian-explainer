@@ -10,6 +10,8 @@ export interface Review {
   aspects: Aspect[];
   /** Questions of the aspects `aspects.md` declares but the agent has not written yet. */
   pending: string[];
+  /** How many aspects `aspects.md` declares, written or not. */
+  declared: number;
   /** The diff this round reviews: the whole change, or for an incremental round the changes since `round.since`. */
   diff: DiffFile[];
   /** The whole change of an incremental round; sent only when asked for (`&full=1`). */
@@ -164,13 +166,26 @@ export interface Thread {
   messages: Message[];
 }
 
+/**
+ * The agent that runs the review (not the answerer, which is the server's own):
+ * - `working`: it is writing the aspects, or was heard of recently;
+ * - `waiting`: it is in its `mex wait` loop, done writing;
+ * - `gone`: its process has exited;
+ * - `silent`: no sign of it for a long time, or it left the `mex wait` loop - interrupted, most likely.
+ */
+export type AgentState = "working" | "waiting" | "gone" | "silent";
+
 /** `GET /api/threads` */
 export interface ThreadsState {
   threads: Thread[];
   /** Somebody answers comments: the streaming answerer runs, or the agent has called `mex wait` recently. */
   agentConnected: boolean;
+  /** What the agent that runs the review is doing. */
+  agent: AgentState;
   /** "Finish review" was pressed. */
   finished: boolean;
+  /** The agent's `mex wait` has taken the `finished` event, so the agent is closing the server. */
+  finishTaken: boolean;
   /** The final review note left when finishing, if any. */
   note?: string;
   /** A past round: its threads can be read but not added to. */

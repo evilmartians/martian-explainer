@@ -4,6 +4,9 @@ import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
 import { MarginThreads, threadCount, useSelectionPopover } from "../components/TextComments.tsx";
 import { AspectProblems } from "../components/AspectProblems.tsx";
+import { useProgress } from "../progress.ts";
+
+const plural = (n: number) => (n === 1 ? "aspect" : "aspects");
 
 /**
  * The list of aspects: each question followed by its summary. Text in a
@@ -17,16 +20,14 @@ export function MainPage() {
   let root: HTMLDivElement | undefined;
   let list: HTMLDivElement | undefined;
   const selection = useSelectionPopover(() => root);
-  // Once the agent is in its `mex wait` loop it has finished writing, so a
-  // missing file (e.g. a misnamed one) does not keep the indicator forever.
-  const inProgress = () => review.isLatest() && (review()?.pending.length ?? 0) > 0 && !comments.state()?.agentConnected;
+  const progress = useProgress();
 
   return (
     <Show when={review()} fallback={<p class="muted">Loading…</p>}>
       {(r) => (
         <div class="with-margin" ref={root}>
           <div class="aspects" ref={list}>
-            <Show when={r().aspects.length === 0 && !inProgress()}>
+            <Show when={r().aspects.length === 0 && !progress()}>
               <p class="muted">No aspects yet. They appear here as the agent writes them.</p>
             </Show>
             <For each={r().aspects}>
@@ -49,13 +50,41 @@ export function MainPage() {
                 </article>
               )}
             </For>
-            <Show when={inProgress()}>
-              <div class="in-progress">
-                Review is in progress…{" "}
-                <span class="muted">
-                  {r().pending.length} more {r().pending.length === 1 ? "aspect" : "aspects"} to write
-                </span>
-              </div>
+            <Show when={progress()}>
+              {(p) => (
+                <Show
+                  when={!p().stopped}
+                  fallback={
+                    <div class="in-progress stopped" role="status">
+                      <div>
+                        <strong>
+                          {p().stopped === "gone" ? "The agent stopped before finishing the review" : "The agent seems to have stopped"}:{" "}
+                          {p().left} of {p().total} {plural(p().total)} {p().left === 1 ? "was" : "were"} not written.
+                        </strong>{" "}
+                        <span class="muted">
+                          {p().stopped === "gone" ? "Its session has ended." : "It has not written anything for a while."} Run <code>/mex rerun</code> to
+                          write the review again.
+                        </span>
+                      </div>
+                    </div>
+                  }
+                >
+                  <div class="in-progress" role="status">
+                    <span class="spinner" aria-hidden="true" />
+                    <div>
+                      <strong>
+                        {p().left === p().total
+                          ? `The agent is writing the review: ${p().total} ${plural(p().total)} to come.`
+                          : `${p().left} of ${p().total} ${plural(p().total)} ${p().left === 1 ? "is" : "are"} still being written.`}
+                      </strong>{" "}
+                      <span class="muted">
+                        {p().done === 0 ? "They appear here one by one." : "They appear here as soon as they are ready."} Meanwhile the{" "}
+                        <A href={review.link("/code")}>code diff</A> is ready to read.
+                      </span>
+                    </div>
+                  </div>
+                </Show>
+              )}
             </Show>
           </div>
           <MarginThreads
