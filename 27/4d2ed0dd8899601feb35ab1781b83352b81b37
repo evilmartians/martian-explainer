@@ -1,0 +1,46 @@
+src/ui/styles.css
+  s_ca4153e645b0ea::t_b7f63950949d9b 1659-1711,1713-1714,1744-1780,1782-1790,1792-1843
+  s_ca4153e645b0ea::t_a93452dd7089d2 1791
+  s_ca4153e645b0ea::t_134c65bdf8dea8 1712,1715-1743,1781
+src/ui/App.tsx
+  s_ca4153e645b0ea::t_b7f63950949d9b 9,74
+src/ui/components/TextComments.tsx
+  s_ca4153e645b0ea::t_b7f63950949d9b 152-156,307-308
+e2e/thread-list.spec.ts
+  s_ca4153e645b0ea::t_88855d919eb92c 1-4,6-12,14-26,32,34-55,62,64-93,95-112
+  s_ca4153e645b0ea::t_134c65bdf8dea8 27-31,33
+  s_ca4153e645b0ea::t_cacfa10810001f 5,13,94
+  s_ca4153e645b0ea::t_b64eec2a169c8d 56-61,63
+src/ui/threadFocus.ts
+  s_ca4153e645b0ea::t_07586cdf2f7961 1
+  s_ca4153e645b0ea::t_004bca7b8a45ba 2-118
+src/ui/pages/CodePage.tsx
+  s_ca4153e645b0ea::t_b7f63950949d9b 1,12,230-246
+  s_ca4153e645b0ea::t_b395436588213e 247
+src/ui/components/CommentThread.tsx
+  s_ca4153e645b0ea::t_b7f63950949d9b 40-42
+src/ui/components/FinishDialog.tsx
+  s_ca4153e645b0ea::t_b7f63950949d9b 3,19-21
+  s_ca4153e645b0ea::t_cacfa10810001f 71,84
+  s_ca4153e645b0ea::t_a93452dd7089d2 18,82-83,85-87
+src/ui/components/ThreadList.tsx
+  s_ca4153e645b0ea::t_cacfa10810001f 18,62,91,94,100,105
+  s_ca4153e645b0ea::t_134c65bdf8dea8 2-3,7-9,20-61,70,109-139
+  s_ca4153e645b0ea::t_59f8859e0c577e 1,4-6,10-17,19,63-69,71-90,92-93,95-99,101-104,106-108,140-184
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "274d2ed0dd8899601feb35ab1781b83352b81b37",
+  "prompts": {},
+  "sessions": {
+    "s_ca4153e645b0ea": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dc8957c9-2396-4237-bd25-489497377a36",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
