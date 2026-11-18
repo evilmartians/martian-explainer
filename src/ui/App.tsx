@@ -30,7 +30,6 @@ function Layout(props: { children?: JSX.Element }) {
     const p = progress();
     document.title = p ? `[${p.done}/${p.total}${p.stopped ? " stopped" : ""}] ${TITLE}` : TITLE;
   });
-  const agentIsThere = () => comments.state()?.agent !== "gone" && comments.state()?.agent !== "silent";
   return (
     <>
       <div class="masthead" classList={{ finished: comments.state()?.finished }}>
@@ -99,9 +98,12 @@ function Layout(props: { children?: JSX.Element }) {
             <svg class="finished-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill="currentColor" d="M8 16A8 8 0 1 1 8 0a8 8 0 0 1 0 16Zm3.78-9.72a.75.75 0 0 0-1.06-1.06L6.75 9.19 5.28 7.72a.75.75 0 0 0-1.06 1.06l2 2a.75.75 0 0 0 1.06 0l4.5-4.5Z" />
             </svg>
-            <Show when={agentIsThere()} fallback="Review finished and saved. The agent had stopped, so the server closed itself; this page will stop updating.">
-              Review finished. The agent is closing the server; this page will stop updating.
-            </Show>
+            {/* Only what is known: whether the agent took the event, and whether the server still answers. */}
+            {!serverConnected()
+              ? "Review finished and saved. The server is closed; this page will not update any more."
+              : comments.state()?.finishTaken
+                ? "Review finished. The agent is closing the server; this page will stop updating."
+                : "Review finished and saved. The agent has not picked it up yet; if it does not, the server closes itself."}
           </div>
         </Show>
       </div>

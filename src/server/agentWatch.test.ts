@@ -19,6 +19,7 @@ test("an agent whose process has exited is gone, until another one opens the rev
   const watch = new AgentWatch({ pid: 7, alive: (pid) => !dead.has(pid) });
   assert.equal(watch.state(never), "gone");
   assert.equal(watch.state({ waiting: true, lastWait: Date.now() }), "waiting", "a `mex wait` is somebody listening, whatever the pid");
+  assert.equal(watch.exited(), true, "but the process is known to be gone");
   watch.register(8);
   assert.equal(watch.state(never), "working");
 });

@@ -43,9 +43,14 @@ export class AgentWatch {
     this.lastWork = this.now();
   }
 
+  /** The agent's process is known and has exited: a fact, where `silent` is a guess. */
+  exited(): boolean {
+    return this.pid !== undefined && !this.alive(this.pid);
+  }
+
   state(signs: AgentSigns): AgentState {
     if (signs.waiting) return "waiting";
-    if (this.pid !== undefined && !this.alive(this.pid)) return "gone";
+    if (this.exited()) return "gone";
     // It was in its `mex wait` loop and left it without doing anything since.
     if (signs.lastWait > this.lastWork) return "silent";
     return this.now() - this.lastWork > this.silentMs ? "silent" : "working";

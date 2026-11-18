@@ -184,6 +184,8 @@ export interface ThreadsState {
   agent: AgentState;
   /** "Finish review" was pressed. */
   finished: boolean;
+  /** The agent's `mex wait` has taken the `finished` event, so the agent is closing the server. */
+  finishTaken: boolean;
   /** The final review note left when finishing, if any. */
   note?: string;
   /** A past round: its threads can be read but not added to. */
