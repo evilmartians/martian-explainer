@@ -1,5 +1,6 @@
 import { Show, createSignal } from "solid-js";
 import { useComments } from "../comments.tsx";
+import { ThreadsInFull } from "./ThreadList.tsx";
 
 // Module-level so that any "Finish review" button can open the one dialog
 // rendered by the layout, and a draft survives closing and reopening it.
@@ -14,7 +15,10 @@ export function openFinishDialog() {
 /**
  * Finishing the review: a large box for the final review note, which goes to
  * the agent with the `finished` event and is saved with the round's threads.
- * The note is optional. Cmd/Ctrl+Enter finishes, Esc closes.
+ * The note is optional. Cmd/Ctrl+Enter finishes, Esc closes. Below the note,
+ * a collapsed block holds every thread of the round in full, to look through
+ * the discussion while writing the verdict; "Show in the review" closes the
+ * dialog (the draft stays) and goes to the thread.
  */
 export function FinishDialog() {
   const comments = useComments();
@@ -64,7 +68,7 @@ export function FinishDialog() {
             </button>
           </div>
           <p class="muted finish-summary">
-            {threads().length === 0 ? "No comments left." : threads().length === 1 ? "1 comment thread." : `${threads().length} comment threads.`}
+            {threads().length === 0 ? "No conversations." : threads().length === 1 ? "1 conversation." : `${threads().length} conversations.`}
             <Show when={unanswered() > 0}> {unanswered() === 1 ? "1 is" : `${unanswered()} are`} still waiting for an answer.</Show> The agent
             gets your note and closes the server.
           </p>
@@ -75,6 +79,12 @@ export function FinishDialog() {
             value={draft()}
             onInput={(e) => setDraft(e.currentTarget.value)}
           />
+          <Show when={threads().length > 0}>
+            <details class="finish-threads">
+              <summary>{threads().length === 1 ? "Read the conversation" : `Read all ${threads().length} conversations`}</summary>
+              <ThreadsInFull threads={threads()} onShow={close} />
+            </details>
+          </Show>
           <Show when={error()}>
             <p class="error">Could not finish: {error()}</p>
           </Show>

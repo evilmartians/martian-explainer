@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from "solid-js";
 import { createStore } from "solid-js/store";
 import { useSearchParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
@@ -9,6 +9,7 @@ import { Diff, fileAnchor, type DiffMode } from "../components/Diff.tsx";
 import { FileTree, buildTree, treeFiles } from "../components/FileTree.tsx";
 import { useSelectionPopover } from "../components/TextComments.tsx";
 import { openFinishDialog } from "../components/FinishDialog.tsx";
+import { focusRequest } from "../threadFocus.ts";
 import type { DiffFile } from "../../core/types.ts";
 import { anchorFile } from "../../core/anchor.ts";
 
@@ -225,6 +226,24 @@ export function CodePage() {
       if (file) requestAnimationFrame(() => select(file));
     }),
   );
+
+  // A thread being focused (threadFocus.ts) must be on the page: in the round's own diff,
+  // with its file open and not filtered out. The scrolling is done there once it renders.
+  createEffect(() => {
+    const thread = focusRequest();
+    const path = thread && anchorFile(thread.anchor);
+    if (!path) return;
+    if (whole()) return void setParams({ diff: undefined });
+    const file = allFiles().find((f) => f.path === path);
+    if (!file) return;
+    untrack(() => {
+      if (!files().includes(file)) {
+        setQuery("");
+        setHideViewed(false);
+      }
+      setOpen(file, true);
+    });
+  });
 
   const startResize = (e: PointerEvent) => {
     e.preventDefault();

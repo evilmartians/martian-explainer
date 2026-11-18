@@ -37,8 +37,9 @@ export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
     }),
   );
   return (
-    // `data-thread` lets a selection inside the thread be quoted in a reply.
-    <div class="thread" data-thread={readOnly() ? undefined : props.thread.id}>
+    // `data-thread` lets a selection inside the thread be quoted in a reply; `data-thread-id` is how a
+    // thread is found to be focused (threadFocus.ts) - not a copy embedded with `@thread` or listed in a dialog.
+    <div class="thread" data-thread={readOnly() ? undefined : props.thread.id} data-thread-id={props.readOnly ? undefined : props.thread.id}>
       {/* Scrolls inside a margin card once a discussion gets long (see styles.css). */}
       <div class="thread-messages" ref={messages}>
         <For each={props.thread.messages}>
