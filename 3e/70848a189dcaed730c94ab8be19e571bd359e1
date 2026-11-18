@@ -1,0 +1,23 @@
+src/ui/App.tsx
+  s_a8791f3bb5e162::t_ec21e3be7b6f6e 28,97-99
+MVP.md
+  s_a8791f3bb5e162::t_ec21e3be7b6f6e 105
+src/server/index.ts
+  s_a8791f3bb5e162::t_ec21e3be7b6f6e 56-58,182-183,186-187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3e70848a189dcaed730c94ab8be19e571bd359e1",
+  "prompts": {},
+  "sessions": {
+    "s_a8791f3bb5e162": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b2836063-cc8d-41fe-979b-b35bf641f4e5",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
