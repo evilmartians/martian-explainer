@@ -1,0 +1,23 @@
+MVP.md
+  s_a8791f3bb5e162::t_abb773f35f0191 12
+src/ui/App.tsx
+  s_a8791f3bb5e162::t_5afd5fb0a8dd76 141
+src/ui/index.html
+  s_a8791f3bb5e162::t_7dfa1741f591c0 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "20a1a1b422be14943f6aae8a8f6462e8761c5c22",
+  "prompts": {},
+  "sessions": {
+    "s_a8791f3bb5e162": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b2836063-cc8d-41fe-979b-b35bf641f4e5",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
