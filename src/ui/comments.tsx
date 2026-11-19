@@ -2,11 +2,20 @@
 // server's `threads` event, plus the actions that change it and the answers
 // being written right now (the server's `draft` events).
 
-import { createContext, createSignal, onCleanup, useContext, type JSX } from "solid-js";
+import { createContext, createMemo, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import type { Anchor, Draft, LineAnchor, Thread, ThreadsState } from "../core/types.ts";
 import { sameAnchor } from "../core/anchor.ts";
 import { createLiveStore, onServerEvent, postJson } from "./events.ts";
 import { useReview } from "./review.tsx";
+
+/**
+ * A conversation as a page lists it: a thread, or a comment being written
+ * that becomes one. The object stays the same when the comment is sent, so
+ * what is rendered from it - the textarea with its focus - survives the submit.
+ */
+export interface Conversation {
+  thread: () => Thread | undefined;
+}
 
 export interface CommentsApi {
   state: () => ThreadsState | undefined;
@@ -20,10 +29,12 @@ export interface CommentsApi {
   fileThreads: (file: string) => Thread[];
   /** The answer to the last comment of `thread` in progress: what is written of it, or what the answerer is doing before it writes. */
   draftFor: (thread: Thread) => Draft | undefined;
-  start: (anchor: Anchor, text: string) => Promise<void>;
-  /** The thread `start` has just created, until its reply box takes the focus (`clearStarted`): the conversation goes on there. */
-  started: () => number | undefined;
-  clearStarted: () => void;
+  /** A conversation with no thread yet, for a comment being written. */
+  newConversation: () => Conversation;
+  /** The conversations of `threads`, the same object for a thread every time, followed by `pending` while it is not one of them. */
+  conversations: (threads: Thread[], pending?: Conversation) => Conversation[];
+  /** Starts a thread. `as` is the conversation the comment was written in: it becomes that thread. */
+  start: (anchor: Anchor, text: string, as?: Conversation) => Promise<void>;
   reply: (threadId: number, text: string) => Promise<void>;
   /** "Finish review" with the final review note. */
   finish: (note: string) => Promise<void>;
@@ -44,8 +55,17 @@ export function CommentsProvider(props: { children: JSX.Element }) {
     }),
   );
 
-  const [started, setStarted] = createSignal<number>();
   const threads = () => state()?.threads ?? [];
+  const byId = createMemo(() => new Map(threads().map((t) => [t.id, t])));
+  // The conversation of each thread id, and how a conversation is given its id.
+  const known = new Map<number, Conversation>();
+  const adopt = new WeakMap<Conversation, (id: number) => void>();
+  const conversation = (initial?: number): Conversation => {
+    const [id, setId] = createSignal(initial);
+    const c: Conversation = { thread: () => (id() === undefined ? undefined : byId().get(id()!)) };
+    adopt.set(c, setId);
+    return c;
+  };
   const api: CommentsApi = {
     state,
     readOnly: () => state()?.readOnly ?? !review.isLatest(),
@@ -66,13 +86,24 @@ export function CommentsProvider(props: { children: JSX.Element }) {
       const draft = drafts()[thread.id];
       return draft && (draft.html || draft.activity) && draft.question === thread.messages.at(-1)?.id ? draft : undefined;
     },
-    start: async (anchor, text) => {
+    newConversation: () => conversation(),
+    conversations: (list, pending) => {
+      const all = list.map((t) => {
+        let c = known.get(t.id);
+        if (!c) known.set(t.id, (c = conversation(t.id)));
+        return c;
+      });
+      return pending && !all.includes(pending) ? [...all, pending] : all;
+    },
+    start: async (anchor, text, as) => {
       const thread = await postJson<Thread>("/api/threads", { anchor, text });
-      setStarted(thread.id);
+      // Unless the thread was already listed: the server's `threads` event can get here before this response.
+      if (as && !known.has(thread.id)) {
+        known.set(thread.id, as);
+        adopt.get(as)?.(thread.id);
+      }
       await refetch();
     },
-    started,
-    clearStarted: () => setStarted(undefined),
     reply: async (threadId, text) => {
       await postJson(`/api/threads/${threadId}/messages`, { text });
       await refetch();

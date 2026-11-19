@@ -5,11 +5,11 @@
 // The main page leaves out threads on an aspect's details.
 // Selecting text inside a thread quotes it in a reply to that thread instead.
 
-import { For, Show, createEffect, createSignal, onCleanup } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import { Portal } from "solid-js/web";
 import type { TextAnchor, Thread } from "../../core/types.ts";
-import { useComments } from "../comments.tsx";
-import { CommentComposer, CommentThread, quoteInReply } from "./CommentThread.tsx";
+import { useComments, type Conversation } from "../comments.tsx";
+import { CommentThread, quoteInReply } from "./CommentThread.tsx";
 
 export interface Quoting {
   aspect: string;
@@ -178,12 +178,19 @@ export function MarginThreads(props: {
   const comments = useComments();
   const threads = () => props.aspects.flatMap((a) => comments.threadsForAspect(a));
   const pending = () => (props.quoting && props.aspects.includes(props.quoting.aspect) ? props.quoting : null);
+  // The comment being written on the pending quote, a new one for every quote; once sent it is one of the threads.
+  const writing = createMemo<{ quoting: Quoting; conversation: Conversation } | undefined>((prev) => {
+    const quoting = pending();
+    if (!quoting) return undefined;
+    return prev?.quoting === quoting ? prev : { quoting, conversation: comments.newConversation() };
+  });
+  const conversations = () => comments.conversations(threads(), writing()?.conversation);
   let column: HTMLDivElement | undefined;
 
-  // Cards in the column, by key, with what they quote.
-  const cards = new Map<string, { el: HTMLElement } & Quoting>();
-  const ranges = new Map<string, Range>();
-  const [hovered, setHovered] = createSignal<string | null>(null);
+  // Cards in the column, by conversation, with what they quote.
+  const cards = new Map<Conversation, { el: HTMLElement } & Quoting>();
+  const ranges = new Map<Conversation, Range>();
+  const [hovered, setHovered] = createSignal<Conversation | null>(null);
 
   const layout = () => {
     const text = props.text();
@@ -216,7 +223,8 @@ export function MarginThreads(props: {
     column.style.minHeight = `${y}px`;
   };
   const highlightHovered = () => {
-    const range = ranges.get(hovered() ?? "");
+    const h = hovered();
+    const range = h ? ranges.get(h) : undefined;
     setHighlights("mex-quote-active", range ? [range] : []);
   };
 
@@ -243,7 +251,7 @@ export function MarginThreads(props: {
     setHighlights("mex-quote-active", []);
   });
 
-  const card = (key: string, quoting: Quoting) => (el: HTMLElement) => {
+  const card = (key: Conversation, quoting: Quoting) => (el: HTMLElement) => {
     cards.set(key, { el, ...quoting });
     resizes.observe(el);
     onCleanup(() => {
@@ -253,53 +261,57 @@ export function MarginThreads(props: {
       schedule();
     });
   };
-  const hover = (key: string) => ({ onMouseEnter: () => setHovered(key), onMouseLeave: () => setHovered(null) });
+  const hover = (key: Conversation) => ({ onMouseEnter: () => setHovered(key), onMouseLeave: () => setHovered(null) });
 
   return (
     <div class="margin" ref={column}>
       <Show when={threads().length === 0 && !pending() && props.empty}>
         <p class="muted margin-empty">{props.empty}</p>
       </Show>
-      <For each={threads()}>
-        {(t) => {
-          const anchor = t.anchor as TextAnchor;
-          const key = `t${t.id}`;
-          const isCollapsed = () => collapsed().has(t.id);
+      <For each={conversations()}>
+        {(c) => {
+          // A comment being written is on the quote pending when its card appears; the thread it becomes has the same quote.
+          const quoting: Quoting = (c.thread()?.anchor as TextAnchor | undefined) ?? untrack(pending)!;
+          const id = () => c.thread()?.id;
+          const isCollapsed = () => id() !== undefined && collapsed().has(id()!);
           return (
-            <div class="margin-card" classList={{ collapsed: isCollapsed(), active: hovered() === key }} ref={card(key, anchor)} {...hover(key)}>
-              <button class="margin-card-head" onClick={() => toggleCollapsed(t.id)} title={isCollapsed() ? "Expand" : "Collapse"} aria-expanded={!isCollapsed()}>
-                <span class="margin-quote">{anchor.quote}</span>
-                <span class="margin-meta">
-                  <Show when={isCollapsed()}>
-                    <span>{messageSummary(t)}</span>
-                  </Show>
-                  <span class="margin-chevron">{isCollapsed() ? "▸" : "▾"}</span>
-                </span>
-              </button>
+            <div class="margin-card" classList={{ collapsed: isCollapsed(), active: !c.thread() || hovered() === c }} ref={card(c, quoting)} {...hover(c)}>
+              <Show
+                when={c.thread()}
+                fallback={
+                  <div class="margin-card-head">
+                    <span class="margin-quote">{quoting.quote}</span>
+                  </div>
+                }
+              >
+                {(t) => (
+                  <button class="margin-card-head" onClick={() => toggleCollapsed(t().id)} title={isCollapsed() ? "Expand" : "Collapse"} aria-expanded={!isCollapsed()}>
+                    <span class="margin-quote">{quoting.quote}</span>
+                    <span class="margin-meta">
+                      <Show when={isCollapsed()}>
+                        <span>{messageSummary(t())}</span>
+                      </Show>
+                      <span class="margin-chevron">{isCollapsed() ? "▸" : "▾"}</span>
+                    </span>
+                  </button>
+                )}
+              </Show>
               <Show when={!isCollapsed()}>
-                <CommentThread thread={t} />
+                <CommentThread
+                  thread={c.thread()}
+                  first={{
+                    start: async (text) => {
+                      await comments.start({ kind: "text", aspect: quoting.aspect, quote: quoting.quote }, text, c);
+                      props.onDone();
+                    },
+                    cancel: props.onDone,
+                  }}
+                />
               </Show>
             </div>
           );
         }}
       </For>
-      <Show when={pending()} keyed>
-        {(q) => (
-          <div class="margin-card active" ref={card("pending", q)}>
-            <div class="margin-card-head">
-              <span class="margin-quote">{q.quote}</span>
-            </div>
-            <CommentComposer
-              autofocus
-              onSubmit={async (text) => {
-                await comments.start({ kind: "text", aspect: q.aspect, quote: q.quote }, text);
-                props.onDone();
-              }}
-              onCancel={props.onDone}
-            />
-          </div>
-        )}
-      </Show>
     </div>
   );
 }

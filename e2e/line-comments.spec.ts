@@ -170,10 +170,14 @@ test("pointing at a saved range comment frames its lines", async ({ page, mex })
 test("the reply box of a line comment takes text", async ({ page, mex }) => {
   await openCode(page, mex);
   await gutter(page, "new:24").click();
+  await composer(page).locator("textarea").evaluate((el) => (el.dataset.box = "first"));
   await submit(page, "First question");
 
+  // The box the comment was written in is now the reply box of its thread: the conversation goes on without a click.
   const thread = page.locator(".line-thread");
-  await expect(thread.locator("textarea")).toBeFocused(); // the conversation goes on without a click
+  await expect(thread.locator("textarea")).toBeFocused();
+  await expect(thread.locator("textarea")).toHaveAttribute("data-box", "first");
+  await expect(thread.locator("textarea")).toHaveValue("");
   const button = thread.getByRole("button", { name: "Comment" });
   await expect(button).toBeDisabled();
   await thread.locator("textarea").fill("A follow-up");

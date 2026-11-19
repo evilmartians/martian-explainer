@@ -640,13 +640,6 @@ button.margin-card-head {
 .comment-row .composer {
   margin-bottom: 0;
 }
-.line-composer > .composer,
-.file-threads > .composer {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  max-width: 760px;
-}
 .line-thread + .line-thread,
 .line-thread + .line-composer,
 .file-threads > .thread + .range-label {

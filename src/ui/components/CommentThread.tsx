@@ -10,46 +10,53 @@ export function quoteInReply(threadId: number, quote: string) {
   setQuoted({ threadId, quote });
 }
 
+/** What a thread that does not exist yet needs: its first comment starts it. */
+export interface FirstComment {
+  placeholder?: string;
+  /** Keep a draft alive when the box is re-created elsewhere (a line range being extended). */
+  initialText?: string;
+  onTextChange?: (text: string) => void;
+  start: (text: string) => Promise<void>;
+  cancel: () => void;
+}
+
 /**
  * One GitHub-style thread: messages, a pending marker, and a reply box that
  * is always there, so a conversation goes on without opening it each time.
+ * Without a `thread` it is a comment being written: the box alone, which
+ * starts the thread with `first` and stays, with its focus, as the reply box
+ * of that thread once `thread` is set.
  * `readOnly` (a thread of an earlier round, embedded with `@thread`) or a
  * past round shown: no reply box.
  */
-export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
+export function CommentThread(props: { thread: Thread | undefined; first?: FirstComment; readOnly?: boolean }) {
   const comments = useComments();
   const readOnly = () => props.readOnly || comments.readOnly();
-  const waiting = () => props.thread.messages.at(-1)?.author === "user";
+  const waiting = () => props.thread?.messages.at(-1)?.author === "user";
   // The answer in progress: its text while it is being written (the message replaces it), before that what the answerer is doing.
-  const progress = () => (props.readOnly ? undefined : comments.draftFor(props.thread));
+  const progress = () => (props.readOnly || !props.thread ? undefined : comments.draftFor(props.thread));
   const draft = () => (progress()?.html ? progress() : undefined);
   const [insert, setInsert] = createSignal<{ text: string }>();
   createEffect(() => {
     const q = quoted();
-    if (q?.threadId !== props.thread.id) return;
+    if (!q || q.threadId !== props.thread?.id) return;
     setInsert({ text: `> ${q.quote}\n\n` });
     setQuoted(null);
-  });
-  // The thread was just started from another composer, which is gone now: the focus moves to the reply box.
-  createEffect(() => {
-    if (props.readOnly || comments.started() !== props.thread.id) return;
-    setInsert({ text: "" });
-    comments.clearStarted();
   });
   // Keep the latest message in view when the list scrolls: on open, as new messages arrive and as an answer grows.
   let messages: HTMLDivElement | undefined;
   createEffect(
-    on([() => props.thread.messages.length, waiting, () => draft()?.html], () => {
+    on([() => props.thread?.messages.length, waiting, () => draft()?.html], () => {
       if (messages) messages.scrollTop = messages.scrollHeight;
     }),
   );
   return (
     // `data-thread` lets a selection inside the thread be quoted in a reply; `data-thread-id` is how a
     // thread is found to be focused (threadFocus.ts) - not a copy embedded with `@thread` or listed in a dialog.
-    <div class="thread" data-thread={readOnly() ? undefined : props.thread.id} data-thread-id={props.readOnly ? undefined : props.thread.id}>
+    <div class="thread" data-thread={readOnly() ? undefined : props.thread?.id} data-thread-id={props.readOnly ? undefined : props.thread?.id}>
       {/* Scrolls inside a margin card once a discussion gets long (see styles.css). */}
       <div class="thread-messages" ref={messages}>
-        <For each={props.thread.messages}>
+        <For each={props.thread?.messages}>
           {(m) => (
             <div class={`message ${m.author}`}>
               <div class="message-author">{m.author === "agent" ? "agent" : "you"}</div>
@@ -69,7 +76,7 @@ export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
           <div class="message pending">
             <Show when={!readOnly()} fallback={<span>Not answered.</span>}>
               <Show when={comments.state()?.agentConnected} fallback={<span>Waiting for the agent. It is not listening right now; the answer comes when it reconnects.</span>}>
-                <Show when={comments.state()?.unstreamed?.[props.thread.id]} fallback={<span>{progress()?.activity ?? "Agent is thinking"}…</span>}>
+                <Show when={comments.state()?.unstreamed?.[props.thread!.id]} fallback={<span>{progress()?.activity ?? "Agent is thinking"}…</span>}>
                   {(reason) => <span>The agent in the terminal is answering this one, so the answer will arrive in one piece. It could not be streamed: {reason()}</span>}
                 </Show>
               </Show>
@@ -80,11 +87,17 @@ export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
       <Show when={!readOnly()}>
         {/* The next message can be typed while the agent answers, but is sent only after the answer. With no agent listening nothing is being answered, so more can be added. */}
         <CommentComposer
-          placeholder="Reply…"
-          reply
+          placeholder={props.thread ? "Reply…" : props.first?.placeholder}
+          reply={!!props.thread}
+          autofocus={!props.thread}
           disabled={waiting() && !!comments.state()?.agentConnected}
           insert={insert()}
-          onSubmit={(text) => comments.reply(props.thread.id, text)}
+          initialText={props.first?.initialText}
+          onTextChange={(text) => {
+            if (!props.thread) props.first?.onTextChange?.(text);
+          }}
+          onSubmit={(text) => (props.thread ? comments.reply(props.thread.id, text) : props.first!.start(text))}
+          onCancel={() => props.first?.cancel()}
         />
       </Show>
     </div>
@@ -93,12 +106,13 @@ export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
 
 /**
  * Textarea plus Comment/Cancel. Cmd/Ctrl+Enter submits. A new `insert`
- * appends its text (it may be empty) and focuses the textarea. `reply` is the box under a
+ * appends its text and focuses the textarea. `reply` is the box under a
  * thread: one line until it is used, no Cancel, and it keeps the focus after
- * a message is sent. `disabled` holds sending back, not typing. `initialText`/`onTextChange` keep a draft alive
+ * a message is sent; it may turn true while the box is shown, when its comment has started the thread.
+ * `disabled` holds sending back, not typing. `initialText`/`onTextChange` keep a draft alive
  * when the composer is re-created elsewhere (a line range being extended).
  */
-export function CommentComposer(props: {
+function CommentComposer(props: {
   placeholder?: string;
   reply?: boolean;
   disabled?: boolean;
@@ -121,7 +135,7 @@ export function CommentComposer(props: {
   createEffect(() => {
     const insert = props.insert;
     if (!insert) return;
-    if (insert.text) setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${insert.text}` : insert.text));
+    setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${insert.text}` : insert.text));
     setTimeout(() => textarea && focusEnd(textarea));
   });
 

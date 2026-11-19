@@ -56,3 +56,25 @@ for (const [name, dx, dy] of [
     await expect(page.locator(".margin-card.active .margin-quote")).not.toContainText(await page.locator("h1").innerText());
   });
 }
+
+test("the box of a comment on a passage stays, focused, as the reply box of its thread", async ({ page, mex }) => {
+  await page.goto(mex.url);
+  await page.locator(".aspect-card h2 a").first().click();
+  const p = page.locator(".aspect-text .prose p").first();
+  await expect(p).toBeVisible();
+  await dragBack(page, p, 1, 0);
+  await popover(page).getByRole("button", { name: "Comment" }).click();
+
+  const box = page.locator(".margin-card textarea");
+  await expect(box).toBeFocused();
+  await box.evaluate((el) => (el.dataset.box = "first"));
+  await box.fill("What does this mean?");
+  await box.press("ControlOrMeta+Enter");
+
+  const card = page.locator(".margin-card", { has: page.locator(".message.user") });
+  await expect(card.locator(".message.user")).toContainText("What does this mean?");
+  await expect(card.locator("button.margin-card-head")).toBeVisible();
+  await expect(card.locator("textarea")).toBeFocused();
+  await expect(card.locator("textarea")).toHaveAttribute("data-box", "first");
+  await expect(card.locator("textarea")).toHaveValue("");
+});
