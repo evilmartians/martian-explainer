@@ -44,7 +44,7 @@ const CommentsContext = createContext<CommentsApi>();
 
 export function CommentsProvider(props: { children: JSX.Element }) {
   const review = useReview();
-  const { get: state, refetch } = createLiveStore<ThreadsState>(() => `/api/threads${review.round() ? `?round=${review.round()}` : ""}`, "threads", "id");
+  const { get: state, refetch, hold } = createLiveStore<ThreadsState>(() => `/api/threads${review.round() ? `?round=${review.round()}` : ""}`, "threads", "id");
 
   // The latest draft of each thread of the live round. An answered thread's draft stays here, unused.
   const [drafts, setDrafts] = createSignal<Record<number, Draft>>({});
@@ -96,12 +96,16 @@ export function CommentsProvider(props: { children: JSX.Element }) {
       return pending && !all.includes(pending) ? [...all, pending] : all;
     },
     start: async (anchor, text, as) => {
-      const thread = await postJson<Thread>("/api/threads", { anchor, text });
-      // Unless the thread was already listed: the server's `threads` event can get here before this response.
-      if (as && !known.has(thread.id)) {
-        known.set(thread.id, as);
-        adopt.get(as)?.(thread.id);
-      }
+      // `as` gets the thread's id before the thread is listed, or the thread would be rendered anew. The server's
+      // `threads` event can get here before the response, so the threads fetched meanwhile wait for it.
+      const posted = postJson<Thread>("/api/threads", { anchor, text }).then((thread) => {
+        if (as && !known.has(thread.id)) {
+          known.set(thread.id, as);
+          adopt.get(as)?.(thread.id);
+        }
+      });
+      hold(posted);
+      await posted;
       await refetch();
     },
     reply: async (threadId, text) => {
