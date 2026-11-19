@@ -173,7 +173,6 @@ test("the reply box of a line comment takes text", async ({ page, mex }) => {
   await submit(page, "First question");
 
   const thread = page.locator(".line-thread");
-  await thread.getByRole("button", { name: "Reply…" }).click();
   const button = thread.getByRole("button", { name: "Comment" });
   await expect(button).toBeDisabled();
   await thread.locator("textarea").fill("A follow-up");

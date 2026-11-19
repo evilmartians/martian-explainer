@@ -567,7 +567,6 @@ button.margin-card-head {
 .quote {
   margin: 0 0 8px;
   padding: 4px 12px;
-  border-left: 3px solid #d4a72c;
   background: #fff8c5;
   color: var(--fg-muted);
   font-size: 14px;
@@ -609,12 +608,6 @@ button.margin-card-head {
   color: var(--fg-muted);
   font-style: italic;
 }
-.composer-open {
-  display: block;
-  padding: 8px 12px;
-  font-size: 13px;
-}
-
 .composer {
   padding: 8px 12px;
 }
@@ -1736,8 +1729,6 @@ body.selecting-lines * {
   white-space: nowrap;
 }
 .threads-label.quote {
-  padding-left: 8px;
-  border-left: 3px solid #d4a72c;
   font-weight: 400;
 }
 .threads-item:hover:not(:disabled),
