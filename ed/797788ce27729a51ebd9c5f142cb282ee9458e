@@ -1,0 +1,20 @@
+src/ui/components/CommentThread.tsx
+  s_2da425e11ccb1a::t_95036be5b6a85c 140-150,152-165,169-174
+  s_2da425e11ccb1a::t_ef1082b02fde89 8,14-15,75-82,89-92,97-98,113,124,129,180-181
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ed797788ce27729a51ebd9c5f142cb282ee9458e",
+  "prompts": {},
+  "sessions": {
+    "s_2da425e11ccb1a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "300b426a-ba07-4f8d-808e-240df58e91a0",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
