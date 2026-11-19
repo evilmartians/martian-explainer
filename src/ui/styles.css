@@ -624,6 +624,11 @@ button.margin-card-head {
   gap: 8px;
   margin-top: 6px;
 }
+/* Comment and Cancel at the size of the text they send. */
+.composer-actions .button {
+  font-size: 16px;
+  padding: 5px 14px;
+}
 
 .comment-row td {
   padding: 8px 12px 8px 60px;
