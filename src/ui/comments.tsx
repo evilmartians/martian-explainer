@@ -21,6 +21,9 @@ export interface CommentsApi {
   /** The answer to the last comment of `thread` in progress: what is written of it, or what the answerer is doing before it writes. */
   draftFor: (thread: Thread) => Draft | undefined;
   start: (anchor: Anchor, text: string) => Promise<void>;
+  /** The thread `start` has just created, until its reply box takes the focus (`clearStarted`): the conversation goes on there. */
+  started: () => number | undefined;
+  clearStarted: () => void;
   reply: (threadId: number, text: string) => Promise<void>;
   /** "Finish review" with the final review note. */
   finish: (note: string) => Promise<void>;
@@ -41,6 +44,7 @@ export function CommentsProvider(props: { children: JSX.Element }) {
     }),
   );
 
+  const [started, setStarted] = createSignal<number>();
   const threads = () => state()?.threads ?? [];
   const api: CommentsApi = {
     state,
@@ -63,9 +67,12 @@ export function CommentsProvider(props: { children: JSX.Element }) {
       return draft && (draft.html || draft.activity) && draft.question === thread.messages.at(-1)?.id ? draft : undefined;
     },
     start: async (anchor, text) => {
-      await postJson("/api/threads", { anchor, text });
+      const thread = await postJson<Thread>("/api/threads", { anchor, text });
+      setStarted(thread.id);
       await refetch();
     },
+    started,
+    clearStarted: () => setStarted(undefined),
     reply: async (threadId, text) => {
       await postJson(`/api/threads/${threadId}/messages`, { text });
       await refetch();

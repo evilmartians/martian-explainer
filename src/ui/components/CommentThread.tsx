@@ -30,6 +30,12 @@ export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
     setInsert({ text: `> ${q.quote}\n\n` });
     setQuoted(null);
   });
+  // The thread was just started from another composer, which is gone now: the focus moves to the reply box.
+  createEffect(() => {
+    if (props.readOnly || comments.started() !== props.thread.id) return;
+    setInsert({ text: "" });
+    comments.clearStarted();
+  });
   // Keep the latest message in view when the list scrolls: on open, as new messages arrive and as an answer grows.
   let messages: HTMLDivElement | undefined;
   createEffect(
@@ -87,7 +93,7 @@ export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
 
 /**
  * Textarea plus Comment/Cancel. Cmd/Ctrl+Enter submits. A new `insert`
- * appends its text and focuses the textarea. `reply` is the box under a
+ * appends its text (it may be empty) and focuses the textarea. `reply` is the box under a
  * thread: one line until it is used, no Cancel, and it keeps the focus after
  * a message is sent. `disabled` holds sending back, not typing. `initialText`/`onTextChange` keep a draft alive
  * when the composer is re-created elsewhere (a line range being extended).
@@ -115,7 +121,7 @@ export function CommentComposer(props: {
   createEffect(() => {
     const insert = props.insert;
     if (!insert) return;
-    setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${insert.text}` : insert.text));
+    if (insert.text) setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${insert.text}` : insert.text));
     setTimeout(() => textarea && focusEnd(textarea));
   });
 
