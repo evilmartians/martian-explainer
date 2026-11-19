@@ -418,7 +418,7 @@ export function CodePage() {
             <Celebration
               files={allFiles().length}
               threads={(comments.state()?.threads ?? []).length}
-              canFinish={review.isLatest() && !comments.state()?.finished}
+              canFinish={!comments.state()?.finished}
               onFinish={() => {
                 setCelebrate(false);
                 openFinishDialog();

@@ -158,7 +158,8 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         const round = roundParam(url);
         const own = commentsOf(round).state();
         const readOnly = round !== latest();
-        return json(res, { ...own, agentConnected: live().agentConnected(), agent: agentState(), finishTaken: !readOnly && !!finish?.taken, finished: readOnly ? false : own.finished, readOnly } satisfies ThreadsState);
+        // `finished` is about the review, not the round asked for: it is finished from any round, and a past round's own flag is history.
+        return json(res, { ...own, agentConnected: live().agentConnected(), agent: agentState(), finishTaken: !!finish?.taken, finished: live().state().finished, readOnly } satisfies ThreadsState);
       }
       if (route === "POST /api/threads") {
         const body = await readJson<{ anchor: unknown; text: string }>(req);

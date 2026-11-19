@@ -148,9 +148,10 @@ export function ThreadsMenu() {
 
 /**
  * The threads in full, read-only, each under a line telling where it is.
- * `onShow` runs before a thread is focused in the review (the dialog closes).
+ * `onShow` runs before a thread is focused in the review (the dialog closes);
+ * without it the threads are not of the shown round and are only read.
  */
-export function ThreadsInFull(props: { threads: Thread[]; onShow: () => void }) {
+export function ThreadsInFull(props: { threads: Thread[]; onShow?: () => void }) {
   const review = useReview();
   const focus = useThreadFocus();
   return (
@@ -162,16 +163,18 @@ export function ThreadsInFull(props: { threads: Thread[]; onShow: () => void }) 
               <span class="threads-place" classList={{ code: t.anchor.kind !== "text" }}>
                 {threadPlace(t, review())}
               </span>
-              <Show when={canLocate(t, review())} fallback={<span class="threads-meta" title={GONE}>not in the review any more</span>}>
-                <button
-                  class="link-button threads-show"
-                  onClick={() => {
-                    props.onShow();
-                    focus(t);
-                  }}
-                >
-                  Show in the review
-                </button>
+              <Show when={props.onShow}>
+                <Show when={canLocate(t, review())} fallback={<span class="threads-meta" title={GONE}>not in the review any more</span>}>
+                  <button
+                    class="link-button threads-show"
+                    onClick={() => {
+                      props.onShow?.();
+                      focus(t);
+                    }}
+                  >
+                    Show in the review
+                  </button>
+                </Show>
               </Show>
             </div>
             <Show when={t.anchor.kind === "text" && t.anchor}>{(a) => <blockquote class="quote">{a().quote}</blockquote>}</Show>
