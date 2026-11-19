@@ -11,11 +11,19 @@ const THREAD = "tr.comment-row, .file-threads";
 /** Gap between the sticky headers and a target scrolled to. */
 const MARGIN = 64;
 
+/** The bottom of the Code page's sticky toolbar: files are scrolled to start here. `root` holds the page. */
+export function filesTop(root: ParentNode | undefined): number {
+  return root?.querySelector(".code-toolbar")?.getBoundingClientRect().bottom ?? 0;
+}
+
+/** Where a change or thread is scrolled to on the Code page: below the toolbar and a file header. */
+export function readingLine(root: ParentNode | undefined): number {
+  return filesTop(root) + (root?.querySelector(".diff-header")?.getBoundingClientRect().height ?? 0) + MARGIN;
+}
+
 export function createCodeNav(root: () => HTMLElement | undefined) {
-  /** The bottom of the sticky toolbar: files are scrolled to start here. */
-  const top = () => root()?.querySelector(".code-toolbar")?.getBoundingClientRect().bottom ?? 0;
-  /** Where a change or thread is scrolled to: below the toolbar and a file header. */
-  const readingLine = () => top() + (root()?.querySelector(".diff-header")?.getBoundingClientRect().height ?? 0) + MARGIN;
+  const top = () => filesTop(root());
+  const line = () => readingLine(root());
   const all = (selector: string) => [...(root()?.querySelectorAll<HTMLElement>(selector) ?? [])];
 
   /** Number of `els` whose top is at or above `y` (binary search: they are in vertical order). */
@@ -69,9 +77,9 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
   return {
     /** Moves to the next/previous change; returns false when there is none. */
     change(dir: 1 | -1): boolean {
-      const target = step(all(CHANGE), readingLine(), dir);
+      const target = step(all(CHANGE), line(), dir);
       if (!target) return false;
-      scrollTo(target, readingLine());
+      scrollTo(target, line());
       focusChange(target);
       return true;
     },
@@ -83,9 +91,9 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
       return true;
     },
     thread(dir: 1 | -1): boolean {
-      const target = step(all(THREAD), readingLine(), dir);
+      const target = step(all(THREAD), line(), dir);
       if (!target) return false;
-      scrollTo(target, readingLine());
+      scrollTo(target, line());
       return true;
     },
     /** Scrolls a file's header to the top, or keeps it there (after collapsing a file scrolled past). */
@@ -101,20 +109,20 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
     currentFile(): string | undefined {
       if (last?.el.isConnected && last.scrollY === window.scrollY) return last.el.closest<HTMLElement>(FILE)?.dataset.path;
       const files = all(FILE);
-      return files[Math.max(0, countAbove(files, readingLine()) - 1)]?.dataset.path;
+      return files[Math.max(0, countAbove(files, line()) - 1)]?.dataset.path;
     },
     /** The current change: the focused one, or the last one above the reading line. */
     currentChange(): HTMLElement | undefined {
       if (focused[0]?.isConnected) return focused[0];
       const starts = all(CHANGE);
-      return starts[countAbove(starts, readingLine() + 2) - 1];
+      return starts[countAbove(starts, line() + 2) - 1];
     },
     /** Rows of the current change; the last one is where a comment on it goes. */
     focusedRows: () => focused.filter((r) => r.isConnected),
     /** `index` (1-based; 0 above the first) and `total` of the changes, for the toolbar. */
     position(): { index: number; total: number } {
       const starts = all(CHANGE);
-      return { index: countAbove(starts, readingLine() + 2), total: starts.length };
+      return { index: countAbove(starts, line() + 2), total: starts.length };
     },
     clearFocus: () => focusChange(null),
     focusChange,

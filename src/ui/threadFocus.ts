@@ -13,6 +13,7 @@ import { useLocation, useNavigate } from "@solidjs/router";
 import type { Review, Thread } from "../core/types.ts";
 import { anchorFile, describeAnchor } from "../core/anchor.ts";
 import { useReview } from "./review.tsx";
+import { filesTop, readingLine } from "./codeNav.ts";
 import { expandThread } from "./components/TextComments.tsx";
 
 const [request, setRequest] = createSignal<Thread | null>(null);
@@ -24,7 +25,7 @@ export const focusRequest = request;
 const WAIT_MS = 3000;
 /** How long the thread stays marked (the `thread-focus` animation in styles.css). */
 const FLASH_MS = 1800;
-/** Room left between the sticky headers and a thread scrolled to. */
+/** Room left between the sticky header and a thread scrolled to, off the Code page. */
 const MARGIN = 16;
 
 /** Where a thread is, for a list of threads: the aspect's question, or `src/a.ts:12-15`. */
@@ -83,7 +84,8 @@ function waitFor(thread: Thread, mine: number) {
     // A thread on a line that is not shown (context that was expanded when it was left): its file at least.
     const path = anchorFile(thread.anchor);
     const file = path && [...document.querySelectorAll<HTMLElement>("section.diff:not(.embedded)")].find((f) => f.dataset.path === path);
-    if (file) scrollTo(file);
+    // Where the Code page itself puts a file gone to (`n`/`p`, the file tree).
+    if (file) window.scrollBy({ top: file.getBoundingClientRect().top - filesTop(file.closest(".code-layout") ?? undefined) });
   };
   look();
 }
@@ -106,12 +108,14 @@ function reveal(thread: HTMLElement, mine: number) {
   );
 }
 
-/** Puts `el` in the middle of what the sticky headers leave of the window, or its top right under them if it does not fit. */
+/**
+ * Puts `el` in the middle of what the sticky headers leave of the window, or
+ * its top right under them if it does not fit. On the Code page "under them"
+ * is the reading line its own navigation scrolls threads to (codeNav.ts).
+ */
 function scrollTo(el: HTMLElement) {
-  const bottom = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().bottom ?? 0;
-  const diff = el.closest<HTMLElement>("section.diff:not(.embedded)");
-  const header = diff ? (diff.querySelector(".diff-header")?.getBoundingClientRect().height ?? 0) : 0;
-  const top = Math.max(bottom(".masthead"), diff ? bottom(".code-toolbar") : 0) + header + MARGIN;
+  const code = el.closest<HTMLElement>(".code-layout");
+  const top = code ? readingLine(code) : (document.querySelector(".masthead")?.getBoundingClientRect().bottom ?? 0) + MARGIN;
   const rect = el.getBoundingClientRect();
   const spare = window.innerHeight - top - rect.height;
   window.scrollBy({ top: rect.top - top - Math.max(0, spare / 2) });
