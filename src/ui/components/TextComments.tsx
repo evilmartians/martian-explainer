@@ -149,6 +149,11 @@ const toggleCollapsed = (id: number) =>
     return next;
   });
 
+/** Opens the margin card of thread `id`, so the thread in it is rendered (see threadFocus.ts). */
+export function expandThread(id: number) {
+  if (collapsed().has(id)) toggleCollapsed(id);
+}
+
 const GAP = 8;
 
 /**
@@ -299,7 +304,8 @@ export function MarginThreads(props: {
   );
 }
 
-function messageSummary(t: Thread): string {
+/** `3 messages · waiting`. */
+export function messageSummary(t: Thread): string {
   const n = t.messages.length;
   const waiting = t.messages.at(-1)?.author === "user";
   return `${n} ${n === 1 ? "message" : "messages"}${waiting ? " · waiting" : ""}`;

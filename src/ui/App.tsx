@@ -6,6 +6,7 @@ import { DecisionsProvider, useDecisions } from "./decisions.tsx";
 import { serverConnected } from "./events.ts";
 import { useProgress } from "./progress.ts";
 import { FinishDialog, openFinishDialog } from "./components/FinishDialog.tsx";
+import { ThreadsMenu } from "./components/ThreadList.tsx";
 import type { AgentState, RoundInfo } from "../core/types.ts";
 
 export function App(props: { children?: JSX.Element }) {
@@ -70,6 +71,7 @@ function Layout(props: { children?: JSX.Element }) {
           <div class="topbar-subject">{review()?.subject}</div>
           <RoundPicker />
           <div class="topbar-status">
+            <ThreadsMenu />
             <Show when={review.isLatest() && !comments.state()?.finished && comments.state()}>
               {(s) => (
                 <>
