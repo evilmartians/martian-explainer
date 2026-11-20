@@ -36,7 +36,14 @@ First determine whether any part of the change fixes incorrect existing behaviou
 
 For each bugfix, explain the failure and what triggers it, then trace the symptom back to the underlying cause. State whether the change removes that cause, only suppresses or works around the symptom, or leaves too little evidence to tell. The summary should make that assessment and its practical consequence clear.
 
-In the details, show the relevant code by reference and explain why the fix does or does not prevent the same underlying failure in other inputs, callers or paths that share the cause. Identify any remaining route to the same kind of bug and what would need to change to close it. Point to regression tests or other evidence that exercise the cause and related cases; if that evidence is missing, say so. Do not claim that similar bugs cannot recur just because the reported example now passes, and do not invent a root cause when the available context does not establish one.
+Then name the structural cause next to the root cause. The root cause says what went wrong in one run; the structural cause says why the design let it happen. Find it by asking "why could the code do that at all?" until the answer is a decision about where state lives or who owns an action. Say which of the two the fix is:
+
+- a structural fix: the design is changed so that the failure can no longer be expressed;
+- a patch on the design: state or checks are added so the old design keeps working (a flag that remembers an owner, a wait, a guard, a retry, positioning by hand).
+
+For a patch, describe the structural fix it stands in for and weigh the two: state the cost of each as the work it takes, counting an existing pattern in the code that covers that work as making it small, and say whether the structural fix is out of proportion to the bug. A drawback that is named but not weighed is not a comparison. Check whether the design already carries a patch for the same structural cause, in this change or in the code around it; a second patch means the design no longer holds, and the summary must say so. The summary states the structural cause and whether the fix is structural or a patch, in plain words.
+
+In the details, show the relevant code by reference and explain why the fix does or does not prevent the same underlying failure in other inputs, callers or paths that share the cause. Identify any remaining route to the same kind of bug and what would need to change to close it. Point to regression tests or other evidence that exercise the cause and related cases; if that evidence is missing, say so. Do not claim that similar bugs cannot recur just because the reported example now passes, and do not invent a root cause or a structural cause when the available context does not establish one.
 
 ## Explain data changes
 
