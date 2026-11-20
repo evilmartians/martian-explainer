@@ -1,0 +1,29 @@
+src/server/comments.ts
+  s_994efcde0433d6::t_e163fbabd6b73b 115
+e2e/line-comments.spec.ts
+  s_994efcde0433d6::t_57fe5b4e9d9996 208-227
+src/core/types.ts
+  s_994efcde0433d6::t_e163fbabd6b73b 180-181,219-220
+  s_994efcde0433d6::t_90e96c61161786 221
+src/ui/comments.tsx
+  s_994efcde0433d6::t_e163fbabd6b73b 6,49-54,57-58,64-76,95-96,101-102,104-106,114-118
+src/server/index.ts
+  s_994efcde0433d6::t_57fe5b4e9d9996 15
+  s_994efcde0433d6::t_e163fbabd6b73b 101,162,172-173
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4f78761fdcc0ae01e9b3951fcf41905f8573797d",
+  "prompts": {},
+  "sessions": {
+    "s_994efcde0433d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "59522386-42f8-4fd6-a730-8b4b5a4dabc7",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
