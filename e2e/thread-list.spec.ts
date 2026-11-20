@@ -106,6 +106,21 @@ test("Finish review holds the threads in a collapsed block and leads to them", a
   await expect(page.getByRole("dialog").locator("textarea")).toHaveValue("Looks good overall.");
 });
 
+test("a past round has Finish review too, with the conversations of the latest round", async ({ page, mex }) => {
+  await comment(mex, { kind: "line", file: "src/api/orders.ts", side: "new", line: 24 }, "Why a doc comment here?");
+  await page.goto(`${mex.url}?round=01`);
+  await page.getByRole("button", { name: "Finish review" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("You are reading round 01");
+  await dialog.getByText("Read the conversation").click();
+  await expect(dialog.getByText("Why a doc comment here?")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Show in the review" })).toHaveCount(0);
+
+  await dialog.getByRole("button", { name: "Finish review" }).click();
+  await expect(page.locator(".banner.finished")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Finish review" })).toHaveCount(0);
+});
+
 /** The first aspect of the live round. */
 async function aspectId(mex: Mex): Promise<string> {
   return (await (await fetch(`${mex.url}api/review`)).json()).aspects[0].id;

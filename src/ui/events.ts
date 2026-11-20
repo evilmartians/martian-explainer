@@ -27,16 +27,24 @@ export function onServerEvent(event: ServerEvent, listener: (e: MessageEvent<str
  * `url` changes. `reconcile` keeps the identity of unchanged objects (arrays
  * of objects matched by `key`, other arrays by position), so components
  * rendered from the data - and any text being typed in them - survive a refetch.
+ * `hold(work)` keeps fetched data from being shown until `work` is over, for a
+ * request whose response must be handled before the data that reflects it.
  */
 export function createLiveStore<T extends object>(url: () => string, event: ServerEvent, key: string) {
   const [data, setData] = createStore<{ value?: T; error?: string }>({});
+  let held: Promise<unknown> = Promise.resolve();
+  const hold = (work: Promise<unknown>) => {
+    held = Promise.allSettled([held, work]);
+  };
   const refetch = async () => {
     const target = url();
     try {
       const res = await fetch(target);
       if (!res.ok) throw new Error(`GET ${target}: ${res.status}`);
+      const value = (await res.json()) as T;
+      await held;
       if (target !== url()) return; // switched to another round meanwhile
-      setData("value", reconcile((await res.json()) as T, { key }));
+      setData("value", reconcile(value, { key }));
       setData("error", undefined);
     } catch (err) {
       setData("error", String(err));
@@ -47,7 +55,7 @@ export function createLiveStore<T extends object>(url: () => string, event: Serv
     void refetch();
   });
   onCleanup(onServerEvent(event, () => void refetch()));
-  return { get: () => data.value, error: () => data.error, refetch };
+  return { get: () => data.value, error: () => data.error, refetch, hold };
 }
 
 export async function postJson<T>(url: string, body: unknown): Promise<T> {

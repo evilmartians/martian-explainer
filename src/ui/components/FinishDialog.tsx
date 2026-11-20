@@ -1,5 +1,7 @@
-import { Show, createSignal } from "solid-js";
+import { Show, createResource, createSignal } from "solid-js";
+import type { ThreadsState } from "../../core/types.ts";
 import { useComments } from "../comments.tsx";
+import { useReview } from "../review.tsx";
 import { ThreadsInFull } from "./ThreadList.tsx";
 
 // Module-level so that any "Finish review" button can open the one dialog
@@ -19,12 +21,23 @@ export function openFinishDialog() {
  * a collapsed block holds every thread of the round in full, to look through
  * the discussion while writing the verdict; "Show in the review" closes the
  * dialog (the draft stays) and goes to the thread.
+ *
+ * The review is finished as a whole, from any round. Opened on a past round,
+ * the dialog says so and lists the threads of the latest round, the ones the
+ * agent gets; they are only read there, since "Show in the review" would
+ * have to leave the round being read.
  */
 export function FinishDialog() {
   const comments = useComments();
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string>();
-  const threads = () => comments.state()?.threads ?? [];
+  const review = useReview();
+  const past = () => !review.isLatest();
+  const [latest] = createResource(
+    () => open() && past(),
+    async () => ((await (await fetch("/api/threads")).json()) as ThreadsState).threads,
+  );
+  const threads = () => (past() ? latest() : comments.state()?.threads) ?? [];
   const unanswered = () => threads().filter((t) => t.messages.at(-1)?.author === "user").length;
 
   const close = () => {
@@ -71,6 +84,7 @@ export function FinishDialog() {
             {threads().length === 0 ? "No conversations." : threads().length === 1 ? "1 conversation." : `${threads().length} conversations.`}
             <Show when={unanswered() > 0}> {unanswered() === 1 ? "1 is" : `${unanswered()} are`} still waiting for an answer.</Show> The agent
             gets your note and closes the server.
+            <Show when={past() && review()}>{(r) => <> You are reading round {r().round.id}; this finishes the whole review, and the conversations are those of the latest round, {r().rounds.at(-1)!.id}.</>}</Show>
           </p>
           <textarea
             ref={(el) => setTimeout(() => el.focus())}
@@ -82,7 +96,7 @@ export function FinishDialog() {
           <Show when={threads().length > 0}>
             <details class="finish-threads">
               <summary>{threads().length === 1 ? "Read the conversation" : `Read all ${threads().length} conversations`}</summary>
-              <ThreadsInFull threads={threads()} onShow={close} />
+              <ThreadsInFull threads={threads()} onShow={past() ? undefined : close} />
             </details>
           </Show>
           <Show when={error()}>

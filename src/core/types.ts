@@ -182,7 +182,7 @@ export interface ThreadsState {
   agentConnected: boolean;
   /** What the agent that runs the review is doing. */
   agent: AgentState;
-  /** "Finish review" was pressed. */
+  /** "Finish review" was pressed. About the review as a whole, whichever round's threads these are. */
   finished: boolean;
   /** The agent's `mex wait` has taken the `finished` event, so the agent is closing the server. */
   finishTaken: boolean;

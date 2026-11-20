@@ -5,44 +5,58 @@ import { useComments } from "../comments.tsx";
 // A passage selected inside a thread, waiting to be quoted in its reply box.
 const [quoted, setQuoted] = createSignal<{ threadId: number; quote: string } | null>(null);
 
-/** Opens the reply box of thread `threadId` with `quote` quoted in it. */
+/** Puts `quote`, quoted, into the reply box of thread `threadId` and focuses it. */
 export function quoteInReply(threadId: number, quote: string) {
   setQuoted({ threadId, quote });
 }
 
+/** What a thread that does not exist yet needs: its first comment starts it. */
+export interface FirstComment {
+  placeholder?: string;
+  /** Keep a draft alive when the box is re-created elsewhere (a line range being extended). */
+  initialText?: string;
+  onTextChange?: (text: string) => void;
+  start: (text: string) => Promise<void>;
+  cancel: () => void;
+}
+
 /**
- * One GitHub-style thread: messages, a pending marker, and a reply box.
+ * One GitHub-style thread: messages, a pending marker, and a reply box that
+ * is always there, so a conversation goes on without opening it each time.
+ * Without a `thread` it is a comment being written: the box alone, which
+ * starts the thread with `first` and stays, with its focus, as the reply box
+ * of that thread once `thread` is set.
  * `readOnly` (a thread of an earlier round, embedded with `@thread`) or a
  * past round shown: no reply box.
  */
-export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
+export function CommentThread(props: { thread: Thread | undefined; first?: FirstComment; readOnly?: boolean }) {
   const comments = useComments();
   const readOnly = () => props.readOnly || comments.readOnly();
-  const waiting = () => props.thread.messages.at(-1)?.author === "user";
+  const waiting = () => props.thread?.messages.at(-1)?.author === "user";
   // The answer in progress: its text while it is being written (the message replaces it), before that what the answerer is doing.
-  const progress = () => (props.readOnly ? undefined : comments.draftFor(props.thread));
+  const progress = () => (props.readOnly || !props.thread ? undefined : comments.draftFor(props.thread));
   const draft = () => (progress()?.html ? progress() : undefined);
   const [insert, setInsert] = createSignal<{ text: string }>();
   createEffect(() => {
     const q = quoted();
-    if (q?.threadId !== props.thread.id) return;
+    if (!q || q.threadId !== props.thread?.id) return;
     setInsert({ text: `> ${q.quote}\n\n` });
     setQuoted(null);
   });
   // Keep the latest message in view when the list scrolls: on open, as new messages arrive and as an answer grows.
   let messages: HTMLDivElement | undefined;
   createEffect(
-    on([() => props.thread.messages.length, waiting, () => draft()?.html], () => {
+    on([() => props.thread?.messages.length, waiting, () => draft()?.html], () => {
       if (messages) messages.scrollTop = messages.scrollHeight;
     }),
   );
   return (
     // `data-thread` lets a selection inside the thread be quoted in a reply; `data-thread-id` is how a
     // thread is found to be focused (threadFocus.ts) - not a copy embedded with `@thread` or listed in a dialog.
-    <div class="thread" data-thread={readOnly() ? undefined : props.thread.id} data-thread-id={props.readOnly ? undefined : props.thread.id}>
+    <div class="thread" data-thread={readOnly() ? undefined : props.thread?.id} data-thread-id={props.readOnly ? undefined : props.thread?.id}>
       {/* Scrolls inside a margin card once a discussion gets long (see styles.css). */}
       <div class="thread-messages" ref={messages}>
-        <For each={props.thread.messages}>
+        <For each={props.thread?.messages}>
           {(m) => (
             <div class={`message ${m.author}`}>
               <div class="message-author">{m.author === "agent" ? "agent" : "you"}</div>
@@ -62,7 +76,7 @@ export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
           <div class="message pending">
             <Show when={!readOnly()} fallback={<span>Not answered.</span>}>
               <Show when={comments.state()?.agentConnected} fallback={<span>Waiting for the agent. It is not listening right now; the answer comes when it reconnects.</span>}>
-                <Show when={comments.state()?.unstreamed?.[props.thread.id]} fallback={<span>{progress()?.activity ?? "Agent is thinking"}…</span>}>
+                <Show when={comments.state()?.unstreamed?.[props.thread!.id]} fallback={<span>{progress()?.activity ?? "Agent is thinking"}…</span>}>
                   {(reason) => <span>The agent in the terminal is answering this one, so the answer will arrive in one piece. It could not be streamed: {reason()}</span>}
                 </Show>
               </Show>
@@ -71,20 +85,37 @@ export function CommentThread(props: { thread: Thread; readOnly?: boolean }) {
         </Show>
       </div>
       <Show when={!readOnly()}>
-        <CommentComposer placeholder="Reply…" compact insert={insert()} onSubmit={(text) => comments.reply(props.thread.id, text)} />
+        {/* The next message can be typed while the agent answers, but is sent only after the answer. With no agent listening nothing is being answered, so more can be added. */}
+        <CommentComposer
+          placeholder={props.thread ? "Reply…" : props.first?.placeholder}
+          reply={!!props.thread}
+          autofocus={!props.thread}
+          disabled={waiting() && !!comments.state()?.agentConnected}
+          insert={insert()}
+          initialText={props.first?.initialText}
+          onTextChange={(text) => {
+            if (!props.thread) props.first?.onTextChange?.(text);
+          }}
+          onSubmit={(text) => (props.thread ? comments.reply(props.thread.id, text) : props.first!.start(text))}
+          onCancel={() => props.first?.cancel()}
+        />
       </Show>
     </div>
   );
 }
 
 /**
- * Textarea plus Comment/Cancel. Cmd/Ctrl+Enter submits. A new `insert` opens
- * it and appends its text. `initialText`/`onTextChange` keep a draft alive
+ * Textarea plus Comment/Cancel. Cmd/Ctrl+Enter submits. A new `insert`
+ * appends its text and focuses the textarea. `reply` is the box under a
+ * thread: one line until it is used, no Cancel, and it keeps the focus after
+ * a message is sent; it may turn true while the box is shown, when its comment has started the thread.
+ * `disabled` holds sending back, not typing. `initialText`/`onTextChange` keep a draft alive
  * when the composer is re-created elsewhere (a line range being extended).
  */
-export function CommentComposer(props: {
+function CommentComposer(props: {
   placeholder?: string;
-  compact?: boolean;
+  reply?: boolean;
+  disabled?: boolean;
   autofocus?: boolean;
   insert?: { text: string };
   initialText?: string;
@@ -99,74 +130,75 @@ export function CommentComposer(props: {
     props.onTextChange?.(next);
   };
   const [busy, setBusy] = createSignal(false);
-  const [open, setOpen] = createSignal(!props.compact);
+  const [focused, setFocused] = createSignal(false);
   let textarea: HTMLTextAreaElement | undefined;
   createEffect(() => {
     const insert = props.insert;
     if (!insert) return;
     setText((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${insert.text}` : insert.text));
-    setOpen(true);
     setTimeout(() => textarea && focusEnd(textarea));
   });
 
   const submit = async () => {
     const value = text().trim();
-    if (!value || busy()) return;
+    if (!value || busy() || props.disabled) return;
     setBusy(true);
     try {
       await props.onSubmit(value);
       setText("");
-      if (props.compact) setOpen(false);
+      if (props.reply) textarea?.focus({ preventScroll: true }); // the click on Comment took the focus
     } finally {
       setBusy(false);
     }
   };
   const cancel = () => {
     setText("");
-    if (props.compact) setOpen(false);
     props.onCancel?.();
   };
 
   return (
-    <Show when={open()} fallback={<button class="link-button composer-open" onClick={() => setOpen(true)}>{props.placeholder ?? "Comment…"}</button>}>
-      <form
-        class="composer"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
+    <form
+      class="composer"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <textarea
+        ref={(el) => {
+          textarea = el;
+          if (props.autofocus) setTimeout(() => focusEnd(el));
         }}
-      >
-        <textarea
-          ref={(el) => {
-            textarea = el;
-            if (props.autofocus || props.compact) setTimeout(() => focusEnd(el));
-          }}
-          placeholder={props.placeholder ?? "Ask a question or leave a comment"}
-          value={text()}
-          onInput={(e) => setText(e.currentTarget.value)}
-          onKeyDown={(e) => {
-            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void submit();
-            if (e.key === "Escape") cancel();
-          }}
-          rows={3}
-        />
-        <div class="composer-actions">
+        placeholder={props.placeholder ?? "Ask a question or leave a comment"}
+        value={text()}
+        onInput={(e) => setText(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void submit();
+          // A reply box is not closed, so Escape only leaves it; the text stays.
+          if (e.key === "Escape") props.reply ? e.currentTarget.blur() : cancel();
+        }}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        rows={props.reply && !focused() && !text() ? 1 : 3}
+      />
+      <div class="composer-actions">
+        <Show when={!props.reply}>
           <button type="button" class="button" onClick={cancel}>
             Cancel
           </button>
-          <button type="submit" class="button primary" disabled={busy() || !text().trim()}>
-            Comment
-          </button>
-        </div>
-      </form>
-    </Show>
+        </Show>
+        <button type="submit" class="button primary" disabled={busy() || props.disabled || !text().trim()}>
+          Comment
+        </button>
+      </div>
+    </form>
   );
 }
 
 /**
  * Focuses the textarea with the caret at the end and brings the whole
- * composer (with its buttons) into view: opening a reply box at the bottom of
- * a margin card often puts it below the fold. Waits two frames so the margin
+ * composer (with its buttons) into view: the reply box at the bottom of a
+ * margin card is often below the fold. Waits two frames so the margin
  * layout, which runs on the next frame after the card grows, has settled.
  */
 function focusEnd(el: HTMLTextAreaElement) {
