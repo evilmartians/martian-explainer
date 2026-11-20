@@ -205,6 +205,26 @@ test("the box stays when the server's event about the new thread gets here befor
   await expect(page.locator(".line-thread")).toHaveCount(1);
 });
 
+test("the box stays when a thread of a round seen before has the id of the new one", async ({ page, mex }) => {
+  // Every round counts its threads from 1: round 01 has a thread 1, and so will the live round.
+  await openCode(page, mex, "?round=01");
+  await expect(page.locator(".line-thread").first()).toBeVisible();
+  await page.locator(".round-picker").selectOption("02");
+  await expect(page).not.toHaveURL(/round=/);
+  await expect(page.locator(".line-thread")).toHaveCount(0);
+
+  await gutter(page, "new:24").click();
+  await composer(page).locator("textarea").evaluate((el) => (el.dataset.box = "first"));
+  await submit(page, "First question");
+
+  expect((await mex.threads()).map((t) => t.id)).toEqual([1]);
+  const thread = page.locator(".line-thread");
+  await expect(thread.locator(".message.user")).toContainText("First question");
+  await expect(thread.locator("textarea")).toHaveAttribute("data-box", "first");
+  await expect(thread.locator("textarea")).toBeFocused();
+  await expect(thread).toHaveCount(1);
+});
+
 test("c comments on all the lines of the current change", async ({ page, mex }) => {
   await openCode(page, mex);
   await page.keyboard.press("j");
