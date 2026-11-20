@@ -12,7 +12,7 @@ import { MEDIA_DIR, MEDIA_URL } from "../core/aspect.ts";
 import { THREADS_FILE } from "../core/threads.ts";
 import { VIEWED_FILE, readViewed, setViewed } from "../core/viewed.ts";
 import { parseAnchor } from "../core/anchor.ts";
-import type { Anchor, Review, Source, ThreadsState } from "../core/types.ts";
+import type { Anchor, Draft, InRound, Review, Source, Thread, ThreadsState } from "../core/types.ts";
 import { Comments, HttpError } from "./comments.ts";
 import { Answerer } from "./answerer.ts";
 import { AgentWatch } from "./agentWatch.ts";
@@ -98,7 +98,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
     if (!c) {
       comments.set(round, (c = new Comments(path.join(opts.reviewDir, round))));
       c.onChange(() => sse.broadcast("threads", {}));
-      c.onDraft((draft) => sse.broadcast("draft", draft));
+      c.onDraft((draft) => sse.broadcast("draft", { ...draft, round } satisfies InRound<Draft>));
       if (round === latest()) answerer?.attach(c, round);
     }
     return c;
@@ -159,7 +159,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         const own = commentsOf(round).state();
         const readOnly = round !== latest();
         // `finished` is about the review, not the round asked for: it is finished from any round, and a past round's own flag is history.
-        return json(res, { ...own, agentConnected: live().agentConnected(), agent: agentState(), finishTaken: !!finish?.taken, finished: live().state().finished, readOnly } satisfies ThreadsState);
+        return json(res, { ...own, round, agentConnected: live().agentConnected(), agent: agentState(), finishTaken: !!finish?.taken, finished: live().state().finished, readOnly } satisfies ThreadsState);
       }
       if (route === "POST /api/threads") {
         const body = await readJson<{ anchor: unknown; text: string }>(req);
@@ -169,7 +169,8 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         } catch (err) {
           throw new HttpError(400, (err as Error).message);
         }
-        return json(res, live().comment(requireText(body.text), { anchor }));
+        const round = latest();
+        return json(res, { ...commentsOf(round).comment(requireText(body.text), { anchor }), round } satisfies InRound<Thread>);
       }
       if (req.method === "POST" && threadMatch) {
         const id = Number(threadMatch[1]);

@@ -3,7 +3,7 @@
 // being written right now (the server's `draft` events).
 
 import { createContext, createMemo, createSignal, onCleanup, useContext, type JSX } from "solid-js";
-import type { Anchor, Draft, LineAnchor, Thread, ThreadsState } from "../core/types.ts";
+import type { Anchor, Draft, InRound, LineAnchor, Thread, ThreadsState } from "../core/types.ts";
 import { sameAnchor } from "../core/anchor.ts";
 import { createLiveStore, onServerEvent, postJson } from "./events.ts";
 import { useReview } from "./review.tsx";
@@ -46,24 +46,34 @@ export function CommentsProvider(props: { children: JSX.Element }) {
   const review = useReview();
   const { get: state, refetch, hold } = createLiveStore<ThreadsState>(() => `/api/threads${review.round() ? `?round=${review.round()}` : ""}`, "threads", "id");
 
-  // The latest draft of each thread of the live round. An answered thread's draft stays here, unused.
-  const [drafts, setDrafts] = createSignal<Record<number, Draft>>({});
+  // Thread ids are a round's own, and the round shown changes without a page load - another one is opened, a new one
+  // is written - so whatever is kept about a thread is kept by its round as well.
+  const keyOf = (round: string, id: number) => `${round}/${id}`;
+
+  // The latest draft of each thread. An answered thread's draft stays here, unused.
+  const [drafts, setDrafts] = createSignal<Record<string, Draft>>({});
   onCleanup(
     onServerEvent("draft", (e) => {
-      const draft = JSON.parse(e.data) as Draft;
-      setDrafts((prev) => ({ ...prev, [draft.thread]: draft }));
+      const draft = JSON.parse(e.data) as InRound<Draft>;
+      setDrafts((prev) => ({ ...prev, [keyOf(draft.round, draft.thread)]: draft }));
     }),
   );
 
   const threads = () => state()?.threads ?? [];
   const byId = createMemo(() => new Map(threads().map((t) => [t.id, t])));
-  // The conversation of each thread id, and how a conversation is given its id.
-  const known = new Map<number, Conversation>();
-  const adopt = new WeakMap<Conversation, (id: number) => void>();
-  const conversation = (initial?: number): Conversation => {
-    const [id, setId] = createSignal(initial);
-    const c: Conversation = { thread: () => (id() === undefined ? undefined : byId().get(id()!)) };
-    adopt.set(c, setId);
+  // The conversation of each thread, and how a conversation is given its thread.
+  type ThreadRef = { round: string; id: number };
+  const known = new Map<string, Conversation>();
+  const adopt = new WeakMap<Conversation, (ref: ThreadRef) => void>();
+  const conversation = (initial?: ThreadRef): Conversation => {
+    const [ref, setRef] = createSignal(initial);
+    const c: Conversation = {
+      thread: () => {
+        const r = ref();
+        return r && r.round === state()?.round ? byId().get(r.id) : undefined;
+      },
+    };
+    adopt.set(c, setRef);
     return c;
   };
   const api: CommentsApi = {
@@ -82,15 +92,18 @@ export function CommentsProvider(props: { children: JSX.Element }) {
     },
     fileThreads: (file) => threads().filter((t) => t.anchor.kind === "file" && t.anchor.file === file),
     draftFor: (thread) => {
-      if (api.readOnly()) return undefined; // drafts belong to the live round, whose thread ids are its own
-      const draft = drafts()[thread.id];
+      const round = state()?.round;
+      const draft = round === undefined ? undefined : drafts()[keyOf(round, thread.id)];
       return draft && (draft.html || draft.activity) && draft.question === thread.messages.at(-1)?.id ? draft : undefined;
     },
     newConversation: () => conversation(),
     conversations: (list, pending) => {
+      const round = state()?.round;
+      if (round === undefined) return pending ? [pending] : []; // no threads to list yet
       const all = list.map((t) => {
-        let c = known.get(t.id);
-        if (!c) known.set(t.id, (c = conversation(t.id)));
+        const key = keyOf(round, t.id);
+        let c = known.get(key);
+        if (!c) known.set(key, (c = conversation({ round, id: t.id })));
         return c;
       });
       return pending && !all.includes(pending) ? [...all, pending] : all;
@@ -98,10 +111,11 @@ export function CommentsProvider(props: { children: JSX.Element }) {
     start: async (anchor, text, as) => {
       // `as` gets the thread's id before the thread is listed, or the thread would be rendered anew. The server's
       // `threads` event can get here before the response, so the threads fetched meanwhile wait for it.
-      const posted = postJson<Thread>("/api/threads", { anchor, text }).then((thread) => {
-        if (as && !known.has(thread.id)) {
-          known.set(thread.id, as);
-          adopt.get(as)?.(thread.id);
+      const posted = postJson<InRound<Thread>>("/api/threads", { anchor, text }).then((thread) => {
+        const key = keyOf(thread.round, thread.id);
+        if (as && !known.has(key)) {
+          known.set(key, as);
+          adopt.get(as)?.({ round: thread.round, id: thread.id });
         }
       });
       hold(posted);

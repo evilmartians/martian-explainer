@@ -112,7 +112,7 @@ export class Comments {
   }
 
   /** Everything but the agent's state, which is the server's to tell (see agentWatch.ts). */
-  state(): Omit<ThreadsState, "agent" | "finishTaken"> {
+  state(): Omit<ThreadsState, "round" | "agent" | "finishTaken"> {
     return {
       threads: this.threads,
       agentConnected: this.agentConnected(),
