@@ -1,0 +1,21 @@
+skills/mex/aspects.md
+  s_32a45e746d20e9::t_a6d32b22f6a8d3 39
+  s_32a45e746d20e9::t_656a34f621420d 40-45
+  s_32a45e746d20e9::t_416ca7fa06f80b 46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0c90d60ab270b62fd56d6fb35dbbd6a6b8e168ff",
+  "prompts": {},
+  "sessions": {
+    "s_32a45e746d20e9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "44830d40-2196-4a42-a03a-9244b14f6b02",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
