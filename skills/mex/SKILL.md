@@ -12,19 +12,21 @@ The `mex` CLI is `${CLAUDE_PLUGIN_ROOT}/bin/mex`. Run it from the root of the pr
 
 ## 1. Start a round of the review
 
+One command starts the round and opens the UI: `mex start` with `--serve --agent claude`. Make it your first command, alone, whenever the request is one of the table below: do not look at the repository first (no `git status`, no `git log`, no listing of earlier reviews), the reviewer is waiting for the browser to open.
+
 If `$ARGUMENTS` starts with `rerun`, go to step 2 after one of:
 
 ```
-${CLAUDE_PLUGIN_ROOT}/bin/mex start --reuse --clear   # rerun: all aspects will be rewritten
-${CLAUDE_PLUGIN_ROOT}/bin/mex start --reuse           # rerun <aspect>: the other aspects stay
+${CLAUDE_PLUGIN_ROOT}/bin/mex start --reuse --clear --serve --agent claude   # rerun: all aspects will be rewritten
+${CLAUDE_PLUGIN_ROOT}/bin/mex start --reuse --serve --agent claude           # rerun <aspect>: the other aspects stay
 ```
 
-Otherwise turn the request into a target (a stable name for what is reviewed), a base and a head, and run `mex start` with a short human subject. The CLI takes the diff from git itself.
+Otherwise turn the request into a target (a stable name for what is reviewed), a base and a head, and run `mex start` with a short human subject. The CLI takes the diff from git itself. An empty request is `uncommitted changes`; when that fails on an empty diff, it is `this branch`.
 
 | request | target | base | head | subject |
 |---|---|---|---|---|
 | uncommitted changes, my changes, working tree | `uncommitted` | `HEAD` | `WORKTREE` | `uncommitted changes` |
-| this branch | `branch-<name>` | `main` if `git rev-parse --verify main` succeeds, else `master` | `HEAD` | `branch <name> vs <base>` |
+| this branch | `branch-<name>` | `MAIN` (the CLI takes `main`, or `master` where there is no `main`) | `HEAD` | `branch <name>` |
 | last N commits | `last-N-commits` | `HEAD~N` | `HEAD` | `last N commits` |
 | commit X | `commit-X` | `X~1` | `X` | `commit X: <first line of its message>` |
 | this PR, PR N | `pr-N` | `origin/<baseRefName>` | `<headRefOid>` | `PR #N: <title>` |
@@ -32,39 +34,41 @@ Otherwise turn the request into a target (a stable name for what is reviewed), a
 Add `--branch <headRefName>` for a PR, so the review shows the decisions logged on the PR's branch, if any were logged in this checkout.
 
 ```
-${CLAUDE_PLUGIN_ROOT}/bin/mex start "uncommitted changes" --target uncommitted --base HEAD --head WORKTREE
+${CLAUDE_PLUGIN_ROOT}/bin/mex start "uncommitted changes" --target uncommitted --base HEAD --head WORKTREE --serve --agent claude
 ```
+
+The branch name is the checked-out one; when you do not know it, put `git branch --show-current` into the same command (`b=$(git branch --show-current); ... --target "branch-$b"`), not into a command of its own.
 
 For a PR, first `gh pr view [N] --json number,title,baseRefName,headRefName,headRefOid`, then `git fetch origin <baseRefName> pull/N/head` so both commits exist locally.
 
 Anything else that is a valid `git diff` argument (staged changes: `--cached`) is piped instead; such a review always covers the whole change:
 
 ```
-git diff --cached | ${CLAUDE_PLUGIN_ROOT}/bin/mex start "staged changes"
+git diff --cached | ${CLAUDE_PLUGIN_ROOT}/bin/mex start "staged changes" --serve --agent claude
 ```
 
 If `$ARGUMENTS` ends with `full` (or asks for the whole change, a full review), add `--full`; with `fresh` (start over, forget earlier reviews), add `--fresh`.
 
 If `$ARGUMENTS` contains the word `diff-only`, add `--diff-only`; the rest of the request says what to review. The round then has no aspects: the reviewer gets the code diff alone and asks questions on it. Nothing else turns this on: the word `diff` by itself is a part of the description (`review the main vs current branch diff` is a normal review of this branch).
 
-`mex start` prints the round directory (e.g. `.mex/reviews/branch-iterate/02`), what kind of round it is, the prompt file it copied there, and the exact list of aspects to write. Rounds of the same target build on each other:
+`mex start` prints the round directory (e.g. `.mex/reviews/branch-iterate/02`), what kind of round it is, the prompt file it copied there, the exact list of aspects to write, and last, as `Review UI: <url>`, where the review is open. Rounds of the same target build on each other:
 
 - `Round NN: reviews the whole change` - the first review of this target, or `--full`. Also when the base of the change moved since the previous round (a rebase) and git could not separate the base's changes from the new work; the output then says so, and the round is written like a first review.
 - `Round NN: incremental` - the target was reviewed before and has changed since. `diff.patch` holds only the changes since the previous round, `previous.md` the previous round's comments and summaries, and the prompt is a follow-up prompt that asks how the comments were addressed. When the output says the base of the change moved, `diff.patch` leaves out what came with the new base; in a file it lists as conflicted, conflict markers in the removed lines are the conflict as git left it (between the previous round's version and the new base) and the added lines are how it was resolved.
-- `Unchanged: ...` - nothing changed since the latest round. Write nothing: run `mex serve` (the first command of step 2) so the reviewer gets that round with its discussion back, and continue with step 3.
-- `Diff only: ...` (after the line about the round) - a `--diff-only` round. Write nothing here either: run `mex serve` (the first command of step 2), which opens the browser on the code diff, and continue with step 3.
+- `Unchanged: ...` - nothing changed since the latest round. Write nothing: the reviewer has that round with its discussion back, continue with step 3.
+- `Diff only: ...` (after the line about the round) - a `--diff-only` round. Write nothing here either: the browser is open on the code diff, continue with step 3.
 
-It fails on an empty diff; in that case tell the user there is nothing to review and stop. With `--head WORKTREE` the diff includes untracked files that are not ignored. A piped diff and a `--head <rev>` review do not; there, if `git status --short` lists `??` entries, mention in your final message that they were not reviewed.
+It fails on an empty diff, and then opens nothing; in that case tell the user there is nothing to review and stop. With `--head WORKTREE` the diff includes untracked files that are not ignored. A piped diff and a `--head <rev>` review do not; there, if `git status --short` lists `??` entries, mention in your final message that they were not reviewed.
 
-## 2. Open the UI, then write the aspects
+## 2. Write the aspects
 
-Open the UI first, before reading anything:
+The UI is open by now: `--serve` started the server in the background (or reused a running one) and opened the browser. If you started the round without it, run this before reading anything:
 
 ```
 ${CLAUDE_PLUGIN_ROOT}/bin/mex serve --agent claude
 ```
 
-This starts the server in the background (or reuses a running one) and opens the browser. The reviewer gets the code diff at once and reads it while you write; the page shows how many aspects are ready and picks up each one as soon as it is saved. With `--agent` the server answers the reviewer's comments itself, in a separate read-only session of the agent, so that an answer appears in the thread while it is being written.
+The reviewer gets the code diff at once and reads it while you write; the page shows how many aspects are ready and picks up each one as soon as it is saved. With `--agent` the server answers the reviewer's comments itself, in a separate read-only session of the agent, so that an answer appears in the thread while it is being written.
 
 Read `aspects.md` in the round directory. It is the prompt: the text before the first `##` is the rules and the output format, every `##` is one aspect to write. Read `diff.patch` there (and `previous.md` for an incremental round). Read the source files around the change when you need them to understand it, but explain the change, not the files.
 
@@ -88,7 +92,7 @@ Format reminders (the full rules are in `aspects.md`):
 
 ## 3. Stay connected until the review is finished
 
-Tell the user in one line that the review is open at the URL printed by `mex serve` and that you are waiting for comments. Then loop:
+Tell the user in one line that the review is open at the `Review UI` URL and that you are waiting for comments. Then loop:
 
 ```
 ${CLAUDE_PLUGIN_ROOT}/bin/mex wait

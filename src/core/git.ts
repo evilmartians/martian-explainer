@@ -22,10 +22,16 @@ export const REVIEWS_DIR = ".mex/reviews";
 /** Pseudo revision for the working tree: tracked files, staged or not, and untracked ones that are not ignored. */
 export const WORKTREE = "WORKTREE";
 
-/** The commit a revision points to. `WORKTREE` is snapshotted, see `snapshotWorktree`. */
+/** Pseudo revision for the branch a change is made against: `main`, or `master` in a repository without `main`. */
+export const MAIN = "MAIN";
+
+const verify = async (cwd: string, rev: string) => (await git(cwd, ["rev-parse", "--verify", "--quiet", `${rev}^{commit}`]).catch(() => "")).trim();
+
+/** The commit a revision points to. `WORKTREE` is snapshotted, see `snapshotWorktree`; `MAIN` is `main` or `master`. */
 export async function resolveCommit(cwd: string, rev: string): Promise<string> {
   if (rev === WORKTREE) return snapshotWorktree(cwd);
-  return (await git(cwd, ["rev-parse", "--verify", "--quiet", `${rev}^{commit}`]).catch(() => "")).trim() || fail(`not a commit: ${rev}`);
+  if (rev === MAIN) return (await verify(cwd, "main")) || (await verify(cwd, "master")) || fail("no main or master branch here: give --base a revision");
+  return (await verify(cwd, rev)) || fail(`not a commit: ${rev}`);
 }
 
 const SNAPSHOT_IDENTITY = {

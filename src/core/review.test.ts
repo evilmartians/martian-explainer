@@ -478,3 +478,20 @@ test("the base took the first commit of the change and was merged in cleanly: no
   assert.match(inc, /^\+FOUR$/m);
   assert.doesNotMatch(inc, /b\.txt|^[-+](DOS|TWO)$/m);
 });
+
+test("--base MAIN is main, or master in a repository without main", async () => {
+  const { dir, opts } = await project();
+  await git(dir, ["checkout", "-q", "-b", "feature"]);
+  await writeFile(path.join(dir, "a.txt"), "one\nTWO\nthree\n");
+  await git(dir, ["commit", "-q", "-am", "shout"]);
+  const branch = { ...opts, target: "branch-feature", base: "MAIN", head: "HEAD" };
+
+  const onMain = await startReview(branch);
+  assert.match(await readFile(path.join(onMain.dir, "diff.patch"), "utf8"), /^\+TWO$/m);
+
+  await git(dir, ["branch", "-q", "-m", "main", "master"]);
+  assert.equal((await startReview(branch)).unchanged, true, "the same change against master");
+
+  await git(dir, ["branch", "-q", "-m", "master", "trunk"]);
+  await assert.rejects(startReview(branch), /no main or master branch/);
+});
