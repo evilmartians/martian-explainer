@@ -126,18 +126,18 @@ function Layout(props: { children?: JSX.Element }) {
               {(rebased) => (
                 <>
                   {" "}
-                  The change was rebased since then; what came with the new base is left out.
+                  The base of the change moved since then; what came with the new base is left out.
                   <Show when={rebased().conflicts.length > 0}>
                     {" "}
-                    The rebase conflicted in {rebased().conflicts.join(", ")}: there the removed lines are the conflict as git left it, and
-                    the added lines are how it was resolved.
+                    Carrying the change over to the new base conflicted in {rebased().conflicts.join(", ")}: where such a file has conflict
+                    markers in its removed lines, they are the conflict as git left it, and the added lines are how it was resolved.
                   </Show>
                 </>
               )}
             </Show>
             <Show when={r().round.baseMoved}>
               {" "}
-              The change was rebased since then, so edits that came from upstream into the same files show up here too.
+              The base of the change moved since then, so edits that came from upstream into the same files show up here too.
             </Show>
           </div>
         )}

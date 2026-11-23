@@ -86,9 +86,18 @@ export async function mergeBase(cwd: string, a: string, b: string): Promise<stri
  * `conflicts` lists the files git could not merge. Their text conflicts are
  * left in the tree as conflict markers labelled with `commit` and `newBase`
  * as given here, so a diff from it shows how each was resolved (what
- * `git show --remerge-diff` does for a merge commit).
+ * `git show --remerge-diff` does for a merge commit). A file changed on one
+ * side and deleted on the other is listed too, but has no markers: the tree
+ * holds the changed version.
  *
- * Null when git cannot do it: older than 2.40, or the histories are unrelated.
+ * One merge of the whole change conflicts where a rebase does not, when
+ * `newBase` already holds an earlier state of lines the change went on to edit
+ * (its first commits were merged or cherry-picked there). So after a conflict
+ * the commits are also replayed one by one (`replayedTree`), and a replay
+ * without conflicts wins.
+ *
+ * Null when git cannot do it: it is older than 2.40 (no `--merge-base`), or
+ * the command fails for another reason, such as a commit that no longer exists.
  */
 export async function rebasedTree(cwd: string, commit: string, oldBase: string, newBase: string): Promise<{ tree: string; conflicts: string[] } | null> {
   // The two-part markers, whatever `merge.conflictStyle` the user has.
@@ -96,17 +105,35 @@ export async function rebasedTree(cwd: string, commit: string, oldBase: string, 
   // Exit code 1 is a merge with conflicts: the tree is written all the same.
   const out: string = await git(cwd, args).catch((err) => (err.code === 1 && typeof err.stdout === "string" ? err.stdout : ""));
   const [tree, ...conflicts] = out.split("\0").filter(Boolean);
-  return /^[0-9a-f]{40,64}$/.test(tree ?? "") ? { tree, conflicts: [...new Set(conflicts)] } : null;
+  if (!OBJECT_ID.test(tree ?? "")) return null;
+  const replayed = conflicts.length > 0 ? await replayedTree(cwd, commit, oldBase, newBase) : null;
+  return replayed ? { tree: replayed, conflicts: [] } : { tree, conflicts: [...new Set(conflicts)] };
 }
 
-/** `git diff from to [-- paths]` in the format the parser expects, whatever the user's git config says. */
-export async function diff(cwd: string, from: string, to: string, paths: string[] = []): Promise<string> {
-  const args = ["diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", from, to];
-  return git(cwd, paths.length > 0 ? [...args, "--", ...paths] : args);
+const OBJECT_ID = /^[0-9a-f]{40,64}$/;
+
+/**
+ * The tree a rebase of `oldBase..commit` onto `newBase` ends with: each commit
+ * merged onto the result of the one before, with its parent as the ancestor.
+ * Null when a commit conflicts or the range has merge commits. The commits
+ * made on the way are referenced by nothing.
+ */
+async function replayedTree(cwd: string, commit: string, oldBase: string, newBase: string): Promise<string | null> {
+  const range = `${oldBase}..${commit}`;
+  if ((await git(cwd, ["rev-list", "--merges", "--max-count=1", range])).trim()) return null;
+  let onto = newBase;
+  let tree: string | null = null;
+  for (const picked of (await git(cwd, ["rev-list", "--reverse", range])).split("\n").filter(Boolean)) {
+    tree = (await git(cwd, ["merge-tree", "--write-tree", "--no-messages", `--merge-base=${picked}~1`, onto, picked]).catch(() => "")).trim();
+    if (!OBJECT_ID.test(tree)) return null;
+    onto = (await git(cwd, ["commit-tree", tree, "-p", onto, "-m", "mex: replayed commit"], SNAPSHOT_IDENTITY)).trim();
+  }
+  return tree;
 }
 
-export async function changedPaths(cwd: string, from: string, to: string): Promise<string[]> {
-  return (await git(cwd, ["diff", "--name-only", "--no-renames", from, to])).split("\n").filter(Boolean);
+/** `git diff from to` in the format the parser expects, whatever the user's git config says. */
+export async function diff(cwd: string, from: string, to: string): Promise<string> {
+  return git(cwd, ["diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", from, to]);
 }
 
 /** Pins `commit` so gc never collects a snapshot that only a review refers to. */

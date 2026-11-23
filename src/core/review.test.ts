@@ -257,3 +257,63 @@ test("a rebase with a conflict: the diff of the conflicted file starts from the 
   assert.deepEqual(review.round.rebased, { conflicts: ["a.txt"] });
   assert.equal(review.diff[0].lineCount, 8, "the new version is still read from the round's head");
 });
+
+test("a conflict in a file the base renamed: its markers are relabelled too", async () => {
+  const { dir, opts } = await branchProject();
+  await startReview(opts);
+
+  await git(dir, ["mv", "a.txt", "c.txt"]);
+  await writeFile(path.join(dir, "c.txt"), "one\nzwei\nthree\nfour\nfive\nsix\nseven\neight\n");
+  await git(dir, ["commit", "-q", "-am", "upstream"]);
+  await git(dir, ["checkout", "-q", "feat"]);
+  await git(dir, ["rebase", "-q", "main"]).catch(() => {});
+  await writeFile(path.join(dir, "c.txt"), "one\nZWEI\nthree\nfour\nfive\nsix\nseven\neight\n");
+  await git(dir, ["add", "c.txt"]);
+  await git(dir, ["rebase", "--continue"], { GIT_EDITOR: "true" });
+
+  const r2 = await startReview(opts);
+  assert.deepEqual(r2.round.rebased, { conflicts: ["c.txt"] });
+  const inc = await readFile(path.join(r2.dir, "diff.patch"), "utf8");
+  assert.match(inc, /^-<<<<<<< round 01:a\.txt\n-TWO\n-=======\n-zwei\n->>>>>>> new base:c\.txt\n\+ZWEI$/m);
+});
+
+test("a moved base git cannot carry the previous round over to: the round reviews the whole change", async () => {
+  const { dir, opts } = await branchProject();
+  const r1 = await startReview(opts);
+  // What an old git does with `merge-tree --merge-base`, made to happen here by a base that does not exist.
+  const metaFile = path.join(r1.dir, "review.json");
+  await writeFile(metaFile, JSON.stringify({ ...JSON.parse(await readFile(metaFile, "utf8")), base: "0".repeat(39) + "1" }));
+
+  await writeFile(path.join(dir, "a.txt"), "one\ntwo\nthree\nfour\nfive\nsix\nSEVEN\neight\n");
+  await git(dir, ["commit", "-q", "-am", "upstream"]);
+  await git(dir, ["checkout", "-q", "feat"]);
+  await git(dir, ["rebase", "-q", "main"]);
+
+  const r2 = await startReview(opts);
+  assert.equal(r2.round.kind, "full");
+  assert.equal(r2.baseNotCarriedOver, true);
+  assert.equal(r2.round.baseMoved, undefined);
+  const patch = await readFile(path.join(r2.dir, "diff.patch"), "utf8");
+  assert.match(patch, /^\+TWO$/m);
+  assert.doesNotMatch(patch, /^[-+]SEVEN$/m);
+});
+
+test("a rebase onto a base that took in the first commit of the change is not a conflict", async () => {
+  const { dir, opts } = await branchProject();
+  await git(dir, ["checkout", "-q", "feat"]);
+  await writeFile(path.join(dir, "a.txt"), "one\nDOS\nthree\nfour\nfive\nsix\nseven\neight\n");
+  await git(dir, ["commit", "-q", "-am", "more work on the same line"]);
+  await git(dir, ["checkout", "-q", "main"]);
+  const r1 = await startReview(opts);
+
+  // Main gets what the first commit did (and something else), as after a squash merge of a part of the branch.
+  await writeFile(path.join(dir, "a.txt"), "one\nTWO\nthree\nfour\nfive\nsix\nseven\neight\n");
+  await writeFile(path.join(dir, "b.txt"), "B\n");
+  await git(dir, ["commit", "-q", "-am", "upstream"]);
+  await git(dir, ["checkout", "-q", "feat"]);
+  await git(dir, ["rebase", "-q", "main"]);
+
+  const same = await startReview(opts);
+  assert.equal(same.unchanged, true, "one merge of the whole change would conflict in a.txt");
+  assert.equal(same.dir, r1.dir);
+});

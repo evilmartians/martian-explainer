@@ -123,15 +123,18 @@ async function start(args: string[]) {
     console.log(`Round ${round.id}: incremental, reviews the changes since round ${round.since} (diff.patch); the whole change is in full.patch.`);
     console.log(`The previous round's discussion and summaries: ${path.join(dir, "previous.md")}`);
     if (round.rebased) {
-      console.log("The change was rebased since then: diff.patch leaves out what came with the new base.");
+      console.log("The base of the change moved since then (a rebase, a merge of the base branch, a new commit under it): diff.patch leaves out what came with the new base.");
       if (round.rebased.conflicts.length > 0) {
-        console.log(`The rebase conflicted in ${round.rebased.conflicts.join(", ")}: there the removed lines of diff.patch are the conflict as git left it`);
-        console.log(`(markers between the round ${round.since} version and the new base), and the added lines are how it was resolved.`);
+        console.log(`Carrying the change over to the new base conflicted in ${round.rebased.conflicts.join(", ")}: where such a file has conflict markers in the removed lines`);
+        console.log(`of diff.patch, they are the conflict as git left it (between the round ${round.since} version and the new base), and the added lines are how it was resolved.`);
       }
     }
-    if (round.baseMoved) console.log("The change was rebased since then: diff.patch is limited to the files of the change but may include upstream edits in them.");
   } else {
     console.log(`Round ${round.id}: reviews the whole change.`);
+    if (result.baseNotCarriedOver) {
+      console.log("The base of the change moved since the previous round and git could not tell its changes from the work of this round,");
+      console.log("so this is not a follow-up round. The usual cause is a git older than 2.40; otherwise the previous round's commits are gone.");
+    }
   }
   console.log(`Prompt file: ${result.aspectsFile}`);
   console.log("Aspects to write, each saved with `mex aspect NN`:");
