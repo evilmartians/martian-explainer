@@ -138,6 +138,8 @@ The skill turns that into a git diff, stores it together with a copy of `aspects
 
 Running `/mex` again on something that was reviewed before (same uncommitted changes, branch or PR) starts a new round: only the changes since the previous round, explained by the follow-up prompt. `/mex <what> full` reviews the whole change, `/mex <what> fresh` forgets the earlier rounds.
 
+`/mex <what> diff-only` skips the explanation: no aspects are written, the browser opens on the code diff at once, and questions left on it are answered as in any review. Running `/mex <what>` afterwards writes the aspects for the same round.
+
 # Breadcrumbs: the decisions behind a change
 
 > [!WARNING]

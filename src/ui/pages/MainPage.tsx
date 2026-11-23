@@ -27,7 +27,13 @@ export function MainPage() {
       {(r) => (
         <div class="with-margin" ref={root}>
           <div class="aspects" ref={list}>
-            <Show when={r().aspects.length === 0 && !progress()}>
+            {/* `mex serve` opens such a round on its Code page; an old link or the round picker may still lead here. */}
+            <Show when={r().round.diffOnly}>
+              <p class="muted">
+                This is a diff-only review: no explanation was written for it. <A href={review.link("/code")}>Read the code diff</A>
+              </p>
+            </Show>
+            <Show when={!r().round.diffOnly && r().aspects.length === 0 && !progress()}>
               <p class="muted">No aspects yet. They appear here as the agent writes them.</p>
             </Show>
             <For each={r().aspects}>

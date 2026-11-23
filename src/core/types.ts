@@ -30,6 +30,8 @@ export interface RoundInfo {
   createdAt: string;
   /** The change was rebased since `since`; the incremental diff may include upstream changes. */
   baseMoved?: boolean;
+  /** No aspects are written for this round: it is the diff alone, with its comments. */
+  diffOnly?: boolean;
 }
 
 export interface Aspect {

@@ -1,7 +1,7 @@
 ---
 name: mex
 description: Martian Explicator - explain a code change by aspects in a local web UI. Use when the user runs /mex with what to review (uncommitted changes, this branch, a PR, last N commits) or /mex rerun.
-argument-hint: [what to review [full | fresh] | rerun [aspect]]
+argument-hint: [what to review [full | fresh | diff-only] | rerun [aspect]]
 disable-model-invocation: true
 allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/mex *), Bash(git diff *), Bash(git status *), Bash(git rev-parse *), Bash(git log *), Bash(git fetch *), Bash(gh pr *), Read(.mex/reviews/**), Edit(.mex/reviews/**)
 ---
@@ -45,11 +45,14 @@ git diff --cached | ${CLAUDE_PLUGIN_ROOT}/bin/mex start "staged changes"
 
 If `$ARGUMENTS` ends with `full` (or asks for the whole change, a full review), add `--full`; with `fresh` (start over, forget earlier reviews), add `--fresh`.
 
+If `$ARGUMENTS` contains the word `diff-only`, add `--diff-only`; the rest of the request says what to review. The round then has no aspects: the reviewer gets the code diff alone and asks questions on it. Nothing else turns this on: the word `diff` by itself is a part of the description (`review the main vs current branch diff` is a normal review of this branch).
+
 `mex start` prints the round directory (e.g. `.mex/reviews/branch-iterate/02`), what kind of round it is, the prompt file it copied there, and the exact list of aspects to write. Rounds of the same target build on each other:
 
 - `Round NN: reviews the whole change` - the first review of this target, or `--full`.
 - `Round NN: incremental` - the target was reviewed before and has changed since. `diff.patch` holds only the changes since the previous round, `previous.md` the previous round's comments and summaries, and the prompt is a follow-up prompt that asks how the comments were addressed.
 - `Unchanged: ...` - nothing changed since the latest round. Write nothing: run `mex serve` (the first command of step 2) so the reviewer gets that round with its discussion back, and continue with step 3.
+- `Diff only: ...` (after the line about the round) - a `--diff-only` round. Write nothing here either: run `mex serve` (the first command of step 2), which opens the browser on the code diff, and continue with step 3.
 
 It fails on an empty diff; in that case tell the user there is nothing to review and stop. With `--head WORKTREE` the diff includes untracked files that are not ignored. A piped diff and a `--head <rev>` review do not; there, if `git status --short` lists `??` entries, mention in your final message that they were not reviewed.
 
@@ -103,6 +106,6 @@ It blocks up to 50 seconds and prints one JSON event:
   ```
 
   and call `mex wait` again. If the question asks for a change to the code, do not make it; say what you would change and that changes are made after the review.
-- `{"type":"finished","note":"..."}` - the user pressed "Finish review". `note` is their final review note (absent when they left none): the overall verdict and what they want done, which outranks the individual threads when they conflict. Run `${CLAUDE_PLUGIN_ROOT}/bin/mex stop`, then reply briefly: the review is closed, the final note quoted in full if there is one, and the questions asked (if any) as a short list so the user has a record. The comments are saved; `mex threads` prints them, with the final note, as markdown, so work on them can start from that. Running the same `/mex` again after more work reviews only what changed and how the comments were addressed; `/mex <what> full` reviews the whole change again. `/mex rerun` regenerates the aspects of the latest round, `/mex:customize` copies the prompts into the project for editing.
+- `{"type":"finished","note":"..."}` - the user pressed "Finish review". `note` is their final review note (absent when they left none): the overall verdict and what they want done, which outranks the individual threads when they conflict. Run `${CLAUDE_PLUGIN_ROOT}/bin/mex stop`, then reply briefly: the review is closed, the final note quoted in full if there is one, and the questions asked (if any) as a short list so the user has a record. The comments are saved; `mex threads` prints them, with the final note, as markdown, so work on them can start from that. Running the same `/mex` again after more work reviews only what changed and how the comments were addressed; `/mex <what> full` reviews the whole change again, `/mex <what> diff-only` shows only the diff, without the aspects. `/mex rerun` regenerates the aspects of the latest round, `/mex:customize` copies the prompts into the project for editing.
 
 While looping, the only things you write to the chat are answers that could not be delivered (because `mex answer` failed) and the final message.

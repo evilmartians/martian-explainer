@@ -36,24 +36,34 @@ function Layout(props: { children?: JSX.Element }) {
       <div class="masthead" classList={{ finished: comments.state()?.finished }}>
         <header class="topbar">
           <nav class="topbar-nav">
-            <A href={review.link("/")} end activeClass="active">
-              Review
-              {/* Shown on every page, so the Code page tells when the aspects are ready. */}
-              <Show when={progress()}>
-                {(p) => (
-                  <span
-                    class="nav-progress"
-                    classList={{ stopped: !!p().stopped }}
-                    title={p().stopped ? `The agent stopped: ${p().done} of ${p().total} aspects written` : `The agent is writing the aspects: ${p().done} of ${p().total} ready`}
-                  >
-                    <Show when={!p().stopped}>
-                      <span class="spinner" aria-hidden="true" />
-                    </Show>
-                    {p().done}/{p().total}
-                  </span>
-                )}
-              </Show>
-            </A>
+            {/* A diff-only round has no review to read: the tab stays in its place, so the bar does not jump, but leads nowhere. */}
+            <Show
+              when={!review()?.round.diffOnly}
+              fallback={
+                <span class="nav-disabled" aria-disabled="true" title="Diff-only review: no explanation was written for it">
+                  Review
+                </span>
+              }
+            >
+              <A href={review.link("/")} end activeClass="active">
+                Review
+                {/* Shown on every page, so the Code page tells when the aspects are ready. */}
+                <Show when={progress()}>
+                  {(p) => (
+                    <span
+                      class="nav-progress"
+                      classList={{ stopped: !!p().stopped }}
+                      title={p().stopped ? `The agent stopped: ${p().done} of ${p().total} aspects written` : `The agent is writing the aspects: ${p().done} of ${p().total} ready`}
+                    >
+                      <Show when={!p().stopped}>
+                        <span class="spinner" aria-hidden="true" />
+                      </Show>
+                      {p().done}/{p().total}
+                    </span>
+                  )}
+                </Show>
+              </A>
+            </Show>
             <A href={review.link("/code")} activeClass="active">
               Code
               <Show when={review()}>{(r) => <span class="count">{r().diff.length}</span>}</Show>
