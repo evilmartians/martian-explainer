@@ -1,0 +1,27 @@
+src/core/git.ts
+  s_1faea88c871e8a::t_f5336615d8e498 82-85,87-92,94-103,106,108-129,134-145,147-151,153-157,159-161,165
+src/core/review.test.ts
+  s_1faea88c871e8a::t_723665a80f0f44 283,285,320-360,362-367,370-371,373-395,397-405
+  s_1faea88c871e8a::t_4efbd853d94e7d 361,368-369,372
+  s_1faea88c871e8a::t_ffafc50960cd5f 396
+MVP.md
+  s_1faea88c871e8a::t_f5336615d8e498 39
+src/core/review.ts
+  s_1faea88c871e8a::t_f5336615d8e498 307
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8e2eca7bfac0f6fec91388a07664ecb5bfc112c7",
+  "prompts": {},
+  "sessions": {
+    "s_1faea88c871e8a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a5f9f8aa-28cb-4fbe-8b78-e20be8849888",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
