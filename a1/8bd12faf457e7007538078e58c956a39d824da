@@ -1,0 +1,40 @@
+src/core/types.ts
+  s_1faea88c871e8a::t_6dc86312947cb1 35-36,39-42
+src/core/git.ts
+  s_1faea88c871e8a::t_6dc86312947cb1 89-91
+  s_1faea88c871e8a::t_d94ad1a49501bf 93-98,108-110,113-131
+  s_1faea88c871e8a::t_b0c34f23834ca9 99-100,134-136
+skills/mex/SKILL.md
+  s_1faea88c871e8a::t_b0c34f23834ca9 50-51
+src/core/review.ts
+  s_1faea88c871e8a::t_6dc86312947cb1 43,252-256,269-270,304,311-312,314-319,336,341-342,345
+src/cli/index.ts
+  s_1faea88c871e8a::t_b0c34f23834ca9 135-136
+  s_1faea88c871e8a::t_6dc86312947cb1 126,128-129,134,137
+codex/skills/mex/SKILL.md
+  s_1faea88c871e8a::t_b0c34f23834ca9 51-52
+src/core/review.test.ts
+  s_1faea88c871e8a::t_d94ad1a49501bf 300-319
+  s_1faea88c871e8a::t_6250956dac3679 260-299
+src/ui/App.tsx
+  s_1faea88c871e8a::t_6dc86312947cb1 129,132-133
+  s_1faea88c871e8a::t_6250956dac3679 140
+MVP.md
+  s_1faea88c871e8a::t_d94ad1a49501bf 39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a18bd12faf457e7007538078e58c956a39d824da",
+  "prompts": {},
+  "sessions": {
+    "s_1faea88c871e8a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a5f9f8aa-28cb-4fbe-8b78-e20be8849888",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
