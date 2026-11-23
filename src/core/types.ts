@@ -118,7 +118,7 @@ export interface DiffLine {
 
 // Comment threads. Saved per round in `threads.json`.
 
-export type Anchor = LineAnchor | FileAnchor | TextAnchor;
+export type Anchor = LineAnchor | FileAnchor | TextAnchor | DecisionAnchor;
 
 /**
  * A line of the diff, or a range of lines ending at it. Deleted lines are on
@@ -149,6 +149,20 @@ export interface TextAnchor {
   kind: "text";
   aspect: string;
   quote: string;
+}
+
+/**
+ * A logged decision (the Decisions page): a piece of its text when `quote` is
+ * set, the decision as a whole otherwise. `question` is the decision's
+ * question as it was when the thread was started, so the thread tells what it
+ * is about wherever the log is not at hand (`previous.md`, `mex threads`).
+ */
+export interface DecisionAnchor {
+  kind: "decision";
+  /** The `id` of the Breadcrumb. */
+  decision: string;
+  question: string;
+  quote?: string;
 }
 
 export interface Message {

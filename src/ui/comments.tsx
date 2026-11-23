@@ -23,6 +23,8 @@ export interface CommentsApi {
   readOnly: () => boolean;
   threadsFor: (anchor: Anchor) => Thread[];
   threadsForAspect: (aspect: string) => Thread[];
+  /** Threads on a logged decision: on a piece of its text or on the whole of it. */
+  threadsForDecision: (decision: string) => Thread[];
   /** Line threads of a file, keyed by `${side}:${line}` of their last line. */
   lineThreads: (file: string) => Map<string, Thread[]>;
   /** Threads on a file as a whole. */
@@ -81,6 +83,7 @@ export function CommentsProvider(props: { children: JSX.Element }) {
     readOnly: () => state()?.readOnly ?? !review.isLatest(),
     threadsFor: (anchor) => threads().filter((t) => sameAnchor(t.anchor, anchor)),
     threadsForAspect: (aspect) => threads().filter((t) => t.anchor.kind === "text" && t.anchor.aspect === aspect),
+    threadsForDecision: (decision) => threads().filter((t) => t.anchor.kind === "decision" && t.anchor.decision === decision),
     lineThreads: (file) => {
       const map = new Map<string, Thread[]>();
       for (const t of threads()) {

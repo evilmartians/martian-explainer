@@ -49,6 +49,22 @@ test("the session gets the review once, then each comment, and its reply becomes
   assert.deepEqual(drafts, []); // both were answered before the UI was due an update
 });
 
+test("a comment on a logged decision carries the decision in full", async () => {
+  const { roundDir, comments, asked, answered } = await setup(async (text) => (text.includes("THE DIFF") ? "ready" : "answer"));
+  await writeFile(path.join(roundDir, "review.json"), JSON.stringify({ subject: "s", createdAt: "", branch: "main" }));
+  const log = path.join(roundDir, "../../../breadcrumbs");
+  await mkdir(log, { recursive: true });
+  const entry = { id: "d1", time: "", source: "default", question: "Retry?", answer: "No", reason: "idempotent", alternatives: [{ option: "Three times" }] };
+  await writeFile(path.join(log, "main.jsonl"), JSON.stringify(entry) + "\n");
+  comments.comment("why not?", { anchor: { kind: "decision", decision: "d1", question: "Retry?", quote: "No" } });
+  comments.comment("and this one?", { anchor: { kind: "decision", decision: "gone", question: "Removed?" } });
+  await answered();
+  const [first, second] = asked[0].slice(1).map((q) => JSON.parse(q));
+  assert.deepEqual(first.decision, { source: "default", question: "Retry?", answer: "No", reason: "idempotent", alternatives: [{ option: "Three times" }] });
+  assert.deepEqual(first.anchor, { kind: "decision", decision: "d1", question: "Retry?", quote: "No" });
+  assert.equal("decision" in second, false);
+});
+
 test("what the session does before it writes is shown in the thread", async () => {
   const { comments, answered } = await setup(async (text, _onText, onActivity) => {
     if (text.includes("THE DIFF")) return "ready";

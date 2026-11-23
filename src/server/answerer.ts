@@ -101,7 +101,7 @@ export class Answerer {
           const agent = await this.sessionFor(job.round);
           const text = await this.turn(
             agent,
-            question(job.event),
+            await question(this.opts.reviewDir, job.round, job.event),
             (soFar) => job.comments.draft(job.event.id, soFar),
             (activity) => job.comments.activity(job.event.id, activity),
           );
@@ -193,9 +193,9 @@ export class Answerer {
   }
 }
 
-const INSTRUCTIONS = `You answer a reviewer's questions about a code change. The reviewer reads an explanation of the change in a web UI and leaves comments on lines of the diff, on files and on passages of the explanation. The project is the current directory; you can read its files but never change anything.
+const INSTRUCTIONS = `You answer a reviewer's questions about a code change. The reviewer reads an explanation of the change in a web UI and leaves comments on lines of the diff, on files, on passages of the explanation and on the decisions logged while the change was made. The project is the current directory; you can read its files but never change anything.
 
-The first message is the review: the change and its explanation. Each message after it is one comment, as JSON: {"id","anchor","text","history"}. \`anchor\` is one of: lines of the diff ({"kind":"line","file","side","line"}; \`side\` is \`old\` for deleted lines, \`new\` otherwise; a range of lines also has \`startSide\` and \`startLine\` and runs from there to \`side\`/\`line\` in the order of the unified diff, so it may start in deleted lines and end in added ones - read the whole range), a file as a whole ({"kind":"file","file"}), or a passage of the explanation ({"kind":"text","aspect","quote"}). \`history\` holds the earlier messages of the same thread.
+The first message is the review: the change and its explanation. Each message after it is one comment, as JSON: {"id","anchor","text","history"}. \`anchor\` is one of: lines of the diff ({"kind":"line","file","side","line"}; \`side\` is \`old\` for deleted lines, \`new\` otherwise; a range of lines also has \`startSide\` and \`startLine\` and runs from there to \`side\`/\`line\` in the order of the unified diff, so it may start in deleted lines and end in added ones - read the whole range), a file as a whole ({"kind":"file","file"}), a passage of the explanation ({"kind":"text","aspect","quote"}), or a logged decision ({"kind":"decision","decision","question"}: the decision as a whole, or with \`quote\` that passage of it; such a comment also has \`decision\`, the logged decision in full: what was decided, why, the options not taken, the files it shaped). \`history\` holds the earlier messages of the same thread.
 
 Your whole reply is shown to the reviewer as the answer, as it is written. So write only the answer, in markdown: no preamble, nothing about what you are about to do. Answer from the review you were given when it is enough; look into the files only when the question needs it, and write nothing before you have looked. Answer concretely. Keep the answer short: three to five sentences, under 600 characters, unless the question asks for detail. If the question asks for a change to the code, do not make it; say what you would change and that changes are made after the review.`;
 
@@ -239,6 +239,20 @@ async function decisionLog(reviewDir: string, round: string): Promise<string> {
   }
 }
 
-function question(event: CommentEvent): string {
-  return JSON.stringify({ id: event.id, anchor: event.anchor, text: event.text, history: event.history });
+/** A comment as the session gets it. One on a decision carries the decision in full: the review lists the decisions in a line each. */
+async function question(reviewDir: string, round: string, event: CommentEvent): Promise<string> {
+  const { id, anchor, text, history } = event;
+  return JSON.stringify({ id, anchor, text, history, ...(anchor.kind === "decision" ? { decision: await loggedDecision(reviewDir, round, anchor.decision) } : {}) });
+}
+
+/** The decision with this id as it was logged; undefined when the log no longer has it (the anchor still tells its question). */
+async function loggedDecision(reviewDir: string, round: string, id: string) {
+  try {
+    const entry = (await loadDecisions(reviewDir, round)).entries.find((e) => e.id === id);
+    if (!entry) return undefined;
+    const { source, question, answer, reason, files, details } = entry;
+    return { source, question, answer, reason, alternatives: entry.alternatives?.map(({ option, note }) => ({ option, note })), files, details };
+  } catch {
+    return undefined; // not a git project, or no log
+  }
 }

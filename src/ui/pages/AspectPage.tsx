@@ -7,8 +7,8 @@ import { CommentThread } from "../components/CommentThread.tsx";
 import { AspectProblems } from "../components/AspectProblems.tsx";
 import { fileAnchor } from "../components/Diff.tsx";
 import { useComments } from "../comments.tsx";
-import { describeAnchor } from "../../core/anchor.ts";
-import type { DiffRef, TextAnchor, Thread, ThreadRef } from "../../core/types.ts";
+import { anchorQuote, describeAnchor } from "../../core/anchor.ts";
+import type { DiffRef, Thread, ThreadRef } from "../../core/types.ts";
 
 /** One aspect in full: summary, then details with embedded diffs; its discussion in the margin beside them. */
 export function AspectPage() {
@@ -120,6 +120,7 @@ function MissingDiff(props: { ref: DiffRef }) {
 function ThreadRefBlock(props: { ref: ThreadRef; thread: Thread | null }) {
   const review = useReview();
   const where = (t: Thread) => {
+    if (t.anchor.kind === "decision") return { label: `the ${describeAnchor(t.anchor)}`, href: review.link("/decisions", props.ref.round) };
     if (t.anchor.kind !== "text") {
       return { label: describeAnchor(t.anchor), href: review.link(`/code#${fileAnchor(t.anchor.file)}`, props.ref.round) };
     }
@@ -142,9 +143,7 @@ function ThreadRefBlock(props: { ref: ThreadRef; thread: Thread | null }) {
           <div class="thread-ref-header">
             Comment from round {Number(props.ref.round)} on <A href={where(t()).href}>{where(t()).label}</A>
           </div>
-          <Show when={t().anchor.kind === "text"}>
-            <blockquote class="quote">{(t().anchor as TextAnchor).quote}</blockquote>
-          </Show>
+          <Show when={anchorQuote(t().anchor)}>{(quote) => <blockquote class="quote">{quote()}</blockquote>}</Show>
           <CommentThread thread={t()} readOnly />
         </div>
       )}
