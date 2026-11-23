@@ -403,3 +403,44 @@ test("the base moved forward into the change: the previous round is taken as it 
   await git(dir, ["merge", "-q", "--ff-only", first]);
   assert.equal((await startReview(opts)).unchanged, true, "a merge of the round with its own first commit would conflict");
 });
+
+test("a rebase onto another branch: what only the old base had is not this round's work", async () => {
+  const { dir, opts } = await project();
+  await git(dir, ["branch", "release"]);
+  await writeFile(path.join(dir, "m.txt"), "main only\n");
+  await git(dir, ["add", "."]);
+  await git(dir, ["commit", "-q", "-m", "main only"]);
+  await git(dir, ["checkout", "-q", "-b", "feat"]);
+  await writeFile(path.join(dir, "a.txt"), "one\nTWO\nthree\n");
+  await git(dir, ["commit", "-q", "-am", "work"]);
+  const branch = { ...opts, subject: "branch feat", target: "branch-feat", head: "feat" };
+  await startReview({ ...branch, base: "main" });
+
+  await git(dir, ["rebase", "-q", "--onto", "release", "main", "feat"]);
+  await writeFile(path.join(dir, "a.txt"), "one\nTWO\nTHREE\n");
+  await git(dir, ["commit", "-q", "-am", "follow-up"]);
+  const r2 = await startReview({ ...branch, base: "release" });
+  assert.deepEqual(r2.round.rebased, { conflicts: [] });
+  const inc = await readFile(path.join(r2.dir, "diff.patch"), "utf8");
+  assert.match(inc, /^\+THREE$/m);
+  assert.doesNotMatch(inc, /m\.txt/, "the old base's commit is not replayed with the change");
+});
+
+test("the base took the first commit of the change and was merged in cleanly: no conflict", async () => {
+  const { dir, opts, first } = await twoCommitProject();
+  await startReview(opts);
+
+  await git(dir, ["merge", "-q", "--ff-only", first]);
+  await writeFile(path.join(dir, "b.txt"), "B\n");
+  await git(dir, ["commit", "-q", "-am", "upstream"]);
+  await git(dir, ["checkout", "-q", "feat"]);
+  await git(dir, ["merge", "-q", "--no-edit", "main"]);
+  await writeFile(path.join(dir, "a.txt"), "one\nDOS\nthree\nFOUR\nfive\nsix\nseven\neight\n");
+  await git(dir, ["commit", "-q", "-am", "follow-up"]);
+
+  const r2 = await startReview(opts);
+  assert.deepEqual(r2.round.rebased, { conflicts: [] }, "a merge from the old base would conflict on line 2");
+  const inc = await readFile(path.join(r2.dir, "diff.patch"), "utf8");
+  assert.match(inc, /^\+FOUR$/m);
+  assert.doesNotMatch(inc, /b\.txt|^[-+](DOS|TWO)$/m);
+});

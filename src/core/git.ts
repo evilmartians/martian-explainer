@@ -84,12 +84,15 @@ export async function mergeBase(cwd: string, a: string, b: string): Promise<stri
  * what `newBase` brought in. The tree is built the way `head` got onto the
  * new base:
  *
- * - `newBase` is itself part of `commit`'s history (the base moved forward
- *   into the change): nothing came with it, the tree is `commit`'s own.
+ * - `newBase` is ahead of `oldBase` and itself part of `commit`'s history (the
+ *   base moved forward into the change): nothing came with it, the tree is
+ *   `commit`'s own.
  * - `commit` is no longer part of `head`'s history, so the change was rebased:
  *   its commits are replayed onto `newBase` one by one (`replayedTree`).
  * - otherwise the base was merged in, or the replay was not possible: one
- *   merge of `commit` and `newBase` with `oldBase` as their ancestor.
+ *   merge of `commit` and `newBase`. Its ancestor is `oldBase`, or, when the
+ *   base moved forward and took commits of the change with it, the later
+ *   commit that git itself merges the two from.
  *
  * The two differ when `newBase` already holds an earlier state of lines the
  * change went on to edit (its first commits were merged or cherry-picked
@@ -113,13 +116,16 @@ export async function rebasedTree(
   head: string,
 ): Promise<{ tree: string; conflicts: string[] } | null> {
   try {
-    if (await isAncestor(cwd, newBase, commit)) return { tree: await treeOf(cwd, commit), conflicts: [] };
+    const forward = await isAncestor(cwd, oldBase, newBase);
+    if (forward && (await isAncestor(cwd, newBase, commit))) return { tree: await treeOf(cwd, commit), conflicts: [] };
     if (!(await isAncestor(cwd, commit, head))) {
-      const replayed = await replayedTree(cwd, commit, newBase).catch(() => null);
+      const replayed = await replayedTree(cwd, commit, oldBase, newBase).catch(() => null);
       if (replayed) return { tree: replayed, conflicts: [] };
     }
+    const common = forward ? await mergeBase(cwd, commit, newBase) : oldBase;
+    const ancestor = (await isAncestor(cwd, oldBase, common)) ? common : oldBase;
     // The two-part markers, whatever `merge.conflictStyle` the user has.
-    const args = ["-c", "merge.conflictStyle=merge", "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", `--merge-base=${oldBase}`, commit, newBase];
+    const args = ["-c", "merge.conflictStyle=merge", "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", `--merge-base=${ancestor}`, commit, newBase];
     // Exit code 1 is a merge with conflicts: the tree is written all the same.
     const out: string = await git(cwd, args).catch((err) => (err.code === 1 && typeof err.stdout === "string" ? err.stdout : ""));
     const [tree, ...conflicts] = out.split("\0").filter(Boolean);
@@ -144,14 +150,14 @@ async function isAncestor(cwd: string, ancestor: string, commit: string): Promis
 }
 
 /**
- * The tree `git rebase newBase` ends with for `commit`. The commits replayed
- * are the ones rebase takes: those `newBase` neither contains nor has a copy
- * of (the same patch). Each is merged onto the result of the one before, with
+ * The tree `git rebase --onto newBase oldBase` ends with for `commit`. The
+ * commits replayed are the ones rebase takes: those after `oldBase` that
+ * `newBase` neither contains nor has a copy of (the same patch). Each is merged onto the result of the one before, with
  * its parent as the ancestor. Null when a commit conflicts or is a merge. The
  * commits made on the way are referenced by nothing.
  */
-async function replayedTree(cwd: string, commit: string, newBase: string): Promise<string | null> {
-  const picks = (await git(cwd, ["rev-list", "--reverse", "--cherry-pick", "--right-only", "--parents", `${newBase}...${commit}`]))
+async function replayedTree(cwd: string, commit: string, oldBase: string, newBase: string): Promise<string | null> {
+  const picks = (await git(cwd, ["rev-list", "--reverse", "--cherry-pick", "--right-only", "--parents", `${newBase}...${commit}`, `^${oldBase}`]))
     .split("\n")
     .filter(Boolean)
     .map((line) => line.split(" "));
