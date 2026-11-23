@@ -27,6 +27,7 @@ export function lineLabel(a: LineAnchor): string {
 export function describeAnchor(anchor: Anchor): string {
   if (anchor.kind === "file") return `${anchor.file} (whole file)`;
   if (anchor.kind === "text") return `text of aspect ${anchor.aspect}`;
+  if (anchor.kind === "decision") return `decision "${anchor.question}"`;
   const s = rangeStart(anchor);
   if (!isRange(anchor)) return `${anchor.file}:${anchor.line}${anchor.side === "old" ? " (deleted line)" : ""}`;
   if (s.side === anchor.side) return `${anchor.file}:${s.line}-${anchor.line}${anchor.side === "old" ? " (deleted lines)" : ""}`;
@@ -41,12 +42,18 @@ export function sameAnchor(a: Anchor, b: Anchor): boolean {
   }
   if (a.kind === "file" && b.kind === "file") return a.file === b.file;
   if (a.kind === "text" && b.kind === "text") return a.aspect === b.aspect && a.quote === b.quote;
+  if (a.kind === "decision" && b.kind === "decision") return a.decision === b.decision && a.quote === b.quote;
   return false;
+}
+
+/** The passage an anchor quotes, if it is on one. */
+export function anchorQuote(a: Anchor): string | undefined {
+  return a.kind === "text" || a.kind === "decision" ? a.quote : undefined;
 }
 
 /** The file an anchor is in, if it is in one. */
 export function anchorFile(a: Anchor): string | undefined {
-  return a.kind === "text" ? undefined : a.file;
+  return a.kind === "line" || a.kind === "file" ? a.file : undefined;
 }
 
 /**
@@ -71,6 +78,8 @@ export function parseAnchor(value: unknown): Anchor {
   switch (v.kind) {
     case "text":
       return { kind: "text", aspect: str("aspect"), quote: str("quote") };
+    case "decision":
+      return { kind: "decision", decision: str("decision"), question: str("question"), ...(v.quote === undefined ? {} : { quote: str("quote") }) };
     case "file":
       return { kind: "file", file: str("file") };
     case "line": {
@@ -80,6 +89,6 @@ export function parseAnchor(value: unknown): Anchor {
       return isRange(ranged) ? ranged : anchor;
     }
     default:
-      throw new Error(`anchor.kind must be "line", "file" or "text"`);
+      throw new Error(`anchor.kind must be "line", "file", "text" or "decision"`);
   }
 }

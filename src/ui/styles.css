@@ -1480,8 +1480,11 @@ body.selecting-lines * {
 }
 
 /* Decisions page: the questions that steered the implementation. */
-.decisions-page {
-  max-width: 820px;
+.page:has(.decisions-page) {
+  --text-w: 820px;
+}
+.decisions-page > :not(.with-margin) {
+  max-width: var(--text-w);
 }
 .decisions-header h1 {
   font-size: 26px;
@@ -1582,6 +1585,20 @@ body.selecting-lines * {
   border-color: var(--source);
   white-space: nowrap;
 }
+/* Not part of the decision's text: a selection across it leaves them out. */
+.decision .source-badge,
+.decision-discuss {
+  user-select: none;
+}
+/* In the top right corner of the expanded decision; the text flows around it. */
+.decision-discuss {
+  float: right;
+  margin: 12px 0 8px 16px;
+}
+/* The decision a hovered margin thread is on, when no passage of it can be highlighted. */
+.decision.thread-subject-active {
+  box-shadow: 0 0 0 2px rgb(212 167 44 / 55%);
+}
 .decision-body {
   padding: 4px 16px 12px 36px;
   border-top: 1px solid var(--border);
@@ -1624,6 +1641,8 @@ body.selecting-lines * {
   font-weight: 500;
 }
 .decision-details {
+  /* Full width, below the Discuss button: as a scroll box it would otherwise be narrowed along its whole height. */
+  clear: right;
   max-height: 480px;
   overflow: auto;
   border: 1px solid var(--border);

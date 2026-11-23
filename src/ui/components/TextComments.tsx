@@ -4,28 +4,34 @@
 // appears, in a margin column beside the text at the height of its quote.
 // The main page leaves out threads on an aspect's details.
 // Selecting text inside a thread quotes it in a reply to that thread instead.
+//
+// The Decisions page uses the same for the text of a logged decision; there a
+// thread may also be on a decision as a whole, with no quote, and sits at the
+// top of it.
 
 import { For, Show, createEffect, createSignal, onCleanup } from "solid-js";
 import { Portal } from "solid-js/web";
-import type { TextAnchor, Thread } from "../../core/types.ts";
+import type { DecisionAnchor, TextAnchor, Thread } from "../../core/types.ts";
 import { useComments } from "../comments.tsx";
 import { CommentComposer, CommentThread, quoteInReply } from "./CommentThread.tsx";
 
-export interface Quoting {
-  aspect: string;
-  quote: string;
-}
+/** What a margin thread is on: a passage of an aspect or of a decision, or a decision as a whole. */
+export type Quoting = TextAnchor | DecisionAnchor;
 
-/** What a selection is about: a new thread on aspect text, or a reply in an open thread. */
-type Target = { kind: "text"; aspect: string } | { kind: "reply"; threadId: number };
+/** What the selected text belongs to: `Quoting` without the quote. */
+type Subject = Omit<TextAnchor, "quote"> | Omit<DecisionAnchor, "quote">;
+
+/** What a selection is about: a new thread on the text of an aspect or a decision, or a reply in an open thread. */
+type Target = { kind: "new"; subject: Subject } | { kind: "reply"; threadId: number };
 
 const EXPLAIN = "Explain this, or tell me more about it.";
 const REPHRASE = "Say this again in different words: it is not clear what it means.";
 
 /**
  * Watches text selection inside `root`. Elements carrying `data-aspect` tell
- * which aspect a selection belongs to; `.thread[data-thread]` marks a thread
- * a selection can be quoted into. Returns the popover element to render and
+ * which aspect a selection belongs to, ones carrying `data-decision` (the id,
+ * with the question in `data-question`) which decision; `.thread[data-thread]`
+ * marks a thread a selection can be quoted into. Returns the popover element to render and
  * the passage the user chose to comment on.
  *
  * Listens for mouseup on the whole document, not just `root`: a drag that
@@ -43,7 +49,7 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
       const sel = window.getSelection();
       if (!el || !sel || sel.isCollapsed || sel.rangeCount === 0) return setPopover(null);
       const range = clipTo(sel.getRangeAt(0), el);
-      const text = range?.toString().replace(/\s+/g, " ").trim();
+      const text = range && quotedText(range).replace(/\s+/g, " ").trim();
       if (!range || !text) return setPopover(null);
       const ends = selectedTextEnds(range);
       if (!ends) return setPopover(null);
@@ -61,14 +67,14 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
   };
   const comment = () => {
     const { target, quote } = popover()!;
-    if (target.kind === "text") setQuoting({ aspect: target.aspect, quote });
+    if (target.kind === "new") setQuoting({ ...target.subject, quote });
     else quoteInReply(target.threadId, quote);
     close();
   };
   const ask = (request: string) => {
     const { target, quote } = popover()!;
     close();
-    if (target.kind === "text") void comments.start({ kind: "text", aspect: target.aspect, quote }, request);
+    if (target.kind === "new") void comments.start({ ...target.subject, quote }, request);
     else void comments.reply(target.threadId, `> ${quote}\n\n${request}`);
   };
 
@@ -132,13 +138,40 @@ function selectedTextEnds(range: Range): [Text, Text] | null {
   return first && last ? [first, last] : null;
 }
 
+/** Parts of the text that are never quoted (a decision's badge and its button): labels, not what was written. */
+const UNQUOTED = "[data-unquoted]";
+
+/** The text of `range` as `findRange` will look for it: without the `UNQUOTED` parts, which `Range.toString()` includes. */
+function quotedText(range: Range): string {
+  const root = range.commonAncestorContainer;
+  if (root instanceof Text) return range.toString();
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let text = "";
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (!range.intersectsNode(node) || closest(node, UNQUOTED)) continue;
+    text += node.data.slice(node === range.startContainer ? range.startOffset : 0, node === range.endContainer ? range.endOffset : node.length);
+  }
+  return text;
+}
+
 function selectionTarget(anchor: Node | null, focus: Node | null): Target | null {
   const thread = closest(anchor, ".thread[data-thread]");
   if (thread) return thread === closest(focus, ".thread[data-thread]") ? { kind: "reply", threadId: Number(thread.getAttribute("data-thread")) } : null;
   if (closest(anchor, ".diff") || closest(anchor, ".thread") || closest(anchor, ".margin")) return null;
-  const aspect = closest(anchor, "[data-aspect]")?.getAttribute("data-aspect");
-  return aspect ? { kind: "text", aspect } : null;
+  const holder = closest(anchor, "[data-aspect], [data-decision]");
+  // A selection running into another aspect or decision is of neither: its quote would not be found in one.
+  if (!(holder instanceof HTMLElement) || holder !== closest(focus, "[data-aspect], [data-decision]")) return null;
+  const { aspect, decision, question } = holder.dataset;
+  if (decision) return question ? { kind: "new", subject: { kind: "decision", decision, question } } : null;
+  return aspect ? { kind: "new", subject: { kind: "text", aspect } } : null;
 }
+
+/** The element holding the text a thread is on. */
+const holderSelector = (a: Quoting) => (a.kind === "text" ? `[data-aspect="${CSS.escape(a.aspect)}"]` : `[data-decision="${CSS.escape(a.decision)}"]`);
+
+/** The head of a margin card: the quoted passage, or the question of a decision discussed as a whole. */
+const cardLabel = (a: Quoting) => (a.kind === "decision" ? (a.quote ?? a.question) : a.quote);
 
 // Collapsed threads, by id; kept across pages so the main page and an aspect page agree.
 const [collapsed, setCollapsed] = createSignal<ReadonlySet<number>>(new Set());
@@ -157,16 +190,20 @@ export function expandThread(id: number) {
 const GAP = 8;
 
 /**
- * The margin column beside `text`: the threads of `aspects` plus the composer
- * for a pending quote, each placed at the height of its quote and pushed down
- * when the one above takes the room (like comments in Google Docs). Also
- * keeps the quoted passages highlighted in the text, with the hovered
- * thread's passage highlighted stronger. On narrow screens the CSS makes the
+ * The margin column beside `text`: the threads of `aspects` and `decisions`
+ * plus the composer for a pending quote, each placed at the height of its
+ * quote and pushed down when the one above takes the room (like comments in
+ * Google Docs). Also keeps the quoted passages highlighted in the text, with
+ * the hovered thread's passage highlighted stronger; a thread without a
+ * passage on show (on a whole decision, or inside a collapsed one) sits at
+ * the top of what it is on and marks that instead (`thread-subject-active`). On narrow screens the CSS makes the
  * column a plain list under the text and the placement is skipped.
  */
 export function MarginThreads(props: {
   text: () => HTMLElement | undefined;
   aspects: string[];
+  /** Ids of the decisions in `text` (the Decisions page). */
+  decisions?: string[];
   quoting: Quoting | null;
   onDone: () => void;
   empty?: string;
@@ -176,28 +213,40 @@ export function MarginThreads(props: {
   rerenderKey: () => unknown;
 }) {
   const comments = useComments();
-  const threads = () => props.aspects.flatMap((a) => comments.threadsForAspect(a));
-  const pending = () => (props.quoting && props.aspects.includes(props.quoting.aspect) ? props.quoting : null);
+  const threads = () => [...props.aspects.flatMap((a) => comments.threadsForAspect(a)), ...(props.decisions ?? []).flatMap((d) => comments.threadsForDecision(d))];
+  const pending = () => {
+    const q = props.quoting;
+    if (!q) return null;
+    return (q.kind === "text" ? props.aspects.includes(q.aspect) : props.decisions?.includes(q.decision)) ? q : null;
+  };
   let column: HTMLDivElement | undefined;
 
   // Cards in the column, by key, with what they quote.
-  const cards = new Map<string, { el: HTMLElement } & Quoting>();
+  const cards = new Map<string, { el: HTMLElement; anchor: Quoting }>();
   const ranges = new Map<string, Range>();
+  // What the cards without a passage on show are on, by key.
+  const subjects = new Map<string, HTMLElement>();
+  let marked: HTMLElement | undefined;
   const [hovered, setHovered] = createSignal<string | null>(null);
 
   const layout = () => {
     const text = props.text();
     if (!column || !text) return;
     ranges.clear();
+    subjects.clear();
     const base = column.getBoundingClientRect().top;
     const placed = [...cards].map(([key, card]) => {
-      const holder = text.matches(`[data-aspect="${CSS.escape(card.aspect)}"]`) ? text : text.querySelector<HTMLElement>(`[data-aspect="${CSS.escape(card.aspect)}"]`);
-      const range = holder && findRange(holder, card.quote);
+      const selector = holderSelector(card.anchor);
+      const holder = text.matches(selector) ? text : text.querySelector<HTMLElement>(selector);
+      const range = holder && card.anchor.quote ? findRange(holder, card.anchor.quote) : null;
       if (range) ranges.set(key, range);
       // Not found: the quote is in an aspect's details (on the main page) or the text was regenerated.
       card.el.hidden = !!props.hideMissing && !range;
-      // Otherwise a quote no longer in the text sits at the top of its aspect.
-      const want = (range ?? holder)?.getBoundingClientRect().top;
+      // Otherwise a quote no longer in the text sits at the top of its aspect; so does
+      // a thread on a whole decision, and one whose quote is inside a collapsed decision.
+      const shown = range && range.getClientRects().length > 0 ? range : holder;
+      if (holder && shown === holder) subjects.set(key, holder);
+      const want = shown?.getBoundingClientRect().top;
       return { card, want: want === undefined ? Infinity : want - base };
     }).filter(({ card }) => !card.el.hidden);
     setHighlights("mex-quote", [...ranges.values()]);
@@ -216,8 +265,13 @@ export function MarginThreads(props: {
     column.style.minHeight = `${y}px`;
   };
   const highlightHovered = () => {
-    const range = ranges.get(hovered() ?? "");
+    const key = hovered() ?? "";
+    const subject = subjects.get(key);
+    const range = subject ? undefined : ranges.get(key);
     setHighlights("mex-quote-active", range ? [range] : []);
+    marked?.classList.remove("thread-subject-active");
+    marked = subject;
+    marked?.classList.add("thread-subject-active");
   };
 
   let frame = 0;
@@ -241,10 +295,11 @@ export function MarginThreads(props: {
     cancelAnimationFrame(frame);
     setHighlights("mex-quote", []);
     setHighlights("mex-quote-active", []);
+    marked?.classList.remove("thread-subject-active");
   });
 
-  const card = (key: string, quoting: Quoting) => (el: HTMLElement) => {
-    cards.set(key, { el, ...quoting });
+  const card = (key: string, anchor: Quoting) => (el: HTMLElement) => {
+    cards.set(key, { el, anchor });
     resizes.observe(el);
     onCleanup(() => {
       cards.delete(key);
@@ -262,13 +317,13 @@ export function MarginThreads(props: {
       </Show>
       <For each={threads()}>
         {(t) => {
-          const anchor = t.anchor as TextAnchor;
+          const anchor = t.anchor as Quoting;
           const key = `t${t.id}`;
           const isCollapsed = () => collapsed().has(t.id);
           return (
             <div class="margin-card" classList={{ collapsed: isCollapsed(), active: hovered() === key }} ref={card(key, anchor)} {...hover(key)}>
               <button class="margin-card-head" onClick={() => toggleCollapsed(t.id)} title={isCollapsed() ? "Expand" : "Collapse"} aria-expanded={!isCollapsed()}>
-                <span class="margin-quote">{anchor.quote}</span>
+                <span class="margin-quote">{cardLabel(anchor)}</span>
                 <span class="margin-meta">
                   <Show when={isCollapsed()}>
                     <span>{messageSummary(t)}</span>
@@ -287,12 +342,12 @@ export function MarginThreads(props: {
         {(q) => (
           <div class="margin-card active" ref={card("pending", q)}>
             <div class="margin-card-head">
-              <span class="margin-quote">{q.quote}</span>
+              <span class="margin-quote">{cardLabel(q)}</span>
             </div>
             <CommentComposer
               autofocus
               onSubmit={async (text) => {
-                await comments.start({ kind: "text", aspect: q.aspect, quote: q.quote }, text);
+                await comments.start(q, text);
                 props.onDone();
               }}
               onCancel={props.onDone}
@@ -323,7 +378,7 @@ function setHighlights(name: string, ranges: Range[]) {
 function findRange(root: HTMLElement, quote: string): Range | null {
   const nodes: Text[] = [];
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode: (n) => (closest(n, ".diff") || closest(n, ".margin") || closest(n, ".thread-ref") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    acceptNode: (n) => (closest(n, ".diff") || closest(n, ".margin") || closest(n, ".thread-ref") || closest(n, UNQUOTED) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
   });
   while (walker.nextNode()) nodes.push(walker.currentNode as Text);
 

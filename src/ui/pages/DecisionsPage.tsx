@@ -1,8 +1,11 @@
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, untrack } from "solid-js";
 import { A } from "@solidjs/router";
 import { useReview } from "../review.tsx";
 import { useDecisions } from "../decisions.tsx";
+import { useComments } from "../comments.tsx";
 import { fileAnchor } from "../components/Diff.tsx";
+import { MarginThreads, useSelectionPopover } from "../components/TextComments.tsx";
+import { focusRequest } from "../threadFocus.ts";
 import type { BreadcrumbSource, DecisionView } from "../../core/types.ts";
 
 /** In the order the filter shows them: the agent's own calls first, they need the closest look. */
@@ -19,14 +22,28 @@ const sourceInfo = (source: BreadcrumbSource) => SOURCES.find((s) => s.source ==
  * agent logged them on the reviewed branch (see core/breadcrumbs.ts). Each is
  * a collapsed block with the question on top; expanding it shows the
  * decision and why, the options not taken, the files it shaped and details.
+ *
+ * A decision can be discussed like the text of an aspect: select any piece of
+ * it, or press "Discuss" in an expanded decision for the decision as a whole. The threads sit in the
+ * margin beside the decisions.
  */
 export function DecisionsPage() {
   const review = useReview();
   const decisions = useDecisions();
+  const comments = useComments();
   const [filter, setFilter] = createSignal<BreadcrumbSource | null>(null);
   const [open, setOpen] = createSignal<ReadonlySet<string>>(new Set());
   const entries = () => decisions()?.entries ?? [];
-  const shown = createMemo(() => entries().filter((e) => !filter() || e.source === filter()));
+  // Text selection inside a decision or a thread -> "Comment"/"Explain"/"Rephrase" popover -> a thread in the margin.
+  let root: HTMLDivElement | undefined;
+  let list: HTMLDivElement | undefined;
+  const selection = useSelectionPopover(() => root);
+  /** The decision a comment is being written on: it stays listed whatever the filter, or the unsent text would be lost. */
+  const composing = () => {
+    const q = selection.quoting();
+    return q?.kind === "decision" ? q.decision : undefined;
+  };
+  const shown = createMemo(() => entries().filter((e) => !filter() || e.source === filter() || e.id === composing()));
   const count = (source: BreadcrumbSource) => entries().filter((e) => e.source === source).length;
   const allOpen = () => shown().length > 0 && shown().every((e) => open().has(e.id));
   const toggle = (id: string, isOpen: boolean) => {
@@ -37,6 +54,18 @@ export function DecisionsPage() {
   };
   const toggleAll = () => setOpen(allOpen() ? new Set<string>() : new Set(shown().map((e) => e.id)));
   const inDiff = (file: string) => review()?.diff.some((f) => f.path === file) ?? false;
+
+  // A thread being focused (threadFocus.ts) must be on the page: its decision not
+  // filtered out, and open, so that the passage it quotes shows. The scrolling is done there.
+  createEffect(() => {
+    const anchor = focusRequest()?.anchor;
+    const entry = anchor?.kind === "decision" && entries().find((e) => e.id === anchor.decision);
+    if (!entry) return;
+    untrack(() => {
+      if (filter() && filter() !== entry.source) setFilter(null);
+      toggle(entry.id, true);
+    });
+  });
 
   return (
     <Show when={decisions()} fallback={<p class="muted">Loading…</p>}>
@@ -81,11 +110,31 @@ export function DecisionsPage() {
               </button>
             </div>
 
-            <div class="decisions">
-              <For each={shown()}>
-                {(entry) => <Decision entry={entry} open={open().has(entry.id)} onToggle={(o) => toggle(entry.id, o)} inDiff={inDiff} />}
-              </For>
+            <div class="with-margin" ref={root}>
+              <div class="decisions" ref={list}>
+                <For each={shown()}>
+                  {(entry) => (
+                    <Decision
+                      entry={entry}
+                      open={open().has(entry.id)}
+                      onToggle={(o) => toggle(entry.id, o)}
+                      inDiff={inDiff}
+                      onDiscuss={comments.readOnly() ? undefined : () => selection.setQuoting({ kind: "decision", decision: entry.id, question: entry.question })}
+                    />
+                  )}
+                </For>
+              </div>
+              <MarginThreads
+                text={() => list}
+                aspects={[]}
+                decisions={shown().map((e) => e.id)}
+                quoting={selection.quoting()}
+                onDone={() => selection.setQuoting(null)}
+                rerenderKey={shown}
+                empty={comments.readOnly() ? "No comments were left." : undefined}
+              />
             </div>
+            <selection.Popover />
           </Show>
         </div>
       )}
@@ -93,22 +142,50 @@ export function DecisionsPage() {
   );
 }
 
-function Decision(props: { entry: DecisionView; open: boolean; onToggle: (open: boolean) => void; inDiff: (file: string) => boolean }) {
+function Decision(props: {
+  entry: DecisionView;
+  open: boolean;
+  onToggle: (open: boolean) => void;
+  inDiff: (file: string) => boolean;
+  /** Starts a thread on the decision as a whole; absent when the round takes no comments. */
+  onDiscuss?: () => void;
+}) {
   const review = useReview();
   const e = () => props.entry;
   const info = () => sourceInfo(e().source);
   return (
-    <details class="decision" classList={{ [`source-${e().source}`]: true }} open={props.open} onToggle={(ev) => props.onToggle(ev.currentTarget.open)}>
-      <summary>
+    // `data-decision` and `data-question`: what a text selection inside belongs to (see TextComments.tsx).
+    <details
+      class="decision"
+      classList={{ [`source-${e().source}`]: true }}
+      data-decision={e().id}
+      data-question={e().question}
+      open={props.open}
+      onToggle={(ev) => props.onToggle(ev.currentTarget.open)}
+    >
+      {/* Selecting a piece of the question ends in a click, which must not toggle the decision. */}
+      <summary
+        onClick={(ev) => {
+          const selected = window.getSelection();
+          if (selected && !selected.isCollapsed && selected.containsNode(ev.currentTarget, true)) ev.preventDefault();
+        }}
+      >
         <svg class="chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
           <path fill="currentColor" d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z" />
         </svg>
         <span class="decision-question" innerHTML={e().questionHtml} />
-        <span class="badge source-badge" title={info().title}>
+        <span class="badge source-badge" data-unquoted title={info().title}>
           {info().label}
         </span>
       </summary>
       <div class="decision-body">
+        <Show when={props.onDiscuss}>
+          {(discuss) => (
+            <button type="button" class="button decision-discuss" data-unquoted title="Discuss this decision as a whole" onClick={() => discuss()()}>
+              Discuss
+            </button>
+          )}
+        </Show>
         {/* A plan's answer is its title, which the plan itself shows. */}
         <Show when={e().source !== "plan" || !e().detailsHtml}>
           <Field label="Decision">

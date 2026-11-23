@@ -6,6 +6,8 @@ test("parseAnchor keeps known fields of each kind", () => {
   assert.deepEqual(parseAnchor({ kind: "line", file: "a.ts", side: "new", line: 3, extra: 1 }), { kind: "line", file: "a.ts", side: "new", line: 3 });
   assert.deepEqual(parseAnchor({ kind: "file", file: "a.ts" }), { kind: "file", file: "a.ts" });
   assert.deepEqual(parseAnchor({ kind: "text", aspect: "01-x", quote: "q" }), { kind: "text", aspect: "01-x", quote: "q" });
+  assert.deepEqual(parseAnchor({ kind: "decision", decision: "a1", question: "Retry?", extra: 1 }), { kind: "decision", decision: "a1", question: "Retry?" });
+  assert.deepEqual(parseAnchor({ kind: "decision", decision: "a1", question: "Retry?", quote: "q" }), { kind: "decision", decision: "a1", question: "Retry?", quote: "q" });
 });
 
 test("parseAnchor reads a range, defaulting its start side", () => {
@@ -29,6 +31,8 @@ test("parseAnchor rejects malformed anchors", () => {
   assert.throws(() => parseAnchor({ kind: "line", file: "a.ts", side: "both", line: 1 }), /side/);
   assert.throws(() => parseAnchor({ kind: "line", file: "a.ts", side: "new", line: 0 }), /line/);
   assert.throws(() => parseAnchor({ kind: "file", file: "" }), /file/);
+  assert.throws(() => parseAnchor({ kind: "decision", decision: "a1" }), /question/);
+  assert.throws(() => parseAnchor({ kind: "decision", decision: "a1", question: "Retry?", quote: "" }), /quote/);
   assert.throws(() => parseAnchor({ kind: "line", file: "a.ts", side: "new", line: 2, startLine: "1" }), /startLine/);
 });
 
@@ -39,6 +43,7 @@ test("describeAnchor names lines, ranges and files", () => {
   assert.equal(describeAnchor({ kind: "line", file: "a.ts", side: "old", line: 5, startSide: "old", startLine: 2 }), "a.ts:2-5 (deleted lines)");
   assert.equal(describeAnchor({ kind: "line", file: "a.ts", side: "new", line: 7, startSide: "old", startLine: 4 }), "a.ts, deleted line 4 to line 7");
   assert.equal(describeAnchor({ kind: "file", file: "a.ts" }), "a.ts (whole file)");
+  assert.equal(describeAnchor({ kind: "decision", decision: "a1", question: "Retry?", quote: "q" }), 'decision "Retry?"');
 });
 
 test("lineLabel and sameAnchor see the range start", () => {
@@ -49,4 +54,7 @@ test("lineLabel and sameAnchor see the range start", () => {
   assert.equal(sameAnchor(single, range), false);
   assert.equal(sameAnchor(range, { ...range, startSide: "new" }), true);
   assert.equal(sameAnchor({ kind: "file", file: "a.ts" }, single), false);
+  const decision = { kind: "decision", decision: "a1", question: "Retry?" } as const;
+  assert.equal(sameAnchor(decision, { ...decision, question: "Retry at all?" }), true);
+  assert.equal(sameAnchor(decision, { ...decision, quote: "q" }), false);
 });

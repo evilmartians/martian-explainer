@@ -1,14 +1,15 @@
 // Every comment thread of the shown round in one place: a popup in the header
-// with one line or two per thread, grouped by the aspect or the file they are
-// on, and the same threads in full inside the
+// with one line or two per thread, grouped by the aspect, the file or the
+// decision they are on, and the same threads in full inside the
 // "Finish review" dialog. Clicking a thread focuses it where it was left
 // (see threadFocus.ts), which may take the reader to another page.
 
 import { For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
-import type { Review, Thread } from "../../core/types.ts";
-import { describeAnchor, lineLabel } from "../../core/anchor.ts";
+import type { Decisions, Review, Thread } from "../../core/types.ts";
+import { anchorQuote, describeAnchor, lineLabel } from "../../core/anchor.ts";
 import { useComments } from "../comments.tsx";
 import { useReview } from "../review.tsx";
+import { useDecisions } from "../decisions.tsx";
 import { canLocate, threadPlace, useThreadFocus } from "../threadFocus.ts";
 import { CommentThread } from "./CommentThread.tsx";
 import { messageSummary } from "./TextComments.tsx";
@@ -17,34 +18,44 @@ const waiting = (t: Thread) => t.messages.at(-1)?.author === "user";
 
 const GONE = "What this conversation was started on is no longer part of the review.";
 
-/** Threads on one aspect's text or on one file. */
+/** Threads on one aspect's text, on one file or on one decision. */
 interface Group {
   key: string;
-  /** The aspect's question or the file's path. */
+  /** The aspect's question, the file's path, or `Decision: <its question>`. */
   title: string;
   code: boolean;
   threads: Thread[];
 }
 
-/** After every aspect and file of the review: threads whose aspect or file is no longer in it. */
-const GONE_RANK = 2e6;
+/** After every aspect, file and decision of the review: threads whose aspect, file or decision is no longer in it. */
+const GONE_RANK = 3e6;
 
 /**
- * The threads grouped in reading order: the aspects as on the main page, then
- * the files as in the diff, a file's threads by line with those on the whole
- * file first; the threads on an aspect stay in the order they were left.
+ * The threads grouped in reading order, the pages as in the header: the
+ * aspects as on the main page, then the files as in the diff, a file's
+ * threads by line with those on the whole file first, then the decisions as
+ * logged; the threads on an aspect or a decision stay in the order they were left.
  */
-function groupThreads(threads: Thread[], review: Review | undefined): Group[] {
+function groupThreads(threads: Thread[], review: Review | undefined, decisions: Decisions | undefined): Group[] {
   const groups = new Map<string, Group & { rank: number }>();
+  /** The group of a thread: its key and title, and its place among those of its kind (-1: gone). */
+  const describe = (a: Thread["anchor"]): Omit<Group, "threads"> & { base: number; index: number } => {
+    if (a.kind === "text") {
+      const index = review?.aspects.findIndex((x) => x.id === a.aspect) ?? -1;
+      return { key: `aspect:${a.aspect}`, title: review?.aspects[index]?.question ?? describeAnchor(a), code: false, base: 0, index };
+    }
+    if (a.kind === "decision") {
+      const index = decisions?.entries.findIndex((e) => e.id === a.decision) ?? -1;
+      return { key: `decision:${a.decision}`, title: `Decision: ${decisions?.entries[index]?.question ?? a.question}`, code: false, base: 2e6, index };
+    }
+    return { key: `file:${a.file}`, title: a.file, code: true, base: 1e6, index: review?.diff.findIndex((f) => f.path === a.file) ?? -1 };
+  };
   for (const t of threads) {
-    const a = t.anchor;
-    const key = a.kind === "text" ? `aspect:${a.aspect}` : `file:${a.file}`;
-    let group = groups.get(key);
+    const { base, index, ...info } = describe(t.anchor);
+    let group = groups.get(info.key);
     if (!group) {
-      const i = a.kind === "text" ? (review?.aspects.findIndex((x) => x.id === a.aspect) ?? -1) : (review?.diff.findIndex((f) => f.path === a.file) ?? -1);
-      const title = a.kind === "text" ? (review?.aspects[i]?.question ?? describeAnchor(a)) : a.file;
-      group = { key, title, code: a.kind !== "text", rank: i < 0 ? GONE_RANK : a.kind === "text" ? i : 1e6 + i, threads: [] };
-      groups.set(key, group);
+      group = { ...info, rank: index < 0 ? GONE_RANK : base + index, threads: [] };
+      groups.set(info.key, group);
     }
     group.threads.push(t);
   }
@@ -53,9 +64,10 @@ function groupThreads(threads: Thread[], review: Review | undefined): Group[] {
   return [...groups.values()].sort((x, y) => x.rank - y.rank);
 }
 
-/** What a thread is on within its group: the quoted passage, `Lines 12–15`, `Whole file`. */
+/** What a thread is on within its group: the quoted passage, `Lines 12–15`, `Whole file`, `Whole decision`. */
 function threadLabel(t: Thread): string {
   if (t.anchor.kind === "text") return t.anchor.quote;
+  if (t.anchor.kind === "decision") return t.anchor.quote ?? "Whole decision";
   return t.anchor.kind === "file" ? "Whole file" : lineLabel(t.anchor);
 }
 
@@ -63,11 +75,12 @@ function threadLabel(t: Thread): string {
 export function ThreadsMenu() {
   const comments = useComments();
   const review = useReview();
+  const decisions = useDecisions();
   const focus = useThreadFocus();
   const [open, setOpen] = createSignal(false);
   const threads = () => comments.state()?.threads ?? [];
   const waitingCount = () => threads().filter(waiting).length;
-  const groups = createMemo(() => groupThreads(threads(), review()));
+  const groups = createMemo(() => groupThreads(threads(), review(), decisions()));
   let root: HTMLDivElement | undefined;
 
   createEffect(() => {
@@ -117,15 +130,15 @@ export function ThreadsMenu() {
                       <button
                         class="threads-item"
                         role="menuitem"
-                        disabled={!canLocate(t, review())}
-                        title={canLocate(t, review()) ? undefined : GONE}
+                        disabled={!canLocate(t, review(), decisions())}
+                        title={canLocate(t, review(), decisions()) ? undefined : GONE}
                         onClick={() => {
                           setOpen(false);
                           focus(t);
                         }}
                       >
                         <span class="threads-item-head">
-                          <span class="threads-label" classList={{ quote: t.anchor.kind === "text" }}>
+                          <span class="threads-label" classList={{ quote: anchorQuote(t.anchor) !== undefined }}>
                             {threadLabel(t)}
                           </span>
                           <span class="threads-meta" classList={{ waiting: waiting(t) }}>
@@ -152,6 +165,7 @@ export function ThreadsMenu() {
  */
 export function ThreadsInFull(props: { threads: Thread[]; onShow: () => void }) {
   const review = useReview();
+  const decisions = useDecisions();
   const focus = useThreadFocus();
   return (
     <div class="threads-full">
@@ -159,10 +173,10 @@ export function ThreadsInFull(props: { threads: Thread[]; onShow: () => void }) 
         {(t) => (
           <section class="threads-full-item" data-thread-summary={t.id}>
             <div class="threads-item-head">
-              <span class="threads-place" classList={{ code: t.anchor.kind !== "text" }}>
+              <span class="threads-place" classList={{ code: t.anchor.kind === "line" || t.anchor.kind === "file" }}>
                 {threadPlace(t, review())}
               </span>
-              <Show when={canLocate(t, review())} fallback={<span class="threads-meta" title={GONE}>not in the review any more</span>}>
+              <Show when={canLocate(t, review(), decisions())} fallback={<span class="threads-meta" title={GONE}>not in the review any more</span>}>
                 <button
                   class="link-button threads-show"
                   onClick={() => {
@@ -174,7 +188,7 @@ export function ThreadsInFull(props: { threads: Thread[]; onShow: () => void }) 
                 </button>
               </Show>
             </div>
-            <Show when={t.anchor.kind === "text" && t.anchor}>{(a) => <blockquote class="quote">{a().quote}</blockquote>}</Show>
+            <Show when={anchorQuote(t.anchor)}>{(quote) => <blockquote class="quote">{quote()}</blockquote>}</Show>
             <CommentThread thread={t} readOnly />
           </section>
         )}

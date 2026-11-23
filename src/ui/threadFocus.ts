@@ -2,15 +2,17 @@
 // the "Finish review" dialog): bring it on screen and flash it. A thread
 // already visible on the current page is focused in place; otherwise the UI
 // goes to the thread's home page - the aspect page for a thread on text, the
-// Code page for one on a line or a file - and waits for it to render.
+// Code page for one on a line or a file, the Decisions page for one on a
+// decision - and waits for it to render.
 //
 // The request is a signal, not part of the URL: focusing is a one-off action,
 // and a reload or a refetch of the review must not repeat it. The Code page
-// reads it to uncover the thread's file (see CodePage).
+// reads it to uncover the thread's file (see CodePage), the Decisions page to
+// uncover the thread's decision.
 
 import { createSignal } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
-import type { Review, Thread } from "../core/types.ts";
+import type { Decisions, Review, Thread } from "../core/types.ts";
 import { anchorFile, describeAnchor } from "../core/anchor.ts";
 import { useReview } from "./review.tsx";
 import { filesTop, readingLine } from "./codeNav.ts";
@@ -28,16 +30,18 @@ const FLASH_MS = 1800;
 /** Room left between the sticky header and a thread scrolled to, off the Code page. */
 const MARGIN = 16;
 
-/** Where a thread is, for a list of threads: the aspect's question, or `src/a.ts:12-15`. */
+/** Where a thread is, for a list of threads: the aspect's question, `src/a.ts:12-15`, or `Decision: <its question>`. */
 export function threadPlace(thread: Thread, review: Review | undefined): string {
   const a = thread.anchor;
+  if (a.kind === "decision") return `Decision: ${a.question}`;
   if (a.kind !== "text") return describeAnchor(a);
   return review?.aspects.find((x) => x.id === a.aspect)?.question ?? describeAnchor(a);
 }
 
-/** The thread's aspect or file is part of the shown round, so there is a place to take the reader to. */
-export function canLocate(thread: Thread, review: Review | undefined): boolean {
+/** The thread's aspect, file or decision is part of the shown round, so there is a place to take the reader to. */
+export function canLocate(thread: Thread, review: Review | undefined, decisions: Decisions | undefined): boolean {
   const a = thread.anchor;
+  if (a.kind === "decision") return !!decisions?.entries.some((e) => e.id === a.decision);
   if (a.kind === "text") return !!review?.aspects.some((x) => x.id === a.aspect);
   return !!review?.diff.some((f) => f.path === a.file);
 }
@@ -49,13 +53,15 @@ export function useThreadFocus(): (thread: Thread) => void {
   const location = useLocation();
   return (thread) => {
     // A collapsed margin card does not render its thread.
-    if (thread.anchor.kind === "text") expandThread(thread.id);
+    if (thread.anchor.kind === "text" || thread.anchor.kind === "decision") expandThread(thread.id);
     const here = findThread(thread.id);
-    if (here) {
+    // A thread on a decision is on show beside it even while the decision is collapsed;
+    // the Decisions page opens it on request, so that the quoted passage shows too.
+    if (here && thread.anchor.kind !== "decision") {
       setRequest(null);
       return reveal(here, ++run);
     }
-    const path = thread.anchor.kind === "text" ? `/aspects/${thread.anchor.aspect}` : "/code";
+    const path = thread.anchor.kind === "text" ? `/aspects/${thread.anchor.aspect}` : thread.anchor.kind === "decision" ? "/decisions" : "/code";
     if (location.pathname !== path) navigate(review.link(path));
     setRequest(thread);
     waitFor(thread, ++run);

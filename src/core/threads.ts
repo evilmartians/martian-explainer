@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { Thread } from "./types.ts";
-import { describeAnchor } from "./anchor.ts";
+import { anchorQuote, describeAnchor } from "./anchor.ts";
 
 export { describeAnchor };
 
@@ -34,7 +34,8 @@ export function formatThreads(round: string, threads: Thread[], note?: string): 
   const list = threads
     .map((t) => {
       const head = `### Thread ${round}/${t.id} · ${describeAnchor(t.anchor)}`;
-      const quote = t.anchor.kind === "text" ? `\n> ${t.anchor.quote.replace(/\n/g, "\n> ")}\n` : "";
+      const quoted = anchorQuote(t.anchor);
+      const quote = quoted ? `\n> ${quoted.replace(/\n/g, "\n> ")}\n` : "";
       const messages = t.messages.map((m) => `**${m.author === "user" ? "reviewer" : "agent"}:** ${m.text}`).join("\n\n");
       const open = t.messages.at(-1)?.author === "user" ? "\n\n_(not answered)_" : "";
       return `${head}\n${quote}\n${messages}${open}\n`;
