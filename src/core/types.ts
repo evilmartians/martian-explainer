@@ -28,7 +28,18 @@ export interface RoundInfo {
   since?: string;
   subject: string;
   createdAt: string;
-  /** The change was rebased since `since`; the incremental diff may include upstream changes. */
+  /**
+   * The base of the change moved since `since` (a rebase, a merge of the base
+   * branch), and the incremental diff leaves out what came with the new base.
+   * In `conflicts`, the files that conflicted on the way, the removed side of
+   * the diff is the conflict as git left it, markers included (a file changed
+   * on one side and deleted on the other has none).
+   */
+  rebased?: { conflicts: string[] };
+  /**
+   * Rounds from before `rebased` only: the base moved since `since` and the
+   * incremental diff may include its changes in the files of the change.
+   */
   baseMoved?: boolean;
   /** No aspects are written for this round: it is the diff alone, with its comments. */
   diffOnly?: boolean;

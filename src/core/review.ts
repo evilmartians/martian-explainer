@@ -14,7 +14,7 @@ import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts"
  * one directory per round:
  *
  *   <target>/server.json     the running server, if any
- *   <target>/NN/review.json  {subject, createdAt, kind, since?, base?, head?, baseMoved?}
+ *   <target>/NN/review.json  {subject, createdAt, kind, since?, base?, head?, rebased?, baseMoved?}
  *   <target>/NN/diff.patch   what this round reviews
  *   <target>/NN/full.patch   incremental rounds: the whole change
  *   <target>/NN/previous.md  incremental rounds: the previous round's discussion, for the agent
@@ -39,6 +39,8 @@ export interface ReviewMeta {
   /** Merge base and snapshot commits; absent when the diff came on stdin. */
   base?: string;
   head?: string;
+  rebased?: RoundInfo["rebased"];
+  /** Rounds from before `rebased` only. */
   baseMoved?: boolean;
   diffOnly?: RoundInfo["diffOnly"];
   /** The branch the change was made on, whose decision log goes with the round (null: none; absent: a round from before). */
@@ -56,7 +58,7 @@ export function listRounds(targetDir: string): string[] {
 
 export function roundInfo(targetDir: string, id: string): RoundInfo {
   const meta = readMetaSync(path.join(targetDir, id));
-  return { id, kind: meta.kind ?? "full", since: meta.since, subject: meta.subject, createdAt: meta.createdAt, baseMoved: meta.baseMoved, diffOnly: meta.diffOnly };
+  return { id, kind: meta.kind ?? "full", since: meta.since, subject: meta.subject, createdAt: meta.createdAt, rebased: meta.rebased, baseMoved: meta.baseMoved, diffOnly: meta.diffOnly };
 }
 
 /** The target directory `mex start` last worked on, or null. */
@@ -250,6 +252,11 @@ export interface StartResult {
   aspects: AspectSpec[];
   /** Nothing changed since the latest round, which is returned as is. */
   unchanged?: boolean;
+  /**
+   * The round is full only because the base moved since the previous round
+   * and git could not carry that round's snapshot over to the new base.
+   */
+  baseNotCarriedOver?: boolean;
 }
 
 /**
@@ -259,6 +266,13 @@ export interface StartResult {
  * snapshot. When nothing changed, the latest round is returned untouched,
  * unless it is a diff-only one and aspects are asked for now: then it gets its
  * prompt and is returned as a round to write, with its discussion kept.
+ *
+ * When the base moved between the two rounds (a rebase, a merge of the base
+ * branch), `prev.head..head` would also hold everything the base gained. The
+ * incremental diff then starts from the previous snapshot carried over to the
+ * new base (`git.rebasedTree`), which leaves this round's own work, and for a
+ * file that conflicted on the way, how the conflict was resolved. When git
+ * cannot do that, the round reviews the whole change.
  */
 export async function startReview(opts: StartOptions): Promise<StartResult> {
   if (opts.reuse) return reuseRound(opts);
@@ -296,15 +310,23 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
 
   const meta: ReviewMeta = { subject: opts.subject, createdAt: new Date().toISOString(), kind: "full", base, head, diffOnly: opts.diffOnly || undefined, branch: await reviewedBranch(opts, head) };
   let patch = fullPatch;
+  let baseNotCarriedOver = false;
   if (prevId && prev?.head && head && !opts.full) {
-    // A moved base brings upstream changes into prev.head..head; keep at least to the files of the change itself.
     const baseMoved = prev.base !== base;
-    const paths = baseMoved
-      ? [...new Set([...(await git.changedPaths(opts.projectDir, prev.base!, prev.head)), ...(await git.changedPaths(opts.projectDir, base!, head))])]
-      : [];
-    patch = await git.diff(opts.projectDir, prev.head, head, paths);
-    if (!patch.trim()) return unchanged();
-    Object.assign(meta, { kind: "incremental", since: prevId, baseMoved: baseMoved || undefined });
+    const rebased = baseMoved ? await git.rebasedTree(opts.projectDir, prev.head, prev.base!, base!, head) : null;
+    if (rebased) {
+      patch = relabelConflicts(await git.diff(opts.projectDir, rebased.tree, head), { [prev.head]: `round ${prevId}`, [base!]: "new base" });
+      meta.rebased = { conflicts: rebased.conflicts };
+    } else if (!baseMoved) {
+      patch = await git.diff(opts.projectDir, prev.head, head);
+    } else {
+      // Git could not carry the snapshot over, and `prev.head..head` would show the base's changes as the author's.
+      baseNotCarriedOver = true;
+    }
+    if (!baseNotCarriedOver) {
+      if (!patch.trim()) return unchanged();
+      Object.assign(meta, { kind: "incremental", since: prevId });
+    }
   }
 
   const id = String(Number(prevId ?? 0) + 1).padStart(2, "0");
@@ -320,7 +342,16 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   if (!meta.diffOnly) await copyFile(promptFor(meta, opts), path.join(dir, "aspects.md"));
   if (head) await git.pin(opts.projectDir, refs + id, head);
   await writeCurrent(opts.projectDir, name);
-  return describeRound(targetDir, id, opts);
+  return { ...(await describeRound(targetDir, id, opts)), baseNotCarriedOver: baseNotCarriedOver || undefined };
+}
+
+/**
+ * Conflict markers that a diff from `git.rebasedTree` removes name their two
+ * sides by commit id, followed by `:path` when the file was renamed on one
+ * side; `labels` gives the names to show instead of the ids.
+ */
+function relabelConflicts(patch: string, labels: Record<string, string>): string {
+  return patch.replace(/^(-(?:<{7,}|>{7,}) )([0-9a-f]{40,64})(?=(?::.*)?\r?$)/gm, (line, marker, commit) => (labels[commit] ? marker + labels[commit] : line));
 }
 
 /**

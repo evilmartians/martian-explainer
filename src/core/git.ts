@@ -77,14 +77,103 @@ export async function mergeBase(cwd: string, a: string, b: string): Promise<stri
   return (await git(cwd, ["merge-base", a, b])).trim();
 }
 
-/** `git diff from to [-- paths]` in the format the parser expects, whatever the user's git config says. */
-export async function diff(cwd: string, from: string, to: string, paths: string[] = []): Promise<string> {
-  const args = ["diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", from, to];
-  return git(cwd, paths.length > 0 ? [...args, "--", ...paths] : args);
+/**
+ * The tree `commit` would have had if its change had been made on `newBase`
+ * instead of `oldBase`, built without touching the working tree or any ref.
+ * A diff from that tree to `head`, the state of the change now, holds none of
+ * what `newBase` brought in. The tree is built the way `head` got onto the
+ * new base:
+ *
+ * - `newBase` is ahead of `oldBase` and itself part of `commit`'s history (the
+ *   base moved forward into the change): nothing came with it, the tree is
+ *   `commit`'s own.
+ * - `commit` is no longer part of `head`'s history, so the change was rebased:
+ *   its commits are replayed onto `newBase` one by one (`replayedTree`).
+ * - otherwise the base was merged in, or the replay was not possible: one
+ *   merge of `commit` and `newBase`. Its ancestor is `oldBase`, or, when the
+ *   base moved forward and took commits of the change with it, the later
+ *   commit that git itself merges the two from.
+ *
+ * The two differ when `newBase` already holds an earlier state of lines the
+ * change went on to edit (its first commits were merged or cherry-picked
+ * there): a rebase goes through, the one merge conflicts.
+ *
+ * `conflicts` lists the files the one merge could not do. Their text
+ * conflicts are left in the tree as conflict markers labelled with `commit`
+ * and `newBase` as given here, so a diff from it shows how each was resolved
+ * (what `git show --remerge-diff` does for a merge commit). A file changed on
+ * one side and deleted on the other is listed too, but has no markers: the
+ * tree holds the changed version.
+ *
+ * Null when git cannot do it: it is older than 2.40 (no `--merge-base`), or
+ * a command fails for another reason, such as a commit that no longer exists.
+ */
+export async function rebasedTree(
+  cwd: string,
+  commit: string,
+  oldBase: string,
+  newBase: string,
+  head: string,
+): Promise<{ tree: string; conflicts: string[] } | null> {
+  try {
+    const forward = await isAncestor(cwd, oldBase, newBase);
+    if (forward && (await isAncestor(cwd, newBase, commit))) return { tree: await treeOf(cwd, commit), conflicts: [] };
+    if (!(await isAncestor(cwd, commit, head))) {
+      const replayed = await replayedTree(cwd, commit, oldBase, newBase).catch(() => null);
+      if (replayed) return { tree: replayed, conflicts: [] };
+    }
+    const common = forward ? await mergeBase(cwd, commit, newBase) : oldBase;
+    const ancestor = (await isAncestor(cwd, oldBase, common)) ? common : oldBase;
+    // The two-part markers, whatever `merge.conflictStyle` the user has.
+    const args = ["-c", "merge.conflictStyle=merge", "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", `--merge-base=${ancestor}`, commit, newBase];
+    // Exit code 1 is a merge with conflicts: the tree is written all the same.
+    const out: string = await git(cwd, args).catch((err) => (err.code === 1 && typeof err.stdout === "string" ? err.stdout : ""));
+    const [tree, ...conflicts] = out.split("\0").filter(Boolean);
+    return OBJECT_ID.test(tree ?? "") ? { tree, conflicts: [...new Set(conflicts)] } : null;
+  } catch {
+    return null;
+  }
 }
 
-export async function changedPaths(cwd: string, from: string, to: string): Promise<string[]> {
-  return (await git(cwd, ["diff", "--name-only", "--no-renames", from, to])).split("\n").filter(Boolean);
+const OBJECT_ID = /^[0-9a-f]{40,64}$/;
+
+async function treeOf(cwd: string, commit: string): Promise<string> {
+  return (await git(cwd, ["rev-parse", "--verify", `${commit}^{tree}`])).trim();
+}
+
+/** Whether `ancestor` is `commit` or in its history. Throws when either does not exist. */
+async function isAncestor(cwd: string, ancestor: string, commit: string): Promise<boolean> {
+  return git(cwd, ["merge-base", "--is-ancestor", ancestor, commit]).then(
+    () => true,
+    (err) => (err.code === 1 ? false : Promise.reject(err)),
+  );
+}
+
+/**
+ * The tree `git rebase --onto newBase oldBase` ends with for `commit`. The
+ * commits replayed are the ones rebase takes: those after `oldBase` that
+ * `newBase` neither contains nor has a copy of (the same patch). Each is merged onto the result of the one before, with
+ * its parent as the ancestor. Null when a commit conflicts or is a merge. The
+ * commits made on the way are referenced by nothing.
+ */
+async function replayedTree(cwd: string, commit: string, oldBase: string, newBase: string): Promise<string | null> {
+  const picks = (await git(cwd, ["rev-list", "--reverse", "--cherry-pick", "--right-only", "--parents", `${newBase}...${commit}`, `^${oldBase}`]))
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => line.split(" "));
+  let onto = newBase;
+  for (const [picked, ...parents] of picks) {
+    if (parents.length !== 1) return null;
+    const tree = (await git(cwd, ["merge-tree", "--write-tree", "--no-messages", `--merge-base=${parents[0]}`, onto, picked]).catch(() => "")).trim();
+    if (!OBJECT_ID.test(tree)) return null;
+    onto = (await git(cwd, ["commit-tree", tree, "-p", onto, "-m", "mex: replayed commit"], SNAPSHOT_IDENTITY)).trim();
+  }
+  return treeOf(cwd, onto);
+}
+
+/** `git diff from to` in the format the parser expects, whatever the user's git config says. */
+export async function diff(cwd: string, from: string, to: string): Promise<string> {
+  return git(cwd, ["diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", from, to]);
 }
 
 /** Pins `commit` so gc never collects a snapshot that only a review refers to. */
