@@ -30,6 +30,22 @@ Good: "Moving to another screen can now be expressed relative to the current scr
 
 The details part walks through the change in the order a reader should look at it, not in file order, staying at the level of what each part does rather than how.
 
+## Analyse the bugfix in depth
+
+This aspect applies only to bugfixes. First determine whether any part of the change fixes incorrect existing behaviour, using the diff and available issue or review context rather than relying only on the change's title. If there is no bugfix, write only this aspect's heading so the UI hides it. For a mixed change, cover only the bugfixes here, each one separately.
+
+The details answer five questions, in this order:
+
+1. Which steps lead to the error? Give one concrete example and walk through it step by step, from the starting state and the input to the wrong result: what the user or the caller does, what the code does in response at each step, and the step where it goes wrong. Use real values and real names from the code, and show the code of the steps that matter by reference.
+2. Where does the fixed code change this example? Walk through the same example again with the fix applied and point at the exact step that now goes differently, and at what happens after it.
+3. Which decisions led to this error? Name the earlier choices in the code that made the failing step possible: where state lives, who owns an action, what a function assumes about its callers or its input, an order of operations nothing enforces.
+4. Can those decisions cause a problem in another part of the app? Look for other code that relies on the same decisions (other callers, screens, platforms, inputs) and say for each whether the same failure can happen there, whether you checked it, and what the check showed.
+5. Does the change fix the source of the problem or only the symptom? Answer in a sentence or two; the next aspect gives the full assessment.
+
+The summary says in plain words how the error happens, where the fix intervenes, and whether the decisions behind it put other parts of the app at risk.
+
+Do not invent steps you cannot trace in the code. If the available context does not establish how the error is reached, say which step is a guess.
+
 ## Explain whether the bugfix addresses the root cause
 
 First determine whether any part of the change fixes incorrect existing behaviour, using the diff and available issue or review context rather than relying only on the change's title. If there is no bugfix, write only this aspect's heading so the UI hides it. For a mixed change, cover only the bugfixes here.
