@@ -1,0 +1,31 @@
+codex/skills/mex/SKILL.md
+  s_471852c1b14c56::t_9eca68a1bdf0e1 16-17,21-22,25,30,38,41-42,48,55,59-60,62,64,66,72,96
+src/core/review.test.ts
+  s_471852c1b14c56::t_9eca68a1bdf0e1 230-246
+src/core/git.ts
+  s_471852c1b14c56::t_8455047829d325 25-30,33
+  s_471852c1b14c56::t_9eca68a1bdf0e1 34
+MVP.md
+  s_471852c1b14c56::t_9eca68a1bdf0e1 98
+src/cli/index.ts
+  s_471852c1b14c56::t_9eca68a1bdf0e1 142,153
+  s_471852c1b14c56::t_8455047829d325 10,13,18,21-24,84,86-88,106-108,130-138
+skills/mex/SKILL.md
+  s_471852c1b14c56::t_9eca68a1bdf0e1 15-16,20-21,24,29,37,40-41,47,54,58-59,61,63,65,71,95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "00effea005e9e80f824f3223522699b17ad81348",
+  "prompts": {},
+  "sessions": {
+    "s_471852c1b14c56": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1845c5e1-4ebb-4727-9232-86f1bc3e633a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
