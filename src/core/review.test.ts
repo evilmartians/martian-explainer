@@ -280,9 +280,9 @@ test("a conflict in a file the base renamed: its markers are relabelled too", as
 test("a moved base git cannot carry the previous round over to: the round reviews the whole change", async () => {
   const { dir, opts } = await branchProject();
   const r1 = await startReview(opts);
-  // What an old git does with `merge-tree --merge-base`, made to happen here by a base that does not exist.
+  // Git fails here on a snapshot that does not exist; an old git fails the same way on `merge-tree --merge-base`.
   const metaFile = path.join(r1.dir, "review.json");
-  await writeFile(metaFile, JSON.stringify({ ...JSON.parse(await readFile(metaFile, "utf8")), base: "0".repeat(39) + "1" }));
+  await writeFile(metaFile, JSON.stringify({ ...JSON.parse(await readFile(metaFile, "utf8")), head: "0".repeat(39) + "1" }));
 
   await writeFile(path.join(dir, "a.txt"), "one\ntwo\nthree\nfour\nfive\nsix\nSEVEN\neight\n");
   await git(dir, ["commit", "-q", "-am", "upstream"]);
@@ -316,4 +316,90 @@ test("a rebase onto a base that took in the first commit of the change is not a 
   const same = await startReview(opts);
   assert.equal(same.unchanged, true, "one merge of the whole change would conflict in a.txt");
   assert.equal(same.dir, r1.dir);
+});
+
+/** `branchProject` with a second commit on `feat` that edits the line of the first again. */
+async function twoCommitProject() {
+  const { dir, opts } = await branchProject();
+  await git(dir, ["checkout", "-q", "feat"]);
+  const first = (await git(dir, ["rev-parse", "HEAD"])).trim();
+  await writeFile(path.join(dir, "a.txt"), "one\nDOS\nthree\nfour\nfive\nsix\nseven\neight\n");
+  await git(dir, ["commit", "-q", "-am", "more work on the same line"]);
+  await git(dir, ["checkout", "-q", "main"]);
+  return { dir, opts, first };
+}
+
+test("a rebase skips a commit the base has a copy of, even when the base edited its lines afterwards", async () => {
+  const { dir, opts } = await branchProject();
+  await git(dir, ["checkout", "-q", "feat"]);
+  const first = (await git(dir, ["rev-parse", "HEAD"])).trim();
+  await writeFile(path.join(dir, "a.txt"), "one\nTWO\nthree\nfour\nfive\nsix\nSEVEN\neight\n");
+  await git(dir, ["commit", "-q", "-am", "another line"]);
+  await git(dir, ["checkout", "-q", "main"]);
+  await startReview(opts);
+
+  await writeFile(path.join(dir, "b.txt"), "B\n");
+  await git(dir, ["commit", "-q", "-am", "upstream"]);
+  await git(dir, ["cherry-pick", first]);
+  await writeFile(path.join(dir, "a.txt"), "one\nZWEI\nthree\nfour\nfive\nsix\nseven\neight\n");
+  await git(dir, ["commit", "-q", "-am", "upstream edits the picked line"]);
+  await git(dir, ["checkout", "-q", "feat"]);
+  await git(dir, ["rebase", "-q", "main"]);
+
+  assert.equal((await startReview(opts)).unchanged, true, "replaying the picked commit would conflict with the base's edit");
+});
+
+test("work on a line the base reverted shows up after a rebase", async () => {
+  const { dir, opts, first } = await twoCommitProject();
+  await git(dir, ["checkout", "-q", "feat"]);
+  await writeFile(path.join(dir, "a.txt"), "one\nDOS\nthree\nfour\nfive\nsix\nSEVEN\neight\n");
+  await git(dir, ["commit", "-q", "-am", "another line"]);
+  const second = (await git(dir, ["rev-parse", "HEAD~1"])).trim();
+  await git(dir, ["checkout", "-q", "main"]);
+  await startReview(opts);
+
+  // Main takes the first two commits as they are, then reverts them: line 2 is `two` again.
+  await git(dir, ["merge", "-q", "--ff-only", second]);
+  await git(dir, ["revert", "--no-edit", second, first]);
+  await git(dir, ["checkout", "-q", "feat"]);
+  await git(dir, ["rebase", "-q", "main"]);
+  assert.equal((await startReview(opts)).unchanged, true, "the rebase alone: line 2 is the base's again, line 7 the change's");
+
+  await writeFile(path.join(dir, "a.txt"), "one\nZWEI\nthree\nfour\nfive\nsix\nSEVEN\neight\n");
+  await git(dir, ["commit", "-q", "-am", "line 2 again"]);
+  const r2 = await startReview(opts);
+  assert.equal(r2.round.kind, "incremental");
+  assert.match(await readFile(path.join(r2.dir, "diff.patch"), "utf8"), /^-two\n\+ZWEI$/m, "one merge of the whole change would start from DOS");
+});
+
+test("the base merged into the change: the conflict of that merge is shown, and what the base added is not", async () => {
+  const { dir, opts } = await branchProject();
+  await git(dir, ["checkout", "-q", "feat"]);
+  await writeFile(path.join(dir, "a.txt"), "one\nTWO\nthree\nfour\nfive\nsix\nseven\neight\nnine\n");
+  await git(dir, ["commit", "-q", "--amend", "-am", "work"]);
+  await writeFile(path.join(dir, "a.txt"), "one\nDOS\nthree\nfour\nfive\nsix\nseven\neight\n");
+  await git(dir, ["commit", "-q", "-am", "more work on the same line, and the new line goes"]);
+  await git(dir, ["checkout", "-q", "main"]);
+  await startReview(opts);
+
+  // Main takes the state after the first commit, as a squash merge of a part of the branch does.
+  await writeFile(path.join(dir, "a.txt"), "one\nTWO\nthree\nfour\nfive\nsix\nseven\neight\nnine\n");
+  await git(dir, ["commit", "-q", "-am", "upstream"]);
+  await git(dir, ["checkout", "-q", "feat"]);
+  await git(dir, ["merge", "-q", "main"]).catch(() => {});
+  await writeFile(path.join(dir, "a.txt"), "one\nDOS\nthree\nfour\nfive\nsix\nseven\neight\nnine\n");
+  await git(dir, ["commit", "-q", "-am", "merge main"]);
+
+  const r2 = await startReview(opts);
+  assert.deepEqual(r2.round.rebased, { conflicts: ["a.txt"] });
+  const inc = await readFile(path.join(r2.dir, "diff.patch"), "utf8");
+  assert.match(inc, /^-<<<<<<< round 01\n DOS\n-=======\n-TWO\n->>>>>>> new base$/m, "the author's side was kept");
+  assert.doesNotMatch(inc, /^[-+]nine$/m, "a replay of the two commits would end without the line");
+});
+
+test("the base moved forward into the change: the previous round is taken as it is", async () => {
+  const { dir, opts, first } = await twoCommitProject();
+  await startReview(opts);
+  await git(dir, ["merge", "-q", "--ff-only", first]);
+  assert.equal((await startReview(opts)).unchanged, true, "a merge of the round with its own first commit would conflict");
 });

@@ -304,7 +304,7 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   let baseNotCarriedOver = false;
   if (prevId && prev?.head && head && !opts.full) {
     const baseMoved = prev.base !== base;
-    const rebased = baseMoved ? await git.rebasedTree(opts.projectDir, prev.head, prev.base!, base!) : null;
+    const rebased = baseMoved ? await git.rebasedTree(opts.projectDir, prev.head, prev.base!, base!, head) : null;
     if (rebased) {
       patch = relabelConflicts(await git.diff(opts.projectDir, rebased.tree, head), { [prev.head]: `round ${prevId}`, [base!]: "new base" });
       meta.rebased = { conflicts: rebased.conflicts };
