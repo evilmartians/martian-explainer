@@ -1,0 +1,56 @@
+src/ui/App.tsx
+  s_b47c8092c049f3::t_df6dd167849221 91-92
+src/ui/components/FinishDialog.tsx
+  s_b47c8092c049f3::t_df6dd167849221 1-2,4,24-28,34-40,87,99
+src/ui/pages/CodePage.tsx
+  s_b47c8092c049f3::t_df6dd167849221 421
+src/ui/styles.css
+  s_b47c8092c049f3::t_df6dd167849221 497,502,572,580-581,615,627-630
+  s_b47c8092c049f3::t_97a15a0e3a3c20 631
+src/server/comments.ts
+  s_b47c8092c049f3::t_df6dd167849221 115
+e2e/line-comments.spec.ts
+  s_b47c8092c049f3::t_df6dd167849221 173,176,178-180,187-226
+  s_b47c8092c049f3::t_f57bbe86db2b23 227
+src/ui/components/CommentThread.tsx
+  s_b47c8092c049f3::t_df6dd167849221 8,13-22,24-28,32,35,37,42,49,56,59,79,88-101,108-112,115,117-118,133,144,149,160-170,172-185,189-194,200-201
+src/ui/components/ThreadList.tsx
+  s_b47c8092c049f3::t_df6dd167849221 164-165,167,180,182-191
+  s_b47c8092c049f3::t_c07fc630016647 181
+src/server/index.ts
+  s_b47c8092c049f3::t_df6dd167849221 15,101,161-162,172-173
+src/ui/components/TextComments.tsx
+  s_b47c8092c049f3::t_df6dd167849221 12,15-16,222-228,231,233,237,275,318,325-327,329-330,332-336,338-342,344-352,354-357,359-363
+  s_b47c8092c049f3::t_c07fc630016647 232,234-235,276-277,308,328,337,343,358
+src/core/types.ts
+  s_b47c8092c049f3::t_df6dd167849221 194-195,201,233-234
+  s_b47c8092c049f3::t_40640d69e92f77 235
+src/ui/events.ts
+  s_b47c8092c049f3::t_df6dd167849221 30-31,35-38,44-45,47,58
+src/ui/comments.tsx
+  s_b47c8092c049f3::t_df6dd167849221 5-6,11-19,34-39,49-53,55-56,59-60,65-80,98-99,102-125
+e2e/thread-list.spec.ts
+  s_b47c8092c049f3::t_df6dd167849221 109-123
+e2e/text-selection.spec.ts
+  s_b47c8092c049f3::t_df6dd167849221 59-80
+skills/mex/aspects.md
+  s_b47c8092c049f3::t_df6dd167849221 33-48,55-62
+src/ui/components/Diff.tsx
+  s_b47c8092c049f3::t_df6dd167849221 9,103,105-114,250-252,254-255,261,263,361-362,378-379,411-412,417,419,691,694-713
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0828d270234393a1304149e3e2e1f1a4f7f8e46a",
+  "prompts": {},
+  "sessions": {
+    "s_b47c8092c049f3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "293e6f4c-81d9-429a-abf4-fcf5b439d6ca",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
