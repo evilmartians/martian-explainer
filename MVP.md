@@ -36,6 +36,7 @@ Rounds (iterative work: the agent changes the code after a review, the reviewer 
 - the first round of a target is `full`. When the target was reviewed before and has changed, the round is `incremental`: `diff.patch` is `prev.head..head`, `full.patch` the whole change, `previous.md` the previous round's threads and aspect summaries for the agent, and the prompt is `aspects-followup.md` (how the comments were addressed, what else changed, what needs another look)
 - nothing changed since the latest round (same whole diff): no new round, `mex start` says `Unchanged` and the agent reopens it with `mex serve`
 - `--full` makes a full round even when it could be incremental; `--fresh` forgets the target's rounds and refs
+- `--diff-only` makes a round without aspects (`diffOnly` in `review.json`, no `aspects.md`): the reviewer reads the diff and asks questions on it. `mex serve` opens such a round on its Code page; in the UI its Review tab is disabled, and the main page only says so and links to the code. It is a round like any other otherwise: incremental after an earlier round, and the base of the next one. When aspects are asked for it after all (the same `mex start` without the flag while nothing has changed, or `--reuse`), it gets the prompt and becomes a normal round, keeping its comments
 - the base moved since the previous round (rebase): the incremental diff is limited to the files either round changed, and the UI says that upstream edits may show up
 - a diff piped on stdin (no `--base/--head`) always gives a full round
 - `@thread NN/id` on its own line in an aspect embeds a thread of an earlier round, read-only
@@ -107,6 +108,7 @@ Agent ↔ UI loop (agent-agnostic, CLI-based):
 Skill commands:
 - `/mex <what to review>` - full run; a later run on the same target reviews what changed since the previous round
 - `/mex <what to review> full` - review the whole change again; `fresh` - forget earlier rounds
+- `/mex <what to review> diff-only` - no aspects: only the code diff, open on the Code page, with comments answered as usual. Only the word `diff-only`, anywhere in the request, turns the mode on; `diff` by itself does not
 - `/mex rerun` - regenerate all aspects for the stored diff with the current `aspects.md`
 - `/mex rerun <aspect>` - regenerate one aspect (matched by its number or a part of the question)
 - `/mex:customize` - `mex customize` copies the built-in `aspects.md` and `aspects-followup.md` to the project's `.mex/` (skipping existing ones), so the prompt can be edited per project and tried with `/mex rerun`

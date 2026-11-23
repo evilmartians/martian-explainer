@@ -193,3 +193,37 @@ test("the working tree snapshot sees an edit that leaves a file's size and times
   const r1 = await startReview(opts);
   assert.match(await readFile(path.join(r1.dir, "diff.patch"), "utf8"), /^\+TWO$/m);
 });
+
+test("a diff-only round has no aspects to write, and becomes a normal round when they are asked for", async () => {
+  const { dir, opts } = await project();
+  await writeFile(path.join(dir, "a.txt"), "one\nTWO\nthree\n");
+
+  const r1 = await startReview({ ...opts, diffOnly: true });
+  assert.equal(r1.round.diffOnly, true);
+  assert.deepEqual(r1.aspects, []);
+  assert.equal(existsSync(path.join(r1.dir, "aspects.md")), false);
+  const loaded = await loadReview(path.dirname(r1.dir), "01");
+  assert.equal(loaded.round.diffOnly, true);
+  assert.deepEqual([loaded.declared, loaded.pending.length, loaded.diff.length], [0, 0, 1]);
+  await writeFile(path.join(r1.dir, THREADS_FILE), JSON.stringify({ nextId: 1, threads: [] }));
+
+  const again = await startReview({ ...opts, diffOnly: true });
+  assert.equal(again.unchanged, true, "the same diff again reopens the round");
+  assert.equal(again.round.diffOnly, true);
+
+  const upgraded = await startReview(opts);
+  assert.equal(upgraded.round.id, "01", "the same round, now with aspects to write");
+  assert.equal(upgraded.unchanged, undefined);
+  assert.equal(upgraded.round.diffOnly, undefined);
+  assert.deepEqual(upgraded.aspects.map((a) => a.file), ["01-one.md", "02-two.md"]);
+  assert.equal(existsSync(path.join(r1.dir, THREADS_FILE)), true, "its discussion stays");
+
+  await writeFile(path.join(dir, "a.txt"), "one\nTwo\nthree\n");
+  const r2 = await startReview({ ...opts, diffOnly: true });
+  assert.deepEqual([r2.round.id, r2.round.kind, r2.round.diffOnly], ["02", "incremental", true]);
+  assert.equal(existsSync(path.join(r2.dir, "aspects.md")), false);
+
+  const reused = await startReview({ ...opts, reuse: true });
+  assert.equal(reused.round.diffOnly, undefined, "rerun writes aspects for it");
+  assert.deepEqual(reused.aspects.map((a) => a.file), ["01-addressed.md"]);
+});

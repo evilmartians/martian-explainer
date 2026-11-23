@@ -18,7 +18,7 @@ import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts"
  *   <target>/NN/diff.patch   what this round reviews
  *   <target>/NN/full.patch   incremental rounds: the whole change
  *   <target>/NN/previous.md  incremental rounds: the previous round's discussion, for the agent
- *   <target>/NN/aspects.md   the prompt file used for this round
+ *   <target>/NN/aspects.md   the prompt file used for this round (a diff-only round has none)
  *   <target>/NN/aspects/NN-slug.md
  *   <target>/NN/media/       screenshots and videos the aspects reference
  *   <target>/NN/threads.json comment threads
@@ -40,6 +40,7 @@ export interface ReviewMeta {
   base?: string;
   head?: string;
   baseMoved?: boolean;
+  diffOnly?: RoundInfo["diffOnly"];
   /** The branch the change was made on, whose decision log goes with the round (null: none; absent: a round from before). */
   branch?: string | null;
 }
@@ -55,7 +56,7 @@ export function listRounds(targetDir: string): string[] {
 
 export function roundInfo(targetDir: string, id: string): RoundInfo {
   const meta = readMetaSync(path.join(targetDir, id));
-  return { id, kind: meta.kind ?? "full", since: meta.since, subject: meta.subject, createdAt: meta.createdAt, baseMoved: meta.baseMoved };
+  return { id, kind: meta.kind ?? "full", since: meta.since, subject: meta.subject, createdAt: meta.createdAt, baseMoved: meta.baseMoved, diffOnly: meta.diffOnly };
 }
 
 /** The target directory `mex start` last worked on, or null. */
@@ -226,6 +227,8 @@ export interface StartOptions {
   full?: boolean;
   /** Forget the target's earlier rounds. */
   fresh?: boolean;
+  /** A round without aspects: the reviewer gets the diff alone and asks questions on it. */
+  diffOnly?: boolean;
   /** Keep the latest round's diff and subject; only refresh aspects.md. */
   reuse?: boolean;
   /**
@@ -253,7 +256,9 @@ export interface StartResult {
  * Starts a round. A target's first round, a round with `full`, and a round
  * without a git snapshot on either side review the whole change; otherwise
  * the round is incremental: it reviews the changes since the previous round's
- * snapshot. When nothing changed, the latest round is returned untouched.
+ * snapshot. When nothing changed, the latest round is returned untouched,
+ * unless it is a diff-only one and aspects are asked for now: then it gets its
+ * prompt and is returned as a round to write, with its discussion kept.
  */
 export async function startReview(opts: StartOptions): Promise<StartResult> {
   if (opts.reuse) return reuseRound(opts);
@@ -281,11 +286,15 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   const prev = prevId ? readMetaSync(path.join(targetDir, prevId)) : null;
   const unchanged = async (): Promise<StartResult> => {
     await writeCurrent(opts.projectDir, name);
-    return describeRound(targetDir, prevId!, opts, true);
+    const prevDir = path.join(targetDir, prevId!);
+    if (!prev!.diffOnly || opts.diffOnly) return describeRound(targetDir, prevId!, opts, true);
+    await dropDiffOnly(prevDir);
+    await copyFile(promptFor(prev!, opts), path.join(prevDir, "aspects.md"));
+    return describeRound(targetDir, prevId!, opts);
   };
   if (prevId && !opts.full && (await fullPatchOf(path.join(targetDir, prevId))) === fullPatch) return unchanged();
 
-  const meta: ReviewMeta = { subject: opts.subject, createdAt: new Date().toISOString(), kind: "full", base, head, branch: await reviewedBranch(opts, head) };
+  const meta: ReviewMeta = { subject: opts.subject, createdAt: new Date().toISOString(), kind: "full", base, head, diffOnly: opts.diffOnly || undefined, branch: await reviewedBranch(opts, head) };
   let patch = fullPatch;
   if (prevId && prev?.head && head && !opts.full) {
     // A moved base brings upstream changes into prev.head..head; keep at least to the files of the change itself.
@@ -308,7 +317,7 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
     await writeFile(path.join(dir, "previous.md"), await previousRound(targetDir, prevId!));
   }
   await writeFile(path.join(dir, "review.json"), JSON.stringify(meta, null, 2) + "\n");
-  await copyFile(promptFor(meta, opts), path.join(dir, "aspects.md"));
+  if (!meta.diffOnly) await copyFile(promptFor(meta, opts), path.join(dir, "aspects.md"));
   if (head) await git.pin(opts.projectDir, refs + id, head);
   await writeCurrent(opts.projectDir, name);
   return describeRound(targetDir, id, opts);
@@ -329,7 +338,7 @@ async function reviewedBranch(opts: StartOptions, head: string | undefined): Pro
  * The latest round of the current target, with a fresh copy of its prompt.
  * Generated aspects and their media are kept for overwrite (or all removed
  * with `clear`), except aspect files whose names the current prompt no longer
- * produces.
+ * produces. A diff-only round stops being one.
  */
 async function reuseRound(opts: StartOptions): Promise<StartResult> {
   const targetDir = currentTarget(opts.projectDir);
@@ -351,7 +360,14 @@ async function reuseRound(opts: StartOptions): Promise<StartResult> {
     if (!aspects.some((a) => a.file === name)) await rm(path.join(aspectsDir, name), { force: true });
   }
   await copyFile(aspectsFile, path.join(dir, "aspects.md"));
+  await dropDiffOnly(dir);
   return describeRound(targetDir, id, opts);
+}
+
+/** Aspects are asked for a diff-only round after all: from now on it is a round like any other. */
+async function dropDiffOnly(dir: string): Promise<void> {
+  const { diffOnly, ...meta } = readMetaSync(dir);
+  if (diffOnly) await writeFile(path.join(dir, "review.json"), JSON.stringify(meta, null, 2) + "\n");
 }
 
 async function describeRound(targetDir: string, id: string, opts: StartOptions, unchanged = false): Promise<StartResult> {

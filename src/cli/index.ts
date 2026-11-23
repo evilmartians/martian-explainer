@@ -7,7 +7,7 @@ import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { REVIEWS_DIR, aspectSpecs, currentTarget, listRounds, startReview } from "../core/review.ts";
+import { REVIEWS_DIR, aspectSpecs, currentTarget, listRounds, roundInfo, startReview } from "../core/review.ts";
 import { checkAspect } from "../core/aspect.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { WORKTREE } from "../core/git.ts";
@@ -15,9 +15,10 @@ import { startServer, defaultUiDir, AGENTS, SERVER_INFO_FILE, type ServerInfo } 
 import { findAgentPid } from "../server/agentWatch.ts";
 
 const USAGE = `Usage:
-  mex start "<subject>" --target <name> --base <rev> --head <rev|${WORKTREE}> [--full] [--fresh] [--branch <name>]
+  mex start "<subject>" --target <name> --base <rev> --head <rev|${WORKTREE}> [--full] [--fresh] [--diff-only] [--branch <name>]
                                             start a round of the review of <name>: the whole change, or the changes
-                                            since the previous round when there is one (--full: the whole change anyway)
+                                            since the previous round when there is one (--full: the whole change anyway);
+                                            --diff-only: a round without aspects, only the diff to read and ask about
   git diff ... | mex start "<subject>"      start a round from a diff on stdin (always reviews the whole change)
   mex start --reuse [--clear]               keep the latest round's diff, refresh aspects.md; --clear also removes aspects/
   mex aspect <NN> < text                    save aspect NN of the latest round (its markdown on stdin); refused, with
@@ -82,6 +83,7 @@ async function start(args: string[]) {
       clear: { type: "boolean", default: false },
       full: { type: "boolean", default: false },
       fresh: { type: "boolean", default: false },
+      "diff-only": { type: "boolean", default: false },
       target: { type: "string" },
       base: { type: "string" },
       head: { type: "string" },
@@ -93,6 +95,7 @@ async function start(args: string[]) {
   });
   const subject = positionals.join(" ").trim();
   if (!subject && !values.reuse) fail("mex start: subject is required");
+  if (values.reuse && values["diff-only"]) fail("mex start: --reuse is for writing aspects, it does not go with --diff-only");
   const projectDir = process.cwd();
   const fromGit = Boolean(values.base || values.head);
   const patch = values.reuse || fromGit ? undefined : await readStdin();
@@ -109,6 +112,7 @@ async function start(args: string[]) {
     followupFile: values.followup ?? defaultPrompt(projectDir, "aspects-followup.md"),
     full: values.full,
     fresh: values.fresh,
+    diffOnly: values["diff-only"],
     reuse: values.reuse,
     branch: values.branch,
     clear: values.clear,
@@ -125,6 +129,10 @@ async function start(args: string[]) {
     if (round.baseMoved) console.log("The change was rebased since then: diff.patch is limited to the files of the change but may include upstream edits in them.");
   } else {
     console.log(`Round ${round.id}: reviews the whole change.`);
+  }
+  if (round.diffOnly) {
+    console.log("Diff only: this round has no aspects. Write nothing; run `mex serve`, then wait for comments.");
+    return;
   }
   console.log(`Prompt file: ${result.aspectsFile}`);
   console.log("Aspects to write, each saved with `mex aspect NN`:");
@@ -228,8 +236,8 @@ async function serve(args: string[]) {
       agent: values.agent,
       agentPid: Number(values["agent-pid"]) || undefined,
     });
-    console.log(`mex: serving ${dir} at ${info.url}`);
-    if (open) openBrowser(info.url);
+    console.log(`mex: serving ${dir} at ${startPage(dir, info.url)}`);
+    if (open) openBrowser(startPage(dir, info.url));
     return;
   }
 
@@ -243,8 +251,8 @@ async function serve(args: string[]) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pid: agentPid }),
     }).catch(() => {});
-    console.log(existing.url);
-    if (open) openBrowser(existing.url);
+    console.log(startPage(dir, existing.url));
+    if (open) openBrowser(startPage(dir, existing.url));
     return;
   }
   const childArgs = [
@@ -263,8 +271,14 @@ async function serve(args: string[]) {
   child.unref();
   const info = await waitFor(() => readServerInfo(dir), 10_000);
   if (!info) fail("mex serve: server did not start");
-  console.log(info.url);
-  if (open) openBrowser(info.url);
+  console.log(startPage(dir, info.url));
+  if (open) openBrowser(startPage(dir, info.url));
+}
+
+/** Where the review opens: a diff-only round has nothing on the main page, so it opens on its diff. */
+function startPage(dir: string, url: string): string {
+  const round = listRounds(dir).at(-1);
+  return round && roundInfo(dir, round).diffOnly ? `${url}code` : url;
 }
 
 async function stop(args: string[]) {

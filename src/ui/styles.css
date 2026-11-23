@@ -88,7 +88,8 @@ code {
   height: 100%;
 }
 
-.topbar-nav a {
+.topbar-nav a,
+.topbar-nav .nav-disabled {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -96,6 +97,11 @@ code {
   color: var(--fg);
   border-bottom: 2px solid transparent;
   font-weight: 500;
+}
+.topbar-nav .nav-disabled {
+  color: var(--fg-muted);
+  opacity: 0.6;
+  cursor: default;
 }
 .topbar-nav a:hover {
   text-decoration: none;
