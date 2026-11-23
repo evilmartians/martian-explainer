@@ -170,14 +170,59 @@ test("pointing at a saved range comment frames its lines", async ({ page, mex })
 test("the reply box of a line comment takes text", async ({ page, mex }) => {
   await openCode(page, mex);
   await gutter(page, "new:24").click();
+  await composer(page).locator("textarea").evaluate((el) => (el.dataset.box = "first"));
   await submit(page, "First question");
 
+  // The box the comment was written in is now the reply box of its thread: the conversation goes on without a click.
   const thread = page.locator(".line-thread");
-  await thread.getByRole("button", { name: "Reply…" }).click();
+  await expect(thread.locator("textarea")).toBeFocused();
+  await expect(thread.locator("textarea")).toHaveAttribute("data-box", "first");
+  await expect(thread.locator("textarea")).toHaveValue("");
   const button = thread.getByRole("button", { name: "Comment" });
   await expect(button).toBeDisabled();
   await thread.locator("textarea").fill("A follow-up");
   await expect(button).toBeEnabled();
+});
+
+test("the box stays when the server's event about the new thread gets here before the response", async ({ page, mex }) => {
+  // With an agent answering, the `threads` event and the response to the comment arrive together, in either order.
+  await page.route("**/api/threads", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const response = await route.fetch();
+    await new Promise((done) => setTimeout(done, 400));
+    await route.fulfill({ response });
+  });
+  await openCode(page, mex);
+  await gutter(page, "new:24").click();
+  await composer(page).locator("textarea").evaluate((el) => (el.dataset.box = "first"));
+  await composer(page).locator("textarea").fill("First question");
+  await composer(page).locator("textarea").press("ControlOrMeta+Enter");
+
+  const thread = page.locator(".line-thread");
+  await expect(thread.locator(".message.user")).toContainText("First question");
+  await expect(thread.locator("textarea")).toHaveAttribute("data-box", "first");
+  await expect(thread.locator("textarea")).toBeFocused();
+  await expect(page.locator(".line-thread")).toHaveCount(1);
+});
+
+test("the box stays when a thread of a round seen before has the id of the new one", async ({ page, mex }) => {
+  // Every round counts its threads from 1: round 01 has a thread 1, and so will the live round.
+  await openCode(page, mex, "?round=01");
+  await expect(page.locator(".line-thread").first()).toBeVisible();
+  await page.locator(".round-picker").selectOption("02");
+  await expect(page).not.toHaveURL(/round=/);
+  await expect(page.locator(".line-thread")).toHaveCount(0);
+
+  await gutter(page, "new:24").click();
+  await composer(page).locator("textarea").evaluate((el) => (el.dataset.box = "first"));
+  await submit(page, "First question");
+
+  expect((await mex.threads()).map((t) => t.id)).toEqual([1]);
+  const thread = page.locator(".line-thread");
+  await expect(thread.locator(".message.user")).toContainText("First question");
+  await expect(thread.locator("textarea")).toHaveAttribute("data-box", "first");
+  await expect(thread.locator("textarea")).toBeFocused();
+  await expect(thread).toHaveCount(1);
 });
 
 test("c comments on all the lines of the current change", async ({ page, mex }) => {

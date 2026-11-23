@@ -88,7 +88,8 @@ function Layout(props: { children?: JSX.Element }) {
                 </>
               )}
             </Show>
-            <Show when={review.isLatest() && !comments.state()?.finished}>
+            {/* On a past round too: the review is finished as a whole, whatever round is being read. */}
+            <Show when={comments.state() && !comments.state()?.finished}>
               <button class="button" onClick={openFinishDialog}>
                 Finish review
               </button>

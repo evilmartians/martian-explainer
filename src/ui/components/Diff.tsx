@@ -6,7 +6,7 @@ import { useReview } from "../review.tsx";
 import type { DiffFile, DiffLine, Hunk, LineAnchor, Source, Thread } from "../../core/types.ts";
 import { isRange, lineLabel, rangeStart } from "../../core/anchor.ts";
 import { lineKey, useComments } from "../comments.tsx";
-import { CommentComposer, CommentThread } from "./CommentThread.tsx";
+import { CommentThread } from "./CommentThread.tsx";
 
 export type DiffMode = "unified" | "split";
 
@@ -100,18 +100,18 @@ export function Diff(props: {
           </span>
         </Show>
       </header>
-      <Show when={open() && (fc.threads().length > 0 || fc.composing())}>
+      <Show when={open() && fc.conversations().length > 0}>
         <div class="file-threads">
-          <For each={fc.threads()}>{(t) => <CommentThread thread={t} />}</For>
-          <Show when={fc.composing()}>
-            <div class="range-label">Whole file</div>
-            <CommentComposer
-              autofocus
-              placeholder="Ask about the file as a whole or leave a comment"
-              onSubmit={fc.start}
-              onCancel={fc.cancel}
-            />
-          </Show>
+          <For each={fc.conversations()}>
+            {(c) => (
+              <>
+                <Show when={!c.thread()}>
+                  <div class="range-label">Whole file</div>
+                </Show>
+                <CommentThread thread={c.thread()} first={{ placeholder: "Ask about the file as a whole or leave a comment", start: fc.start, cancel: fc.cancel }} />
+              </>
+            )}
+          </For>
         </div>
       </Show>
       <Show when={open()}>
@@ -247,15 +247,20 @@ type Expansion = ReturnType<typeof useExpansion>;
 function useFileComments(file: () => string, disabled: () => boolean) {
   const comments = useComments();
   const [composing, setComposing] = createSignal(false);
+  // The comment being written; once sent it is a thread, and the next comment gets a new one.
+  const [pending, setPending] = createSignal(comments.newConversation());
+  const conversations = createMemo(() => (disabled() ? [] : comments.conversations(comments.fileThreads(file()), composing() ? pending() : undefined)));
   return {
-    threads: () => (disabled() ? [] : comments.fileThreads(file())),
+    /** The threads, then the comment being written. */
+    conversations,
     canComment: () => !disabled() && !comments.readOnly(),
     composing,
     compose: () => setComposing(true),
     cancel: () => setComposing(false),
     start: async (text: string) => {
-      await comments.start({ kind: "file", file: file() }, text);
+      await comments.start({ kind: "file", file: file() }, text, pending());
       setComposing(false);
+      setPending(comments.newConversation());
     },
   };
 }
@@ -353,6 +358,8 @@ function useLineComments(file: () => DiffFile, lines: () => DiffLine[], disabled
     commit();
   };
 
+  // The comment being written; once sent it is a thread, and the next comment gets a new one.
+  const [pending, setPending] = createSignal(comments.newConversation());
   const cancel = () => {
     setCommitted(null);
     setLive(null);
@@ -368,7 +375,8 @@ function useLineComments(file: () => DiffFile, lines: () => DiffLine[], disabled
     lineOf: (key: string) => byKey().get(key),
     hasSelection: () => !!shown(),
     hasHover: () => !!hovered(),
-    threadsOf: (line: DiffLine): Thread[] => threads().get(keyOf(line)) ?? [],
+    /** The threads under a line, then the comment being written on the selection that ends there. */
+    conversationsOf: (line: DiffLine) => comments.conversations(threads().get(keyOf(line)) ?? [], composed()?.last === line ? pending() : undefined),
     /** Pointer down in a line's gutter: starts a selection there, or extends the current one with shift. */
     press: (e: PointerEvent, line: DiffLine) => {
       if (e.button !== 0 || disabled() || comments.readOnly()) return;
@@ -400,14 +408,15 @@ function useLineComments(file: () => DiffFile, lines: () => DiffLine[], disabled
       return within(line, order().get(lineKey(s)) ?? hi, hi);
     },
     hover: setHovered,
-    isComposing: (line: DiffLine) => composed()?.last === line,
-    selectionAnchor,
+    /** What the comment being written is on; null without a selection. */
+    selectionAnchor: () => (composed() ? selectionAnchor() : null),
     draft,
     setDraft,
     cancel,
     start: async (text: string) => {
-      await comments.start(selectionAnchor(), text);
+      await comments.start(selectionAnchor(), text, pending());
       cancel();
+      setPending(comments.newConversation());
     },
   };
 }
@@ -679,33 +688,30 @@ function AddCommentButton(props: { lc: LineComments; line: DiffLine }) {
 /** The row under a line holding its threads and/or the composer. */
 function LineThreads(props: { line: DiffLine; lc: LineComments; cols: number }) {
   return (
-    <Show when={props.lc.threadsOf(props.line).length > 0 || props.lc.isComposing(props.line)}>
+    <Show when={props.lc.conversationsOf(props.line).length > 0}>
       <tr class="comment-row">
         <td colSpan={props.cols}>
-          <For each={props.lc.threadsOf(props.line)}>
-            {(t) => (
-              <div class="line-thread" onMouseEnter={() => props.lc.hover(t.anchor as LineAnchor)} onMouseLeave={() => props.lc.hover(null)}>
-                <Show when={isRange(t.anchor as LineAnchor)}>
-                  <div class="range-label">{lineLabel(t.anchor as LineAnchor)}</div>
-                </Show>
-                <CommentThread thread={t} />
-              </div>
-            )}
+          <For each={props.lc.conversationsOf(props.line)}>
+            {(c) => {
+              const threadAnchor = () => c.thread()?.anchor as LineAnchor | undefined;
+              const anchor = () => threadAnchor() ?? props.lc.selectionAnchor();
+              return (
+                <div
+                  class={c.thread() ? "line-thread" : "line-composer"}
+                  onMouseEnter={() => threadAnchor() && props.lc.hover(threadAnchor()!)}
+                  onMouseLeave={() => props.lc.hover(null)}
+                >
+                  <Show when={anchor() && isRange(anchor()!)}>
+                    <div class="range-label">{lineLabel(anchor()!)}</div>
+                  </Show>
+                  <CommentThread
+                    thread={c.thread()}
+                    first={{ initialText: props.lc.draft(), onTextChange: props.lc.setDraft, start: props.lc.start, cancel: props.lc.cancel }}
+                  />
+                </div>
+              );
+            }}
           </For>
-          <Show when={props.lc.isComposing(props.line)}>
-            <div class="line-composer">
-              <Show when={isRange(props.lc.selectionAnchor())}>
-                <div class="range-label">{lineLabel(props.lc.selectionAnchor())}</div>
-              </Show>
-              <CommentComposer
-                autofocus
-                initialText={props.lc.draft()}
-                onTextChange={props.lc.setDraft}
-                onSubmit={props.lc.start}
-                onCancel={props.lc.cancel}
-              />
-            </div>
-          </Show>
         </td>
       </tr>
     </Show>

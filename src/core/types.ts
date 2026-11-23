@@ -191,12 +191,14 @@ export type AgentState = "working" | "waiting" | "gone" | "silent";
 
 /** `GET /api/threads` */
 export interface ThreadsState {
+  /** The round these threads are of. Thread and message ids are a round's own: every round counts them from 1. */
+  round: string;
   threads: Thread[];
   /** Somebody answers comments: the streaming answerer runs, or the agent has called `mex wait` recently. */
   agentConnected: boolean;
   /** What the agent that runs the review is doing. */
   agent: AgentState;
-  /** "Finish review" was pressed. */
+  /** "Finish review" was pressed. About the review as a whole, whichever round's threads these are. */
   finished: boolean;
   /** The agent's `mex wait` has taken the `finished` event, so the agent is closing the server. */
   finishTaken: boolean;
@@ -227,6 +229,9 @@ export interface Draft {
   /** What the answerer is doing before it writes, in a few plain words: `Reading src/a.ts`. */
   activity?: string;
 }
+
+/** A thread as `POST /api/threads` answers with it, and a draft as the `draft` event carries it: with the round whose ids they use. */
+export type InRound<T> = T & { round: string };
 
 /** What `mex wait` prints, one JSON object per call. */
 export type AgentEvent =

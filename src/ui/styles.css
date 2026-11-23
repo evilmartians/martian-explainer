@@ -494,13 +494,12 @@ code {
   align-items: flex-start;
   gap: 8px;
   width: 100%;
-  padding: 6px 10px;
+  padding: 6px 12px;
   border: 0;
-  border-left: 3px solid #d4a72c;
   border-radius: 6px 6px 0 0;
   background: #fff8c5;
   font: inherit;
-  font-size: 13px;
+  font-size: 16px;
   color: var(--fg-muted);
   text-align: left;
 }
@@ -568,10 +567,9 @@ button.margin-card-head {
 .quote {
   margin: 0 0 8px;
   padding: 4px 12px;
-  border-left: 3px solid #d4a72c;
   background: #fff8c5;
   color: var(--fg-muted);
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .thread {
@@ -579,7 +577,8 @@ button.margin-card-head {
   border-radius: 6px;
   background: var(--bg);
   font-family: var(--sans);
-  font-size: 14px;
+  /* Comments read at the size of the description text (.prose) and the code (.diff-table). */
+  font-size: 16px;
   line-height: 1.5;
   white-space: normal;
   max-width: 760px;
@@ -600,9 +599,6 @@ button.margin-card-head {
 .message.agent .message-author {
   color: #8250df;
 }
-.message-body.prose {
-  font-size: 14px;
-}
 .message-body p:last-child {
   margin-bottom: 0;
 }
@@ -610,19 +606,13 @@ button.margin-card-head {
   color: var(--fg-muted);
   font-style: italic;
 }
-.composer-open {
-  display: block;
-  padding: 8px 12px;
-  font-size: 13px;
-}
-
 .composer {
   padding: 8px 12px;
 }
 .composer textarea {
   width: 100%;
   font: inherit;
-  font-size: 14px;
+  font-size: 16px;
   padding: 8px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -634,6 +624,11 @@ button.margin-card-head {
   gap: 8px;
   margin-top: 6px;
 }
+/* Comment and Cancel at the size of the text they send. */
+.composer-actions .button {
+  font-size: 16px;
+  padding: 5px 14px;
+}
 
 .comment-row td {
   padding: 8px 12px 8px 60px;
@@ -644,13 +639,6 @@ button.margin-card-head {
 .comment-row .thread:last-child,
 .comment-row .composer {
   margin-bottom: 0;
-}
-.line-composer > .composer,
-.file-threads > .composer {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  max-width: 760px;
 }
 .line-thread + .line-thread,
 .line-thread + .line-composer,
@@ -1756,8 +1744,6 @@ body.selecting-lines * {
   white-space: nowrap;
 }
 .threads-label.quote {
-  padding-left: 8px;
-  border-left: 3px solid #d4a72c;
   font-weight: 400;
 }
 .threads-item:hover:not(:disabled),
