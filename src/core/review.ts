@@ -14,7 +14,7 @@ import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts"
  * one directory per round:
  *
  *   <target>/server.json     the running server, if any
- *   <target>/NN/review.json  {subject, createdAt, kind, since?, base?, head?, baseMoved?}
+ *   <target>/NN/review.json  {subject, createdAt, kind, since?, base?, head?, rebased?, baseMoved?}
  *   <target>/NN/diff.patch   what this round reviews
  *   <target>/NN/full.patch   incremental rounds: the whole change
  *   <target>/NN/previous.md  incremental rounds: the previous round's discussion, for the agent
@@ -39,6 +39,7 @@ export interface ReviewMeta {
   /** Merge base and snapshot commits; absent when the diff came on stdin. */
   base?: string;
   head?: string;
+  rebased?: RoundInfo["rebased"];
   baseMoved?: boolean;
   /** The branch the change was made on, whose decision log goes with the round (null: none; absent: a round from before). */
   branch?: string | null;
@@ -55,7 +56,7 @@ export function listRounds(targetDir: string): string[] {
 
 export function roundInfo(targetDir: string, id: string): RoundInfo {
   const meta = readMetaSync(path.join(targetDir, id));
-  return { id, kind: meta.kind ?? "full", since: meta.since, subject: meta.subject, createdAt: meta.createdAt, baseMoved: meta.baseMoved };
+  return { id, kind: meta.kind ?? "full", since: meta.since, subject: meta.subject, createdAt: meta.createdAt, rebased: meta.rebased, baseMoved: meta.baseMoved };
 }
 
 /** The target directory `mex start` last worked on, or null. */
@@ -254,6 +255,12 @@ export interface StartResult {
  * without a git snapshot on either side review the whole change; otherwise
  * the round is incremental: it reviews the changes since the previous round's
  * snapshot. When nothing changed, the latest round is returned untouched.
+ *
+ * When the base moved between the two rounds (a rebase, a merge of the base
+ * branch), `prev.head..head` would also hold everything the base gained. The
+ * incremental diff then starts from the previous snapshot carried over to the
+ * new base (`git.rebasedTree`), which leaves this round's own work, and for a
+ * file that conflicted on the way, how the conflict was resolved.
  */
 export async function startReview(opts: StartOptions): Promise<StartResult> {
   if (opts.reuse) return reuseRound(opts);
@@ -288,14 +295,21 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   const meta: ReviewMeta = { subject: opts.subject, createdAt: new Date().toISOString(), kind: "full", base, head, branch: await reviewedBranch(opts, head) };
   let patch = fullPatch;
   if (prevId && prev?.head && head && !opts.full) {
-    // A moved base brings upstream changes into prev.head..head; keep at least to the files of the change itself.
     const baseMoved = prev.base !== base;
-    const paths = baseMoved
-      ? [...new Set([...(await git.changedPaths(opts.projectDir, prev.base!, prev.head)), ...(await git.changedPaths(opts.projectDir, base!, head))])]
-      : [];
-    patch = await git.diff(opts.projectDir, prev.head, head, paths);
+    const rebased = baseMoved ? await git.rebasedTree(opts.projectDir, prev.head, prev.base!, base!) : null;
+    if (rebased) {
+      patch = relabelConflicts(await git.diff(opts.projectDir, rebased.tree, head), { [prev.head]: `round ${prevId}`, [base!]: "new base" });
+      meta.rebased = { conflicts: rebased.conflicts };
+    } else {
+      // Git could not carry the snapshot over: keep at least to the files of the change itself.
+      const paths = baseMoved
+        ? [...new Set([...(await git.changedPaths(opts.projectDir, prev.base!, prev.head)), ...(await git.changedPaths(opts.projectDir, base!, head))])]
+        : [];
+      patch = await git.diff(opts.projectDir, prev.head, head, paths);
+      meta.baseMoved = baseMoved || undefined;
+    }
     if (!patch.trim()) return unchanged();
-    Object.assign(meta, { kind: "incremental", since: prevId, baseMoved: baseMoved || undefined });
+    Object.assign(meta, { kind: "incremental", since: prevId });
   }
 
   const id = String(Number(prevId ?? 0) + 1).padStart(2, "0");
@@ -312,6 +326,14 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   if (head) await git.pin(opts.projectDir, refs + id, head);
   await writeCurrent(opts.projectDir, name);
   return describeRound(targetDir, id, opts);
+}
+
+/**
+ * Conflict markers that a diff from `git.rebasedTree` removes name their two
+ * sides by commit id; `labels` gives the names to show instead.
+ */
+function relabelConflicts(patch: string, labels: Record<string, string>): string {
+  return patch.replace(/^(-(?:<{7,}|>{7,}) )([0-9a-f]{40,64})(?=\r?$)/gm, (line, marker, commit) => (labels[commit] ? marker + labels[commit] : line));
 }
 
 /**

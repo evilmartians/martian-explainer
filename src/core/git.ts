@@ -77,6 +77,28 @@ export async function mergeBase(cwd: string, a: string, b: string): Promise<stri
   return (await git(cwd, ["merge-base", a, b])).trim();
 }
 
+/**
+ * The tree `commit` would have had if its change had been made on `newBase`
+ * instead of `oldBase`: the two merged with `oldBase` as their ancestor, as a
+ * rebase or a merge of the new base does, without touching the working tree
+ * or any ref. A diff from that tree holds none of what `newBase` brought in.
+ *
+ * `conflicts` lists the files git could not merge. Their text conflicts are
+ * left in the tree as conflict markers labelled with `commit` and `newBase`
+ * as given here, so a diff from it shows how each was resolved (what
+ * `git show --remerge-diff` does for a merge commit).
+ *
+ * Null when git cannot do it: older than 2.40, or the histories are unrelated.
+ */
+export async function rebasedTree(cwd: string, commit: string, oldBase: string, newBase: string): Promise<{ tree: string; conflicts: string[] } | null> {
+  // The two-part markers, whatever `merge.conflictStyle` the user has.
+  const args = ["-c", "merge.conflictStyle=merge", "merge-tree", "--write-tree", "--name-only", "--no-messages", "-z", `--merge-base=${oldBase}`, commit, newBase];
+  // Exit code 1 is a merge with conflicts: the tree is written all the same.
+  const out: string = await git(cwd, args).catch((err) => (err.code === 1 && typeof err.stdout === "string" ? err.stdout : ""));
+  const [tree, ...conflicts] = out.split("\0").filter(Boolean);
+  return /^[0-9a-f]{40,64}$/.test(tree ?? "") ? { tree, conflicts: [...new Set(conflicts)] } : null;
+}
+
 /** `git diff from to [-- paths]` in the format the parser expects, whatever the user's git config says. */
 export async function diff(cwd: string, from: string, to: string, paths: string[] = []): Promise<string> {
   const args = ["diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", from, to];

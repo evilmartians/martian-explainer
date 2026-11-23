@@ -22,7 +22,7 @@ Review directory:
 - `.mex/reviews/<target>/` inside the reviewed project; the skill adds `.mex/reviews/` to `.git/info/exclude` so it never shows up in the project's own diff. A target is a stable name for what is reviewed (`uncommitted`, `branch-<name>`, `pr-12`); `.mex/reviews/current` names the one the other `mex` commands work on
 - `server.json` - `{port, pid, url}` of the running server, written by `mex serve`, removed on stop
 - one directory per round, `NN/`:
-  - `review.json` - `{subject, createdAt, kind, since?, base?, head?, baseMoved?}`; `subject` is the human description of what is reviewed ("uncommitted changes", "PR #12: ..."), `kind` is `full` or `incremental`
+  - `review.json` - `{subject, createdAt, kind, since?, base?, head?, rebased?, baseMoved?}`; `subject` is the human description of what is reviewed ("uncommitted changes", "PR #12: ..."), `kind` is `full` or `incremental`
   - `diff.patch` - the raw unified diff this round reviews
   - `full.patch`, `previous.md` - incremental rounds only, see "Rounds"
   - `aspects.md` - copy of the prompt file used for this round, so the output can always be traced to the prompt that produced it
@@ -36,7 +36,7 @@ Rounds (iterative work: the agent changes the code after a review, the reviewer 
 - the first round of a target is `full`. When the target was reviewed before and has changed, the round is `incremental`: `diff.patch` is `prev.head..head`, `full.patch` the whole change, `previous.md` the previous round's threads and aspect summaries for the agent, and the prompt is `aspects-followup.md` (how the comments were addressed, what else changed, what needs another look)
 - nothing changed since the latest round (same whole diff): no new round, `mex start` says `Unchanged` and the agent reopens it with `mex serve`
 - `--full` makes a full round even when it could be incremental; `--fresh` forgets the target's rounds and refs
-- the base moved since the previous round (rebase): the incremental diff is limited to the files either round changed, and the UI says that upstream edits may show up
+- the base moved since the previous round (a rebase, a merge of the base branch): `prev.head..head` would also hold everything the base gained, so the incremental diff starts from `prev.head` carried over to the new base instead (`git merge-tree --merge-base=prev.base prev.head base`, a tree that is never checked out). A pure rebase is then `Unchanged`. A file that conflicted on the way has the conflict markers on the removed side of its diff, so the diff shows how the conflict was resolved; `review.json` lists such files in `rebased.conflicts` and the UI names them. With a git older than 2.40 (no `merge-tree --merge-base`) the diff is `prev.head..head` limited to the files either round changed, `baseMoved` is set and the UI says that upstream edits may show up
 - a diff piped on stdin (no `--base/--head`) always gives a full round
 - `@thread NN/id` on its own line in an aspect embeds a thread of an earlier round, read-only
 

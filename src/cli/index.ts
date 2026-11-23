@@ -122,6 +122,13 @@ async function start(args: string[]) {
   if (round.kind === "incremental") {
     console.log(`Round ${round.id}: incremental, reviews the changes since round ${round.since} (diff.patch); the whole change is in full.patch.`);
     console.log(`The previous round's discussion and summaries: ${path.join(dir, "previous.md")}`);
+    if (round.rebased) {
+      console.log("The change was rebased since then: diff.patch leaves out what came with the new base.");
+      if (round.rebased.conflicts.length > 0) {
+        console.log(`The rebase conflicted in ${round.rebased.conflicts.join(", ")}: there the removed lines of diff.patch are the conflict as git left it`);
+        console.log(`(markers between the round ${round.since} version and the new base), and the added lines are how it was resolved.`);
+      }
+    }
     if (round.baseMoved) console.log("The change was rebased since then: diff.patch is limited to the files of the change but may include upstream edits in them.");
   } else {
     console.log(`Round ${round.id}: reviews the whole change.`);

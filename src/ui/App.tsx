@@ -122,6 +122,19 @@ function Layout(props: { children?: JSX.Element }) {
           <div class="round-note">
             This round reviews only the changes made since round {r().round.since}.{" "}
             <A href={review.link("/code?diff=full")}>See the whole change</A>
+            <Show when={r().round.rebased}>
+              {(rebased) => (
+                <>
+                  {" "}
+                  The change was rebased since then; what came with the new base is left out.
+                  <Show when={rebased().conflicts.length > 0}>
+                    {" "}
+                    The rebase conflicted in {rebased().conflicts.join(", ")}: there the removed lines are the conflict as git left it, and
+                    the added lines are how it was resolved.
+                  </Show>
+                </>
+              )}
+            </Show>
             <Show when={r().round.baseMoved}>
               {" "}
               The change was rebased since then, so edits that came from upstream into the same files show up here too.

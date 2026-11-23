@@ -193,3 +193,67 @@ test("the working tree snapshot sees an edit that leaves a file's size and times
   const r1 = await startReview(opts);
   assert.match(await readFile(path.join(r1.dir, "diff.patch"), "utf8"), /^\+TWO$/m);
 });
+
+/** A branch `feat` with one commit changing `a.txt`, reviewed against `main`, which is left checked out. */
+async function branchProject() {
+  const { dir, opts } = await project();
+  await writeFile(path.join(dir, "a.txt"), "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n");
+  await writeFile(path.join(dir, "b.txt"), "b\n");
+  await git(dir, ["add", "."]);
+  await git(dir, ["commit", "-q", "-m", "more lines"]);
+  await git(dir, ["checkout", "-q", "-b", "feat"]);
+  await writeFile(path.join(dir, "a.txt"), "one\nTWO\nthree\nfour\nfive\nsix\nseven\neight\n");
+  await git(dir, ["commit", "-q", "-am", "work"]);
+  await git(dir, ["checkout", "-q", "main"]);
+  return { dir, opts: { ...opts, subject: "branch feat vs main", target: "branch-feat", base: "main", head: "feat" } };
+}
+
+test("a rebase between rounds: the incremental diff leaves out what came with the new base", async () => {
+  const { dir, opts } = await branchProject();
+  const r1 = await startReview(opts);
+
+  // Main changes the file of the change (away from its lines) and another file.
+  await writeFile(path.join(dir, "a.txt"), "one\ntwo\nthree\nfour\nfive\nsix\nSEVEN\neight\n");
+  await writeFile(path.join(dir, "b.txt"), "B\n");
+  await git(dir, ["commit", "-q", "-am", "upstream"]);
+  await git(dir, ["checkout", "-q", "feat"]);
+  await git(dir, ["rebase", "-q", "main"]);
+  const same = await startReview(opts);
+  assert.equal(same.unchanged, true, "a rebase alone is not a change");
+  assert.equal(same.dir, r1.dir);
+
+  await writeFile(path.join(dir, "a.txt"), "one\nTWO\nthree\nFOUR\nfive\nsix\nSEVEN\neight\n");
+  await git(dir, ["commit", "-q", "-am", "follow-up"]);
+  const r2 = await startReview(opts);
+  assert.equal(r2.round.kind, "incremental");
+  assert.deepEqual(r2.round.rebased, { conflicts: [] });
+  assert.equal(r2.round.baseMoved, undefined);
+  const inc = await readFile(path.join(r2.dir, "diff.patch"), "utf8");
+  assert.match(inc, /^\+FOUR$/m, "the work of this round");
+  assert.doesNotMatch(inc, /^[-+]SEVEN$/m, "not main's edit of the same file");
+  assert.doesNotMatch(inc, /b\.txt/, "nor main's other files");
+  assert.doesNotMatch(inc, /^[-+]TWO$/m, "nor what round 01 reviewed");
+  assert.match(await readFile(path.join(r2.dir, "full.patch"), "utf8"), /^\+TWO$/m);
+});
+
+test("a rebase with a conflict: the diff of the conflicted file starts from the conflict", async () => {
+  const { dir, opts } = await branchProject();
+  await startReview(opts);
+
+  await writeFile(path.join(dir, "a.txt"), "one\nzwei\nthree\nfour\nfive\nsix\nSEVEN\neight\n");
+  await git(dir, ["commit", "-q", "-am", "upstream"]);
+  await git(dir, ["checkout", "-q", "feat"]);
+  await git(dir, ["rebase", "-q", "main"]).catch(() => {});
+  await writeFile(path.join(dir, "a.txt"), "one\nZWEI\nthree\nfour\nfive\nsix\nSEVEN\neight\n");
+  await git(dir, ["add", "a.txt"]);
+  await git(dir, ["rebase", "--continue"], { GIT_EDITOR: "true" });
+
+  const r2 = await startReview(opts);
+  assert.deepEqual(r2.round.rebased, { conflicts: ["a.txt"] });
+  const inc = await readFile(path.join(r2.dir, "diff.patch"), "utf8");
+  assert.match(inc, /^-<<<<<<< round 01\n-TWO\n-=======\n-zwei\n->>>>>>> new base\n\+ZWEI$/m, "both sides of the conflict, then its resolution");
+  assert.doesNotMatch(inc, /^[-+]SEVEN$/m);
+  const review = await loadReview(path.dirname(r2.dir), "02");
+  assert.deepEqual(review.round.rebased, { conflicts: ["a.txt"] });
+  assert.equal(review.diff[0].lineCount, 8, "the new version is still read from the round's head");
+});
