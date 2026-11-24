@@ -15,7 +15,7 @@ export interface ViewedApi {
   isViewed: (file: DiffFile) => boolean;
   /** Marks files as viewed or not. Not viewed also takes the reviewed marks off their lines: the files are to be read again. */
   set: (files: DiffFile[], viewed: boolean) => Promise<void>;
-  /** A changed line of `file` (a file of the review, not a snippet of it) is marked as reviewed. */
+  /** A changed line of `file` is marked as reviewed. */
   isReviewed: (file: DiffFile, line: DiffLine) => boolean;
   setReviewed: (file: DiffFile, lines: DiffLine[], reviewed: boolean) => Promise<void>;
   /** Loaded (or failed to): until then every file would look unviewed and open. */
@@ -28,48 +28,56 @@ export function ViewedProvider(props: { children: JSX.Element }) {
   const review = useReview();
   const query = () => (review.round() ? `?round=${review.round()}` : "");
   const store = createLiveStore<ViewedState>(() => `/api/viewed${query()}`, "viewed", "id");
-  // Keys (of files, and of lines as `<file key> <line key>`) changed locally and not yet confirmed by a refetch.
-  const [pending, setPending] = createSignal(new Map<string, boolean>());
+  // Changes made here and not yet confirmed by a refetch, by key (of a file, or `<file key> <line key>` of a
+  // line). Each holds the change that set it, so an earlier change finishing does not take a later one's away.
+  const [pending, setPending] = createSignal(new Map<string, { value: boolean }>());
   const files = createMemo(() => new Set(store.get()?.files ?? []));
   const lines = createMemo(() => new Map(Object.entries(store.get()?.lines ?? {}).map(([file, marked]) => [file, new Set(marked)])));
 
   /** Shows `keys` as `value` at once, until `request` is answered and the state refetched. */
   const change = async (keys: string[], value: boolean, request: () => Promise<unknown>) => {
-    setPending((m) => new Map([...m, ...keys.map((k) => [k, value] as const)]));
+    const mine = { value };
+    setPending((m) => new Map([...m, ...keys.map((k) => [k, mine] as const)]));
     try {
       await request();
       await store.refetch();
     } finally {
-      setPending((m) => new Map([...m].filter(([k]) => !keys.includes(k))));
+      setPending((m) => new Map([...m].filter(([, change]) => change !== mine)));
     }
   };
 
-  const isMarked = (key: string, mark: string) => pending().get(`${key} ${mark}`) ?? !!lines().get(key)?.has(mark);
+  const isMarked = (key: string, mark: string) => pending().get(`${key} ${mark}`)?.value ?? !!lines().get(key)?.has(mark);
   const setMarks = (key: string, marks: string[], reviewed: boolean) =>
     change(marks.map((m) => `${key} ${m}`), reviewed, () => postJson(`/api/viewed/lines${query()}`, { file: key, lines: marks, reviewed }));
 
   const api: ViewedApi = {
     isViewed: (file) => {
-      const key = viewedKey(file);
-      if (pending().get(key) ?? files().has(key)) return true;
-      const marks = changeKeys(file);
-      return marks.length > 0 && marks.every((m) => isMarked(key, m));
+      if (pending().get(file.key)?.value ?? files().has(file.key)) return true;
+      let changed = false;
+      for (const hunk of file.hunks) {
+        for (const line of hunk.lines) {
+          if (line.kind === "context") continue;
+          if (!isMarked(file.key, changeKey(line))) return false;
+          changed = true;
+        }
+      }
+      return changed;
     },
     set: async (list, viewed) => {
-      const keys = list.map(viewedKey);
+      const keys = list.map((f) => f.key);
       const work = [change(keys, viewed, () => postJson(`/api/viewed${query()}`, { keys, viewed }))];
       if (!viewed) {
         for (const file of list) {
-          const marks = changeKeys(file).filter((m) => isMarked(viewedKey(file), m));
-          if (marks.length > 0) work.push(setMarks(viewedKey(file), marks, false));
+          const marks = changeKeys(file).filter((m) => isMarked(file.key, m));
+          if (marks.length > 0) work.push(setMarks(file.key, marks, false));
         }
       }
       await Promise.all(work);
     },
-    isReviewed: (file, line) => line.kind !== "context" && isMarked(viewedKey(file), changeKey(line)),
+    isReviewed: (file, line) => line.kind !== "context" && isMarked(file.key, changeKey(line)),
     setReviewed: (file, list, reviewed) => {
       const marks = list.filter((l) => l.kind !== "context").map(changeKey);
-      return marks.length === 0 ? Promise.resolve() : setMarks(viewedKey(file), marks, reviewed);
+      return marks.length === 0 ? Promise.resolve() : setMarks(file.key, marks, reviewed);
     },
     loaded: () => store.get() !== undefined || store.error() !== undefined,
   };
@@ -87,31 +95,10 @@ function changeKey(line: DiffLine): string {
   return line.kind === "del" ? `old:${line.oldNumber}` : `new:${line.newNumber}`;
 }
 
-const changes = new WeakMap<DiffFile, string[]>();
+// Nothing about a file is remembered here by its object: the review store reuses the objects for other files when
+// the round changes, so the key comes with the data (`DiffFile.key`) and the changed lines are read each time.
 
 /** The keys of all the changed lines of a file. */
 function changeKeys(file: DiffFile): string[] {
-  let list = changes.get(file);
-  if (!list) changes.set(file, (list = file.hunks.flatMap((h) => h.lines.filter((l) => l.kind !== "context").map(changeKey))));
-  return list;
-}
-
-const keys = new WeakMap<DiffFile, string>();
-
-/** `<path>@<hash of the hunks>`: a file stays viewed, and its lines reviewed, only while its diff is the same. */
-export function viewedKey(file: DiffFile): string {
-  let key = keys.get(file);
-  if (!key) {
-    // FNV-1a over the hunks; collisions only cost a wrongly kept checkmark.
-    let h = 0x811c9dc5;
-    const add = (s: string) => {
-      for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
-    };
-    for (const hunk of file.hunks) {
-      add(`@${hunk.oldStart},${hunk.newStart}`);
-      for (const line of hunk.lines) add(line.kind[0] + line.text + "\n");
-    }
-    keys.set(file, (key = `${file.path}@${(h >>> 0).toString(16)}`));
-  }
-  return key;
+  return file.hunks.flatMap((h) => h.lines.filter((l) => l.kind !== "context").map(changeKey));
 }

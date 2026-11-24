@@ -29,6 +29,13 @@ test("a file with no reviewed lines left is dropped", (t) => {
   assert.deepEqual(setReviewedLines(dir, "b.ts@2", ["new:3"], false), { files: [], lines: {} });
 });
 
+test("a file key that names something every object has is a key like any other", (t) => {
+  const dir = round(t);
+  for (const key of ["constructor", "toString", "__proto__"]) setReviewedLines(dir, key, ["new:1"], true);
+  assert.deepEqual(Object.keys(readViewed(dir).lines).sort(), ["__proto__", "constructor", "toString"]);
+  assert.deepEqual(setReviewedLines(dir, "__proto__", ["new:1"], false).lines, { constructor: ["new:1"], toString: ["new:1"] });
+});
+
 test("a viewed.json written before lines could be reviewed still reads", (t) => {
   const dir = round(t);
   writeFileSync(path.join(dir, "viewed.json"), JSON.stringify({ files: ["a.ts@1"] }));

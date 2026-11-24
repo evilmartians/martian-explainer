@@ -21,7 +21,7 @@ function write(roundDir: string, state: ViewedState): ViewedState {
   return state;
 }
 
-/** Marks `keys` (see `viewedKey` in the UI) as viewed or not; returns the new state. */
+/** Marks `keys` (each a `DiffFile.key`) as viewed or not; returns the new state. */
 export function setViewed(roundDir: string, keys: string[], viewed: boolean): ViewedState {
   const state = readViewed(roundDir);
   const files = new Set(state.files);
@@ -35,7 +35,8 @@ export function setViewed(roundDir: string, keys: string[], viewed: boolean): Vi
 /** Marks changed `lines` (`old:<n>` / `new:<n>`) of the file `fileKey` as reviewed or not; returns the new state. */
 export function setReviewedLines(roundDir: string, fileKey: string, lines: string[], reviewed: boolean): ViewedState {
   const state = readViewed(roundDir);
-  const marked = new Set(state.lines[fileKey]);
+  // An own entry only: a key such as `constructor` is not a file with marks.
+  const marked = new Set(Object.hasOwn(state.lines, fileKey) ? state.lines[fileKey] : []);
   for (const line of lines) {
     if (reviewed) marked.add(line);
     else marked.delete(line);

@@ -75,6 +75,7 @@ export function parseDiff(patch: string): DiffFile[] {
     }
 
     file.noise = isNoise(file.path);
+    file.key = fileKey(file);
     files.push(file);
   }
   return files;
@@ -155,7 +156,20 @@ function parseHunkHeader(line: string): Hunk {
 
 function emptyFile(p: { oldPath: string; path: string }): DiffFile {
   const status: DiffStatus = "modified";
-  return { ...p, status, binary: false, noise: false, hunks: [], additions: 0, deletions: 0 };
+  return { ...p, key: "", status, binary: false, noise: false, hunks: [], additions: 0, deletions: 0 };
+}
+
+/** `DiffFile.key`: the path and an FNV-1a hash of the hunks; a collision only costs a wrongly kept mark. */
+function fileKey(file: DiffFile): string {
+  let h = 0x811c9dc5;
+  const add = (s: string) => {
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  };
+  for (const hunk of file.hunks) {
+    add(`@${hunk.oldStart},${hunk.newStart}`);
+    for (const line of hunk.lines) add(line.kind[0] + line.text + "\n");
+  }
+  return `${file.path}@${(h >>> 0).toString(16)}`;
 }
 
 const NOISE = [

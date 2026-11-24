@@ -79,6 +79,12 @@ export type DiffStatus = "added" | "deleted" | "modified" | "renamed";
 export interface DiffFile {
   /** Path after the change (the old path for deleted files). */
   path: string;
+  /**
+   * `<path>@<hash of the hunks>`: what the reviewer's marks on the file are
+   * kept under (see `ViewedState`), so they hold only while its diff is the
+   * same. A snippet of the file has the key of the file.
+   */
+  key: string;
   oldPath: string;
   status: DiffStatus;
   binary: boolean;
