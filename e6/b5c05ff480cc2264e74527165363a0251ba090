@@ -1,0 +1,42 @@
+src/core/types.ts
+  s_710bad0218f251::t_5a06c4d575e945 82-87
+src/ui/viewed.tsx
+  s_710bad0218f251::t_5a06c4d575e945 18,31-33,39-40,45,49,55-64,67,71-72,77,80,98-99,103
+src/core/viewed.ts
+  s_710bad0218f251::t_5a06c4d575e945 24,38-39
+src/ui/events.ts
+  s_710bad0218f251::t_5a06c4d575e945 39-41,43,47-51,53-56,58-62
+  s_710bad0218f251::t_071ef3708df8e2 42,45-46,52,57
+e2e/line-comments.spec.ts
+  s_710bad0218f251::t_071ef3708df8e2 216-217
+  s_710bad0218f251::t_bf11aec2f85fcf 215
+src/core/viewed.test.ts
+  s_710bad0218f251::t_5a06c4d575e945 32-38
+src/ui/pages/CodePage.tsx
+  s_710bad0218f251::t_5a06c4d575e945 109,112
+src/core/diff.ts
+  s_710bad0218f251::t_5a06c4d575e945 78,159-172
+e2e/reviewed-hunks.spec.ts
+  s_710bad0218f251::t_91bb228ec59286 92-96
+  s_710bad0218f251::t_071ef3708df8e2 13-19,25,38,46,58,60,72,81-84,86-91,97-104
+  s_710bad0218f251::t_bf11aec2f85fcf 107,109
+  s_710bad0218f251::t_75ec00a0d03838 105-106,108,110-117
+MVP.md
+  s_710bad0218f251::t_071ef3708df8e2 32,80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e6b5c05ff480cc2264e74527165363a0251ba090",
+  "prompts": {},
+  "sessions": {
+    "s_710bad0218f251": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8309bf45-7ced-460d-97c8-90535adc1463",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
