@@ -29,7 +29,7 @@ Review directory:
   - `aspects/NN-slug.md` - one file per aspect, `NN` gives the order; the UI lists whatever files exist, so aspects appear as they get written
   - `media/` - screenshots and videos the agent captured for the aspects; served at `/api/media/<round>/<name>`. Emptied by `--reuse --clear`, kept by `--reuse`
   - `threads.json` - the comment threads of the round
-  - `viewed.json` - the files marked as viewed on the Code page, as `<path>@<hash of its hunks>` so a file whose diff changed is unviewed again. On disk because every server gets a new port, and browser storage is per origin
+  - `viewed.json` - the files marked as viewed on the Code page, as `<path>@<hash of its hunks>` (the file's `key` in `/api/review`) so a file whose diff changed is unviewed again, and under `lines` the changed lines marked as reviewed, by the same file key (`old:<n>` for a removed line, `new:<n>` for an added one). On disk because every server gets a new port, and browser storage is per origin
 
 Rounds (iterative work: the agent changes the code after a review, the reviewer runs `/mex` again):
 - `mex start` takes `--target`, `--base` and `--head` (a revision, or `WORKTREE` for uncommitted changes) and gets the diff from git itself: `merge-base(base, head)..head`. `head` is snapshotted (for the working tree: a commit made through a throwaway index, so untracked files that are not ignored are in it and the real index and the stash list stay untouched; `.mex/reviews/` directories and untracked nested repositories are left out) and pinned as `refs/mex/<target>/<NN>`, so the next round can diff against exactly what this one saw
@@ -77,6 +77,7 @@ Diff viewer (Code page and embedded snippets share it):
 - GitHub-style expand (up/down by 20 lines, all) around hunks on the Code page and around embedded snippets; a snippet expands into the rest of the file's diff. Unchanged lines come from the working tree or HEAD, used only if they match the diff; otherwise expanding stops at the hunk edges
 - embedded snippets show only the referenced hunks and link to the same place on the Code page
 - comment thread can be started on any line
+- "Reviewed" checkbox in every hunk header: marks the changed lines the hunk shows, with a green bar on the left edge; nothing collapses. The marks are per line and shared, so a hunk reviewed in a snippet is already marked on the Code page (half-checked there when the snippet showed only part of it) and in every other snippet of the same lines. A file whose every changed line is reviewed is viewed, the same as one marked "Viewed": it counts in the progress and the tree and is collapsed when the Code page is opened; a file whose last hunk is ticked on the Code page stays open (the celebration stays with ticking the last "Viewed"). Unticking "Viewed" on a file takes the reviewed marks off its lines
 
 Code page:
 - a file tree on the left (directories first, single-child directories joined), resizable and collapsible; the diffs follow the tree's order. It highlights the file being read, shows status, `+/-` and comment threads per file, and filters by path or hides viewed files

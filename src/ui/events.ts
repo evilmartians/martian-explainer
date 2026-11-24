@@ -36,19 +36,30 @@ export function createLiveStore<T extends object>(url: () => string, event: Serv
   const hold = (work: Promise<unknown>) => {
     held = Promise.allSettled([held, work]);
   };
-  const refetch = async () => {
+  // The refetch started last. An earlier one that is answered later holds older data: it is dropped, and whoever
+  // waits for it waits for the last one instead, so that "refetched" always means the newest data is shown.
+  let last: Promise<void> = Promise.resolve();
+  let started = 0;
+  const refetch = (): Promise<void> => {
     const target = url();
-    try {
-      const res = await fetch(target);
-      if (!res.ok) throw new Error(`GET ${target}: ${res.status}`);
-      const value = (await res.json()) as T;
-      await held;
-      if (target !== url()) return; // switched to another round meanwhile
-      setData("value", reconcile(value, { key }));
-      setData("error", undefined);
-    } catch (err) {
-      setData("error", String(err));
-    }
+    const mine = ++started;
+    const run = (async (): Promise<void> => {
+      try {
+        const res = await fetch(target);
+        if (!res.ok) throw new Error(`GET ${target}: ${res.status}`);
+        const value = (await res.json()) as T;
+        await held;
+        if (mine !== started) return last;
+        if (target !== url()) return; // switched to another round meanwhile
+        setData("value", reconcile(value, { key }));
+        setData("error", undefined);
+      } catch (err) {
+        if (mine !== started) return last;
+        setData("error", String(err));
+      }
+    })();
+    last = run;
+    return run;
   };
   createEffect(() => {
     url();

@@ -3,7 +3,7 @@ import { createStore } from "solid-js/store";
 import { useSearchParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
-import { useViewed } from "../viewed.ts";
+import { useViewed } from "../viewed.tsx";
 import { createCodeNav } from "../codeNav.ts";
 import { Diff, fileAnchor, type DiffMode } from "../components/Diff.tsx";
 import { FileTree, buildTree, treeFiles } from "../components/FileTree.tsx";
@@ -389,6 +389,8 @@ export function CodePage() {
                   wholeChange={whole()}
                   open={isOpen(file)}
                   onToggle={() => setOpen(file, !isOpen(file))}
+                  // The file stays open when its last hunk is ticked: it is being read, and collapsing it would move the page.
+                  onReviewed={() => setOpen(file, true)}
                   actions={
                     <label class="viewed-toggle" classList={{ checked: viewed.isViewed(file) }} title="Mark as viewed (v)">
                       <input type="checkbox" checked={viewed.isViewed(file)} onChange={() => toggleViewed(file)} />

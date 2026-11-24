@@ -1083,6 +1083,38 @@ kbd + kbd {
   border-color: #4ac26b;
 }
 
+/* "Reviewed" in a hunk header: the file header's "Viewed", for one hunk. */
+.reviewed-toggle {
+  float: right;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 2px 0 2px 12px;
+  padding: 0 8px;
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  cursor: pointer;
+  user-select: none;
+}
+.reviewed-toggle input {
+  margin: 0;
+  accent-color: #1f883d;
+  cursor: pointer;
+}
+.reviewed-toggle.checked {
+  background: #dafbe1;
+  border-color: #4ac26b;
+}
+/* Changed lines marked as reviewed: a bar on the left edge, under the current change's. */
+.diff-table tr.reviewed > td:first-child {
+  box-shadow: inset 3px 0 0 #1f883d;
+}
+
 /* The current change of the keyboard navigation: a bar on the left edge. */
 .diff-table tr.chg-focus > td:first-child {
   box-shadow: inset 3px 0 0 #fd8c73;

@@ -212,6 +212,9 @@ test("the box stays when a thread of a round seen before has the id of the new o
   await page.locator(".round-picker").selectOption("02");
   await expect(page).not.toHaveURL(/round=/);
   await expect(page.locator(".line-thread")).toHaveCount(0);
+  // The threads of the round get here before its diff: wait for the diff too (2 files, round 01 has 5),
+  // or the click lands in round 01's file, which is thrown away when the diff arrives.
+  await expect(page.locator("section.diff")).toHaveCount(2);
 
   await gutter(page, "new:24").click();
   await composer(page).locator("textarea").evaluate((el) => (el.dataset.box = "first"));

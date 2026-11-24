@@ -79,6 +79,12 @@ export type DiffStatus = "added" | "deleted" | "modified" | "renamed";
 export interface DiffFile {
   /** Path after the change (the old path for deleted files). */
   path: string;
+  /**
+   * `<path>@<hash of the hunks>`: what the reviewer's marks on the file are
+   * kept under (see `ViewedState`), so they hold only while its diff is the
+   * same. A snippet of the file has the key of the file.
+   */
+  key: string;
   oldPath: string;
   status: DiffStatus;
   binary: boolean;
@@ -257,10 +263,14 @@ export type CommentEvent = Extract<AgentEvent, { type: "comment" }>;
 /**
  * `GET /api/viewed` - files marked as viewed on the Code page. Each entry is
  * `<path>@<hash of the file's hunks>`, so a file whose diff changed (or the
- * same file in the whole-change view) is not viewed yet.
+ * same file in the whole-change view) is not viewed yet. `lines` are the
+ * changed lines marked as reviewed (the "Reviewed" checkbox of a hunk, in a
+ * snippet of the review or on the Code page): by the same file key, each
+ * `old:<n>` for a removed line and `new:<n>` for an added one.
  */
 export interface ViewedState {
   files: string[];
+  lines: Record<string, string[]>;
 }
 
 /**
