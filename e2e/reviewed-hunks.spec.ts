@@ -34,9 +34,10 @@ test("a hunk reviewed in a snippet is marked on the Code page, and the other way
   await expect(reviewed(page)).not.toBeChecked();
   await expect(reviewed(page)).toHaveJSProperty("indeterminate", true);
 
-  // The whole file is reviewed with that, so it collapses as a viewed one.
-  await saved(page, () => reviewed(page).click());
-  await expect(file(page)).toHaveClass(/\bcollapsed\b/);
+  // The whole file is reviewed with that: it is viewed, and stays open where it is being read.
+  await saved(page, () => reviewed(page).check());
+  await expect(file(page).getByRole("checkbox", { name: "Viewed", exact: true })).toBeChecked();
+  await expect(file(page)).not.toHaveClass(/\bcollapsed\b/);
 
   // The snippet of the rest of the hunk is reviewed now, after a reload as well.
   await page.goto(`${mex.url}aspects/04-what-needs-another-look`);

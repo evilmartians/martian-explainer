@@ -39,6 +39,8 @@ export function Diff(props: {
   onToggle?: () => void;
   actions?: JSX.Element;
   wholeFile?: boolean;
+  /** Called before a hunk's "Reviewed" is changed here. */
+  onReviewed?: () => void;
 }) {
   const mode = () => props.mode ?? "unified";
   const [ownOpen, setOwnOpen] = createSignal(props.embedded || !props.file.noise);
@@ -59,7 +61,10 @@ export function Diff(props: {
   const viewed = useViewed();
   const marks: Marks = {
     is: (line) => viewed.isReviewed(full(), line),
-    set: (lines, reviewed) => void viewed.setReviewed(full(), lines, reviewed),
+    set: (lines, reviewed) => {
+      props.onReviewed?.();
+      void viewed.setReviewed(full(), lines, reviewed);
+    },
   };
 
   return (
