@@ -6,6 +6,7 @@ import { useReview } from "../review.tsx";
 import type { DiffFile, DiffLine, Hunk, LineAnchor, Source, Thread } from "../../core/types.ts";
 import { isRange, lineLabel, rangeStart } from "../../core/anchor.ts";
 import { lineKey, useComments } from "../comments.tsx";
+import { useViewed } from "../viewed.tsx";
 import { CommentThread } from "./CommentThread.tsx";
 
 export type DiffMode = "unified" | "split";
@@ -25,6 +26,9 @@ export function fileAnchor(path: string): string {
  * `open`/`onToggle` let the Code page control collapsing; `actions` go to the
  * right end of the header. `wholeFile`: show every line of the file, not just
  * the hunks and their context (when the file's new version is available).
+ * Every hunk has a "Reviewed" checkbox: its changed lines stay marked wherever
+ * the file is shown, so what was read in a snippet is not read again on the
+ * Code page.
  */
 export function Diff(props: {
   file: DiffFile;
@@ -42,7 +46,7 @@ export function Diff(props: {
   const toggle = () => (props.onToggle ? props.onToggle() : setOwnOpen(!ownOpen()));
   const review = useReview();
   // A snippet holds trimmed hunks; it expands within the full file of the review.
-  const full = () => (props.embedded && review()?.diff.find((f) => f.path === props.file.path)) || props.file;
+  const full = createMemo(() => (props.embedded && review()?.diff.find((f) => f.path === props.file.path)) || props.file);
   const sourceUrl = () => {
     const q = new URLSearchParams({ path: full().path });
     const round = review()?.round.id;
@@ -52,6 +56,11 @@ export function Diff(props: {
   };
   const expansion = useExpansion(full, () => props.file.hunks, sourceUrl, () => !!props.wholeFile && open());
   const fc = useFileComments(() => props.file.path, () => !!props.wholeChange);
+  const viewed = useViewed();
+  const marks: Marks = {
+    is: (line) => viewed.isReviewed(full(), line),
+    set: (lines, reviewed) => void viewed.setReviewed(full(), lines, reviewed),
+  };
 
   return (
     <section
@@ -123,8 +132,8 @@ export function Diff(props: {
           <Show when={expansion.error()?.action === "whole" && expansion.error()}>
             {(e) => <div class="diff-note error">{e().message}</div>}
           </Show>
-          <Show when={mode() === "unified"} fallback={<SplitTable file={props.file} blocks={expansion.blocks()} expansion={expansion} noComments={props.wholeChange} />}>
-            <UnifiedTable file={props.file} blocks={expansion.blocks()} expansion={expansion} noComments={props.wholeChange} />
+          <Show when={mode() === "unified"} fallback={<SplitTable file={props.file} blocks={expansion.blocks()} expansion={expansion} marks={marks} noComments={props.wholeChange} />}>
+            <UnifiedTable file={props.file} blocks={expansion.blocks()} expansion={expansion} marks={marks} noComments={props.wholeChange} />
           </Show>
         </Show>
       </Show>
@@ -132,11 +141,15 @@ export function Diff(props: {
   );
 }
 
+/** The changed lines marked as reviewed, for the file a diff shows. */
+type Marks = { is: (line: DiffLine) => boolean; set: (lines: DiffLine[], reviewed: boolean) => void };
+
 /**
  * A hunk header row, with what can be expanded above it (`target` is the
  * section index). `slot`: the layout slot it stands before, for chunking.
+ * `changed`: the changed lines of its section, which "Reviewed" marks.
  */
-type HeaderBlock = { kind: "header"; hunk: Hunk | null; target: number; up: boolean; down: boolean; all: boolean; slot: number };
+type HeaderBlock = { kind: "header"; hunk: Hunk | null; target: number; up: boolean; down: boolean; all: boolean; slot: number; changed: DiffLine[] };
 /** Lines of consecutive slots, the first at slot `first`. */
 type LinesBlock = { kind: "lines"; lines: DiffLine[]; first: number };
 type Block = HeaderBlock | LinesBlock;
@@ -205,11 +218,12 @@ function useExpansion(file: () => DiffFile, shown: () => Hunk[], sourceUrl: () =
       const lines = slots.slice(sec.start, sec.end + 1).map(lineOf);
       if (whole()) return out.push({ kind: "lines", lines, first: sec.start });
       const hunk = slots.slice(sec.start, sec.end + 1).find((s) => s.hunk)?.hunk ?? null;
-      out.push({ kind: "header", hunk: headerHunk(lines, hunk), target: k, up: sec.up > 0, down: sec.down > 0, all: sec.all, slot: sec.start });
+      const changed = lines.filter((l) => l.kind !== "context");
+      out.push({ kind: "header", hunk: headerHunk(lines, hunk), target: k, up: sec.up > 0, down: sec.down > 0, all: sec.all, slot: sec.start, changed });
       out.push({ kind: "lines", lines, first: sec.start });
     });
     if (trailing > 0)
-      out.push({ kind: "header", hunk: null, target: list.length, up: false, down: true, all: trailing <= EXPAND_STEP, slot: slots.length });
+      out.push({ kind: "header", hunk: null, target: list.length, up: false, down: true, all: trailing <= EXPAND_STEP, slot: slots.length, changed: [] });
     return out;
   });
 
@@ -423,7 +437,7 @@ function useLineComments(file: () => DiffFile, lines: () => DiffLine[], disabled
 
 type LineComments = ReturnType<typeof useLineComments>;
 
-function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansion; noComments?: boolean }) {
+function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansion; marks: Marks; noComments?: boolean }) {
   const lc = useLineComments(() => props.file, () => shownLines(props.blocks), () => !!props.noComments);
   const chunks = createMemo(() =>
     chunked(props.blocks, (lines, first) => lines.map((line, i): [UnifiedRow, number] => [unifiedRow(line), first + i])),
@@ -436,12 +450,12 @@ function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expan
       <Chunks chunks={chunks()} class="unified" commentable={lc.canComment()} cols={UNIFIED_COLS}>
             {(row) =>
               row.kind === "header" ? (
-                <HunkRow header={row} expansion={props.expansion} numCols={2} cols={4} />
+                <HunkRow header={row} expansion={props.expansion} marks={props.marks} numCols={2} cols={4} />
               ) : (
                 <>
                   <tr
                     class={`line ${row.line.kind}`}
-                    classList={{ chg: row.line.kind !== "context", "chg-start": starts().has(row) }}
+                    classList={{ chg: row.line.kind !== "context", "chg-start": starts().has(row), reviewed: props.marks.is(row.line) }}
                     data-line-key={lc.keyOf(row.line)}
                   >
                     <td class="num" onPointerDown={(e) => lc.press(e, row.line)}>
@@ -465,7 +479,7 @@ function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expan
   );
 }
 
-function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansion; noComments?: boolean }) {
+function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansion; marks: Marks; noComments?: boolean }) {
   const lc = useLineComments(() => props.file, () => shownLines(props.blocks), () => !!props.noComments);
   const key = (line: DiffLine | null) => (line ? lc.keyOf(line) : undefined);
   const press = (e: PointerEvent, line: DiffLine | null) => line && lc.press(e, line);
@@ -479,16 +493,19 @@ function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansi
   const rows = () => chunks().rows;
   const changed = (row: SplitRow) => row.kind === "pair" && (row.left?.kind ?? "add") !== "context";
   const starts = createMemo(() => changeStarts(rows(), changed));
+  /** Every changed line of the row is marked as reviewed. */
+  const reviewed = (row: SplitRow & { kind: "pair" }) =>
+    changed(row) && [row.left, row.right].every((l) => !l || l.kind === "context" || props.marks.is(l));
   return (
     <div class="diff-body" ref={lc.setHost}>
       <SelectionFrames lc={lc} rows={rows} />
       <Chunks chunks={chunks()} class="split" commentable={lc.canComment()} cols={SPLIT_COLS}>
             {(row) =>
               row.kind === "header" ? (
-                <HunkRow header={row} expansion={props.expansion} numCols={1} cols={4} />
+                <HunkRow header={row} expansion={props.expansion} marks={props.marks} numCols={1} cols={4} />
               ) : (
                 <>
-                  <tr class="line" classList={{ chg: changed(row), "chg-start": starts().has(row) }}>
+                  <tr class="line" classList={{ chg: changed(row), "chg-start": starts().has(row), reviewed: reviewed(row) }}>
                     <td class={`num ${row.left?.kind ?? "empty"}`} data-line-key={key(row.left)} onPointerDown={(e) => press(e, row.left)}>
                       {row.left?.oldNumber}
                       <Show when={row.left}>{(l) => <AddCommentButton lc={lc} line={l()} />}</Show>
@@ -718,8 +735,11 @@ function LineThreads(props: { line: DiffLine; lc: LineComments; cols: number }) 
   );
 }
 
-/** A section header: `@@` line numbers and expand buttons for the hidden lines above it (below, for the trailing row). */
-function HunkRow(props: { header: HeaderBlock; expansion: Expansion; numCols: number; cols: number }) {
+/**
+ * A section header: `@@` line numbers, expand buttons for the hidden lines
+ * above it (below, for the trailing row) and "Reviewed" for its changed lines.
+ */
+function HunkRow(props: { header: HeaderBlock; expansion: Expansion; marks: Marks; numCols: number; cols: number }) {
   const h = () => props.header.hunk;
   const expand = (direction: "up" | "down" | "all") => props.expansion.expand(props.header.target, direction);
   /** A failed expand from this row's arrows. */
@@ -727,6 +747,9 @@ function HunkRow(props: { header: HeaderBlock; expansion: Expansion; numCols: nu
     const e = props.expansion.error();
     return e?.action === "expand" && e.target === props.header.target ? e : null;
   };
+  const changed = () => props.header.changed;
+  const marked = createMemo(() => changed().filter(props.marks.is).length);
+  const all = () => marked() === changed().length;
   return (
     <tr class="hunk">
       <td class="hunk-expand" colSpan={props.numCols}>
@@ -740,6 +763,18 @@ function HunkRow(props: { header: HeaderBlock; expansion: Expansion; numCols: nu
         </Show>
       </td>
       <td colSpan={props.cols - props.numCols}>
+        <Show when={changed().length > 0}>
+          <label class="reviewed-toggle" classList={{ checked: all() }} title="Mark the changes of this hunk as reviewed. They stay marked wherever the file is shown">
+            <input
+              type="checkbox"
+              checked={all()}
+              // Part of the hunk was reviewed elsewhere, as a shorter snippet.
+              ref={(el) => createEffect(() => (el.indeterminate = marked() > 0 && !all()))}
+              onChange={(e) => props.marks.set(changed(), e.currentTarget.checked)}
+            />
+            Reviewed
+          </label>
+        </Show>
         <Show when={h()}>
           {(hunk) => (
             <>

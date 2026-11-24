@@ -3,7 +3,7 @@ import { createStore } from "solid-js/store";
 import { useSearchParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
-import { useViewed } from "../viewed.ts";
+import { useViewed } from "../viewed.tsx";
 import { createCodeNav } from "../codeNav.ts";
 import { Diff, fileAnchor, type DiffMode } from "../components/Diff.tsx";
 import { FileTree, buildTree, treeFiles } from "../components/FileTree.tsx";
@@ -106,11 +106,18 @@ export function CodePage() {
 
   /** Marks files as viewed (collapsing them) or not (opening them). */
   const markViewed = (list: DiffFile[], value: boolean) => {
-    const wasAll = viewedCount() === allFiles().length;
     void viewed.set(list, value);
     for (const f of list) setOpen(f, !value);
-    if (value && !wasAll && viewedCount() === allFiles().length) setCelebrate(true);
   };
+  // The last file becoming viewed, by its checkbox or by its last hunk getting reviewed, is celebrated;
+  // a list of files that shows up all viewed (a page load, another round or view) is not.
+  let counted: { files: DiffFile[]; viewed: number } | undefined;
+  createEffect(() => {
+    if (!viewed.loaded() || !review()) return;
+    const now = { files: allFiles(), viewed: viewedCount() };
+    if (counted?.files === now.files && counted.viewed < now.viewed && now.viewed === now.files.length) setCelebrate(true);
+    counted = now;
+  });
 
   /**
    * Viewed from the file's own header or the `v` key: the reader is in that
