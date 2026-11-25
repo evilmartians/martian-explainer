@@ -1,11 +1,15 @@
 // Keyboard navigation on the Code page works on the rendered DOM: targets
 // (runs of changed rows, files, comment threads) are found by their classes
 // under the page's root, in document order, which is also top-to-bottom.
+// A collapsed file renders no rows, so going through the changes stops at the
+// file itself and opens it: the changes are those of the diff, not of the
+// files that happen to be open.
 // Positions are measured against a "reading line" just below the sticky
 // headers, so "next" means the first target below where the eye is.
 
 const CHANGE = "tr.chg-start";
 const FILE = "section.diff";
+const COLLAPSED = `${FILE}.collapsed`;
 const THREAD = "tr.comment-row, .file-threads";
 
 /** Gap between the sticky headers and a target scrolled to. */
@@ -80,10 +84,28 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
   };
 
   return {
-    /** Moves to the next/previous change; returns false when there is none. */
-    change(dir: 1 | -1): boolean {
-      const target = step(all(CHANGE), line(), dir);
+    /**
+     * Moves to the next/previous change; returns false when there is none.
+     * A collapsed file on the way is a stop of its own: `open` has to render
+     * it (synchronously), and its first change (the last one, going up) is
+     * the one moved to. A file that shows no changes then, a binary one or
+     * one still loading, is moved to as a file.
+     */
+    change(dir: 1 | -1, open: (path: string) => void): boolean {
+      let target = step(all(`${CHANGE}, ${COLLAPSED}`), line(), dir);
       if (!target) return false;
+      if (target.matches(FILE)) {
+        const file = target;
+        open(file.dataset.path!);
+        const changes = [...file.querySelectorAll<HTMLElement>(CHANGE)];
+        const change = changes.at(dir === 1 ? 0 : -1);
+        if (!change) {
+          scrollTo(file, top());
+          focusChange(null);
+          return true;
+        }
+        target = change;
+      }
       scrollTo(target, line());
       focusChange(target);
       return true;

@@ -163,9 +163,15 @@ export function CodePage() {
     if (path) requestAnimationFrame(() => nav.showFile(path));
   };
 
+  /** j and k go through every change of the diff: a collapsed file on the way is opened, viewed or not. */
+  const openForNav = (path: string) => {
+    const file = fileByPath(path);
+    if (file) setOpen(file, true);
+  };
+
   const keys: Record<string, () => void> = {
-    j: () => nav.change(1) || say("Last change. u jumps to the next unviewed file"),
-    k: () => nav.change(-1) || say("First change"),
+    j: () => nav.change(1, openForNav) || say("Last change. u jumps to the next unviewed file"),
+    k: () => nav.change(-1, openForNav) || say("First change"),
     n: () => nav.file(1) || say("Last file"),
     p: () => nav.file(-1) || say("First file"),
     J: () => keys.n(),
@@ -473,7 +479,7 @@ function ShortcutHelp(props: { onClose: () => void }) {
             </For>
           </tbody>
         </table>
-        <p class="muted modal-note">The current change is highlighted on the left edge; j from the last change of a file goes into the next file.</p>
+        <p class="muted modal-note">The current change is highlighted on the left edge; j from the last change of a file goes into the next file, and opens it when it is collapsed.</p>
       </div>
     </div>
   );
