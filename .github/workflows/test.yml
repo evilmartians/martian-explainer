@@ -1,5 +1,5 @@
-# Typecheck, unit tests and the Playwright end-to-end tests on every push to
-# any branch. A newer push to the same branch cancels the run in progress.
+# Typecheck, unit tests, the Playwright end-to-end tests and a visual lint of
+# the Code page on every push to any branch. A newer push to the same branch cancels the run in progress.
 name: Test
 
 on:
@@ -49,3 +49,25 @@ jobs:
           name: playwright-results
           path: test-results/
           retention-days: 7
+
+  # Layout defects on the Code page (elements sticking out of the viewport or
+  # of their container) at viewport widths from 320 to 1440 px. The report is
+  # in the job summary. The job does not fail on issues: it reports them.
+  visual-lint:
+    name: Visual lint of the Code page
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Without --foreground the server runs in the background, and the command returns once it responds.
+      - name: Serve the sample review
+        run: node dist/cli.js serve --review fixtures/sample --port 3729 --no-open
+      # The action brings its own Node 24 and Chromium.
+      - uses: evilmartians/visual-lint@f9521401c72f1b50ed8b39a093b294f085c0f79e
+        with:
+          urls: http://localhost:3729/code
