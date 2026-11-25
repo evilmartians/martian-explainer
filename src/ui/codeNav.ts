@@ -1,9 +1,9 @@
 // Keyboard navigation on the Code page works on the rendered DOM: targets
 // (runs of changed rows, files, comment threads) are found by their classes
 // under the page's root, in document order, which is also top-to-bottom.
-// A collapsed file renders no rows, so going through the changes stops at the
-// file itself and opens it: the changes are those of the diff, not of the
-// files that happen to be open.
+// A collapsed file renders no rows, so going through the changes or the
+// threads stops at the file itself and opens it: they are those of the diff,
+// not of the files that happen to be open.
 // Positions are measured against a "reading line" just below the sticky
 // headers, so "next" means the first target below where the eye is.
 
@@ -70,6 +70,22 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
     return els[above - (atLine ? 2 : 1)] ?? null;
   };
 
+  /**
+   * Scrolls to a stop of `change` or `thread` and returns what was moved to.
+   * A collapsed file is opened first, and its first `selector` target (the
+   * last one, going up) is the stop; without one, the file itself is.
+   */
+  const into = (stop: HTMLElement | null, selector: string, dir: 1 | -1, open: (path: string) => void) => {
+    if (!stop?.matches(FILE)) {
+      if (stop) scrollTo(stop, line());
+      return stop;
+    }
+    open(stop.dataset.path!);
+    const target = [...stop.querySelectorAll<HTMLElement>(selector)].at(dir === 1 ? 0 : -1);
+    scrollTo(target ?? stop, target ? line() : top());
+    return target ?? stop;
+  };
+
   let focused: HTMLElement[] = [];
   /** Marks the rows of the change starting at `start` as the current one. */
   const focusChange = (start: HTMLElement | null) => {
@@ -92,22 +108,9 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
      * one still loading, is moved to as a file.
      */
     change(dir: 1 | -1, open: (path: string) => void): boolean {
-      let target = step(all(`${CHANGE}, ${COLLAPSED}`), line(), dir);
+      const target = into(step(all(`${CHANGE}, ${COLLAPSED}`), line(), dir), CHANGE, dir, open);
       if (!target) return false;
-      if (target.matches(FILE)) {
-        const file = target;
-        open(file.dataset.path!);
-        const changes = [...file.querySelectorAll<HTMLElement>(CHANGE)];
-        const change = changes.at(dir === 1 ? 0 : -1);
-        if (!change) {
-          scrollTo(file, top());
-          focusChange(null);
-          return true;
-        }
-        target = change;
-      }
-      scrollTo(target, line());
-      focusChange(target);
+      focusChange(target.matches(CHANGE) ? target : null);
       return true;
     },
     file(dir: 1 | -1): boolean {
@@ -117,11 +120,14 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
       focusChange(null);
       return true;
     },
-    thread(dir: 1 | -1): boolean {
-      const target = step(all(THREAD), line(), dir);
-      if (!target) return false;
-      scrollTo(target, line());
-      return true;
+    /**
+     * Moves to the next/previous comment thread. Like `change`, it goes into
+     * the collapsed files on the way, but only those `hasThreads` names: the
+     * others would be opened for nothing.
+     */
+    thread(dir: 1 | -1, hasThreads: (path: string) => boolean, open: (path: string) => void): boolean {
+      const stops = all(`${THREAD}, ${COLLAPSED}`).filter((el) => !el.matches(FILE) || hasThreads(el.dataset.path!));
+      return !!into(step(stops, line(), dir), THREAD, dir, open);
     },
     /** Scrolls a file's header to the top, or keeps it there (after collapsing a file scrolled past). */
     showFile(path: string) {

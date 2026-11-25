@@ -163,11 +163,13 @@ export function CodePage() {
     if (path) requestAnimationFrame(() => nav.showFile(path));
   };
 
-  /** j and k go through every change of the diff: a collapsed file on the way is opened, viewed or not. */
+  /** j, k, ] and [ go through everything in the diff: a collapsed file on the way is opened, viewed or not. */
   const openForNav = (path: string) => {
     const file = fileByPath(path);
     if (file) setOpen(file, true);
   };
+
+  const hasThreads = (path: string) => threadCount(path) > 0;
 
   const keys: Record<string, () => void> = {
     j: () => nav.change(1, openForNav) || say("Last change. u jumps to the next unviewed file"),
@@ -176,8 +178,8 @@ export function CodePage() {
     p: () => nav.file(-1) || say("First file"),
     J: () => keys.n(),
     K: () => keys.p(),
-    "]": () => nav.thread(1) || say("No more comments below"),
-    "[": () => nav.thread(-1) || say("No more comments above"),
+    "]": () => nav.thread(1, hasThreads, openForNav) || say("No more comments below"),
+    "[": () => nav.thread(-1, hasThreads, openForNav) || say("No more comments above"),
     u: nextUnviewed,
     v: () => {
       const file = fileByPath(nav.currentFile());
