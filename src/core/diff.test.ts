@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseDiff, parseDiffRef, resolveDiffRef, isNoise } from "./diff.ts";
+import { changeCount, parseDiff, parseDiffRef, resolveDiffRef, isNoise } from "./diff.ts";
 
 const fixture = parseDiff(readFileSync(new URL("../../fixtures/sample/01/diff.patch", import.meta.url), "utf8"));
 
@@ -97,4 +97,29 @@ test("recognises generated files", () => {
   assert.equal(isNoise("yarn.lock"), true);
   assert.equal(isNoise("packages/a/pnpm-lock.yaml"), true);
   assert.equal(isNoise("src/lock.ts"), false);
+});
+
+test("counts the changes of a file: runs of changed lines, per hunk", () => {
+  const [file] = parseDiff(
+    [
+      "diff --git a/a.txt b/a.txt",
+      "--- a/a.txt",
+      "+++ b/a.txt",
+      "@@ -1,6 +1,6 @@",
+      "-one",
+      "+ONE",
+      " two",
+      "+two and a half",
+      " three",
+      "-four",
+      "-five",
+      " six",
+      "@@ -20,2 +20,3 @@",
+      " twenty",
+      "+twenty-one",
+      " twenty-two",
+      "",
+    ].join("\n"),
+  );
+  assert.equal(changeCount(file), 4);
 });

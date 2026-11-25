@@ -178,6 +178,24 @@ const NOISE = [
   /\.(snap|map)$/,
 ];
 
+/**
+ * Number of changes in a file: runs of added and deleted lines with nothing
+ * unchanged between them. It is what the Code page steps through with j and k
+ * and marks with `chg-start` (see `changeStarts` in Diff.tsx), counted from
+ * the diff, so it is known for a file that is not rendered. The same in the
+ * unified and the split view: pairing deletions with additions keeps a run in
+ * one piece.
+ */
+export function changeCount(file: DiffFile): number {
+  let count = 0;
+  for (const hunk of file.hunks) {
+    hunk.lines.forEach((line, i) => {
+      if (line.kind !== "context" && !(i > 0 && hunk.lines[i - 1].kind !== "context")) count++;
+    });
+  }
+  return count;
+}
+
 export function isNoise(path: string): boolean {
   return NOISE.some((re) => re.test(path));
 }

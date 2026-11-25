@@ -117,3 +117,22 @@ test("] leaves a collapsed file without threads closed", async ({ page, mex }) =
   await expect(file(page, ROW).locator("tr.comment-row")).toBeInViewport();
   await expect(file(page, ORDERS)).toHaveClass(/\bcollapsed\b/);
 });
+
+test("the toolbar counts the changes of collapsed files too", async ({ page, mex }) => {
+  const position = page.locator(".change-pos");
+  await page.goto(`${mex.url}code`);
+  await expect(position).toHaveText("change – of 3");
+
+  await markViewed(page, ORDERS); // one change, now above the reader
+  await expect(position).toHaveText("change 1 of 3");
+  await page.keyboard.press("j");
+  await expect(position).toHaveText("change 2 of 3");
+
+  await page.keyboard.press("k");
+  await expect(current(page)).toHaveAttribute("data-path", ORDERS);
+  await expect(position).toHaveText("change 1 of 3");
+
+  await page.getByRole("button", { name: "Split" }).click();
+  await collapse(page, ROW);
+  await expect(position).toContainText("of 3");
+});

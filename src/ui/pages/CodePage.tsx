@@ -12,6 +12,7 @@ import { openFinishDialog } from "../components/FinishDialog.tsx";
 import { focusRequest } from "../threadFocus.ts";
 import type { DiffFile } from "../../core/types.ts";
 import { anchorFile } from "../../core/anchor.ts";
+import { changeCount } from "../../core/diff.ts";
 
 /**
  * The whole diff of the round, GitHub-like, with a collapsible file tree on
@@ -41,6 +42,8 @@ export function CodePage() {
     return allFiles().filter((f) => (!q || f.path.toLowerCase().includes(q)) && !(hideViewed() && viewed.isViewed(f)));
   });
   const tree = createMemo(() => buildTree(files()));
+  // For the "change N of M" of the toolbar: a collapsed file does not render its changes.
+  const changeCounts = createMemo(() => new Map(files().map((f) => [f.path, changeCount(f)])));
   const viewedCount = () => allFiles().filter(viewed.isViewed).length;
   const totals = () => {
     const list = allFiles();
@@ -80,7 +83,7 @@ export function CodePage() {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       setCurrent(nav.currentFile());
-      setPosition(nav.position());
+      setPosition(nav.position((path) => changeCounts().get(path) ?? 0));
     });
   };
   onMount(() => {

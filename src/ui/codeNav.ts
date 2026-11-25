@@ -152,10 +152,27 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
     },
     /** Rows of the current change; the last one is where a comment on it goes. */
     focusedRows: () => focused.filter((r) => r.isConnected),
-    /** `index` (1-based; 0 above the first) and `total` of the changes, for the toolbar. */
-    position(): { index: number; total: number } {
-      const starts = all(CHANGE);
-      return { index: countAbove(starts, line() + 2), total: starts.length };
+    /**
+     * `index` (1-based; 0 above the first) and `total` of the changes, for the
+     * toolbar. A collapsed file shows none of its changes, so `changesIn` says
+     * how many it has; they count as passed once the file is above the line.
+     */
+    position(changesIn: (path: string) => number): { index: number; total: number } {
+      const y = line() + 2;
+      let index = 0;
+      let total = 0;
+      for (const file of all(FILE)) {
+        if (file.matches(COLLAPSED)) {
+          const count = changesIn(file.dataset.path!);
+          total += count;
+          if (file.getBoundingClientRect().top <= y) index += count;
+        } else {
+          const starts = [...file.querySelectorAll<HTMLElement>(CHANGE)];
+          total += starts.length;
+          index += countAbove(starts, y);
+        }
+      }
+      return { index, total };
     },
     clearFocus: () => focusChange(null),
     focusChange,
