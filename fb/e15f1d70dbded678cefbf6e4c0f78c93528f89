@@ -1,0 +1,24 @@
+src/ui/codeNav.ts
+  s_7aa98d920fa5a9::t_440fa9cabfc0d2 14-17,19
+src/ui/styles.css
+  s_7aa98d920fa5a9::t_905e8443fd2fd1 1937
+  s_7aa98d920fa5a9::t_440fa9cabfc0d2 1887-1936,1938-1983
+src/ui/threadFocus.ts
+  s_7aa98d920fa5a9::t_440fa9cabfc0d2 124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fbe15f1d70dbded678cefbf6e4c0f78c93528f89",
+  "prompts": {},
+  "sessions": {
+    "s_7aa98d920fa5a9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f9b5d963-1d91-442f-b219-c519f0238236",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
