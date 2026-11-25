@@ -11,6 +11,10 @@ const THREAD = "tr.comment-row, .file-threads";
 /** Gap between the sticky headers and a target scrolled to. */
 const MARGIN = 64;
 
+export function scrollPageBy(dy: number) {
+  window.scrollTo({ top: window.scrollY + dy });
+}
+
 /** The bottom of the Code page's sticky toolbar: files are scrolled to start here. `root` holds the page. */
 export function filesTop(root: ParentNode | undefined): number {
   return root?.querySelector(".code-toolbar")?.getBoundingClientRect().bottom ?? 0;
@@ -39,7 +43,7 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
   };
 
   const scrollTo = (el: HTMLElement, y: number) => {
-    window.scrollBy({ top: el.getBoundingClientRect().top - y });
+    scrollPageBy(el.getBoundingClientRect().top - y);
     last = { el, scrollY: window.scrollY };
   };
 
