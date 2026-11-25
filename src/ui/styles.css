@@ -2052,3 +2052,100 @@ body.selecting-lines * {
     box-shadow: 0 0 0 3px transparent;
   }
 }
+
+/* Narrow windows */
+
+/*
+ * The top bar wraps instead of pushing its right side off the page. Its height
+ * then depends on what is in it, so it scrolls away with the page, and the
+ * sticky bars below stick to the top of the window.
+ */
+@media (max-width: 1024px) {
+  :root,
+  :root:has(.masthead.finished) {
+    --topbar-h: 0px;
+  }
+  .masthead {
+    position: static;
+  }
+  .topbar {
+    flex-wrap: wrap;
+    gap: 0 16px;
+    height: auto;
+    min-height: 52px;
+    padding: 0 12px;
+  }
+  .topbar-nav {
+    flex-wrap: wrap;
+    height: auto;
+  }
+  .topbar-nav a,
+  .topbar-nav .nav-disabled {
+    height: 52px;
+  }
+  .topbar > :not(.topbar-nav) {
+    margin-block: 8px;
+  }
+  .topbar-status {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+  .round-picker {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .banner.finished {
+    height: auto;
+    min-height: 41px;
+    padding-block: 8px;
+  }
+}
+
+/* The Code page's toolbar and file headers wrap; the toolbar, now of any height, scrolls away with the page. */
+@media (max-width: 1280px) {
+  .code-layout {
+    --toolbar-h: 0px;
+  }
+  .code-toolbar {
+    position: static;
+    flex-wrap: wrap;
+    row-gap: 8px;
+    height: auto;
+    min-height: 45px;
+    padding-block: 8px;
+  }
+  .diff-header {
+    flex-wrap: wrap;
+  }
+  .diff-path {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* No room for the file tree beside the code: it goes above it. */
+@media (max-width: 760px) {
+  .code-layout,
+  .code-layout.sidebar-closed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .file-sidebar {
+    position: static;
+    height: auto;
+    max-height: 50vh;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .code-layout.sidebar-closed .file-sidebar {
+    display: none;
+  }
+  .tree-scroll {
+    min-height: 0;
+  }
+  .sidebar-resize {
+    display: none;
+  }
+  .code-main {
+    padding-inline: 12px;
+  }
+}
