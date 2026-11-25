@@ -11,9 +11,12 @@ const THREAD = "tr.comment-row, .file-threads";
 /** Gap between the sticky headers and a target scrolled to. */
 const MARGIN = 64;
 
-/** The bottom of the Code page's sticky toolbar: files are scrolled to start here. `root` holds the page. */
+/**
+ * The bottom of the Code page's sticky toolbar: files are scrolled to start here. `root` holds the page.
+ * In a narrow window the toolbar is not sticky and scrolls off the top; files then start at the top of the window.
+ */
 export function filesTop(root: ParentNode | undefined): number {
-  return root?.querySelector(".code-toolbar")?.getBoundingClientRect().bottom ?? 0;
+  return Math.max(0, root?.querySelector(".code-toolbar")?.getBoundingClientRect().bottom ?? 0);
 }
 
 /** Where a change or thread is scrolled to on the Code page: below the toolbar and a file header. */

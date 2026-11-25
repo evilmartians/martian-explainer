@@ -121,7 +121,7 @@ function reveal(thread: HTMLElement, mine: number) {
  */
 function scrollTo(el: HTMLElement) {
   const code = el.closest<HTMLElement>(".code-layout");
-  const top = code ? readingLine(code) : (document.querySelector(".masthead")?.getBoundingClientRect().bottom ?? 0) + MARGIN;
+  const top = code ? readingLine(code) : Math.max(0, document.querySelector(".masthead")?.getBoundingClientRect().bottom ?? 0) + MARGIN;
   const rect = el.getBoundingClientRect();
   const spare = window.innerHeight - top - rect.height;
   window.scrollBy({ top: rect.top - top - Math.max(0, spare / 2) });
