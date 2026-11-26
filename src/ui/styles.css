@@ -975,6 +975,7 @@ body.resizing {
 }
 .theme-picker {
   position: relative;
+  margin-right: -5px;
 }
 .theme-menu {
   position: absolute;
