@@ -52,10 +52,16 @@ jobs:
 
   # Layout defects on the Code page (elements sticking out of the viewport or
   # of their container) at viewport widths from 320 to 1440 px. The report is
-  # in the job summary. The job does not fail on issues: it reports them.
+  # in the job summary.
+  #
+  # Trial mode: the job only reports. Issues do not fail it (fail-on-issues),
+  # and if the job itself breaks (the linter errors, the server does not
+  # start), the workflow run still passes (continue-on-error). To make it a
+  # gate, set fail-on-issues to true and remove continue-on-error.
   visual-lint:
     name: Visual lint of the Code page
     runs-on: ubuntu-latest
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -71,3 +77,4 @@ jobs:
       - uses: evilmartians/visual-lint@f9521401c72f1b50ed8b39a093b294f085c0f79e
         with:
           urls: http://localhost:3729/code
+          fail-on-issues: false
