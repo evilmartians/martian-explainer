@@ -1,0 +1,27 @@
+.github/workflows/test.yml
+  s_7aa98d920fa5a9::t_efa2e62059e0eb 52-54,61-63,65-79
+  s_7aa98d920fa5a9::t_2b7f33076faab7 1-2
+src/ui/codeNav.ts
+  s_7aa98d920fa5a9::t_440fa9cabfc0d2 14-17,19
+src/ui/styles.css
+  s_7aa98d920fa5a9::t_905e8443fd2fd1 2105
+  s_7aa98d920fa5a9::t_440fa9cabfc0d2 2055-2104,2106-2151
+src/ui/threadFocus.ts
+  s_7aa98d920fa5a9::t_440fa9cabfc0d2 124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3609a5daa9120b65be39876ad902172c7bf77c4d",
+  "prompts": {},
+  "sessions": {
+    "s_7aa98d920fa5a9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f9b5d963-1d91-442f-b219-c519f0238236",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
