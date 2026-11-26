@@ -1101,6 +1101,15 @@ body.resizing {
   background: var(--done-emphasis);
   color: #fff;
 }
+/* The click target of a "viewed" checkbox: 4px around the box on every side,
+   so a near miss does not open the file. */
+.viewed-hit {
+  display: flex;
+  flex: none;
+  margin: -4px;
+  padding: 4px;
+  cursor: pointer;
+}
 .viewed-check {
   margin: 0;
   flex: none;

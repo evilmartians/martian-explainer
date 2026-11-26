@@ -91,15 +91,16 @@ function DirNode(props: TreeProps & { node: TreeNode & { kind: "dir" }; depth: n
   return (
     <li role="treeitem" aria-expanded={open()}>
       <div class="tree-row tree-dir" style={{ "--depth": props.depth }} onClick={() => props.toggleDir(props.node.path)}>
-        <input
-          type="checkbox"
-          class="viewed-check"
-          title="Mark all files in this directory as viewed"
-          checked={viewed() === files().length}
-          ref={(el) => createEffect(() => (el.indeterminate = viewed() > 0 && viewed() < files().length))}
-          onClick={(e) => e.stopPropagation()}
-          onChange={(e) => props.setViewed(files(), e.currentTarget.checked)}
-        />
+        <label class="viewed-hit" onClick={(e) => e.stopPropagation()}>
+          <input
+            type="checkbox"
+            class="viewed-check"
+            title="Mark all files in this directory as viewed"
+            checked={viewed() === files().length}
+            ref={(el) => createEffect(() => (el.indeterminate = viewed() > 0 && viewed() < files().length))}
+            onChange={(e) => props.setViewed(files(), e.currentTarget.checked)}
+          />
+        </label>
         <span class="tree-chevron">{open() ? "▾" : "▸"}</span>
         <span class="tree-name">{props.node.name}</span>
         <Show when={!open()}>
@@ -141,14 +142,15 @@ function FileNode(props: TreeProps & { file: DiffFile; name: string; depth: numb
         title={props.file.status === "renamed" ? `${props.file.oldPath} → ${props.file.path}` : props.file.path}
         onClick={() => props.onSelect(props.file)}
       >
-        <input
-          type="checkbox"
-          class="viewed-check"
-          title="Viewed (v)"
-          checked={viewed()}
-          onClick={(e) => e.stopPropagation()}
-          onChange={(e) => props.setViewed([props.file], e.currentTarget.checked)}
-        />
+        <label class="viewed-hit" onClick={(e) => e.stopPropagation()}>
+          <input
+            type="checkbox"
+            class="viewed-check"
+            title="Viewed (v)"
+            checked={viewed()}
+            onChange={(e) => props.setViewed([props.file], e.currentTarget.checked)}
+          />
+        </label>
         <span class={`tree-status status-${props.file.status}`} title={props.file.status}>
           {props.file.status[0].toUpperCase()}
         </span>
