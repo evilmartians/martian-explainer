@@ -10,6 +10,7 @@ import { FileTree, buildTree, treeFiles } from "../components/FileTree.tsx";
 import { useSelectionPopover } from "../components/TextComments.tsx";
 import { openFinishDialog } from "../components/FinishDialog.tsx";
 import { focusRequest } from "../threadFocus.ts";
+import { ThemePicker } from "../components/ThemePicker.tsx";
 import type { DiffFile } from "../../core/types.ts";
 import { anchorFile } from "../../core/anchor.ts";
 
@@ -319,6 +320,7 @@ export function CodePage() {
               <button class="link-button" onClick={() => setHelp(true)}>
                 Keyboard shortcuts <kbd>?</kbd>
               </button>
+              <ThemePicker />
             </div>
             <div class="sidebar-resize" onPointerDown={startResize} title="Drag to resize" />
           </aside>
