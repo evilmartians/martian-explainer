@@ -1,0 +1,22 @@
+skills/mex/aspects.md
+  s_c095fbd8d245d3::t_7f24132bfba69d 120
+  s_c095fbd8d245d3::t_bdf781b1134f70 114,116,118,122
+README.md
+  s_c095fbd8d245d3::t_bdf781b1134f70 93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d0aae490cd2c56463060660a45257691a53466c1",
+  "prompts": {},
+  "sessions": {
+    "s_c095fbd8d245d3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21788-dad1-7a21-95a7-625810be7978",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
