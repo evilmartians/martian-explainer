@@ -942,8 +942,8 @@ body.resizing {
   color: var(--fg-muted);
 }
 .theme-picker svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.4;
@@ -959,13 +959,13 @@ body.resizing {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   color: var(--fg-muted);
   background: none;
   border: 0;
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: pointer;
 }
 .theme-toggle:hover,
@@ -975,14 +975,15 @@ body.resizing {
 }
 .theme-picker {
   position: relative;
-  margin-right: -5px;
+  margin-right: -6px;
 }
 .theme-menu {
   position: absolute;
   right: 0;
-  bottom: calc(100% + 6px);
+  top: calc(100% + 6px);
   z-index: 50;
   min-width: 132px;
+  font-size: 13px;
   padding: 4px;
   background: var(--bg);
   border: 1px solid var(--border);
@@ -1007,6 +1008,8 @@ body.resizing {
   background: var(--hover-bg);
 }
 .theme-menu svg {
+  width: 14px;
+  height: 14px;
   color: var(--fg-muted);
 }
 .theme-check {
