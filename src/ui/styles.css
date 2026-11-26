@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --fg: #1f2328;
   --fg-muted: #59636e;
   --bg: #ffffff;
@@ -10,11 +11,86 @@
   --del-bg: #ffebe9;
   --del-num-bg: #ffcecb;
   --hunk-bg: #ddf4ff;
-  /* The foreground of the highlighting theme (THEME in core/highlight.ts): code in it comes without a span. */
+  /* The foreground of the highlighting theme (THEMES in core/highlight.ts): code in it comes without a span. */
   --code-fg: #24292e;
+
+  --success: #1a7f37;
+  --success-emphasis: #1f883d;
+  --danger: #d1242f;
+  --danger-emphasis: #cf222e;
+  --attention: #9a6700;
+  --attention-emphasis: #9a6700;
+  --done: #8250df;
+  --done-emphasis: #8250df;
+  --severe: #bc4c00;
+  --accent-emphasis: #0969da;
+  --success-border: #4ac26b;
+  --attention-bg: #fff8c5;
+  --quote-active-bg: #f8e08e;
+  --mark: #d4a72c;
+  --mark-strong: #bf8700;
+  --nav-mark: #fd8c73;
+
+  --button-bg: #f6f8fa;
+  --button-hover-bg: #eef1f4;
+  --primary-hover: #1a7f37;
+  --hover-bg: rgba(0, 0, 0, 0.04);
+  --counter-bg: rgba(0, 0, 0, 0.08);
+  --spinner-track: rgba(0, 0, 0, 0.15);
+  --strike: rgba(0, 0, 0, 0.25);
+  --emphasis-bg: #1f2328;
+  --backdrop: rgba(31, 35, 40, 0.4);
+  --shadow-depth: 1;
+  --flash: brightness(0.9);
+
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --topbar-h: 52px;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --fg: #f0f6fc;
+  --fg-muted: #9198a1;
+  --bg: #0d1117;
+  --bg-subtle: #151b23;
+  --border: #3d444d;
+  --accent: #4493f8;
+  --add-bg: #2ea04326;
+  --add-num-bg: #3fb9504d;
+  --del-bg: #f851491a;
+  --del-num-bg: #f851494d;
+  --hunk-bg: #388bfd1a;
+  --code-fg: #e6edf3;
+
+  --success: #3fb950;
+  --success-emphasis: #238636;
+  --danger: #f85149;
+  --danger-emphasis: #da3633;
+  --attention: #d29922;
+  --attention-emphasis: #9e6a03;
+  --done: #ab7df8;
+  --done-emphasis: #8957e5;
+  --severe: #db6d28;
+  --accent-emphasis: #1f6feb;
+  --success-border: #2ea04366;
+  --attention-bg: #bb800926;
+  --quote-active-bg: #d2992266;
+  --mark: #bb8009;
+  --mark-strong: #d29922;
+  --nav-mark: #f78166;
+
+  --button-bg: #212830;
+  --button-hover-bg: #262c36;
+  --primary-hover: #29903b;
+  --hover-bg: #656c7633;
+  --counter-bg: #656c7633;
+  --spinner-track: rgba(255, 255, 255, 0.15);
+  --strike: rgba(255, 255, 255, 0.3);
+  --emphasis-bg: #3d444d;
+  --backdrop: rgba(1, 4, 9, 0.6);
+  --shadow-depth: 3;
+  --flash: brightness(1.4);
 }
 
 * {
@@ -38,6 +114,12 @@ a:hover {
   text-decoration: underline;
 }
 
+input,
+textarea {
+  background: var(--bg);
+  color: var(--fg);
+}
+
 code {
   font-family: var(--mono);
   font-size: inherit;
@@ -50,13 +132,13 @@ code {
   color: var(--fg-muted);
 }
 .error {
-  color: #d1242f;
+  color: var(--danger);
 }
 .add {
-  color: #1a7f37;
+  color: var(--success);
 }
 .del {
-  color: #d1242f;
+  color: var(--danger);
 }
 
 /* Top bar */
@@ -76,6 +158,8 @@ code {
   position: sticky;
   top: 0;
   z-index: 10;
+  /* the dark theme's banner backgrounds are translucent */
+  background: var(--bg);
 }
 :root:has(.masthead.finished) {
   /* topbar + finished banner, so sticky elements below clear both */
@@ -105,14 +189,14 @@ code {
 }
 .topbar-nav a:hover {
   text-decoration: none;
-  background: rgba(0, 0, 0, 0.04);
+  background: var(--hover-bg);
 }
 .topbar-nav a.active {
-  border-bottom-color: #fd8c73;
+  border-bottom-color: var(--nav-mark);
   font-weight: 600;
 }
 .topbar-nav .count {
-  background: rgba(0, 0, 0, 0.08);
+  background: var(--counter-bg);
   border-radius: 10px;
   padding: 0 6px;
   font-size: 12px;
@@ -135,7 +219,7 @@ code {
 }
 .streaming-off {
   font-size: 12px;
-  color: #9a6700;
+  color: var(--attention);
   cursor: help;
 }
 .agent-status {
@@ -148,14 +232,14 @@ code {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #cf222e;
+  background: var(--danger-emphasis);
   margin-right: 6px;
 }
 .agent-status.waiting::before {
-  background: #1a7f37;
+  background: var(--success);
 }
 .agent-status.working::before {
-  background: #bf8700;
+  background: var(--mark-strong);
 }
 
 .banner {
@@ -175,11 +259,11 @@ code {
   font-weight: 600;
 }
 .finished-icon {
-  color: #1a7f37;
+  color: var(--success);
   flex: none;
 }
 .banner.warning {
-  background: #fff8c5;
+  background: var(--attention-bg);
 }
 
 /* Rounds */
@@ -221,20 +305,20 @@ code {
   padding: 4px 12px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--bg-subtle);
+  background: var(--button-bg);
   color: var(--fg);
   cursor: pointer;
 }
 .button:hover {
-  background: #eef1f4;
+  background: var(--button-hover-bg);
 }
 .button.primary {
-  background: #1f883d;
-  border-color: #1f883d;
+  background: var(--success-emphasis);
+  border-color: var(--success-emphasis);
   color: #fff;
 }
 .button.primary:hover {
-  background: #1a7f37;
+  background: var(--primary-hover);
 }
 .button:disabled {
   opacity: 0.5;
@@ -367,11 +451,11 @@ code {
 }
 .in-progress.stopped {
   border-style: solid;
-  border-color: #d4a72c66;
-  background: #fff8c5;
+  border-color: color-mix(in srgb, var(--mark) 40%, transparent);
+  background: var(--attention-bg);
 }
 .nav-progress.stopped {
-  color: #9a6700;
+  color: var(--attention);
 }
 .in-progress .spinner {
   flex: none;
@@ -382,7 +466,7 @@ code {
   display: inline-block;
   width: 12px;
   height: 12px;
-  border: 2px solid rgba(0, 0, 0, 0.15);
+  border: 2px solid var(--spinner-track);
   border-top-color: var(--fg-muted);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -437,10 +521,10 @@ code {
 /* Comments */
 
 ::highlight(mex-quote) {
-  background: #fff8c5;
+  background: var(--attention-bg);
 }
 ::highlight(mex-quote-active) {
-  background: #f8e08e;
+  background: var(--quote-active-bg);
 }
 
 .selection-popover {
@@ -448,8 +532,8 @@ code {
   transform: translate(-50%, calc(-100% - 8px));
   display: flex;
   border-radius: 6px;
-  background: var(--fg);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  background: var(--emphasis-bg);
+  box-shadow: 0 2px 8px rgb(0 0 0 / calc(0.15 * var(--shadow-depth)));
   z-index: 5;
 }
 .selection-popover button {
@@ -493,7 +577,7 @@ code {
   transition: top 0.15s ease, box-shadow 0.15s ease;
 }
 .margin-card.active {
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 2px 10px rgb(0 0 0 / calc(0.12 * var(--shadow-depth)));
 }
 .margin-card-head {
   display: flex;
@@ -503,7 +587,7 @@ code {
   padding: 6px 12px;
   border: 0;
   border-radius: 6px 6px 0 0;
-  background: #fff8c5;
+  background: var(--attention-bg);
   font: inherit;
   font-size: 16px;
   color: var(--fg-muted);
@@ -573,7 +657,7 @@ button.margin-card-head {
 .quote {
   margin: 0 0 8px;
   padding: 4px 12px;
-  background: #fff8c5;
+  background: var(--attention-bg);
   color: var(--fg-muted);
   font-size: 16px;
 }
@@ -603,7 +687,7 @@ button.margin-card-head {
   margin-bottom: 2px;
 }
 .message.agent .message-author {
-  color: #8250df;
+  color: var(--done);
 }
 .message-body p:last-child {
   margin-bottom: 0;
@@ -695,7 +779,7 @@ button.margin-card-head {
   padding: 0 0 1px;
   border: 0;
   border-radius: 4px;
-  background: var(--accent);
+  background: var(--accent-emphasis);
   color: #fff;
   font-size: 14px;
   font-weight: 600;
@@ -711,11 +795,11 @@ button.margin-card-head {
 }
 
 .aspect-problems {
-  border: 1px dashed #d1242f;
+  border: 1px dashed var(--danger);
   border-radius: 6px;
   padding: 8px 12px;
   margin: 12px 0;
-  color: #d1242f;
+  color: var(--danger);
 }
 .aspect-problems p {
   margin: 0;
@@ -726,11 +810,11 @@ button.margin-card-head {
 }
 
 .diff-missing {
-  border: 1px dashed #d1242f;
+  border: 1px dashed var(--danger);
   border-radius: 6px;
   padding: 8px 12px;
   margin: 12px 0 20px;
-  color: #d1242f;
+  color: var(--danger);
 }
 
 /* Code page */
@@ -806,7 +890,7 @@ body.resizing {
 }
 .progress-bar {
   height: 100%;
-  background: #1f883d;
+  background: var(--success-emphasis);
   border-radius: 3px;
   transition: width 0.3s ease;
 }
@@ -846,11 +930,90 @@ body.resizing {
   padding: 8px 12px;
 }
 .sidebar-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   padding: 6px 12px;
   border-top: 1px solid var(--border);
   font-size: 12px;
 }
 .sidebar-foot .link-button {
+  color: var(--fg-muted);
+}
+.theme-picker svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.theme-picker svg .fill {
+  fill: currentColor;
+  stroke: none;
+}
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--fg-muted);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.theme-toggle:hover,
+.theme-toggle.open {
+  color: var(--fg);
+  background: var(--hover-bg);
+}
+.theme-picker {
+  position: relative;
+  margin-right: -6px;
+}
+.theme-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 50;
+  min-width: 132px;
+  font-size: 13px;
+  padding: 4px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, calc(0.12 * var(--shadow-depth)));
+}
+.theme-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  font: inherit;
+  color: var(--fg);
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.theme-menu button:hover {
+  background: var(--hover-bg);
+}
+.theme-menu svg {
+  width: 14px;
+  height: 14px;
+  color: var(--fg-muted);
+}
+.theme-check {
+  margin-left: auto;
   color: var(--fg-muted);
 }
 
@@ -897,7 +1060,7 @@ body.resizing {
 .tree-file.viewed .tree-name {
   color: var(--fg-muted);
   text-decoration: line-through;
-  text-decoration-color: rgba(0, 0, 0, 0.25);
+  text-decoration-color: var(--strike);
 }
 .tree-file.noise .tree-name {
   font-style: italic;
@@ -918,16 +1081,16 @@ body.resizing {
   font-size: 10px;
   font-weight: 700;
   color: #fff;
-  background: #9a6700;
+  background: var(--attention-emphasis);
 }
 .status-added {
-  background: #1a7f37;
+  background: var(--success-emphasis);
 }
 .status-deleted {
-  background: #cf222e;
+  background: var(--danger-emphasis);
 }
 .status-renamed {
-  background: #0969da;
+  background: var(--accent-emphasis);
 }
 .tree-threads {
   flex: none;
@@ -935,13 +1098,13 @@ body.resizing {
   line-height: 16px;
   padding: 0 6px;
   border-radius: 8px;
-  background: #8250df;
+  background: var(--done-emphasis);
   color: #fff;
 }
 .viewed-check {
   margin: 0;
   flex: none;
-  accent-color: #1f883d;
+  accent-color: var(--success-emphasis);
   cursor: pointer;
 }
 
@@ -1031,6 +1194,7 @@ kbd + kbd {
 .segmented button {
   border: 0;
   background: var(--bg-subtle);
+  color: var(--fg);
   padding: 4px 12px;
   font: inherit;
   cursor: pointer;
@@ -1075,12 +1239,12 @@ kbd + kbd {
 }
 .viewed-toggle input {
   margin: 0;
-  accent-color: #1f883d;
+  accent-color: var(--success-emphasis);
   cursor: pointer;
 }
 .viewed-toggle.checked {
-  background: #dafbe1;
-  border-color: #4ac26b;
+  background: var(--add-bg);
+  border-color: var(--success-border);
 }
 
 /* "Reviewed" in a hunk header: the file header's "Viewed", for one hunk. */
@@ -1117,14 +1281,14 @@ kbd + kbd {
 
 /* The current change of the keyboard navigation: a bar on the left edge. */
 .diff-table tr.chg-focus > td:first-child {
-  box-shadow: inset 3px 0 0 #fd8c73;
+  box-shadow: inset 3px 0 0 var(--nav-mark);
 }
 .diff-table tr.chg-focus > td {
   animation: chg-flash 0.6s ease-out;
 }
 @keyframes chg-flash {
   from {
-    filter: brightness(0.9);
+    filter: var(--flash);
   }
 }
 
@@ -1137,10 +1301,10 @@ kbd + kbd {
   transform: translateX(-50%);
   padding: 6px 14px;
   border-radius: 6px;
-  background: var(--fg);
+  background: var(--emphasis-bg);
   color: #fff;
   font-size: 13px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 12px rgb(0 0 0 / calc(0.2 * var(--shadow-depth)));
   z-index: 20;
   animation: toast-in 0.15s ease-out;
 }
@@ -1154,7 +1318,7 @@ kbd + kbd {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(31, 35, 40, 0.4);
+  background: var(--backdrop);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1164,7 +1328,7 @@ kbd + kbd {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 10px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 12px 32px rgb(0 0 0 / calc(0.2 * var(--shadow-depth)));
   padding: 16px 20px;
   width: min(460px, calc(100vw - 32px));
 }
@@ -1261,9 +1425,9 @@ kbd + kbd {
   transform: translateX(-50%);
   pointer-events: auto;
   background: var(--bg);
-  border: 1px solid #4ac26b;
+  border: 1px solid var(--success-border);
   border-radius: 10px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 12px 32px rgb(0 0 0 / calc(0.18 * var(--shadow-depth)));
   padding: 14px 20px;
   text-align: center;
   animation: toast-in 0.25s ease-out;
@@ -1351,12 +1515,12 @@ kbd + kbd {
   color: var(--fg-muted);
 }
 .badge-added {
-  color: #1a7f37;
-  border-color: #1a7f37;
+  color: var(--success);
+  border-color: var(--success);
 }
 .badge-deleted {
-  color: #d1242f;
-  border-color: #d1242f;
+  color: var(--danger);
+  border-color: var(--danger);
 }
 
 .diff-note {
@@ -1364,7 +1528,7 @@ kbd + kbd {
   color: var(--fg-muted);
 }
 .diff-note.error {
-  color: #d1242f;
+  color: var(--danger);
 }
 
 .diff-table {
@@ -1403,6 +1567,10 @@ kbd + kbd {
   word-break: break-all;
   padding: 0 12px 0 8px;
 }
+/* --l and --d come from highlightBlock in core/highlight.ts */
+.diff-table .code span {
+  color: light-dark(var(--l), var(--d));
+}
 .diff-table .hunk td {
   background: var(--hunk-bg);
   color: var(--fg-muted);
@@ -1425,7 +1593,7 @@ kbd + kbd {
   cursor: pointer;
 }
 .expand:hover {
-  background: var(--accent);
+  background: var(--accent-emphasis);
   color: #fff;
 }
 
@@ -1495,14 +1663,14 @@ body.selecting-lines * {
 .line-frame {
   position: absolute;
   box-sizing: border-box;
-  border: 2px solid #d4a72c;
-  border-left: 5px solid #bf8700;
+  border: 2px solid var(--mark);
+  border-left: 5px solid var(--mark-strong);
   border-radius: 6px;
   /* below the sticky file header (z-index 2) */
   z-index: 1;
 }
 .line-frame.hover {
-  border: 2px solid rgb(212 167 44 / 55%);
+  border: 2px solid color-mix(in srgb, var(--mark) 55%, transparent);
 }
 
 /* Decisions page: the questions that steered the implementation. */
@@ -1570,7 +1738,7 @@ body.selecting-lines * {
 /* The agent's own calls stand out: nobody signed off on them. */
 .decision.source-default,
 .chip.source-default:not(.active) {
-  --source: #bc4c00;
+  --source: var(--severe);
 }
 .decision.source-plan {
   --source: var(--accent);
@@ -1623,7 +1791,7 @@ body.selecting-lines * {
 }
 /* The decision a hovered margin thread is on, when no passage of it can be highlighted. */
 .decision.thread-subject-active {
-  box-shadow: 0 0 0 2px rgb(212 167 44 / 55%);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mark) 55%, transparent);
 }
 .decision-body {
   padding: 4px 16px 12px 36px;
@@ -1712,15 +1880,15 @@ body.selecting-lines * {
   gap: 6px;
 }
 .threads-menu-button .count {
-  background: rgba(0, 0, 0, 0.08);
+  background: var(--counter-bg);
   border-radius: 10px;
   padding: 0 6px;
   font-size: 12px;
   font-weight: 500;
 }
 .threads-menu-button .count.waiting {
-  background: #fff8c5;
-  box-shadow: inset 0 0 0 1px #d4a72c;
+  background: var(--attention-bg);
+  box-shadow: inset 0 0 0 1px var(--mark);
 }
 .threads-popup {
   position: absolute;
@@ -1732,7 +1900,7 @@ body.selecting-lines * {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 8px 24px rgb(0 0 0 / calc(0.16 * var(--shadow-depth)));
   white-space: normal;
   z-index: 20;
 }
@@ -1816,7 +1984,7 @@ body.selecting-lines * {
   white-space: nowrap;
 }
 .threads-meta.waiting {
-  color: #9a6700;
+  color: var(--attention);
 }
 .threads-excerpt {
   display: -webkit-box;
@@ -1878,7 +2046,7 @@ body.selecting-lines * {
 @keyframes thread-focus {
   0%,
   35% {
-    box-shadow: 0 0 0 3px #d4a72c;
+    box-shadow: 0 0 0 3px var(--mark);
   }
   100% {
     box-shadow: 0 0 0 3px transparent;

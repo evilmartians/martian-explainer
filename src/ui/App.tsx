@@ -8,6 +8,7 @@ import { serverConnected } from "./events.ts";
 import { useProgress } from "./progress.ts";
 import { FinishDialog, openFinishDialog } from "./components/FinishDialog.tsx";
 import { ThreadsMenu } from "./components/ThreadList.tsx";
+import { ThemePicker } from "./components/ThemePicker.tsx";
 import type { AgentState, RoundInfo } from "../core/types.ts";
 
 export function App(props: { children?: JSX.Element }) {
@@ -107,6 +108,7 @@ function Layout(props: { children?: JSX.Element }) {
                 Finish review
               </button>
             </Show>
+            <ThemePicker />
           </div>
         </header>
         <Show when={comments.state()?.finished}>
