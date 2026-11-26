@@ -4,7 +4,7 @@ import { useSearchParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
 import { lineKey, lineOf, useComments } from "../comments.tsx";
 import { useViewed } from "../viewed.tsx";
-import { createCodeNav } from "../codeNav.ts";
+import { createCodeNav, type Holders } from "../codeNav.ts";
 import { Diff, fileAnchor, type DiffMode } from "../components/Diff.tsx";
 import { FileTree, buildTree, treeFiles } from "../components/FileTree.tsx";
 import { useSelectionPopover } from "../components/TextComments.tsx";
@@ -71,6 +71,7 @@ export function CodePage() {
   // Text selected inside a line thread can be quoted in a reply to it.
   const selection = useSelectionPopover(() => main);
   const nav = createCodeNav(() => root);
+  onCleanup(nav.dispose);
   const [current, setCurrent] = createSignal<string>();
   const [position, setPosition] = createSignal({ index: 0, total: 0 });
   const [help, setHelp] = createSignal(false);
@@ -83,7 +84,7 @@ export function CodePage() {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       setCurrent(nav.currentFile());
-      setPosition(nav.position((path) => changeCounts().get(path) ?? 0));
+      setPosition(nav.position(withChanges));
     });
   };
   onMount(() => {
@@ -124,15 +125,22 @@ export function CodePage() {
     const next = after(file)[0];
     markViewed([file], value);
     nav.clearFocus();
-    nav.showFile(value && next ? next.path : file.path);
-    if (value) nav.markPassed(file.path);
+    // Without a next file the reader stays at this one, now closed: it is behind them.
+    if (value && next) nav.showFile(next.path);
+    else nav.showFile(file.path, value);
     track();
   };
 
-  /** Opens or closes a file by hand. One just closed is behind the reader: j goes on below it. */
+  /**
+   * Opens or closes a file by a click on its header, which does not move the
+   * page. Closing the file the reader is in leaves them at its end; closing
+   * another one changes nothing about where they are.
+   */
   const toggleOpen = (file: DiffFile) => {
+    const inside = nav.inFile(file.path);
     setOpen(file, !isOpen(file));
-    if (!isOpen(file)) nav.markPassed(file.path);
+    if (inside && !isOpen(file)) nav.closedFile(file.path);
+    track();
   };
 
   const select = (file: DiffFile) => {
@@ -179,30 +187,35 @@ export function CodePage() {
     const file = fileByPath(path);
     if (file) setOpen(file, true);
   };
-  const withChanges = { holds: (path: string) => (changeCounts().get(path) ?? 0) > 0, open: openForNav };
+  const withChanges: Holders = { count: (path) => changeCounts().get(path) ?? 0, open: openForNav };
   /** A thread on a line is shown under that line, so only when the file shows the line. */
   const showsThread = (file: DiffFile, anchor: Anchor) =>
     anchor.kind !== "line" ||
     (wholeFile() && file.lineCount !== undefined) ||
     file.hunks.some((h) => h.lines.some((l) => lineKey(lineOf(l)) === lineKey(anchor)));
-  const withThreads = {
-    holds: (path: string) => {
+  const withThreads: Holders = {
+    count: (path) => {
       const file = fileByPath(path);
       const threads = whole() ? [] : (comments.state()?.threads ?? []);
-      return !!file && threads.some((t) => anchorFile(t.anchor) === path && showsThread(file, t.anchor));
+      return file ? threads.filter((t) => anchorFile(t.anchor) === path && showsThread(file, t.anchor)).length : 0;
     },
     open: openForNav,
   };
+  /** A step made with a key: the toolbar follows it even when the page did not scroll; at the end, `end` says so. */
+  const stepped = (moved: boolean, end: string) => {
+    track();
+    if (!moved) say(end);
+  };
 
   const keys: Record<string, () => void> = {
-    j: () => nav.change(1, withChanges) || say("Last change. u jumps to the next unviewed file"),
-    k: () => nav.change(-1, withChanges) || say("First change"),
-    n: () => nav.file(1) || say("Last file"),
-    p: () => nav.file(-1) || say("First file"),
+    j: () => stepped(nav.change(1, withChanges), "Last change. u jumps to the next unviewed file"),
+    k: () => stepped(nav.change(-1, withChanges), "First change"),
+    n: () => stepped(nav.file(1), "Last file"),
+    p: () => stepped(nav.file(-1), "First file"),
     J: () => keys.n(),
     K: () => keys.p(),
-    "]": () => nav.thread(1, withThreads) || say("No more comments below"),
-    "[": () => nav.thread(-1, withThreads) || say("No more comments above"),
+    "]": () => stepped(nav.thread(1, withThreads), "No more comments below"),
+    "[": () => stepped(nav.thread(-1, withThreads), "No more comments above"),
     u: nextUnviewed,
     v: () => {
       const file = fileByPath(nav.currentFile());
@@ -212,8 +225,7 @@ export function CodePage() {
       const file = fileByPath(nav.currentFile());
       if (!file) return;
       setOpen(file, !isOpen(file));
-      nav.showFile(file.path);
-      if (!isOpen(file)) nav.markPassed(file.path);
+      nav.showFile(file.path, !isOpen(file));
       track();
     },
     c: commentOnChange,
@@ -240,7 +252,9 @@ export function CodePage() {
         return;
       }
       const target = e.target as HTMLElement;
-      if (target.closest("input, textarea, select, [contenteditable]")) return;
+      // Keys typed into a field are text. A checkbox takes none of these keys: after ticking "Viewed" they go on working.
+      const field = target.closest<HTMLElement>("input, textarea, select, [contenteditable]");
+      if (field && !(field instanceof HTMLInputElement && field.type === "checkbox")) return;
       const action = keys[e.key];
       if (!action || (help() && e.key !== "?")) return;
       e.preventDefault();
