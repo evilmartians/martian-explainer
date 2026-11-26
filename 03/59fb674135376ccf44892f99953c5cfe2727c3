@@ -1,0 +1,19 @@
+.github/workflows/test.yml
+  s_7aa98d920fa5a9::t_3ca34d8b56309a 55-60,64,80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0359fb674135376ccf44892f99953c5cfe2727c3",
+  "prompts": {},
+  "sessions": {
+    "s_7aa98d920fa5a9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f9b5d963-1d91-442f-b219-c519f0238236",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
