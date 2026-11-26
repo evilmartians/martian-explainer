@@ -1,0 +1,26 @@
+src/ui/components/FileTree.tsx
+  s_2bfecf937d6704::t_b715d4d94c35a9 94,98,145,149
+  s_2bfecf937d6704::t_15f38bc6d559a7 95-97,99-103,146-148,150-153
+src/ui/styles.css
+  s_2bfecf937d6704::t_119638f52c9bed 1104-1105,1109-1110
+  s_2bfecf937d6704::t_15f38bc6d559a7 1106-1108,1111-1112
+e2e/file-tree.spec.ts
+  s_2bfecf937d6704::t_b715d4d94c35a9 1-9,12,14-20
+  s_2bfecf937d6704::t_119638f52c9bed 10-11,13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "edc4e773391f823501c76f35c64d4f677f58683e",
+  "prompts": {},
+  "sessions": {
+    "s_2bfecf937d6704": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8c790ccf-c866-4181-adfe-ede27655125e",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
