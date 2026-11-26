@@ -59,19 +59,37 @@ test("k goes into a collapsed file above and opens it", async ({ page, mex }) =>
   await expect(page.locator(".toast")).toHaveText("First change");
 });
 
-test("j goes into a collapsed file below and opens it", async ({ page, mex }) => {
+test("a file the reader has just closed is behind them: j goes on, k goes back into it", async ({ page, mex }) => {
   await page.goto(`${mex.url}code`);
-  await markViewed(page, ROW);
-  // The file just collapsed is where the reader is: nothing is below it, the changes of the other file are above.
+  await markViewed(page, ROW); // the last file: the reader stays at it
   await page.keyboard.press("j");
   await expect(page.locator(".toast")).toHaveText("Last change. u jumps to the next unviewed file");
-  await page.keyboard.press("k");
-  await expect(current(page)).toHaveAttribute("data-path", ORDERS);
+  await expect(file(page, ROW)).toHaveClass(/\bcollapsed\b/);
 
+  await page.keyboard.press("k");
+  await expect(file(page, ROW)).not.toHaveClass(/\bcollapsed\b/);
+  await expect(file(page, ROW).locator('tr.chg-focus[data-line-key="old:12"]')).toBeInViewport();
+});
+
+test("j goes into a collapsed file the reader has moved to with n", async ({ page, mex }) => {
+  await page.goto(`${mex.url}code`);
+  await collapse(page, ROW);
+  await page.keyboard.press("n");
+  await page.keyboard.press("n");
   await page.keyboard.press("j");
   await expect(file(page, ROW)).not.toHaveClass(/\bcollapsed\b/);
-  await expect(current(page)).toHaveAttribute("data-path", ROW);
   await expect(file(page, ROW).locator('tr.chg-focus[data-line-key="old:6"]')).toBeInViewport();
+  await expect(page.locator(".toast")).toHaveCount(0);
+});
+
+test("j goes into a collapsed file the reader was taken to after marking the one above as viewed", async ({ page, mex }) => {
+  await page.goto(`${mex.url}code`);
+  await collapse(page, ROW);
+  await markViewed(page, ORDERS);
+  await expect(page.locator(".change-pos")).toHaveText("change 1 of 3");
+  await page.keyboard.press("j");
+  await expect(current(page)).toHaveAttribute("data-path", ROW);
+  await expect(page.locator(".change-pos")).toHaveText("change 2 of 3");
 });
 
 test("with every file collapsed, k opens the file above and leaves the other closed", async ({ page, mex }) => {
@@ -110,12 +128,23 @@ test("] and [ go into collapsed files that hold threads and open them", async ({
 test("] leaves a collapsed file without threads closed", async ({ page, mex }) => {
   await comment(mex, { kind: "line", file: ROW, side: "new", line: 13 }, "Why two digits?");
   await page.goto(`${mex.url}code`);
-  await collapse(page, ORDERS);
   await collapse(page, ROW);
+  await collapse(page, ORDERS);
 
   await page.keyboard.press("]");
   await expect(file(page, ROW).locator("tr.comment-row")).toBeInViewport();
   await expect(file(page, ORDERS)).toHaveClass(/\bcollapsed\b/);
+});
+
+test("] leaves a collapsed file closed when its only thread is on a line the file does not show", async ({ page, mex }) => {
+  await comment(mex, { kind: "line", file: ROW, side: "new", line: 1 }, "An import far above the change");
+  await page.goto(`${mex.url}code`);
+  await collapse(page, ROW);
+  await collapse(page, ORDERS);
+
+  await page.keyboard.press("]");
+  await expect(page.locator(".toast")).toHaveText("No more comments below");
+  await expect(file(page, ROW)).toHaveClass(/\bcollapsed\b/);
 });
 
 test("the toolbar counts the changes of collapsed files too", async ({ page, mex }) => {
@@ -132,7 +161,86 @@ test("the toolbar counts the changes of collapsed files too", async ({ page, mex
   await expect(current(page)).toHaveAttribute("data-path", ORDERS);
   await expect(position).toHaveText("change 1 of 3");
 
+  // The split view pairs deleted lines with added ones: the open files show as many changes.
   await page.getByRole("button", { name: "Split" }).click();
-  await collapse(page, ROW);
+  await expect(page.locator("table.split, .split").first()).toBeVisible();
   await expect(position).toContainText("of 3");
+  await expect(page.locator("tr.chg-start")).toHaveCount(3);
+});
+
+// The whole change of the round: five files with twelve changes, the generated
+// package-lock.json collapsed and last on the page. In a low window the page scrolls, so where the
+// reader is has to be told from the position of the page.
+
+/** The file and the line of the change j or k has moved to. */
+const focused = (page: Page) =>
+  page.evaluate(() => {
+    const row = document.querySelector<HTMLElement>("tr.chg-focus");
+    const key = row?.dataset.lineKey ?? row?.querySelector<HTMLElement>("[data-line-key]")?.dataset.lineKey;
+    return row ? `${row.closest<HTMLElement>("section.diff")!.dataset.path} ${key}` : null;
+  });
+
+test("j and k walk every change of a long diff, through the collapsed file, there and back", async ({ page, mex }) => {
+  await page.setViewportSize({ width: 1400, height: 500 });
+  await page.goto(`${mex.url}code?diff=full`);
+  await expect(page.locator(".change-pos")).toHaveText("change – of 12");
+
+  const down: string[] = [];
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press("j");
+    down.push((await focused(page))!);
+  }
+  expect(new Set(down).size).toBe(12);
+  expect(down.filter((d) => d.startsWith("package-lock.json "))).toHaveLength(1);
+  await expect(page.locator(".toast")).toHaveCount(0);
+  await page.keyboard.press("j");
+  await expect(page.locator(".toast")).toHaveText("Last change. u jumps to the next unviewed file");
+
+  const up: string[] = [down.at(-1)!];
+  for (let i = 0; i < 11; i++) {
+    await page.keyboard.press("k");
+    up.push((await focused(page))!);
+  }
+  expect(up.reverse()).toEqual(down);
+  await page.keyboard.press("k");
+  await expect(page.locator(".toast")).toHaveText("First change");
+});
+
+test("j goes into a collapsed file the reader has scrolled to", async ({ page, mex }) => {
+  const lock = "package-lock.json";
+  await page.setViewportSize({ width: 1400, height: 500 });
+  await page.goto(`${mex.url}code?diff=full`);
+  await expect(file(page, lock)).toHaveClass(/\bcollapsed\b/);
+  // By hand, not by a key: the header of the collapsed file ends up right under the toolbar.
+  await page.evaluate((path) => {
+    const header = document.querySelector(`section.diff[data-path="${path}"]`)!;
+    const toolbar = document.querySelector(".code-toolbar")!;
+    window.scrollBy({ top: header.getBoundingClientRect().top - toolbar.getBoundingClientRect().bottom - 20 });
+  }, lock);
+  // The last file of the page: every other change is above, its own one is still ahead.
+  await expect(page.locator(".change-pos")).toHaveText("change 11 of 12");
+
+  await page.keyboard.press("j");
+  await expect(file(page, lock)).not.toHaveClass(/\bcollapsed\b/);
+  expect(await focused(page)).toMatch(/^package-lock\.json /);
+  await expect(page.locator(".toast")).toHaveCount(0);
+});
+
+test("a change stays in sight while the file opened for it loads its other lines", async ({ page, mex }) => {
+  await page.setViewportSize({ width: 1400, height: 500 });
+  await page.goto(`${mex.url}code`);
+  const saved = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname.startsWith("/api/viewed"));
+  await markViewed(page, ORDERS);
+  await saved;
+
+  // Collapsed from the start, the file has not fetched its whole text yet: it does when j opens it.
+  await page.goto(`${mex.url}code?context=file`);
+  await expect(file(page, ORDERS)).toHaveClass(/\bcollapsed\b/);
+  await page.keyboard.press("j");
+  await expect(file(page, ORDERS).locator('tr.line[data-line-key="new:1"]')).toBeAttached();
+  await expect(file(page, ORDERS).locator("tr.chg-focus").first()).toBeInViewport();
+
+  // The next step goes on from it, not to the same change again.
+  await page.keyboard.press("j");
+  await expect(current(page)).toHaveAttribute("data-path", ROW);
 });

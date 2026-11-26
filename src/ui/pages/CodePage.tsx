@@ -2,7 +2,7 @@ import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMou
 import { createStore } from "solid-js/store";
 import { useSearchParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
-import { useComments } from "../comments.tsx";
+import { lineKey, lineOf, useComments } from "../comments.tsx";
 import { useViewed } from "../viewed.tsx";
 import { createCodeNav } from "../codeNav.ts";
 import { Diff, fileAnchor, type DiffMode } from "../components/Diff.tsx";
@@ -10,7 +10,7 @@ import { FileTree, buildTree, treeFiles } from "../components/FileTree.tsx";
 import { useSelectionPopover } from "../components/TextComments.tsx";
 import { openFinishDialog } from "../components/FinishDialog.tsx";
 import { focusRequest } from "../threadFocus.ts";
-import type { DiffFile } from "../../core/types.ts";
+import type { Anchor, DiffFile } from "../../core/types.ts";
 import { anchorFile } from "../../core/anchor.ts";
 import { changeCount } from "../../core/diff.ts";
 
@@ -125,7 +125,14 @@ export function CodePage() {
     markViewed([file], value);
     nav.clearFocus();
     nav.showFile(value && next ? next.path : file.path);
+    if (value) nav.markPassed(file.path);
     track();
+  };
+
+  /** Opens or closes a file by hand. One just closed is behind the reader: j goes on below it. */
+  const toggleOpen = (file: DiffFile) => {
+    setOpen(file, !isOpen(file));
+    if (!isOpen(file)) nav.markPassed(file.path);
   };
 
   const select = (file: DiffFile) => {
@@ -166,23 +173,36 @@ export function CodePage() {
     if (path) requestAnimationFrame(() => nav.showFile(path));
   };
 
-  /** j, k, ] and [ go through everything in the diff: a collapsed file on the way is opened, viewed or not. */
+  // j, k, ] and [ go through everything in the diff: a collapsed file on the
+  // way is opened, viewed or not, when it holds what the key steps through.
   const openForNav = (path: string) => {
     const file = fileByPath(path);
     if (file) setOpen(file, true);
   };
-
-  const hasThreads = (path: string) => threadCount(path) > 0;
+  const withChanges = { holds: (path: string) => (changeCounts().get(path) ?? 0) > 0, open: openForNav };
+  /** A thread on a line is shown under that line, so only when the file shows the line. */
+  const showsThread = (file: DiffFile, anchor: Anchor) =>
+    anchor.kind !== "line" ||
+    (wholeFile() && file.lineCount !== undefined) ||
+    file.hunks.some((h) => h.lines.some((l) => lineKey(lineOf(l)) === lineKey(anchor)));
+  const withThreads = {
+    holds: (path: string) => {
+      const file = fileByPath(path);
+      const threads = whole() ? [] : (comments.state()?.threads ?? []);
+      return !!file && threads.some((t) => anchorFile(t.anchor) === path && showsThread(file, t.anchor));
+    },
+    open: openForNav,
+  };
 
   const keys: Record<string, () => void> = {
-    j: () => nav.change(1, openForNav) || say("Last change. u jumps to the next unviewed file"),
-    k: () => nav.change(-1, openForNav) || say("First change"),
+    j: () => nav.change(1, withChanges) || say("Last change. u jumps to the next unviewed file"),
+    k: () => nav.change(-1, withChanges) || say("First change"),
     n: () => nav.file(1) || say("Last file"),
     p: () => nav.file(-1) || say("First file"),
     J: () => keys.n(),
     K: () => keys.p(),
-    "]": () => nav.thread(1, hasThreads, openForNav) || say("No more comments below"),
-    "[": () => nav.thread(-1, hasThreads, openForNav) || say("No more comments above"),
+    "]": () => nav.thread(1, withThreads) || say("No more comments below"),
+    "[": () => nav.thread(-1, withThreads) || say("No more comments above"),
     u: nextUnviewed,
     v: () => {
       const file = fileByPath(nav.currentFile());
@@ -193,6 +213,7 @@ export function CodePage() {
       if (!file) return;
       setOpen(file, !isOpen(file));
       nav.showFile(file.path);
+      if (!isOpen(file)) nav.markPassed(file.path);
       track();
     },
     c: commentOnChange,
@@ -399,7 +420,7 @@ export function CodePage() {
                   wholeFile={wholeFile()}
                   wholeChange={whole()}
                   open={isOpen(file)}
-                  onToggle={() => setOpen(file, !isOpen(file))}
+                  onToggle={() => toggleOpen(file)}
                   // The file stays open when its last hunk is ticked: it is being read, and collapsing it would move the page.
                   onReviewed={() => setOpen(file, true)}
                   actions={

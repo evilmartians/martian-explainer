@@ -5,7 +5,10 @@
 // threads stops at the file itself and opens it: they are those of the diff,
 // not of the files that happen to be open.
 // Positions are measured against a "reading line" just below the sticky
-// headers, so "next" means the first target below where the eye is.
+// headers, so "next" means the first target below where the eye is. A
+// collapsed file stands for what it holds: that is ahead of the reader until
+// the file's header leaves the top of the page, and behind them when they have
+// just closed the file themselves (see `passed`).
 
 const CHANGE = "tr.chg-start";
 const FILE = "section.diff";
@@ -47,15 +50,33 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
     return lo;
   };
 
-  const scrollTo = (el: HTMLElement, y: number) => {
+  /** Puts `el` at the line `y` and remembers it as the place the reader is at. */
+  const place = (el: HTMLElement, y: number) => {
     window.scrollBy({ top: el.getBoundingClientRect().top - y });
     last = { el, scrollY: window.scrollY };
+  };
+
+  /** A move of the reader: whatever held for the previous place is over. */
+  const scrollTo = (el: HTMLElement, y: number) => {
+    settled();
+    passed = null;
+    place(el, y);
   };
 
   // The target moved to last and the scroll position it left. While the page
   // stays there, the next step goes from that target: near the end of the
   // page targets cannot reach the reading line, so position alone would stall.
   let last: { el: HTMLElement; scrollY: number } | null = null;
+  const here = () => (last?.el.isConnected && last.scrollY === window.scrollY ? last.el : null);
+
+  // The file the reader has just closed (viewed, x, a click on its header):
+  // what it holds is behind them, so the next change is below it and the
+  // previous one inside it. Any other collapsed file holds what is ahead.
+  let passed: HTMLElement | null = null;
+  const isPassed = (el: HTMLElement) => el === passed && el.matches(COLLAPSED);
+
+  /** `b` comes after `a` in the document (also when it is inside `a`). */
+  const follows = (b: HTMLElement, a: HTMLElement) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
   /** The next (`dir` 1) or previous (-1) element after the line `y`, or null at the end. */
   const step = (els: HTMLElement[], y: number, dir: 1 | -1) => {
@@ -71,18 +92,75 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
   };
 
   /**
-   * Scrolls to a stop of `change` or `thread` and returns what was moved to.
-   * A collapsed file is opened first, and its first `selector` target (the
-   * last one, going up) is the stop; without one, the file itself is.
+   * The next (`dir` 1) or previous (-1) of `stops`: targets of one kind and
+   * the collapsed files that hold more of them, in document order.
    */
-  const into = (stop: HTMLElement | null, selector: string, dir: 1 | -1, open: (path: string) => void) => {
+  const nextStop = (stops: HTMLElement[], dir: 1 | -1) => {
+    const from = here();
+    if (from) {
+      const at = stops.indexOf(from);
+      // At a collapsed file: what it holds comes first, going the way it lies.
+      if (at >= 0 && from.matches(COLLAPSED) && (dir === 1) !== isPassed(from)) return from;
+      if (at >= 0) return stops[at + dir] ?? null;
+      // At something else (a file moved to, a target of another kind): by the order in the document.
+      const after = stops.findIndex((el) => follows(el, from));
+      const next = after < 0 ? stops.length : after;
+      return stops[dir === 1 ? next : next - 1] ?? null;
+    }
+    // Nothing visited yet at the top of the page: start from the first one.
+    if (!last && window.scrollY === 0 && dir === 1) return stops.find((el) => !isPassed(el)) ?? null;
+    const y = line();
+    const fileY = top() - 2;
+    const ahead = (el: HTMLElement) => {
+      const at = el.getBoundingClientRect().top;
+      return el.matches(FILE) ? !isPassed(el) && at >= fileY : at > y + 2;
+    };
+    const first = stops.findIndex(ahead);
+    const next = first < 0 ? stops.length : first;
+    if (dir === 1) return stops[next] ?? null;
+    // The target at the line itself counts as current, not previous.
+    const prev = stops[next - 1];
+    const atLine = !!prev && !prev.matches(FILE) && prev.getBoundingClientRect().top > y - 2;
+    return stops[next - (atLine ? 2 : 1)] ?? null;
+  };
+
+  // A file opened by a step may still be loading lines (the whole-file view
+  // fetches them), which moves the target after it was scrolled to. Until the
+  // reader does something, the target is kept where it was put.
+  let settled = () => {};
+  const settle = (file: HTMLElement, el: HTMLElement, y: number) => {
+    const observer = new ResizeObserver(() => (last?.el === el && el.isConnected ? place(el, y) : settled()));
+    const events = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    settled = () => {
+      observer.disconnect();
+      for (const e of events) window.removeEventListener(e, settled, true);
+      settled = () => {};
+    };
+    for (const e of events) window.addEventListener(e, settled, { capture: true, passive: true });
+    observer.observe(file);
+  };
+
+  /** Which collapsed files a step goes into, and how they are opened (rendered synchronously). */
+  type Files = { holds: (path: string) => boolean; open: (path: string) => void };
+
+  /**
+   * Moves a step among the `selector` targets and the collapsed files that
+   * hold some, and returns what was moved to, or null at the end. A collapsed
+   * file is opened, and its first target (the last one, going up) is the
+   * stop; when it shows none after all, the file itself is.
+   */
+  const move = (selector: string, dir: 1 | -1, files: Files) => {
+    const stops = all(`${selector}, ${COLLAPSED}`).filter((el) => !el.matches(FILE) || files.holds(el.dataset.path!));
+    const stop = nextStop(stops, dir);
     if (!stop?.matches(FILE)) {
       if (stop) scrollTo(stop, line());
       return stop;
     }
-    open(stop.dataset.path!);
+    files.open(stop.dataset.path!);
     const target = [...stop.querySelectorAll<HTMLElement>(selector)].at(dir === 1 ? 0 : -1);
-    scrollTo(target ?? stop, target ? line() : top());
+    const y = target ? line() : top();
+    scrollTo(target ?? stop, y);
+    settle(stop, target ?? stop, y);
     return target ?? stop;
   };
 
@@ -102,13 +180,13 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
   return {
     /**
      * Moves to the next/previous change; returns false when there is none.
-     * A collapsed file on the way is a stop of its own: `open` has to render
-     * it (synchronously), and its first change (the last one, going up) is
-     * the one moved to. A file that shows no changes then, a binary one or
-     * one still loading, is moved to as a file.
+     * A collapsed file on the way is a stop of its own: it is opened, and its
+     * first change (the last one, going up) is the one moved to. `files.holds`
+     * names the files that have changes; one without (a binary file, a rename)
+     * has nothing to stop at.
      */
-    change(dir: 1 | -1, open: (path: string) => void): boolean {
-      const target = into(step(all(`${CHANGE}, ${COLLAPSED}`), line(), dir), CHANGE, dir, open);
+    change(dir: 1 | -1, files: Files): boolean {
+      const target = move(CHANGE, dir, files);
       if (!target) return false;
       focusChange(target.matches(CHANGE) ? target : null);
       return true;
@@ -122,17 +200,18 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
     },
     /**
      * Moves to the next/previous comment thread. Like `change`, it goes into
-     * the collapsed files on the way, but only those `hasThreads` names: the
-     * others would be opened for nothing.
+     * the collapsed files on the way: those `files.holds` names as having
+     * threads to show.
      */
-    thread(dir: 1 | -1, hasThreads: (path: string) => boolean, open: (path: string) => void): boolean {
-      const stops = all(`${THREAD}, ${COLLAPSED}`).filter((el) => !el.matches(FILE) || hasThreads(el.dataset.path!));
-      return !!into(step(stops, line(), dir), THREAD, dir, open);
-    },
+    thread: (dir: 1 | -1, files: Files): boolean => !!move(THREAD, dir, files),
     /** Scrolls a file's header to the top, or keeps it there (after collapsing a file scrolled past). */
     showFile(path: string) {
       const el = all(FILE).find((f) => f.dataset.path === path);
       if (el) scrollTo(el, top());
+    },
+    /** The reader has just closed this file: what it holds is behind them until they move on. */
+    markPassed(path: string) {
+      passed = all(COLLAPSED).find((f) => f.dataset.path === path) ?? null;
     },
     /**
      * The file just moved to, while the page has not scrolled since; otherwise
@@ -155,17 +234,22 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
     /**
      * `index` (1-based; 0 above the first) and `total` of the changes, for the
      * toolbar. A collapsed file shows none of its changes, so `changesIn` says
-     * how many it has; they count as passed once the file is above the line.
+     * how many it has; they count as passed when the file is behind the
+     * reader, the way j sees it.
      */
     position(changesIn: (path: string) => number): { index: number; total: number } {
       const y = line() + 2;
+      const fileY = top() - 2;
+      const from = here();
+      const behind = (file: HTMLElement) =>
+        isPassed(file) || (from ? file !== from && follows(from, file) : file.getBoundingClientRect().top < fileY);
       let index = 0;
       let total = 0;
       for (const file of all(FILE)) {
         if (file.matches(COLLAPSED)) {
           const count = changesIn(file.dataset.path!);
           total += count;
-          if (file.getBoundingClientRect().top <= y) index += count;
+          if (behind(file)) index += count;
         } else {
           const starts = [...file.querySelectorAll<HTMLElement>(CHANGE)];
           total += starts.length;

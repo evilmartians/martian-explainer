@@ -3,7 +3,7 @@
 // being written right now (the server's `draft` events).
 
 import { createContext, createMemo, createSignal, onCleanup, useContext, type JSX } from "solid-js";
-import type { Anchor, Draft, InRound, LineAnchor, Thread, ThreadsState } from "../core/types.ts";
+import type { Anchor, DiffLine, Draft, InRound, LineAnchor, Thread, ThreadsState } from "../core/types.ts";
 import { sameAnchor } from "../core/anchor.ts";
 import { createLiveStore, onServerEvent, postJson } from "./events.ts";
 import { useReview } from "./review.tsx";
@@ -145,4 +145,9 @@ export function useComments(): CommentsApi {
 
 export function lineKey(a: Pick<LineAnchor, "side" | "line">): string {
   return `${a.side}:${a.line}`;
+}
+
+/** Where a line of the diff is anchored: deleted lines on the `old` side, everything else on `new`. */
+export function lineOf(line: DiffLine): Pick<LineAnchor, "side" | "line"> {
+  return line.kind === "del" ? { side: "old", line: line.oldNumber! } : { side: "new", line: line.newNumber! };
 }
