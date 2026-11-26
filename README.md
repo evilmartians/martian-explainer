@@ -90,7 +90,7 @@ The initial aspects:
 4. Explain architecture and API changes.
 5. Point out changes with a wide blast radius
 6. Explain compromises and questionable decisions
-7. Tell about assumptions and rules which force compromises
+7. Which decision could we revisit to make this change much simpler?
 ```
 
 For every aspect the agent writes one markdown file with two parts:
