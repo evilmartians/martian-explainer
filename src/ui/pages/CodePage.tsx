@@ -143,6 +143,18 @@ export function CodePage() {
     track();
   };
 
+  /**
+   * Viewed from the file tree, for a file or a directory of them. The reader
+   * is not taken anywhere; when the file they are in collapses, they stay at
+   * it, with what it holds behind them.
+   */
+  const markViewedInTree = (list: DiffFile[], value: boolean) => {
+    const inside = value ? list.find((f) => nav.inFile(f.path)) : undefined;
+    markViewed(list, value);
+    if (inside) nav.showFile(inside.path, true);
+    track();
+  };
+
   const select = (file: DiffFile) => {
     setOpen(file, true);
     nav.showFile(file.path);
@@ -224,8 +236,10 @@ export function CodePage() {
     x: () => {
       const file = fileByPath(nav.currentFile());
       if (!file) return;
+      // At the top of a page where nothing was visited the first file is closed unread: it stays ahead.
+      const inside = nav.inFile(file.path);
       setOpen(file, !isOpen(file));
-      nav.showFile(file.path, !isOpen(file));
+      nav.showFile(file.path, inside && !isOpen(file));
       track();
     },
     c: commentOnChange,
@@ -355,7 +369,7 @@ export function CodePage() {
                   nodes={tree()}
                   current={current()}
                   isViewed={viewed.isViewed}
-                  setViewed={markViewed}
+                  setViewed={markViewedInTree}
                   threadCount={threadCount}
                   onSelect={select}
                 />

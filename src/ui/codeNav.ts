@@ -48,12 +48,13 @@ export type Holders = { count: (path: string) => number; open: (path: string) =>
 
 /**
  * The place a move took the reader to. `at` is where on the screen the
- * element ended up (the aim, unless the page could not scroll that far).
+ * element ended up (the aim, unless the page could not scroll that far),
+ * `height` how high the page was then.
  * `after`: the element is a file the reader has just closed, so what it holds
  * is behind them. `seek`: the target the move was for is not rendered yet
  * (the file is loading); it is moved to when it shows up.
  */
-type Place = { el: HTMLElement; scrollY: number; at: number; after: boolean; seek?: () => HTMLElement | undefined };
+type Place = { el: HTMLElement; scrollY: number; at: number; height: number; after: boolean; seek?: () => HTMLElement | undefined };
 
 /** `behind` stops are behind the reader; `current`: they are at the last of those, so the previous stop is the one before it. */
 type Cursor = { behind: number; current: boolean };
@@ -76,19 +77,24 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
   };
 
   let last: Place | null = null;
+  /** Nothing visited yet at the top of the page: everything is ahead of the reader, and they are in no file. */
+  const fresh = () => !last && window.scrollY === 0;
   /** The place the reader is at, while the page has not been scrolled since they got there. */
   const here = () => (last?.el.isConnected && last.scrollY === window.scrollY ? last : null);
 
-  /** Scrolls so that the place's element is at `y`, as far as the page allows. */
-  const put = (place: Place, y: number) => {
-    window.scrollBy({ top: place.el.getBoundingClientRect().top - y });
+  const height = () => root()?.offsetHeight ?? 0;
+
+  /** Scrolls so that the place's element is at the line `aim` gives, as far as the page allows. */
+  const put = (place: Place, aim: () => number) => {
+    window.scrollBy({ top: place.el.getBoundingClientRect().top - aim() });
     place.scrollY = window.scrollY;
     place.at = place.el.getBoundingClientRect().top;
+    place.height = height();
   };
 
   // A place is held: when the page grows or shrinks around it (a file opened
   // by a step loads its lines, another one is collapsed), its element is put
-  // back where the move left it. Scrolling by hand lets go of it.
+  // back where the move left it. The reader scrolling lets go of it.
   let holding = false;
   let observer: ResizeObserver | undefined;
   const resized = () => {
@@ -96,8 +102,11 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
     const found = last.seek?.();
     if (found) {
       last = { ...last, el: found, seek: undefined };
-      put(last, line());
-    } else if (last.el.isConnected) put(last, last.at);
+      put(last, line);
+    } else if (last.el.isConnected) {
+      const at = last.at;
+      put(last, () => at);
+    }
   };
   const letGo = (e: Event) => {
     // A modifier pressed alone moves nothing.
@@ -106,11 +115,18 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
   };
   const INTENT = ["wheel", "touchmove", "pointerdown", "keydown"] as const;
   for (const e of INTENT) window.addEventListener(e, letGo, { capture: true, passive: true });
+  // Not every scroll of the reader comes with one of those (a scrollbar dragged,
+  // a jump to an anchor). The page scrolled while it stayed as high as it was:
+  // that was not the page changing around the place, which `resized` sees first.
+  const scrolled = () => {
+    if (holding && last && window.scrollY !== last.scrollY && height() === last.height) holding = false;
+  };
+  window.addEventListener("scroll", scrolled, { passive: true });
 
-  /** A move of the reader: `el` goes to the line `y` and is the place they are at. */
-  const scrollTo = (el: HTMLElement, y: number, more: Pick<Place, "seek"> & { after?: boolean } = {}) => {
-    last = { el, scrollY: 0, at: 0, after: !!more.after, seek: more.seek };
-    put(last, y);
+  /** A move of the reader: `el` goes to the line `aim` gives and is the place they are at. */
+  const moveTo = (el: HTMLElement, aim: () => number, more: Pick<Place, "seek"> & { after?: boolean } = {}) => {
+    last = { el, scrollY: 0, at: 0, height: 0, after: !!more.after, seek: more.seek };
+    put(last, aim);
     holding = true;
     const page = root();
     if (!observer && page) (observer = new ResizeObserver(resized)).observe(page);
@@ -123,8 +139,8 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
    * Where the reader is among `stops`. `y` is the line targets are measured
    * against. `holders`: files among the stops are collapsed ones standing for
    * what they hold (see `stopsOf`), not targets themselves; such a file is
-   * ahead of the reader while its header is in sight, and behind them once
-   * they have closed it.
+   * ahead of the reader while its header is in sight and no target below it
+   * is behind them, and behind them once they have closed it.
    */
   const locate = (stops: HTMLElement[], y: number, holders: boolean): Cursor => {
     const holder = (el: HTMLElement) => holders && el.matches(FILE);
@@ -136,15 +152,11 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
       const next = stops.findIndex((el) => follows(el, place.el));
       return { behind: next < 0 ? stops.length : next, current: false };
     }
-    // Nothing visited yet at the top of the page: everything is ahead.
-    if (!last && window.scrollY === 0) return { behind: 0, current: false };
+    if (fresh()) return { behind: 0, current: false };
+    let behind = countAbove(stops, y + 2);
+    // Collapsed files between the top and the line, with nothing behind the reader below them.
     const fileY = top() - 2;
-    const ahead = (el: HTMLElement) => {
-      const at = el.getBoundingClientRect().top;
-      return holder(el) ? at >= fileY : at > y + 2;
-    };
-    const next = stops.findIndex(ahead);
-    const behind = next < 0 ? stops.length : next;
+    while (behind > 0 && holder(stops[behind - 1]) && stops[behind - 1].getBoundingClientRect().top >= fileY) behind--;
     // The target at the line itself is the current one.
     const prev = stops[behind - 1];
     return { behind, current: !!prev && !holder(prev) && prev.getBoundingClientRect().top > y - 2 };
@@ -167,14 +179,14 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
     const stops = stopsOf(selector, files);
     const stop = step(stops, locate(stops, line(), true), dir);
     if (!stop?.matches(FILE)) {
-      if (stop) scrollTo(stop, line());
+      if (stop) moveTo(stop, line);
       return stop;
     }
     files.open(stop.dataset.path!);
     const find = () => [...stop.querySelectorAll<HTMLElement>(selector)].at(dir === 1 ? 0 : -1);
     const target = find();
-    if (target) scrollTo(target, line());
-    else scrollTo(stop, top(), { seek: find });
+    if (target) moveTo(target, line);
+    else moveTo(stop, top, { seek: find });
     return target ?? stop;
   };
 
@@ -208,7 +220,7 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
       const stops = all(FILE);
       const target = step(stops, locate(stops, top(), false), dir);
       if (!target) return false;
-      scrollTo(target, top());
+      moveTo(target, top);
       focusChange(null);
       return true;
     },
@@ -230,13 +242,13 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
      */
     showFile(path: string, closed = false) {
       const el = fileOf(path);
-      if (el) scrollTo(el, top(), { after: closed });
+      if (el) moveTo(el, top, { after: closed });
     },
     /** The reader has closed the file they were in without being moved (a click on its header): they are at its end. */
     closedFile(path: string) {
       const el = fileOf(path);
       if (!el) return;
-      last = { el, scrollY: window.scrollY, at: el.getBoundingClientRect().top, after: true };
+      last = { el, scrollY: window.scrollY, at: el.getBoundingClientRect().top, height: height(), after: true };
       holding = false;
     },
     /**
@@ -252,7 +264,7 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
     },
     /** The reader is in this file. At the top of a page where nothing was visited they are not in any yet. */
     inFile(path: string): boolean {
-      return (!!last || window.scrollY > 0) && this.currentFile() === path;
+      return !fresh() && this.currentFile() === path;
     },
     /** The current change: the focused one, or the last one above the reading line. */
     currentChange(): HTMLElement | undefined {
@@ -285,6 +297,7 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
     dispose() {
       observer?.disconnect();
       for (const e of INTENT) window.removeEventListener(e, letGo, true);
+      window.removeEventListener("scroll", scrolled);
     },
   };
 }

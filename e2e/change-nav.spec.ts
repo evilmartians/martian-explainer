@@ -361,3 +361,124 @@ test("] waits for a thread on a line the opened file has yet to load", async ({ 
   await page.keyboard.press("]");
   await expect(page.locator(".toast")).toHaveText("No more comments below");
 });
+
+test("k goes into a file that is still loading and keeps its last change in sight", async ({ page, mex }) => {
+  await wholeFileWithSlowSource(page, mex, 400);
+  await page.keyboard.press("n");
+  await page.keyboard.press("n"); // at the file below
+  await page.keyboard.press("k");
+  await expect(current(page)).toHaveAttribute("data-path", ORDERS);
+  await expect(file(page, ORDERS).locator('tr.line[data-line-key="new:1"]')).toBeAttached();
+  await expect(file(page, ORDERS).locator("tr.chg-focus").first()).toBeInViewport();
+});
+
+// Where the reader is once they scroll by hand.
+
+test("a scroll made without a wheel or a key is not taken back", async ({ page, mex }) => {
+  await page.setViewportSize({ width: 1400, height: 500 });
+  await openCode(page, mex, "?diff=full");
+  await page.keyboard.press("j");
+  // As a dragged scrollbar does it: the page moves, and the rows coming into sight change its height.
+  await page.evaluate(() => window.scrollTo(0, 900));
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.scrollY)).toBe(900);
+});
+
+test("a slight scroll after the first step leaves the reader at that change", async ({ page, mex }) => {
+  const position = page.locator(".change-pos");
+  await page.setViewportSize({ width: 1400, height: 500 });
+  await openCode(page, mex, "?diff=full");
+  await page.keyboard.press("j");
+  await expect(position).toHaveText("change 1 of 12");
+  const first = await focused(page);
+
+  await page.mouse.move(700, 300);
+  await page.mouse.wheel(0, 1);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page.waitForTimeout(100); // the counter follows the scroll a frame later
+  await expect(position).toHaveText("change 1 of 12");
+  await page.keyboard.press("j");
+  expect(await focused(page)).not.toBe(first);
+  await expect(position).toHaveText("change 2 of 12");
+});
+
+test("a collapsed file above the thread the reader is at stays behind them after a scroll", async ({ page, mex }) => {
+  await comment(mex, { kind: "file", file: ORDERS }, "Who else calls this?");
+  await comment(mex, { kind: "file", file: ROW }, "Split this component?");
+  await page.setViewportSize({ width: 1400, height: 500 });
+  await openCode(page, mex);
+  await collapse(page, ORDERS);
+  await page.keyboard.press("n");
+  await page.keyboard.press("n");
+  await page.keyboard.press("]"); // the thread of the second file; the collapsed header is in sight above it
+  await expect(file(page, ROW).locator(".file-threads")).toBeInViewport();
+  await page.mouse.move(700, 300);
+  await page.mouse.wheel(0, 1);
+  await page.waitForTimeout(100);
+
+  await page.keyboard.press("]");
+  await expect(page.locator(".toast")).toHaveText("No more comments below");
+  await expect(file(page, ORDERS)).toHaveClass(/\bcollapsed\b/);
+  await page.keyboard.press("[");
+  await expect(file(page, ORDERS)).not.toHaveClass(/\bcollapsed\b/);
+  await expect(file(page, ORDERS).locator(".file-threads")).toBeInViewport();
+});
+
+// Closing files in other ways than the header.
+
+test("Viewed ticked in the file tree for the file the reader is in leaves them at its end", async ({ page, mex }) => {
+  const position = page.locator(".change-pos");
+  await page.setViewportSize({ width: 1400, height: 500 });
+  await openCode(page, mex, "?diff=full");
+  await page.keyboard.press("j");
+  await page.keyboard.press("j");
+  await expect(current(page)).toHaveAttribute("data-path", ORDERS);
+  const before = await position.textContent();
+
+  await page.locator(".file-sidebar").getByTitle(ORDERS, { exact: true }).getByRole("checkbox").check();
+  await expect(file(page, ORDERS)).toHaveClass(/\bcollapsed\b/);
+  await expect(position).not.toHaveText(before!);
+  await page.keyboard.press("j");
+  await expect(file(page, ORDERS)).toHaveClass(/\bcollapsed\b/);
+  await expect(current(page)).not.toHaveAttribute("data-path", ORDERS);
+});
+
+test("x on a page where nothing was read yet leaves the first file ahead", async ({ page, mex }) => {
+  await openCode(page, mex);
+  await page.keyboard.press("x");
+  await expect(file(page, ORDERS)).toHaveClass(/\bcollapsed\b/);
+  await expect(page.locator(".change-pos")).toHaveText("change – of 3");
+  await page.keyboard.press("j");
+  await expect(current(page)).toHaveAttribute("data-path", ORDERS);
+});
+
+test("n and p go through the files, closed ones too", async ({ page, mex }) => {
+  await page.setViewportSize({ width: 1400, height: 500 });
+  await openCode(page, mex, "?diff=full");
+  const paths = await page.locator("section.diff").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.path!));
+  const atTop = () =>
+    page.evaluate(() => {
+      const line = document.querySelector(".code-toolbar")!.getBoundingClientRect().bottom;
+      const files = [...document.querySelectorAll<HTMLElement>("section.diff")];
+      return files.find((f) => Math.abs(f.getBoundingClientRect().top - line) < 3)?.dataset.path;
+    });
+  await collapse(page, paths[1]);
+  for (const path of paths.slice(0, 3)) {
+    await page.keyboard.press("n");
+    expect(await atTop()).toBe(path);
+  }
+  await expect(file(page, paths[1])).toHaveClass(/\bcollapsed\b/);
+  await page.keyboard.press("p");
+  expect(await atTop()).toBe(paths[1]);
+  await page.keyboard.press("p");
+  await page.keyboard.press("p");
+  await expect(page.locator(".toast")).toHaveText("First file");
+});
+
+test("a key typed into the file filter is text, not a shortcut", async ({ page, mex }) => {
+  await openCode(page, mex);
+  await page.getByPlaceholder("Filter files").focus();
+  await page.keyboard.press("j");
+  await expect(page.getByPlaceholder("Filter files")).toHaveValue("j");
+  await expect(page.locator("tr.chg-focus")).toHaveCount(0);
+});
