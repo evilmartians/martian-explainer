@@ -1,0 +1,21 @@
+src/ui/styles.css
+  s_704649e0d8fef9::t_a3d6718c45cd0a 699-700,702-704,707-710
+  s_704649e0d8fef9::t_3991a4a79274c4 711-712
+  s_704649e0d8fef9::t_5de2770b16d3db 706,713
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "18c5d7616624401aa4c90fe270ffece1bed2d98c",
+  "prompts": {},
+  "sessions": {
+    "s_704649e0d8fef9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f939e46e-3c21-438b-98ba-bba09112ac7a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
