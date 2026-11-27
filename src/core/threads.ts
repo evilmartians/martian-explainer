@@ -85,9 +85,19 @@ export function parseThreadRef(text: string): { round: string; id: number } | nu
   return m ? { round: m[1].padStart(2, "0"), id: Number(m[2]) } : null;
 }
 
-/** The threads of a round, and its final note, as markdown for the agent: `previous.md` and `mex threads`. */
+/**
+ * The threads of a round, and its final note, as markdown for the agent:
+ * `previous.md` and `mex threads`. The note is the list of changes to make,
+ * so the reader is told what a thread's requested change is worth without it.
+ */
 export function formatThreads(round: string, threads: Thread[], note?: string): string {
-  const final = note ? `### Final review note\n\n${note}\n` : "";
+  const ask = "tell the reviewer which ones those are and make none of them unless they confirm";
+  const rule = !threads.some((t) => t.changes?.length)
+    ? ""
+    : note
+      ? `\n_The final review note is the list of changes to make. A **requested change** of a thread below that the note does not cover, in whatever words, was taken out of the note by the reviewer: ${ask}._\n`
+      : `_No final review note is saved for this round, so the reviewer has not confirmed the **requested changes** of the threads below: ${ask}._\n\n`;
+  const final = note ? `### Final review note\n\n${note}\n${rule}` : rule;
   if (threads.length === 0) return final ? `${final}\nNo comments were left on the code or the text.\n` : "No comments were left.\n";
   const list = threads
     .map((t) => {
@@ -100,5 +110,5 @@ export function formatThreads(round: string, threads: Thread[], note?: string): 
       return `${head}\n${quote}\n${messages}${open}${changes}\n`;
     })
     .join("\n");
-  return final ? `${final}\n${list}` : list;
+  return note ? `${final}\n${list}` : `${final}${list}`;
 }

@@ -268,7 +268,7 @@ export type InRound<T> = T & { round: string };
 /** What `mex wait` prints, one JSON object per call. */
 export type AgentEvent =
   | { type: "comment"; id: number; anchor: Anchor; text: string; history: Array<{ author: Message["author"]; text: string }>; /** `Thread.changes` as noted so far. */ changes?: RequestedChange[] }
-  | { type: "finished"; note?: string }
+  | { type: "finished"; note?: string; /** Every change the threads ask for, to tell which ones the note leaves out. */ changes?: Array<{ thread: number; text: string }> }
   | { type: "timeout" };
 
 export type CommentEvent = Extract<AgentEvent, { type: "comment" }>;

@@ -153,3 +153,12 @@ test("an answer being written is shown without its `@change` lines", async () =>
   }
   assert.deepEqual(drafts, ["<p>Noted.</p>", "<p>Noted.</p>"]);
 });
+
+test("finishing tells the agent what the threads asked for, to compare with the note", async () => {
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const { id } = comments.comment("rename it and add a test", { anchor });
+  await comments.wait(1_000);
+  comments.answer(id, "Noted.\n@change: Rename it.\n@change: Add a test.");
+  comments.finish("Rename it.");
+  assert.deepEqual(await comments.wait(1_000), { type: "finished", note: "Rename it.", changes: [{ thread: id, text: "Rename it." }, { thread: id, text: "Add a test." }] });
+});

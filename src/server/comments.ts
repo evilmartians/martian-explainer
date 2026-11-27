@@ -177,11 +177,16 @@ export class Comments {
     return thread;
   }
 
-  /** "Finish review", with the reviewer's final note (saved with the threads). */
+  /**
+   * "Finish review", with the reviewer's final note (saved with the threads).
+   * The note is the list of changes to make; the agent also gets what the
+   * threads ask for, to warn about the changes the reviewer took out of it.
+   */
   finish(note?: string) {
     this.finished = true;
     this.note = note?.trim() || undefined;
-    this.push(this.note ? { type: "finished", note: this.note } : { type: "finished" });
+    const changes = this.threads.flatMap((t) => (t.changes ?? []).map((c) => ({ thread: t.id, text: c.text })));
+    this.push({ type: "finished", ...(this.note ? { note: this.note } : {}), ...(changes.length > 0 ? { changes } : {}) });
     this.save();
     this.changed();
   }
