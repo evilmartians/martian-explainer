@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { renderMarkdown } from "../core/aspect.ts";
-import { readThreadsFile, THREADS_FILE, type ThreadsFile } from "../core/threads.ts";
+import { applyChangeEdits, hideChanges, readThreadsFile, splitChanges, THREADS_FILE, type ThreadsFile } from "../core/threads.ts";
 import type { AgentEvent, Anchor, CommentEvent, Draft, Message, Thread, ThreadsState } from "../core/types.ts";
 
 /** How long after its last `mex wait` the agent still counts as connected. */
@@ -51,7 +51,7 @@ export class Comments {
       const last = t.messages.at(-1);
       if (last?.author !== "user") continue;
       const history = t.messages.slice(0, -1).map((m) => ({ author: m.author, text: m.text }));
-      this.queue.push({ type: "comment", id: t.id, anchor: t.anchor, text: last.text, history });
+      this.queue.push({ type: "comment", id: t.id, anchor: t.anchor, text: last.text, history, ...noted(t) });
     }
   }
 
@@ -151,19 +151,27 @@ export class Comments {
     }
     const history = thread.messages.map((m) => ({ author: m.author, text: m.text }));
     thread.messages.push(this.message("user", text));
-    this.push({ type: "comment", id: thread.id, anchor: thread.anchor, text, history });
+    this.push({ type: "comment", id: thread.id, anchor: thread.anchor, text, history, ...noted(thread) });
     this.save();
     this.changed();
     return thread;
   }
 
-  /** The reply to a thread: the agent's (`mex answer`) or the answerer's. */
-  answer(threadId: number, text: string): Thread {
+  /**
+   * The reply to a thread: the agent's (`mex answer`) or the answerer's. The
+   * `@change` lines it ends with are not part of the answer: they note the
+   * changes the thread asks for (see `splitChanges`).
+   */
+  answer(threadId: number, reply: string): Thread {
     const thread = this.threads.find((t) => t.id === threadId);
     if (!thread) throw new HttpError(404, `no thread ${threadId}`);
+    const { text, edits } = splitChanges(reply);
     this.drafts.delete(threadId);
     this.unstreamed.delete(threadId);
     thread.messages.push(this.message("agent", text));
+    const changes = applyChangeEdits(thread.changes ?? [], edits);
+    if (changes.length > 0) thread.changes = changes;
+    else delete thread.changes;
     this.save();
     this.changed();
     return thread;
@@ -227,11 +235,12 @@ export class Comments {
     const state = this.drafts.get(threadId);
     const question = this.threads.find((t) => t.id === threadId)?.messages.at(-1);
     if (!state || question?.author !== "user") return; // answered meanwhile
-    const written = state.text.trim() !== "";
+    const text = hideChanges(state.text);
+    const written = text.trim() !== "";
     const draft: Draft = {
       thread: threadId,
       question: question.id,
-      html: written ? renderMarkdown(state.text) : "",
+      html: written ? renderMarkdown(text) : "",
       ...(!written && state.activity ? { activity: state.activity } : {}),
     };
     this.draftListeners.forEach((l) => l(draft));
@@ -261,6 +270,9 @@ export class Comments {
     this.listeners.forEach((l) => l());
   }
 }
+
+/** The changes a thread has noted so far, for the comment event. */
+const noted = (thread: Thread) => (thread.changes ? { changes: thread.changes } : {});
 
 export class HttpError extends Error {
   status: number;

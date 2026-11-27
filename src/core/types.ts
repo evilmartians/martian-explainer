@@ -197,6 +197,19 @@ export interface Thread {
   id: number;
   anchor: Anchor;
   messages: Message[];
+  /**
+   * The changes to the code the reviewer asked for in this thread: whoever
+   * answers the thread notes them (see `splitChanges`), and the "Finish
+   * review" dialog drafts the final review note from these.
+   */
+  changes?: RequestedChange[];
+}
+
+/** One change a thread asks for, as an instruction to the agent that makes it. */
+export interface RequestedChange {
+  /** Its number in the thread, from 1; it is how an answer rewords it or takes it back. */
+  id: number;
+  text: string;
 }
 
 /**
@@ -254,7 +267,7 @@ export type InRound<T> = T & { round: string };
 
 /** What `mex wait` prints, one JSON object per call. */
 export type AgentEvent =
-  | { type: "comment"; id: number; anchor: Anchor; text: string; history: Array<{ author: Message["author"]; text: string }> }
+  | { type: "comment"; id: number; anchor: Anchor; text: string; history: Array<{ author: Message["author"]; text: string }>; /** `Thread.changes` as noted so far. */ changes?: RequestedChange[] }
   | { type: "finished"; note?: string }
   | { type: "timeout" };
 

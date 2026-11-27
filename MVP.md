@@ -87,6 +87,7 @@ Code page:
 Comments:
 - github-like threads; anchored to a line or a range of lines of the diff (click a line number; drag along the numbers or shift+click for a range), to a whole file (the file header's "Comment on file"), to a selected piece of aspect text, or to a logged decision on the Decisions page: a selected piece of its text, or the decision as a whole ("Discuss" in the expanded decision)
 - a new comment or a reply in a thread is answered by the streaming answerer (see the loop below), the answer shows up in the thread while it is being written; without the answerer it is forwarded to the agent and the answer is appended whole
+- a thread in which the reviewer asks for changes to the code notes them (`changes` of the thread, numbered from 1): whoever answers ends the answer with a line `@change: <what to change>` for each new one, and these lines are kept out of the thread's text (`@change 2: <…>` rewords the thread's change 2, `@change 2: none` takes it back). The thread shows its requested changes, and the "Finish review" dialog starts the final review note with them, one line per change, for the reviewer to edit
 - saved per round in `threads.json`; reopening a round shows its discussion, and questions left without an answer are handed to the agent again. `mex threads [--round NN]` prints them as markdown (to hand to whoever works on them)
 - only the latest round takes comments; earlier rounds are read-only
 

@@ -696,6 +696,15 @@ button.margin-card-head {
   color: var(--fg-muted);
   font-style: italic;
 }
+/* The change the thread asks for, as the final review note gets it. */
+.message.noted {
+  font-size: 13px;
+  color: var(--fg-muted);
+}
+.message.noted ul {
+  margin: 0;
+  padding-left: 18px;
+}
 .composer {
   padding: 8px 12px;
 }

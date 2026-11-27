@@ -68,7 +68,7 @@ When the agent runs inside a container, Node 22+ and access to this repository a
 1. In the project I work on, I run claude code and type `/mex uncommitted changes` (or `/mex this PR`, `/mex last 3 commits`, ...).
 2. The skill collects the diff, starts a local server and opens the browser. The code diff is there at once; the aspects appear as they get generated, with a counter of how many are ready.
 3. I read the review. I can ask about any piece of text or any line of code; questions go to the agent and answers come back into the same thread.
-4. I press "Finish review" - the server closes and the terminal is free again. The comments are saved with the review.
+4. I press "Finish review" and leave a final note for the agent; it is drafted from the changes I asked for in the threads. The server closes and the terminal is free again. The comments are saved with the review.
 5. The agent works on the comments. I run the same `/mex` again: this time it reviews only what changed since my review and how each comment was addressed, embedding my earlier comments next to the fixes. A picker in the top bar switches back to the earlier round and its discussion; the Code page can show the whole change; `/mex this branch full` reviews the whole change again as if it was made in one go.
 
 # Aspects
