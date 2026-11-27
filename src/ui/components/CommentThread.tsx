@@ -23,6 +23,8 @@ export interface FirstComment {
 /**
  * One GitHub-style thread: messages, a pending marker, and a reply box that
  * is always there, so a conversation goes on without opening it each time.
+ * A thread that asks for changes to the code lists them after its messages:
+ * that is what the draft of the final review note gets (`Thread.changes`).
  * Without a `thread` it is a comment being written: the box alone, which
  * starts the thread with `first` and stays, with its focus, as the reply box
  * of that thread once `thread` is set.
@@ -46,7 +48,7 @@ export function CommentThread(props: { thread: Thread | undefined; first?: First
   // Keep the latest message in view when the list scrolls: on open, as new messages arrive and as an answer grows.
   let messages: HTMLDivElement | undefined;
   createEffect(
-    on([() => props.thread?.messages.length, waiting, () => draft()?.html], () => {
+    on([() => props.thread?.messages.length, waiting, () => draft()?.html, () => props.thread?.changes], () => {
       if (messages) messages.scrollTop = messages.scrollHeight;
     }),
   );
@@ -69,6 +71,18 @@ export function CommentThread(props: { thread: Thread | undefined; first?: First
             <div class="message agent draft">
               <div class="message-author">agent</div>
               <div class="prose message-body" innerHTML={d().html} />
+            </div>
+          )}
+        </Show>
+        <Show when={props.thread?.changes}>
+          {(changes) => (
+            <div class="message noted">
+              <div class="message-author">{changes().length === 1 ? "Requested change" : "Requested changes"}</div>
+              <Show when={changes().length > 1} fallback={changes()[0].text}>
+                <ul>
+                  <For each={changes()}>{(c) => <li>{c.text}</li>}</For>
+                </ul>
+              </Show>
             </div>
           )}
         </Show>

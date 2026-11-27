@@ -24,6 +24,12 @@
           "html": "<p>The <code>status = &#39;pending&#39;</code> condition already keeps paid orders out of the update, but <code>cancelOrder</code> returns nothing, so the UI cannot tell a cancelled order from one that was already paid. I would return whether a row was updated and show a message in the row when it was not.</p>\n",
           "createdAt": "2025-10-22T10:05:30.000Z"
         }
+      ],
+      "changes": [
+        {
+          "id": 1,
+          "text": "Make `cancelOrder` in src/api/orders.ts return whether a row was updated, and show a message in the order's row (src/ui/OrderRow.tsx) when nothing was cancelled."
+        }
       ]
     },
     {

@@ -106,6 +106,39 @@ test("Finish review holds the threads in a collapsed block and leads to them", a
   await expect(page.getByRole("dialog").locator("textarea")).toHaveValue("Looks good overall.");
 });
 
+test("Finish review drafts the note from the changes asked for in the conversations", async ({ page, mex }) => {
+  const answer = async (id: number, text: string) => {
+    const res = await fetch(`${mex.url}api/threads/${id}/answer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    expect(res.ok).toBe(true);
+  };
+  await comment(mex, { kind: "line", file: "src/api/orders.ts", side: "new", line: 24 }, "Drop this doc comment.");
+  await comment(mex, { kind: "file", file: "src/ui/OrderRow.tsx" }, "Is this row used anywhere else?");
+  const [first, second] = await mex.threads();
+  await answer(first.id, "It would go; noted for the final note.\n\n@change: Remove the doc comment above `listOrders` in src/api/orders.ts.");
+  await answer(second.id, "Only in the orders table.");
+
+  // The thread shows what was noted, without the line that noted it.
+  await page.goto(`${mex.url}code`);
+  await expect(thread(page, first.id)).toContainText("Remove the doc comment above `listOrders`");
+  await expect(thread(page, first.id)).not.toContainText("@change");
+
+  await page.getByRole("button", { name: "Finish review" }).click();
+  const note = page.getByRole("dialog").locator("textarea");
+  const item = `- Remove the doc comment above \`listOrders\` in src/api/orders.ts. (src/api/orders.ts:24, thread 02/${first.id})`;
+  await expect(note).toHaveValue(`Changes asked for in the conversations:\n\n${item}\n`);
+
+  // What the reviewer writes stays, and a change asked for meanwhile joins the list.
+  await note.fill(`Good to merge after this:\n\n${item}\n`);
+  await answer(second.id, "Both noted.\n\n@change: Move `OrderRow` next to the orders table.\n@change: Rename it to `OrdersTableRow`.");
+  const where = `(src/ui/OrderRow.tsx (whole file), thread 02/${second.id})`;
+  await expect(note).toHaveValue(`Good to merge after this:\n\n${item}\n- Move \`OrderRow\` next to the orders table. ${where}\n- Rename it to \`OrdersTableRow\`. ${where}\n`);
+  await expect(page.getByRole("dialog")).toContainText("2 conversations, 3 requested changes.");
+
+  // A change taken back by its number leaves the note; the other one of the thread stays.
+  await answer(second.id, "Taken back.\n\n@change 1: none");
+  await expect(note).toHaveValue(`Good to merge after this:\n\n${item}\n- Rename it to \`OrdersTableRow\`. ${where}\n`);
+});
+
 test("a past round has Finish review too, with the conversations of the latest round", async ({ page, mex }) => {
   await comment(mex, { kind: "line", file: "src/api/orders.ts", side: "new", line: 24 }, "Why a doc comment here?");
   await page.goto(`${mex.url}?round=01`);

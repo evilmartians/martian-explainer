@@ -1,13 +1,16 @@
-import { Show, createResource, createSignal } from "solid-js";
+import { Show, createEffect, createResource, createSignal } from "solid-js";
 import type { ThreadsState } from "../../core/types.ts";
 import { useComments } from "../comments.tsx";
 import { useReview } from "../review.tsx";
+import { changeItem, draftNote } from "../finalNote.ts";
 import { ThreadsInFull } from "./ThreadList.tsx";
 
 // Module-level so that any "Finish review" button can open the one dialog
 // rendered by the layout, and a draft survives closing and reopening it.
 const [open, setOpen] = createSignal(false);
 const [draft, setDraft] = createSignal("");
+// The lines the draft was given for the changes asked for in the threads, by `<round>/<thread>/<change>` (see `draftNote`).
+const drafted = new Map<string, string>();
 
 /** Opens the "Finish review" dialog. */
 export function openFinishDialog() {
@@ -17,7 +20,9 @@ export function openFinishDialog() {
 /**
  * Finishing the review: a large box for the final review note, which goes to
  * the agent with the `finished` event and is saved with the round's threads.
- * The note is optional. Cmd/Ctrl+Enter finishes, Esc closes. Below the note,
+ * The note is optional, and starts as a draft: the changes asked for in the
+ * conversations (`Thread.changes`), one line each, kept up to date while the
+ * reviewer has not rewritten them. Cmd/Ctrl+Enter finishes, Esc closes. Below the note,
  * a collapsed block holds every thread of the round in full, to look through
  * the discussion while writing the verdict; "Show in the review" closes the
  * dialog (the draft stays) and goes to the thread.
@@ -39,6 +44,17 @@ export function FinishDialog() {
   );
   const threads = () => (past() ? latest() : comments.state()?.threads) ?? [];
   const unanswered = () => threads().filter((t) => t.messages.at(-1)?.author === "user").length;
+  const changes = () => threads().reduce((n, t) => n + (t.changes?.length ?? 0), 0);
+  createEffect(() => {
+    const round = review()?.rounds.at(-1)?.id;
+    if (!open() || !round) return;
+    // Only the threads of the latest round, once they are here: an empty list would take every drafted line back.
+    const state = comments.state();
+    const list = past() ? latest() : state?.round === round ? state.threads : undefined;
+    if (!list) return;
+    const items = new Map(list.flatMap((t) => (t.changes ?? []).map((c) => [`${round}/${t.id}/${c.id}`, changeItem(round, t, c)] as const)));
+    setDraft((note) => draftNote(note, items, drafted));
+  });
 
   const close = () => {
     if (!busy()) setOpen(false);
@@ -81,7 +97,8 @@ export function FinishDialog() {
             </button>
           </div>
           <p class="muted finish-summary">
-            {threads().length === 0 ? "No conversations." : threads().length === 1 ? "1 conversation." : `${threads().length} conversations.`}
+            {threads().length === 0 ? "No conversations" : threads().length === 1 ? "1 conversation" : `${threads().length} conversations`}
+            {changes() === 0 ? "" : changes() === 1 ? ", 1 requested change" : `, ${changes()} requested changes`}.
             <Show when={unanswered() > 0}> {unanswered() === 1 ? "1 is" : `${unanswered()} are`} still waiting for an answer.</Show> The agent
             gets your note and closes the server.
             <Show when={past() && review()}>{(r) => <> You are reading round {r().round.id}; this finishes the whole review, and the conversations are those of the latest round, {r().rounds.at(-1)!.id}.</>}</Show>
