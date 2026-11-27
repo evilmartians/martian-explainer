@@ -696,10 +696,21 @@ button.margin-card-head {
   color: var(--fg-muted);
   font-style: italic;
 }
-/* The change the thread asks for, as the final review note gets it. */
+/* The changes the thread asks for, as the final review note gets them: a light green block set in from the
+   thread's edges, so a thread that asks for changes stands out among the ones that only ask. */
 .message.noted {
+  margin: 8px 12px 0;
+  border-bottom: 0;
+  border-radius: 6px;
   font-size: 13px;
-  color: var(--fg-muted);
+  background: var(--add-bg);
+}
+/* A thread without a reply box under it (a past round, a copy in a dialog) ends with the block. */
+.thread-messages:last-child .message.noted {
+  margin-bottom: 8px;
+}
+.message.noted .message-author {
+  color: var(--success);
 }
 .message.noted ul {
   margin: 0;
