@@ -1,0 +1,19 @@
+src/ui/codeNav.ts
+  s_6920db4149bc55::t_34e0bd8d8dc2a6 15-17,20-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3d107158f83caa324e517f901233568bb117aa4f",
+  "prompts": {},
+  "sessions": {
+    "s_6920db4149bc55": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7f0debea-e18b-483f-859d-42b3193f6e35",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
