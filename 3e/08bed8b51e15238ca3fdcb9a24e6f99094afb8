@@ -1,0 +1,44 @@
+playwright.config.ts
+  s_78b487da7b04f9::t_4a3a6108187b83 5
+plugins/breadcrumbs/bin/breadcrumbs
+  s_78b487da7b04f9::t_4a3a6108187b83 3
+README.md
+  s_78b487da7b04f9::t_4a3a6108187b83 164-165
+src/server/index.ts
+  s_78b487da7b04f9::t_4a3a6108187b83 436
+.github/workflows/test.yml
+  s_78b487da7b04f9::t_4a3a6108187b83 23,27-30,37,41-42,44,46,69,73-75
+vite.config.ts
+  s_78b487da7b04f9::t_4a3a6108187b83 5
+e2e/global-setup.ts
+  s_78b487da7b04f9::t_4a3a6108187b83 10
+pnpm-workspace.yaml
+  s_78b487da7b04f9::t_3c55352b205ebf 1-2
+MVP.md
+  s_78b487da7b04f9::t_4a3a6108187b83 121-122,133,135
+  s_78b487da7b04f9::t_c264519f744817 119
+.github/workflows/plugin.yml
+  s_78b487da7b04f9::t_4a3a6108187b83 28,32-36,38
+package.json
+  s_78b487da7b04f9::t_4a3a6108187b83 8,11,15,21
+bin/mex
+  s_78b487da7b04f9::t_c264519f744817 3
+pnpm-lock.yaml
+  s_78b487da7b04f9::t_547e23f3debe83 1-1937
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3e08bed8b51e15238ca3fdcb9a24e6f99094afb8",
+  "prompts": {},
+  "sessions": {
+    "s_78b487da7b04f9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a8cfe0b4-4341-4bcf-b31d-a9c73c2a37cf",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
