@@ -9,7 +9,7 @@ The agent explains a change from several *aspects* (high level, data, UI, archit
 A prototype, not a release. Needs Node 22+ and read access to this repository (Claude Code uses your git credentials; for HTTPS run `gh auth login && gh auth setup-git` once). In Claude Code:
 
 ```
-/plugin marketplace add evilmartians/martian-explicator#plugin
+/plugin marketplace add evilmartians/martian-explicator
 /plugin install mex@mex
 ```
 
@@ -34,6 +34,14 @@ claude plugin update mex@mex
 ```
 
 Then restart the session or run `/reload-plugins`.
+
+If you added the marketplace as `evilmartians/martian-explicator#plugin`, it no longer updates: the catalog moved to `main`. Remove it, which also uninstalls its plugins, then add and install again:
+
+```
+claude plugin marketplace remove mex
+claude plugin marketplace add evilmartians/martian-explicator
+claude plugin install mex@mex
+```
 
 Codex:
 

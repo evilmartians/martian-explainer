@@ -1,9 +1,11 @@
 # Builds the plugin and publishes it, ready to run, to the `plugin` branch.
-# That branch is also the marketplace (.claude-plugin/marketplace.json with
-# mex at "./" and the alpha mex-breadcrumbs at "./plugins/breadcrumbs", which a
-# project enables on its own): /plugin marketplace add evilmartians/martian-explicator#plugin
-# For Codex the same branch carries .codex-plugin/plugin.json and the
-# marketplace .agents/plugins/marketplace.json: codex plugin marketplace add evilmartians/martian-explicator --ref plugin
+# The Claude Code marketplace is not on that branch: .claude-plugin/marketplace.json
+# lives on main and its entries (mex, and the alpha mex-breadcrumbs, which a
+# project enables on its own) point at the `plugin` branch:
+# /plugin marketplace add evilmartians/martian-explicator
+# For Codex the `plugin` branch is still the marketplace too: it carries
+# .codex-plugin/plugin.json and .agents/plugins/marketplace.json:
+# codex plugin marketplace add evilmartians/martian-explicator --ref plugin
 # The branch holds a single force-pushed commit: the built UI and CLI. The CLI
 # has its dependencies bundled in, so users need only Node.
 name: Build plugin
@@ -39,6 +41,8 @@ jobs:
           out="$RUNNER_TEMP/plugin"
           mkdir -p "$out"
           cp -R .claude-plugin .codex-plugin .agents bin skills codex dist plugins package.json README.md "$out/"
+          # The Claude Code marketplace is served from main, not from this branch.
+          rm "$out/.claude-plugin/marketplace.json"
           # Installed copies are refreshed only when the version changes, so every build gets its own.
           node -e '
             for (const f of process.argv.slice(1)) {

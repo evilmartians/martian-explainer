@@ -1,6 +1,6 @@
 {
   "name": "mex",
-  "description": "Martian Explicator for trying out. Add it from the built branch: /plugin marketplace add evilmartians/martian-explicator#plugin",
+  "description": "Martian Explicator: review code changes by aspects in a local web UI. Add it with: /plugin marketplace add evilmartians/martian-explicator",
   "owner": {
     "name": "Ivan Buryak"
   },
