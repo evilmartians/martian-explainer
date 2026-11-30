@@ -8,12 +8,12 @@
     {
       "name": "mex",
       "description": "Martian Explicator: review code changes by aspects in a local web UI",
-      "source": "./"
+      "source": { "source": "github", "repo": "evilmartians/martian-explicator", "ref": "plugin" }
     },
     {
       "name": "mex-breadcrumbs",
       "description": "Alpha: log the decisions behind a change for the mex Decisions page. Install it only per project (--scope project or --scope local): installed for your user it runs in every project and session, untested.",
-      "source": "./plugins/breadcrumbs"
+      "source": { "source": "git-subdir", "url": "evilmartians/martian-explicator", "path": "plugins/breadcrumbs", "ref": "plugin" }
     }
   ]
 }
