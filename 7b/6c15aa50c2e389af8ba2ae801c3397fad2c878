@@ -1,0 +1,27 @@
+bin/mex
+  s_c1aefa0e8d41bd::t_2b19243d558236 3-4
+.github/workflows/plugin.yml
+  s_c1aefa0e8d41bd::t_2b19243d558236 7-8,41
+MVP.md
+  s_c1aefa0e8d41bd::t_2b19243d558236 119,127
+package.json
+  s_c1aefa0e8d41bd::t_2b19243d558236 13,30-31
+pnpm-lock.yaml
+  s_c1aefa0e8d41bd::t_dd8170e8af8519 184-189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7b6c15aa50c2e389af8ba2ae801c3397fad2c878",
+  "prompts": {},
+  "sessions": {
+    "s_c1aefa0e8d41bd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ca1ebc8d-b6a6-4e6d-96eb-8ba8a8128cee",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
