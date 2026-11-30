@@ -1,0 +1,47 @@
+.agents/plugins/marketplace.json
+  s_f32dd2eb9d1430::t_9fe861dd1add7c 3
+.claude-plugin/marketplace.json
+  s_f32dd2eb9d1430::t_990af7f43b4b1e 3,10
+.claude-plugin/plugin.json
+  s_f32dd2eb9d1430::t_22fb46b29c133a 3
+.codex-plugin/plugin.json
+  s_f32dd2eb9d1430::t_118cc2cb1e43ea 4,11
+MVP.md
+  s_f32dd2eb9d1430::t_3c71d25e76ddf3 12
+README.md
+  s_f32dd2eb9d1430::t_328dacc307784c 1
+codex/skills/customize/SKILL.md
+  s_f32dd2eb9d1430::t_9e125bb7904072 3
+codex/skills/customize/agents/openai.yaml
+  s_f32dd2eb9d1430::t_c832440049fbff 2
+codex/skills/mex/SKILL.md
+  s_f32dd2eb9d1430::t_543c976436dedc 3
+codex/skills/mex/agents/openai.yaml
+  s_f32dd2eb9d1430::t_24c219b2fdfcd5 2
+package.json
+  s_f32dd2eb9d1430::t_8256c7f24c4995 5
+skills/customize/SKILL.md
+  s_f32dd2eb9d1430::t_da45cdad39641f 3
+skills/mex/SKILL.md
+  s_f32dd2eb9d1430::t_3925669dd6e705 3
+src/ui/App.tsx
+  s_f32dd2eb9d1430::t_e3707903524a5b 174
+src/ui/index.html
+  s_f32dd2eb9d1430::t_66fb27ab644bc0 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ed17a73782394c3861875eb3e709fd69db85af3d",
+  "prompts": {},
+  "sessions": {
+    "s_f32dd2eb9d1430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cd33e74e-2d14-44fc-b678-5ff3a593572e",
+        "model": "unknown"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
