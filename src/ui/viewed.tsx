@@ -1,9 +1,9 @@
 // What the reviewer has been through: the `ViewedState` from `/api/viewed`,
 // refetched on the server's `viewed` event, with changes shown right away and
-// sent to the server in the background. Files are marked as viewed on the
-// Code page; changed lines are marked as reviewed hunk by hunk, in the
+// sent to the server in the background. "Viewed" is one mark at two sizes: a
+// whole file on the Code page, or the changed lines of one hunk, in the
 // snippets of the review and on the Code page, which share the marks. A file
-// whose every changed line is reviewed is viewed, the same as one marked so.
+// whose every changed line is viewed is viewed, the same as one marked so.
 
 import { createContext, createMemo, createSignal, useContext, type JSX } from "solid-js";
 import type { DiffFile, DiffLine, ViewedState } from "../core/types.ts";
@@ -11,13 +11,13 @@ import { createLiveStore, postJson } from "./events.ts";
 import { useReview } from "./review.tsx";
 
 export interface ViewedApi {
-  /** Marked as viewed, or every changed line of it is reviewed. */
+  /** Marked as viewed, or every changed line of it is. */
   isViewed: (file: DiffFile) => boolean;
-  /** Marks files as viewed or not. Not viewed also takes the reviewed marks off their lines: the files are to be read again. */
+  /** Marks files as viewed or not. Not viewed also takes the marks off their lines: the files are to be read again. */
   set: (files: DiffFile[], viewed: boolean) => Promise<void>;
-  /** A changed line of `file` is marked as reviewed. */
-  isReviewed: (file: DiffFile, line: DiffLine) => boolean;
-  setReviewed: (file: DiffFile, lines: DiffLine[], reviewed: boolean) => Promise<void>;
+  /** A changed line of `file` is marked as viewed. */
+  isLineViewed: (file: DiffFile, line: DiffLine) => boolean;
+  setLines: (file: DiffFile, lines: DiffLine[], viewed: boolean) => Promise<void>;
   /** Loaded (or failed to): until then every file would look unviewed and open. */
   loaded: () => boolean;
 }
@@ -47,8 +47,8 @@ export function ViewedProvider(props: { children: JSX.Element }) {
   };
 
   const isMarked = (key: string, mark: string) => pending().get(`${key} ${mark}`)?.value ?? !!lines().get(key)?.has(mark);
-  const setMarks = (key: string, marks: string[], reviewed: boolean) =>
-    change(marks.map((m) => `${key} ${m}`), reviewed, () => postJson(`/api/viewed/lines${query()}`, { file: key, lines: marks, reviewed }));
+  const setMarks = (key: string, marks: string[], viewed: boolean) =>
+    change(marks.map((m) => `${key} ${m}`), viewed, () => postJson(`/api/viewed/lines${query()}`, { file: key, lines: marks, viewed }));
 
   const api: ViewedApi = {
     isViewed: (file) => {
@@ -74,10 +74,10 @@ export function ViewedProvider(props: { children: JSX.Element }) {
       }
       await Promise.all(work);
     },
-    isReviewed: (file, line) => line.kind !== "context" && isMarked(file.key, changeKey(line)),
-    setReviewed: (file, list, reviewed) => {
+    isLineViewed: (file, line) => line.kind !== "context" && isMarked(file.key, changeKey(line)),
+    setLines: (file, list, viewed) => {
       const marks = list.filter((l) => l.kind !== "context").map(changeKey);
-      return marks.length === 0 ? Promise.resolve() : setMarks(file.key, marks, reviewed);
+      return marks.length === 0 ? Promise.resolve() : setMarks(file.key, marks, viewed);
     },
     loaded: () => store.get() !== undefined || store.error() !== undefined,
   };

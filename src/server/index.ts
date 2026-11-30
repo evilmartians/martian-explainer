@@ -10,7 +10,7 @@ import { loadDecisions } from "../core/decisions.ts";
 import { highlightFile } from "../core/highlight.ts";
 import { MEDIA_DIR, MEDIA_URL } from "../core/aspect.ts";
 import { THREADS_FILE } from "../core/threads.ts";
-import { VIEWED_FILE, readViewed, setReviewedLines, setViewed } from "../core/viewed.ts";
+import { VIEWED_FILE, readViewed, setViewedLines, setViewed } from "../core/viewed.ts";
 import { parseAnchor } from "../core/anchor.ts";
 import type { Anchor, Draft, InRound, Review, Source, Thread, ThreadsState } from "../core/types.ts";
 import { Comments, HttpError } from "./comments.ts";
@@ -192,10 +192,10 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         return json(res, viewed);
       }
       if (route === "POST /api/viewed/lines") {
-        const body = await readJson<{ file: unknown; lines: unknown; reviewed: unknown }>(req);
+        const body = await readJson<{ file: unknown; lines: unknown; viewed: unknown }>(req);
         const lines = Array.isArray(body.lines) ? body.lines.filter((l): l is string => typeof l === "string" && /^(old|new):\d+$/.test(l)) : [];
         if (typeof body.file !== "string" || !body.file || lines.length === 0) throw new HttpError(400, "file and lines are required");
-        const viewed = setReviewedLines(path.join(opts.reviewDir, roundParam(url)), body.file, lines, body.reviewed === true);
+        const viewed = setViewedLines(path.join(opts.reviewDir, roundParam(url)), body.file, lines, body.viewed === true);
         sse.broadcast("viewed", {});
         return json(res, viewed);
       }

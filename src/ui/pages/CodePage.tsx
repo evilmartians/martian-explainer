@@ -390,7 +390,7 @@ export function CodePage() {
                   open={isOpen(file)}
                   onToggle={() => setOpen(file, !isOpen(file))}
                   // The file stays open when its last hunk is ticked: it is being read, and collapsing it would move the page.
-                  onReviewed={() => setOpen(file, true)}
+                  onHunkViewed={() => setOpen(file, true)}
                   actions={
                     <label class="viewed-toggle" classList={{ checked: viewed.isViewed(file) }} title="Mark as viewed (v)">
                       <input type="checkbox" checked={viewed.isViewed(file)} onChange={() => toggleViewed(file)} />

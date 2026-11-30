@@ -26,7 +26,7 @@ export function fileAnchor(path: string): string {
  * `open`/`onToggle` let the Code page control collapsing; `actions` go to the
  * right end of the header. `wholeFile`: show every line of the file, not just
  * the hunks and their context (when the file's new version is available).
- * Every hunk has a "Reviewed" checkbox: its changed lines stay marked wherever
+ * Every hunk has a "Viewed" checkbox: its changed lines stay marked wherever
  * the file is shown, so what was read in a snippet is not read again on the
  * Code page.
  */
@@ -39,8 +39,8 @@ export function Diff(props: {
   onToggle?: () => void;
   actions?: JSX.Element;
   wholeFile?: boolean;
-  /** Called before a hunk's "Reviewed" is changed here. */
-  onReviewed?: () => void;
+  /** Called before a hunk's "Viewed" is changed here. */
+  onHunkViewed?: () => void;
 }) {
   const mode = () => props.mode ?? "unified";
   const [ownOpen, setOwnOpen] = createSignal(props.embedded || !props.file.noise);
@@ -60,10 +60,10 @@ export function Diff(props: {
   const fc = useFileComments(() => props.file.path, () => !!props.wholeChange);
   const viewed = useViewed();
   const marks: Marks = {
-    is: (line) => viewed.isReviewed(full(), line),
-    set: (lines, reviewed) => {
-      props.onReviewed?.();
-      void viewed.setReviewed(full(), lines, reviewed);
+    is: (line) => viewed.isLineViewed(full(), line),
+    set: (lines, value) => {
+      props.onHunkViewed?.();
+      void viewed.setLines(full(), lines, value);
     },
   };
 
@@ -146,13 +146,13 @@ export function Diff(props: {
   );
 }
 
-/** The changed lines marked as reviewed, for the file a diff shows. */
-type Marks = { is: (line: DiffLine) => boolean; set: (lines: DiffLine[], reviewed: boolean) => void };
+/** The changed lines marked as viewed, for the file a diff shows. */
+type Marks = { is: (line: DiffLine) => boolean; set: (lines: DiffLine[], viewed: boolean) => void };
 
 /**
  * A hunk header row, with what can be expanded above it (`target` is the
  * section index). `slot`: the layout slot it stands before, for chunking.
- * `changed`: the changed lines of its section, which "Reviewed" marks.
+ * `changed`: the changed lines of its section, which "Viewed" marks.
  */
 type HeaderBlock = { kind: "header"; hunk: Hunk | null; target: number; up: boolean; down: boolean; all: boolean; slot: number; changed: DiffLine[] };
 /** Lines of consecutive slots, the first at slot `first`. */
@@ -460,7 +460,7 @@ function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expan
                 <>
                   <tr
                     class={`line ${row.line.kind}`}
-                    classList={{ chg: row.line.kind !== "context", "chg-start": starts().has(row), reviewed: props.marks.is(row.line) }}
+                    classList={{ chg: row.line.kind !== "context", "chg-start": starts().has(row), viewed: props.marks.is(row.line) }}
                     data-line-key={lc.keyOf(row.line)}
                   >
                     <td class="num" onPointerDown={(e) => lc.press(e, row.line)}>
@@ -498,8 +498,8 @@ function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansi
   const rows = () => chunks().rows;
   const changed = (row: SplitRow) => row.kind === "pair" && (row.left?.kind ?? "add") !== "context";
   const starts = createMemo(() => changeStarts(rows(), changed));
-  /** Every changed line of the row is marked as reviewed. */
-  const reviewed = (row: SplitRow & { kind: "pair" }) =>
+  /** Every changed line of the row is marked as viewed. */
+  const viewed = (row: SplitRow & { kind: "pair" }) =>
     changed(row) && [row.left, row.right].every((l) => !l || l.kind === "context" || props.marks.is(l));
   return (
     <div class="diff-body" ref={lc.setHost}>
@@ -510,7 +510,7 @@ function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansi
                 <HunkRow header={row} expansion={props.expansion} marks={props.marks} numCols={1} cols={4} />
               ) : (
                 <>
-                  <tr class="line" classList={{ chg: changed(row), "chg-start": starts().has(row), reviewed: reviewed(row) }}>
+                  <tr class="line" classList={{ chg: changed(row), "chg-start": starts().has(row), viewed: viewed(row) }}>
                     <td class={`num ${row.left?.kind ?? "empty"}`} data-line-key={key(row.left)} onPointerDown={(e) => press(e, row.left)}>
                       {row.left?.oldNumber}
                       <Show when={row.left}>{(l) => <AddCommentButton lc={lc} line={l()} />}</Show>
@@ -742,7 +742,7 @@ function LineThreads(props: { line: DiffLine; lc: LineComments; cols: number }) 
 
 /**
  * A section header: `@@` line numbers, expand buttons for the hidden lines
- * above it (below, for the trailing row) and "Reviewed" for its changed lines.
+ * above it (below, for the trailing row) and "Viewed" for its changed lines.
  */
 function HunkRow(props: { header: HeaderBlock; expansion: Expansion; marks: Marks; numCols: number; cols: number }) {
   const h = () => props.header.hunk;
@@ -769,15 +769,15 @@ function HunkRow(props: { header: HeaderBlock; expansion: Expansion; marks: Mark
       </td>
       <td colSpan={props.cols - props.numCols}>
         <Show when={changed().length > 0}>
-          <label class="reviewed-toggle" classList={{ checked: all() }} title="Mark the changes of this hunk as reviewed. They stay marked wherever the file is shown">
+          <label class="viewed-toggle hunk-viewed" classList={{ checked: all() }} title="Mark the changes of this hunk as viewed. They stay marked wherever the file is shown">
             <input
               type="checkbox"
               checked={all()}
-              // Part of the hunk was reviewed elsewhere, as a shorter snippet.
+              // Part of the hunk was viewed elsewhere, as a shorter snippet.
               ref={(el) => createEffect(() => (el.indeterminate = marked() > 0 && !all()))}
               onChange={(e) => props.marks.set(changed(), e.currentTarget.checked)}
             />
-            Reviewed
+            Viewed
           </label>
         </Show>
         <Show when={h()}>
