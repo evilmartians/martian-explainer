@@ -1,5 +1,7 @@
 # Martian Explainer
 
+<img align="right" width="96" height="96" alt="Martian Explainer logo" src="docs/logo.svg">
+
 > **Review agent decisions instead of code.**
 
 A Claude/Codex plugin by [Evil Martians](https://evilmartians.com/) for reviewing agent decisions and high-level questions that are hard to control with a harness, like:
