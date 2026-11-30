@@ -1,4 +1,4 @@
 #!/bin/sh
 # Entry point used by the skill: ${CLAUDE_PLUGIN_ROOT}/bin/mex <command>.
-# Requires `npm install && npm run build` in the checkout.
+# Requires `pnpm install && pnpm run build` in the checkout.
 exec node "$(dirname "$0")/../dist/cli.js" "$@"

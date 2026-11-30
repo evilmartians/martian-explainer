@@ -116,10 +116,10 @@ Skill commands:
 - `/mex:customize` - `mex customize` copies the built-in `aspects.md` and `aspects-followup.md` to the project's `.mex/` (skipping existing ones), so the prompt can be edited per project and tried with `/mex rerun`
 
 Setup (the plugin is loaded in place from the checkout, so edits apply on the next run):
-- `npm install && npm run build` in the checkout (`dist/` is not committed; the server needs `node_modules` anyway)
+- `pnpm install && pnpm run build` in the checkout (`dist/` is not committed; the server needs `node_modules` anyway)
 - `claude --plugin-dir /path/to/mex` in the project to review, then `/mex uncommitted changes`
-- after changing the UI or the CLI: `npm run build` again; changing `SKILL.md` or `aspects.md` needs nothing
-- Codex has no `--plugin-dir`, and an installed plugin is a copy: `npm run codex:install` builds and (re)installs the plugin from the checkout, run it after every change and start a new Codex session; `npm run codex:uninstall` removes it and the local marketplace
+- after changing the UI or the CLI: `pnpm run build` again; changing `SKILL.md` or `aspects.md` needs nothing
+- Codex has no `--plugin-dir`, and an installed plugin is a copy: `pnpm run codex:install` builds and (re)installs the plugin from the checkout, run it after every change and start a new Codex session; `pnpm run codex:uninstall` removes it and the local marketplace
 
 Codex packaging: `.codex-plugin/plugin.json` points at `codex/skills/`, Codex versions of the two skills (Codex has no `${CLAUDE_PLUGIN_ROOT}`, `$ARGUMENTS` or `allowed-tools`; the skill finds `bin/mex` relative to its own directory, and `agents/openai.yaml` turns off implicit invocation). A change to `skills/*/SKILL.md` has to be repeated in `codex/skills/*/SKILL.md`. Codex's sandbox blocks binding and connecting to localhost, so the Codex skill runs every `mex` command with escalated permissions.
 
@@ -130,9 +130,9 @@ Sharing for trying out (see README.md, "Try it"):
 
 Dev loop without an agent:
 - `fixtures/<name>/` - saved target directories (rounds with a real `diff.patch` plus the generated aspects); `fixtures/sample` has a full round with comments and an incremental round that answers them
-- `npm run dev` - serves `fixtures/sample` with the Vite dev server (hot reload) on top of a `mex serve` process on port 3719
+- `pnpm run dev` - serves `fixtures/sample` with the Vite dev server (hot reload) on top of a `mex serve` process on port 3719
 - `mex serve --review <dir> --no-open` serves any target directory with the built UI
-- `npm test` - unit tests for the diff parser, `@diff` resolution and the aspect file format
+- `pnpm test` - unit tests for the diff parser, `@diff` resolution and the aspect file format
 - a real `.mex/reviews/<target>/` from any project can be copied into `fixtures/` to become a test case
 
 Design:

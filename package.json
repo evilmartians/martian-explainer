@@ -5,19 +5,20 @@
   "description": "Martian Explicator: a skill and local UI for reviewing code changes by aspects",
   "type": "module",
   "engines": { "node": ">=22" },
+  "packageManager": "pnpm@12.16.1",
   "bin": { "mex": "./bin/mex" },
   "scripts": {
-    "build": "npm run build:ui && npm run build:server && npm run build:breadcrumbs",
+    "build": "pnpm run build:ui && pnpm run build:server && pnpm run build:breadcrumbs",
     "build:ui": "vite build",
     "build:server": "esbuild src/cli/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/cli.js",
     "build:breadcrumbs": "esbuild src/cli/breadcrumbs.ts --bundle --platform=node --format=esm --outfile=plugins/breadcrumbs/dist/breadcrumbs.js",
-    "dev": "concurrently -n server,ui -c blue,green \"npm:dev:server\" \"npm:dev:ui\"",
+    "dev": "concurrently -n server,ui -c blue,green \"pnpm:dev:server\" \"pnpm:dev:ui\"",
     "dev:server": "node --watch --experimental-strip-types src/cli/index.ts serve --review fixtures/sample --port 3719 --no-open",
     "dev:ui": "vite",
     "typecheck": "tsc --noEmit",
     "test": "node --test --experimental-strip-types src/**/*.test.ts",
     "test:e2e": "playwright test",
-    "codex:install": "npm run build && codex plugin marketplace add \"$PWD\" && codex plugin remove mex@mex && codex plugin add mex@mex",
+    "codex:install": "pnpm run build && codex plugin marketplace add \"$PWD\" && codex plugin remove mex@mex && codex plugin add mex@mex",
     "codex:uninstall": "codex plugin remove mex@mex && (codex plugin marketplace remove mex || true)"
   },
   "dependencies": {

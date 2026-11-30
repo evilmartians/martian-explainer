@@ -433,7 +433,7 @@ async function serveStatic(uiDir: string, pathname: string, res: http.ServerResp
   }
   if (!existsSync(file)) {
     res.writeHead(500, { "Content-Type": "text/plain" });
-    res.end(`UI not built: ${uiDir} is missing. Run \`npm run build\` in the mex checkout.`);
+    res.end(`UI not built: ${uiDir} is missing. Run \`pnpm run build\` in the mex checkout.`);
     return;
   }
   res.writeHead(200, { "Content-Type": MIME[path.extname(file)] ?? "application/octet-stream" });

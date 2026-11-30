@@ -1,4 +1,4 @@
 #!/bin/sh
 # Entry point of the mex-breadcrumbs plugin: ${CLAUDE_PLUGIN_ROOT}/bin/breadcrumbs <command>.
-# dist/breadcrumbs.js is built by `npm run build` in the mex checkout.
+# dist/breadcrumbs.js is built by `pnpm run build` in the mex checkout.
 exec node "$(dirname "$0")/../dist/breadcrumbs.js" "$@"
