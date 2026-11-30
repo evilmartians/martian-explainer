@@ -1,0 +1,26 @@
+e2e/change-nav.spec.ts
+  s_4bc1a4172d3fcf::t_e1a0026cd54cd4 201-222,224-232,234-236,243-245,359-367,370-374,377-397,413
+  s_4bc1a4172d3fcf::t_f3e255f06b6401 368-369
+src/ui/codeNav.ts
+  s_4bc1a4172d3fcf::t_e1a0026cd54cd4 194-199,215,218
+src/ui/styles.css
+  s_4bc1a4172d3fcf::t_e1a0026cd54cd4 1320
+src/ui/pages/CodePage.tsx
+  s_4bc1a4172d3fcf::t_e1a0026cd54cd4 61-64,83,256
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9319d4f88af24d3a6ca82687bb115b39ae6bb8b2",
+  "prompts": {},
+  "sessions": {
+    "s_4bc1a4172d3fcf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17d1b57d-df56-4869-81ac-67a5ddde9527",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
