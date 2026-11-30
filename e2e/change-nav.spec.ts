@@ -12,7 +12,7 @@ const ORDERS = "src/api/orders.ts";
 const ROW = "src/ui/OrderRow.tsx";
 
 const file = (page: Page, path: string) => page.locator(`section.diff[data-path="${path}"]`);
-const viewed = (page: Page, path: string) => file(page, path).getByRole("checkbox", { name: "Viewed", exact: true });
+const viewed = (page: Page, path: string) => file(page, path).locator(".diff-actions").getByRole("checkbox", { name: "Viewed", exact: true });
 /** The file of the change j or k has moved to. */
 const current = (page: Page) => page.locator("section.diff:has(tr.chg-focus)");
 
