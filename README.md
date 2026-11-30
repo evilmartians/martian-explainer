@@ -1,16 +1,16 @@
 # Martian Explainer
 
-> **Do agent decisions review instead of code review.**
+> **Review agent decisions instead of code.**
 
-Claude/Codex plugin made by [Evil Martians](https://evilmartians.com/) to review agent decisions and high-level questions (which hard to control by harness) like:
+A Claude/Codex plugin by [Evil Martians](https://evilmartians.com/) for reviewing agent decisions and high-level questions that are hard to control with a harness, like:
 
-- Did agent fix **true source** of the issue **or just fix symptom**?
-- Did some harness’s **rule create more problems** that helps in exactly this task?
-- What questions agent found during implementing feature on the practice? What **decisions did he silently took**, which may be risky?
-- Where are changes with a wide blast radius?
-- What **compromises and questionable decisions** did agent do?
+- Did the agent fix the **root cause** of the issue **or just the symptom**?
+- Did some harness **rule cause more problems** than it solved in this particular task?
+- What questions did the agent run into while implementing the feature in practice? What **decisions did it silently make** that may be risky?
+- Where are the changes with a wide blast radius?
+- What **compromises and questionable decisions** did the agent make?
 - Review **data and API** changes separately.
-- _Optionally_ it is just nice UX to read agent changes to try to find some **hidden side-effects** which agent do not realize.
+- _Optionally_, it is just a nice UX for reading agent changes and finding **hidden side effects** the agent did not notice.
 
 <img src="docs/decisions.jpg" alt="Martian Explainer review UI: decisions">
 
@@ -18,39 +18,39 @@ Claude/Codex plugin made by [Evil Martians](https://evilmartians.com/) to review
 
 <img src="docs/compromises.jpg" alt="Martian Explainer review UI: compromises">
 
-It is professional tool to increase quality of software after other agentic tooling but optimized to **save time** and not sacrifices in project understating and feature delivery.
+It is a professional tool for improving software quality on top of other agentic tooling, optimized to **save time** without sacrificing project understanding or feature delivery.
 
 ---
 
-<img src="https://cdn.evilmartians.com/badges/logo-no-label.svg" alt="" width="22" height="16" />  PostCSS is built by <b><a href="https://evilmartians.com/">Evil Martians</a></b>, an American design and engineering consultancy for startups. Evil Martians do FDE for Decagon, help bolt.new scale, and run LLM benchmarks for the Rails Foundation.
+<img src="https://cdn.evilmartians.com/badges/logo-no-label.svg" alt="" width="22" height="16" /> Martian Explainer is built by <b><a href="https://evilmartians.com/">Evil Martians</a></b>, an American design and engineering consultancy for startups. Evil Martians do FDE for Decagon, help bolt.new scale, and run LLM benchmarks for the Rails Foundation.
 
 ---
 
-## How Use This Tool
+## How to Use This Tool
 
-_Right now the tool support only on-machine development. We are planning to fix it soon._
+_Right now, the tool supports only local development. We plan to fix this soon._
 
 1. Generate changes using Codex or Claude.
-2. Run `/mex` or `$mex:mex` in the agent session _which wrote the code_.
+2. Run `/mex` or `$mex:mex` in the agent session _that wrote the code_.
 3. Open `http://localhost:3719/` in your browser.
-4. Review agent decisions, and doubts. Ask for changes.
-5. Press `Finish review`. Agent will fix everything which you found.
-6. Run `/mex` again for next quick review round that everything was fixed.
-7. Optionally you can review code for hidden side-effects asking agent on any line for its explanations.
-8. Create PR.
+4. Review the agent’s decisions and doubts. Ask for changes.
+5. Press `Finish review`. The agent will fix everything you found.
+6. Run `/mex` again for a quick review round to check that everything was fixed.
+7. Optionally, review the code for hidden side effects by asking the agent to explain any line.
+8. Create a PR.
 
 <img src="docs/tasks.jpg" alt="Martian Explainer review UI: comments and tasks">
 
-You can also use this tool to review others PR locally (for now).
+You can also use this tool to review other people’s PRs locally (for now).
 
 ## Motivation
 
-You will like using this tool if you agree with:
+You will like this tool if you agree that:
 
-1. **AI is the most useful tool.** Human time and attention is incredibly valuable, so we optimize for using it wisely.
+1. **AI is the most useful tool.** Human time and attention is incredibly valuable, so we optimize for using them wisely.
 2. **Outcomes** over output.
 3. **Better work** over easier work.
-4. Without review we just get the same output as everyone else.
+4. Without review, we just get the same output as everyone else.
 
 See [the full manifesto](https://www.slopmanifesto.com/).
 
@@ -71,7 +71,7 @@ codex plugin marketplace add evilmartians/martian-explainer --ref plugin
 codex plugin add mex@mex
 ```
 
-To collect decisions in Claude run:
+To collect decisions in Claude, run:
 
 ```sh
 /plugin install mex-breadcrumbs@mex
@@ -79,7 +79,7 @@ To collect decisions in Claude run:
 
 ### Dev Containers
 
-Dev Containers in VS Code just works. Other IDEs may need:
+Dev Containers in VS Code just work. Other IDEs may need:
 
 ```json
   "containerEnv": { "MEX_HOST": "0.0.0.0", "MEX_PORT": "3719" },
@@ -106,16 +106,16 @@ Then restart the session.
 
 ### Commands
 
-Replace `/` to `$` in Codex.
+In Codex, replace `/` with `$`.
 
 Running `/mex` again on something that was reviewed before starts a new round: only the changes since the previous round, explained by the follow-up prompt.
 
-- `/mex uncommitted changes`, `/mex this branch`, `/mex PR 12`, `/mex last 3 commits` (`[what]` later): review different changes made by other session/agent.
+- `/mex uncommitted changes`, `/mex this branch`, `/mex PR 12`, `/mex last 3 commits` (`[what]` below): review changes made by another session or agent.
 - `/mex:customize` copies the built-in prompts into the project as `.mex/aspects.md` and `.mex/aspects-followup.md`, which then override them for every run in that project. Existing files are left alone.
 - `/mex rerun [aspect]` regenerates all aspects (or one) for the same diff with the current `aspects.md`, without collecting the diff again.
-- `/mex [what] full` reviews the whole change, `/mex <what> fresh` forgets the earlier rounds.
-- `/mex [what] diff-only`: skips the explanation, just if you like our diff tool.
+- `/mex [what] full` reviews the whole change; `/mex [what] fresh` forgets the earlier rounds.
+- `/mex [what] diff-only` skips the explanation, if you just want our diff tool.
 
-# License
+## License
 
 [MIT](LICENSE)
