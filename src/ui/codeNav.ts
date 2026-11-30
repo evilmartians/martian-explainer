@@ -12,11 +12,13 @@ const THREAD = "tr.comment-row, .file-threads";
 const MARGIN = 64;
 
 /**
- * The bottom of the Code page's sticky toolbar: files are scrolled to start here. `root` holds the page.
- * In a narrow window the toolbar is not sticky and scrolls off the top; files then start at the top of the window.
+ * Where file headers stick, below the bars that are sticky at this window width: files are scrolled
+ * to start here. `root` holds the page. Taken from the stylesheet (the `top` of a file header), not
+ * measured on screen: a bar that is not sticky, or not yet stuck, is somewhere else until the page scrolls.
  */
 export function filesTop(root: ParentNode | undefined): number {
-  return Math.max(0, root?.querySelector(".code-toolbar")?.getBoundingClientRect().bottom ?? 0);
+  const header = root?.querySelector(".diff-header");
+  return (header && parseFloat(getComputedStyle(header).top)) || 0;
 }
 
 /** Where a change or thread is scrolled to on the Code page: below the toolbar and a file header. */
