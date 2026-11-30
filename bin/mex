@@ -1,4 +1,5 @@
 #!/bin/sh
 # Entry point used by the skill: ${CLAUDE_PLUGIN_ROOT}/bin/mex <command>.
-# Requires `pnpm install && pnpm run build` in the checkout.
+# dist/cli.js is self-contained (its dependencies are bundled in), so a built
+# copy needs only Node; a checkout needs `pnpm install && pnpm run build` first.
 exec node "$(dirname "$0")/../dist/cli.js" "$@"

@@ -4,8 +4,8 @@
 # project enables on its own): /plugin marketplace add evilmartians/martian-explicator#plugin
 # For Codex the same branch carries .codex-plugin/plugin.json and the
 # marketplace .agents/plugins/marketplace.json: codex plugin marketplace add evilmartians/martian-explicator --ref plugin
-# The branch holds a single force-pushed commit: the built UI and CLI plus
-# production node_modules, so users need only Node.
+# The branch holds a single force-pushed commit: the built UI and CLI. The CLI
+# has its dependencies bundled in, so users need only Node.
 name: Build plugin
 
 on:
@@ -34,13 +34,11 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm test
       - run: pnpm run build
-      - name: Keep only runtime dependencies
-        run: rm -rf node_modules && pnpm install --frozen-lockfile --prod
       - name: Assemble the plugin
         run: |
           out="$RUNNER_TEMP/plugin"
           mkdir -p "$out"
-          cp -R .claude-plugin .codex-plugin .agents bin skills codex dist node_modules plugins package.json README.md "$out/"
+          cp -R .claude-plugin .codex-plugin .agents bin skills codex dist plugins package.json README.md "$out/"
           # Installed copies are refreshed only when the version changes, so every build gets its own.
           node -e '
             for (const f of process.argv.slice(1)) {
