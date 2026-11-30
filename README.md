@@ -13,6 +13,12 @@ A prototype, not a release. Needs Node 22+ and read access to this repository (C
 /plugin install mex@mex
 ```
 
+Or in one step, in Claude Code 2.1.275 or later (from the shell, `claude plugin install` with the same arguments, 2.1.292 or later):
+
+```
+/plugin install mex --marketplace evilmartians/martian-explicator
+```
+
 Then, in any git project: `/mex uncommitted changes`, `/mex this branch`, `/mex PR 12`, `/mex last 3 commits`.
 
 In Codex:
