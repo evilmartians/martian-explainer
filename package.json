@@ -5,7 +5,7 @@
   "description": "Martian Explicator: a skill and local UI for reviewing code changes by aspects",
   "license": "MIT",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": { "node": ">=20" },
   "packageManager": "pnpm@12.16.1",
   "bin": { "mex": "./bin/mex" },
   "scripts": {

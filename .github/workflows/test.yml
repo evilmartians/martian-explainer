@@ -52,6 +52,52 @@ jobs:
           path: test-results/
           retention-days: 7
 
+  # The oldest Node the built plugin supports. Users run dist/cli.js, which has
+  # its dependencies bundled in, so only the bundle has to work there: it is
+  # built with the Node the project is developed on, then the end-to-end tests
+  # run on Node 20. They start the server with the Node they run on.
+  node-20:
+    name: Built CLI on Node 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node --version
+      # A review made from a diff on stdin, in a repository of its own.
+      - name: Start a review
+        run: |
+          cd "$(mktemp -d)"
+          git init -q
+          echo 'export const a = 1;' > a.ts
+          git add a.ts
+          git -c user.name=ci -c user.email=ci@example.com commit -q -m init
+          echo 'export const a = 2;' > a.ts
+          git diff | "$GITHUB_WORKSPACE/bin/mex" start "Smoke" --diff-only
+          test -d .mex/reviews/smoke/01
+      # Without pnpm, which may need a newer Node than the plugin does.
+      - name: End-to-end tests
+        run: node node_modules/@playwright/test/cli.js test
+        env:
+          MEX_E2E_SKIP_BUILD: "1"
+      - name: Upload traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results-node-20
+          path: test-results/
+          retention-days: 7
+
   # Layout defects on the Code page (elements sticking out of the viewport or
   # of their container) at viewport widths from 320 to 1440 px. The report is
   # in the job summary.
