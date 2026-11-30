@@ -1,0 +1,30 @@
+src/ui/codeNav.ts
+  s_4bc1a4172d3fcf::t_cd095f6dce1434 8-11,53-54,59-65,70-79,95-96,98-154,159,161-163,183-186,188-189,203-204,206,212-215,237-238,242-245,252
+src/ui/comments.tsx
+  s_4bc1a4172d3fcf::t_ebc8b7d1f9a8fa 149-153
+  s_4bc1a4172d3fcf::t_297c16cf11b0d9 6
+src/ui/components/Diff.tsx
+  s_4bc1a4172d3fcf::t_ebc8b7d1f9a8fa 8,308
+e2e/change-nav.spec.ts
+  s_4bc1a4172d3fcf::t_52b2391b4fdf9a 62,64,67-68,70-72,74-78,82-92,132,139-149,164,166,168-171,173-219,222-225,227-245
+  s_4bc1a4172d3fcf::t_cb9b835c81e869 172,220-221,226
+src/ui/pages/CodePage.tsx
+  s_4bc1a4172d3fcf::t_cd095f6dce1434 128,132-137,176-177,182-195,198-199,204-205,216,423
+  s_4bc1a4172d3fcf::t_ebc8b7d1f9a8fa 5,13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f7ecea3a641b6eba09e7014aa97eb6013a854597",
+  "prompts": {},
+  "sessions": {
+    "s_4bc1a4172d3fcf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "17d1b57d-df56-4869-81ac-67a5ddde9527",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
