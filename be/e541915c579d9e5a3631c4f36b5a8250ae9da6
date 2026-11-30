@@ -1,0 +1,19 @@
+.claude-plugin/marketplace.json
+  s_acf909de116569::t_fa580fe9513093 11,16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bee541915c579d9e5a3631c4f36b5a8250ae9da6",
+  "prompts": {},
+  "sessions": {
+    "s_acf909de116569": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3333891b-a476-4f29-8b17-c4f745f3c906",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
