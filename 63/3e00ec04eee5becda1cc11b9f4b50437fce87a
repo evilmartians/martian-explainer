@@ -1,0 +1,25 @@
+.claude-plugin/plugin.json
+  s_c1aefa0e8d41bd::t_4afd28bba6a533 6-9
+plugins/breadcrumbs/.claude-plugin/plugin.json
+  s_c1aefa0e8d41bd::t_4afd28bba6a533 6-9
+MVP.md
+  s_c1aefa0e8d41bd::t_4afd28bba6a533 126
+README.md
+  s_c1aefa0e8d41bd::t_4afd28bba6a533 7,9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "633e00ec04eee5becda1cc11b9f4b50437fce87a",
+  "prompts": {},
+  "sessions": {
+    "s_c1aefa0e8d41bd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ca1ebc8d-b6a6-4e6d-96eb-8ba8a8128cee",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
