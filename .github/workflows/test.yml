@@ -1,4 +1,4 @@
-# Typecheck, unit tests, the Playwright end-to-end tests and a visual lint of
+# Typecheck, unit tests, a check of the plugin manifests, the Playwright end-to-end tests and a visual lint of
 # the Code page on every push to any branch. A newer push to the same branch cancels the run in progress.
 name: Test
 
@@ -28,6 +28,21 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - run: pnpm test
+
+  # Claude Code's own check of the marketplace and the two plugins; --strict
+  # fails on warnings too. The plugin workflow runs it again on what it publishes.
+  manifests:
+    name: Plugin manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g @anthropic-ai/claude-code
+      - run: claude plugin validate .claude-plugin/marketplace.json --strict
+      - run: claude plugin validate . --strict
+      - run: claude plugin validate plugins/breadcrumbs --strict
 
   e2e:
     name: End-to-end tests

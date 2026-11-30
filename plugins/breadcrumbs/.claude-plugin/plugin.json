@@ -3,8 +3,8 @@
   "description": "Alpha: log the decisions that steer an implementation (questions the user answered, defaults the agent chose) for the mex Decisions page. Install it only per project (--scope project or --scope local): installed for your user it runs in every project and session, untested.",
   "version": "0.1.0",
   "author": { "name": "Ivan Buryak" },
-  "homepage": "https://github.com/evilmartians/martian-explicator#breadcrumbs-the-decisions-behind-a-change",
-  "repository": "https://github.com/evilmartians/martian-explicator",
+  "homepage": "https://github.com/evilmartians/martian-explainer#breadcrumbs-the-decisions-behind-a-change",
+  "repository": "https://github.com/evilmartians/martian-explainer",
   "license": "MIT",
   "keywords": ["code-review", "decisions", "hooks"]
 }

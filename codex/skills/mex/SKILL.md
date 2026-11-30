@@ -1,6 +1,6 @@
 ---
 name: mex
-description: Martian Explicator - explain a code change by aspects in a local web UI. Use when the user invokes $mex:mex with what to review (uncommitted changes, this branch, a PR, last N commits) or `$mex:mex rerun`.
+description: Martian Explainer - explain a code change by aspects in a local web UI. Use when the user invokes $mex:mex with what to review (uncommitted changes, this branch, a PR, last N commits) or `$mex:mex rerun`.
 ---
 
 Explain the change the user asked for (the text after `$mex:mex`, called "the request" below) from several aspects and show the result in the mex web UI. The UI is the output of this skill; keep your chat messages to one or two lines.

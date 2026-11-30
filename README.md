@@ -1,4 +1,4 @@
-# Martian Explicator
+# Martian Explainer
 
 A skill and UI that helps reviewing code changes (PRs, branches, diffs).
 
@@ -9,14 +9,14 @@ The agent explains a change from several *aspects* (high level, data, UI, archit
 Needs Node 20+. In Claude Code:
 
 ```
-/plugin install mex --marketplace evilmartians/martian-explicator
+/plugin install mex --marketplace evilmartians/martian-explainer
 ```
 
 <details>
 <summary>Claude Code older than 2.1.275</summary>
 
 ```
-/plugin marketplace add evilmartians/martian-explicator
+/plugin marketplace add evilmartians/martian-explainer
 /plugin install mex@mex
 ```
 
@@ -27,7 +27,7 @@ Then, in any git project: `/mex uncommitted changes`, `/mex this branch`, `/mex 
 In Codex:
 
 ```
-codex plugin marketplace add evilmartians/martian-explicator --ref plugin
+codex plugin marketplace add evilmartians/martian-explainer --ref plugin
 codex plugin add mex@mex
 ```
 

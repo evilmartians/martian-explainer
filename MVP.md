@@ -9,7 +9,7 @@ UI server stack is
 UI server lifecycle:
 - opens on random free port
 - opens browser automatically; the skill starts it right after `mex start`, before any aspect is written, so the code diff can be read while the aspects are generated
-- while some aspects declared in `aspects.md` are still missing and the agent has not entered the `mex wait` loop yet: a spinner with a written/declared counter (`2/6`) next to "Review" in the top bar on every page, the same counter in the browser tab's title ("[2/6] martian explicator"), and below the written aspects on the main page a message saying how many are still being written
+- while some aspects declared in `aspects.md` are still missing and the agent has not entered the `mex wait` loop yet: a spinner with a written/declared counter (`2/6`) next to "Review" in the top bar on every page, the same counter in the browser tab's title ("[2/6] martian explainer"), and below the written aspects on the main page a message saying how many are still being written
 - watches the review directory and pushes changes to the open pages (no manual refresh)
 - autoclose after 30mins if it is not used and page is not opened in any browser
 - can be closed by the skill when it decides that review is finished
@@ -125,8 +125,8 @@ Codex packaging: `.codex-plugin/plugin.json` points at `codex/skills/`, Codex ve
 
 Distribution (see README.md, "Install"):
 - `.github/workflows/plugin.yml` runs on every push to `main`: typecheck, tests, build, then publishes the built plugin (`dist/cli.js` has its dependencies bundled in, so there is no `node_modules`) as a single force-pushed commit to the `plugin` branch
-- the Claude Code marketplace is on `main`: `.claude-plugin/marketplace.json` lists the plugins with sources that point at the `plugin` branch (`github` for mex, `git-subdir` for mex-breadcrumbs, both with `ref: plugin`), users add it with `/plugin marketplace add evilmartians/martian-explicator`; the workflow leaves that file out of the `plugin` branch
-- for Codex the `plugin` branch is still the marketplace: `.agents/plugins/marketplace.json` lists the plugin at `./`, `codex plugin marketplace add evilmartians/martian-explicator --ref plugin`
+- the Claude Code marketplace is on `main`: `.claude-plugin/marketplace.json` lists the plugins with sources that point at the `plugin` branch (`github` for mex, `git-subdir` for mex-breadcrumbs, both with `ref: plugin`), users add it with `/plugin marketplace add evilmartians/martian-explainer`; the workflow leaves that file out of the `plugin` branch
+- for Codex the `plugin` branch is still the marketplace: `.agents/plugins/marketplace.json` lists the plugin at `./`, `codex plugin marketplace add evilmartians/martian-explainer --ref plugin`
 - each build stamps the version in both `plugin.json` files as `<version>-<commit>`, because installed copies are refreshed only when the version changes
 
 Dev loop without an agent:
