@@ -1,0 +1,26 @@
+.claude-plugin/marketplace.json
+  s_acf909de116569::t_843188a9f07618 3
+.github/workflows/plugin.yml
+  s_acf909de116569::t_843188a9f07618 2-8,44-45
+MVP.md
+  s_acf909de116569::t_843188a9f07618 128-129
+README.md
+  s_acf909de116569::t_843188a9f07618 12
+  s_acf909de116569::t_9ccd601cc98b8e 38-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1472e85d08fee4ba33390de7844412d1801d6943",
+  "prompts": {},
+  "sessions": {
+    "s_acf909de116569": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3333891b-a476-4f29-8b17-c4f745f3c906",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
