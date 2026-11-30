@@ -109,3 +109,56 @@ test("until the answer has words, the UI is told what the answerer is doing", as
   await told();
   assert.deepEqual(drafts, [{ html: "", activity: "Reading a.txt" }, { html: "", activity: "Reading a.txt" }, { html: "<p>Because</p>\n" }]);
 });
+
+test("an answer's `@change` lines are kept out of the thread and noted as the changes it asks for", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const comments = new Comments(dir);
+  const { id } = comments.comment("rename it to bar", { anchor });
+  await comments.wait(1_000);
+  let thread = comments.answer(id, "It would be `bar` everywhere; noted.\n\n@change: Rename `foo` to `bar` in a.txt.");
+  assert.equal(thread.messages.at(-1)!.text, "It would be `bar` everywhere; noted.");
+  assert.deepEqual(thread.changes, [{ id: 1, text: "Rename `foo` to `bar` in a.txt." }]);
+  assert.deepEqual(new Comments(dir).state().threads[0].changes, thread.changes);
+
+  // The next comment tells what is noted, and an answer without the lines leaves it.
+  comments.comment("and why was it foo?", { threadId: id });
+  assert.deepEqual(((await comments.wait(1_000)) as { changes?: unknown }).changes, thread.changes);
+  assert.deepEqual(comments.answer(id, "A leftover.").changes, [{ id: 1, text: "Rename `foo` to `bar` in a.txt." }]);
+
+  // More is asked for in the same thread: each change is its own, reworded or taken back by its number.
+  comments.comment("make it baz, add a test, and drop the comment above", { threadId: id });
+  thread = comments.answer(id, "All three noted.\n\n@change 1: Rename `foo` to `baz` in a.txt.\n@change: Add a test for `baz`.\n\n@change: Drop the comment above `baz`.");
+  assert.equal(thread.messages.at(-1)!.text, "All three noted.");
+  assert.deepEqual(thread.changes, [
+    { id: 1, text: "Rename `foo` to `baz` in a.txt." },
+    { id: 2, text: "Add a test for `baz`." },
+    { id: 3, text: "Drop the comment above `baz`." },
+  ]);
+  comments.comment("no test after all", { threadId: id });
+  thread = comments.answer(id, "Taken back.\n@change 2: none");
+  assert.deepEqual(thread.changes?.map((c) => c.id), [1, 3]);
+  comments.comment("and forget the rest", { threadId: id });
+  assert.equal(comments.answer(id, "Done.\n@change 1: none\n@change 3: none").changes, undefined);
+});
+
+test("an answer being written is shown without its `@change` lines", async () => {
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  comments.answerWith(() => {});
+  const { id } = comments.comment("rename it", { anchor });
+  const drafts: string[] = [];
+  comments.onDraft((d) => drafts.push(d.html.trim()));
+  for (const soFar of ["Noted.\n\n@ch", "Noted.\n\n@change: Rename it.\n@change 2: no"]) {
+    comments.draft(id, soFar);
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  assert.deepEqual(drafts, ["<p>Noted.</p>", "<p>Noted.</p>"]);
+});
+
+test("finishing tells the agent what the threads asked for, to compare with the note", async () => {
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const { id } = comments.comment("rename it and add a test", { anchor });
+  await comments.wait(1_000);
+  comments.answer(id, "Noted.\n@change: Rename it.\n@change: Add a test.");
+  comments.finish("Rename it.");
+  assert.deepEqual(await comments.wait(1_000), { type: "finished", note: "Rename it.", changes: [{ thread: id, text: "Rename it." }, { thread: id, text: "Add a test." }] });
+});

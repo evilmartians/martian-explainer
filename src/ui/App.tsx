@@ -3,10 +3,12 @@ import { A, useLocation, useNavigate } from "@solidjs/router";
 import { ReviewProvider, useReview } from "./review.tsx";
 import { CommentsProvider, useComments } from "./comments.tsx";
 import { DecisionsProvider, useDecisions } from "./decisions.tsx";
+import { ViewedProvider } from "./viewed.tsx";
 import { serverConnected } from "./events.ts";
 import { useProgress } from "./progress.ts";
 import { FinishDialog, openFinishDialog } from "./components/FinishDialog.tsx";
 import { ThreadsMenu } from "./components/ThreadList.tsx";
+import { ThemePicker } from "./components/ThemePicker.tsx";
 import type { AgentState, RoundInfo } from "../core/types.ts";
 
 export function App(props: { children?: JSX.Element }) {
@@ -14,7 +16,9 @@ export function App(props: { children?: JSX.Element }) {
     <ReviewProvider>
       <CommentsProvider>
         <DecisionsProvider>
-          <Layout>{props.children}</Layout>
+          <ViewedProvider>
+            <Layout>{props.children}</Layout>
+          </ViewedProvider>
         </DecisionsProvider>
       </CommentsProvider>
     </ReviewProvider>
@@ -104,6 +108,7 @@ function Layout(props: { children?: JSX.Element }) {
                 Finish review
               </button>
             </Show>
+            <ThemePicker />
           </div>
         </header>
         <Show when={comments.state()?.finished}>

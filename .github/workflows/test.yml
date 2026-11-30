@@ -1,5 +1,5 @@
-# Typecheck, unit tests and the Playwright end-to-end tests on every push to
-# any branch. A newer push to the same branch cancels the run in progress.
+# Typecheck, unit tests, the Playwright end-to-end tests and a visual lint of
+# the Code page on every push to any branch. A newer push to the same branch cancels the run in progress.
 name: Test
 
 on:
@@ -49,3 +49,34 @@ jobs:
           name: playwright-results
           path: test-results/
           retention-days: 7
+
+  # Layout defects on the Code page (elements sticking out of the viewport or
+  # of their container) at viewport widths from 320 to 1440 px. The report is
+  # in the job summary.
+  #
+  # Trial mode: the job only reports. Issues do not fail it (fail-on-issues),
+  # and if the job itself breaks (the linter errors, the server does not
+  # start), the workflow run still passes (continue-on-error). To make it a
+  # gate, set fail-on-issues to true and remove continue-on-error.
+  visual-lint:
+    name: Visual lint of the Code page
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # Without --foreground the server runs in the background, and the command returns once it responds.
+      - name: Serve the sample review
+        run: node dist/cli.js serve --review fixtures/sample --port 3729 --no-open
+      # The action brings its own Node 24 and Chromium. Pinned to the wait-loading
+      # branch: it waits for the network to go idle before measuring, so the page,
+      # which renders after fetching the review, is complete at every width.
+      - uses: evilmartians/visual-lint@a611093e21cfb1ad423e954c8118d8d82f523f0e
+        with:
+          urls: http://localhost:3729/code
+          fail-on-issues: false

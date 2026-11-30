@@ -79,6 +79,12 @@ export type DiffStatus = "added" | "deleted" | "modified" | "renamed";
 export interface DiffFile {
   /** Path after the change (the old path for deleted files). */
   path: string;
+  /**
+   * `<path>@<hash of the hunks>`: what the reviewer's marks on the file are
+   * kept under (see `ViewedState`), so they hold only while its diff is the
+   * same. A snippet of the file has the key of the file.
+   */
+  key: string;
   oldPath: string;
   status: DiffStatus;
   binary: boolean;
@@ -191,6 +197,19 @@ export interface Thread {
   id: number;
   anchor: Anchor;
   messages: Message[];
+  /**
+   * The changes to the code the reviewer asked for in this thread: whoever
+   * answers the thread notes them (see `splitChanges`), and the "Finish
+   * review" dialog drafts the final review note from these.
+   */
+  changes?: RequestedChange[];
+}
+
+/** One change a thread asks for, as an instruction to the agent that makes it. */
+export interface RequestedChange {
+  /** Its number in the thread, from 1; it is how an answer rewords it or takes it back. */
+  id: number;
+  text: string;
 }
 
 /**
@@ -248,8 +267,8 @@ export type InRound<T> = T & { round: string };
 
 /** What `mex wait` prints, one JSON object per call. */
 export type AgentEvent =
-  | { type: "comment"; id: number; anchor: Anchor; text: string; history: Array<{ author: Message["author"]; text: string }> }
-  | { type: "finished"; note?: string }
+  | { type: "comment"; id: number; anchor: Anchor; text: string; history: Array<{ author: Message["author"]; text: string }>; /** `Thread.changes` as noted so far. */ changes?: RequestedChange[] }
+  | { type: "finished"; note?: string; /** Every change the threads ask for, to tell which ones the note leaves out. */ changes?: Array<{ thread: number; text: string }> }
   | { type: "timeout" };
 
 export type CommentEvent = Extract<AgentEvent, { type: "comment" }>;
@@ -257,10 +276,14 @@ export type CommentEvent = Extract<AgentEvent, { type: "comment" }>;
 /**
  * `GET /api/viewed` - files marked as viewed on the Code page. Each entry is
  * `<path>@<hash of the file's hunks>`, so a file whose diff changed (or the
- * same file in the whole-change view) is not viewed yet.
+ * same file in the whole-change view) is not viewed yet. `lines` are the
+ * changed lines marked as reviewed (the "Reviewed" checkbox of a hunk, in a
+ * snippet of the review or on the Code page): by the same file key, each
+ * `old:<n>` for a removed line and `new:<n>` for an added one.
  */
 export interface ViewedState {
   files: string[];
+  lines: Record<string, string[]>;
 }
 
 /**

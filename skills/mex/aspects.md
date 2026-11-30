@@ -111,12 +111,12 @@ Each item has a second paragraph in the form `Likelihood: explanation`. The like
 
 The details have one `##` section per compromise, in the same order, with the heading text exactly as in the summary link. A heading becomes its own link target: lowercase, every run of characters other than letters and digits replaced with `-`, leading and trailing `-` dropped (`## Cancel skips the payments service` → `#cancel-skips-the-payments-service`). Each section shows the code and explains the downside in full: the concrete scenario where it bites, who notices, and how big it is.
 
-If there are no compromises, this aspect has nothing to show, and neither has the next one.
+If there are no compromises, this aspect has nothing to show.
 
-## Tell about assumptions and rules which force compromises
+## Which decision could we revisit to make this change much simpler?
 
-For each compromise above, trace it back to the constraint that caused it, and keep asking why until you reach something that is not itself a choice made in this codebase: a library or platform limitation, a protocol, compatibility with released versions or stored data, a deadline. For each constraint say whether it is external (this team cannot change it) or self-imposed (a convention, an earlier design decision, a helper, a test setup), and for a self-imposed one, what removing it would take.
+Look for a decision by the user or the agent that accounts for a substantial share of the work. Check the available context for what the user needs and whether that decision is flexible. Find a concrete alternative that still achieves the goal and identify the work it avoids. If flexibility is unclear, frame the alternative as conditional.
 
-Look especially for code that exists only for tests or tooling (fakes, in-memory implementations, mocks, test-only hooks) that shapes production code: an abstraction, a second implementation, wider visibility, an extra parameter. Name it as a self-imposed constraint the reviewer can question.
+Lead with the strongest candidate. In the summary, name the decision, the alternative, what the reviewer would give up, and the work it would save. In the details, show where the current decision adds work and explain how the alternative would fit the existing code.
 
-If the constraint is not visible in the code, say that it is a guess.
+If you cannot identify a concrete alternative that meaningfully reduces the work while preserving the goal, write only the heading.

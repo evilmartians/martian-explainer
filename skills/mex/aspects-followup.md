@@ -32,7 +32,7 @@ The follow-up in plain words: what works differently now compared to the previou
 
 ## How the review comments were addressed
 
-Go through every thread in `previous.md` that asked for something (skip pure questions that were answered and needed no change). For each say whether it was addressed, addressed in part, not addressed, or pushed back on, and show where: `@thread` first, then the `@diff` of the fix. The summary gives the count of each and names the ones not or only partly addressed.
+Go through every thread in `previous.md` that asked for something (skip pure questions that were answered and needed no change). For each say whether it was addressed, addressed in part, not addressed, or pushed back on, and show where: `@thread` first, then the `@diff` of the fix. A thread's **requested change** that the final review note does not cover was taken out of the note by the reviewer: it was not to be made, so report it as dropped by the reviewer, not as not addressed (and say so if it was made anyway). The summary gives the count of each and names the ones not or only partly addressed.
 
 ## Changes nobody asked for
 

@@ -1,0 +1,125 @@
+{
+  "nextId": 14,
+  "threads": [
+    {
+      "id": 1,
+      "anchor": {
+        "kind": "line",
+        "file": "src/ui/OrderRow.tsx",
+        "side": "new",
+        "line": 7
+      },
+      "messages": [
+        {
+          "id": 2,
+          "author": "user",
+          "text": "An `alert` is too rough here. Show the message in the row itself.",
+          "html": "<p>An <code>alert</code> is too rough here. Show the message in the row itself.</p>\n",
+          "createdAt": "2026-11-27T12:37:08.234Z"
+        },
+        {
+          "id": 3,
+          "author": "agent",
+          "text": "It would become a line of text in the row's last cell, shown after a cancel that changed nothing, in place of the `alert`. Noted for the final note.",
+          "html": "<p>It would become a line of text in the row&#39;s last cell, shown after a cancel that changed nothing, in place of the <code>alert</code>. Noted for the final note.</p>\n",
+          "createdAt": "2026-11-27T12:37:08.238Z"
+        },
+        {
+          "id": 4,
+          "author": "user",
+          "text": "And drop the `confirm`: cancelling a pending order is cheap to undo.",
+          "html": "<p>And drop the <code>confirm</code>: cancelling a pending order is cheap to undo.</p>\n",
+          "createdAt": "2026-11-27T12:37:08.238Z"
+        },
+        {
+          "id": 5,
+          "author": "agent",
+          "text": "The `confirm` line would go, so a click cancels at once. Noted as a second change.",
+          "html": "<p>The <code>confirm</code> line would go, so a click cancels at once. Noted as a second change.</p>\n",
+          "createdAt": "2026-11-27T12:37:08.238Z"
+        }
+      ],
+      "changes": [
+        {
+          "id": 1,
+          "text": "In `OrderRow` (src/ui/OrderRow.tsx) replace the `alert` after a failed `cancelOrder` with a message shown in the row's last cell."
+        },
+        {
+          "id": 2,
+          "text": "Remove the `confirm` before cancelling in `OrderRow` (src/ui/OrderRow.tsx)."
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "anchor": {
+        "kind": "line",
+        "file": "src/api/orders.ts",
+        "side": "new",
+        "line": 28
+      },
+      "messages": [
+        {
+          "id": 7,
+          "author": "user",
+          "text": "Why does it return a boolean and not the updated order?",
+          "html": "<p>Why does it return a boolean and not the updated order?</p>\n",
+          "createdAt": "2026-11-27T12:37:08.238Z"
+        },
+        {
+          "id": 8,
+          "author": "agent",
+          "text": "The UI only needs to know whether anything was cancelled: it reloads the list through `onChange` either way, so the updated row would not be used.",
+          "html": "<p>The UI only needs to know whether anything was cancelled: it reloads the list through <code>onChange</code> either way, so the updated row would not be used.</p>\n",
+          "createdAt": "2026-11-27T12:37:08.238Z"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "anchor": {
+        "kind": "line",
+        "file": "src/api/orders.ts",
+        "side": "new",
+        "startLine": 23,
+        "line": 27
+      },
+      "messages": [
+        {
+          "id": 10,
+          "author": "user",
+          "text": "The doc comment repeats the code. Shorten it to the part about refunds.",
+          "html": "<p>The doc comment repeats the code. Shorten it to the part about refunds.</p>\n",
+          "createdAt": "2026-11-27T12:37:08.238Z"
+        },
+        {
+          "id": 11,
+          "author": "agent",
+          "text": "It would keep only the reason paid orders are left alone. Noted for the final note.",
+          "html": "<p>It would keep only the reason paid orders are left alone. Noted for the final note.</p>\n",
+          "createdAt": "2026-11-27T12:37:08.238Z"
+        },
+        {
+          "id": 12,
+          "author": "user",
+          "text": "Keep the line about the return value too.",
+          "html": "<p>Keep the line about the return value too.</p>\n",
+          "createdAt": "2026-11-27T12:37:08.238Z"
+        },
+        {
+          "id": 13,
+          "author": "agent",
+          "text": "Then it stays at two sentences: the refund reason and what `false` means. The note is updated.",
+          "html": "<p>Then it stays at two sentences: the refund reason and what <code>false</code> means. The note is updated.</p>\n",
+          "createdAt": "2026-11-27T12:37:08.238Z"
+        }
+      ],
+      "changes": [
+        {
+          "id": 1,
+          "text": "Shorten the doc comment of `cancelOrder` in src/api/orders.ts to two sentences: why paid orders are not cancelled (they need a refund from the payments service) and that it returns false when the order was not pending."
+        }
+      ]
+    }
+  ]
+}

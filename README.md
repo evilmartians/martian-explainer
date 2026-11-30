@@ -68,7 +68,7 @@ When the agent runs inside a container, Node 22+ and access to this repository a
 1. In the project I work on, I run claude code and type `/mex uncommitted changes` (or `/mex this PR`, `/mex last 3 commits`, ...).
 2. The skill collects the diff, starts a local server and opens the browser. The code diff is there at once; the aspects appear as they get generated, with a counter of how many are ready.
 3. I read the review. I can ask about any piece of text or any line of code; questions go to the agent and answers come back into the same thread.
-4. I press "Finish review" - the server closes and the terminal is free again. The comments are saved with the review.
+4. I press "Finish review" and leave a final note for the agent; it is drafted from the changes I asked for in the threads. The server closes and the terminal is free again. The comments are saved with the review.
 5. The agent works on the comments. I run the same `/mex` again: this time it reviews only what changed since my review and how each comment was addressed, embedding my earlier comments next to the fixes. A picker in the top bar switches back to the earlier round and its discussion; the Code page can show the whole change; `/mex this branch full` reviews the whole change again as if it was made in one go.
 
 # Aspects
@@ -90,7 +90,7 @@ The initial aspects:
 4. Explain architecture and API changes.
 5. Point out changes with a wide blast radius
 6. Explain compromises and questionable decisions
-7. Tell about assumptions and rules which force compromises
+7. Which decision could we revisit to make this change much simpler?
 ```
 
 For every aspect the agent writes one markdown file with two parts:
@@ -106,7 +106,7 @@ Diffs are not pasted into the text. The agent references them and the server ren
 @diff src/api/users.ts:40-72
 ```
 
-Line numbers refer to the new version of the file (the old one for deleted files); the range is optional. The server renders the hunks overlapping the range with the same diff component as the Code page, so line comments work the same way everywhere and each snippet links to its place in the full diff. Screenshots and videos work the same way: when the project lets the agent run it and capture the screen (a dev server plus a browser tool, Storybook, a simulator), the UI aspect shows the change with `![caption](media/name.png)`, the file saved next to the review. See MVP.md for the exact file format.
+Line numbers refer to the new version of the file (the old one for deleted files); the range is optional. The server renders the hunks overlapping the range with the same diff component as the Code page, so line comments work the same way everywhere and each snippet links to its place in the full diff. A hunk read there can be ticked as "Reviewed": its changed lines are then marked on the Code page too, so they are not read twice, and a file with every hunk ticked counts as viewed. Screenshots and videos work the same way: when the project lets the agent run it and capture the screen (a dev server plus a browser tool, Storybook, a simulator), the UI aspect shows the change with `![caption](media/name.png)`, the file saved next to the review. See MVP.md for the exact file format.
 
 # UI
 
