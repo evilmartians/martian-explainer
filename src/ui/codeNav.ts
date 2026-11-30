@@ -23,6 +23,10 @@ const THREAD = "tr.comment-row, .file-threads";
 /** Gap between the sticky headers and a target scrolled to. */
 const MARGIN = 64;
 
+export function scrollPageBy(dy: number) {
+  window.scrollTo({ top: window.scrollY + dy });
+}
+
 /**
  * Where file headers stick, below the bars that are sticky at this window width: files are scrolled
  * to start here. `root` holds the page. Taken from the stylesheet (the `top` of a file header), not
@@ -98,7 +102,7 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
 
   /** A move of the reader: `el` goes to the line `y` (as far as the page scrolls) and is the place they are at. */
   const moveTo = (el: HTMLElement, y: number) => {
-    window.scrollBy({ top: el.getBoundingClientRect().top - y });
+    scrollPageBy(el.getBoundingClientRect().top - y);
     settle(el);
     mark(el);
   };
@@ -188,7 +192,7 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
       const place = here();
       change();
       if (!place?.el.isConnected) return;
-      window.scrollBy({ top: place.el.getBoundingClientRect().top - place.at });
+      scrollPageBy(place.el.getBoundingClientRect().top - place.at);
       settle(place.el);
     },
     /** A file was opened, in whatever way: it is no longer a collapsed file the reader has stopped at. */

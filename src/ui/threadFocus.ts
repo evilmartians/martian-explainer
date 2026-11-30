@@ -15,7 +15,7 @@ import { useLocation, useNavigate } from "@solidjs/router";
 import type { Decisions, Review, Thread } from "../core/types.ts";
 import { anchorFile, describeAnchor } from "../core/anchor.ts";
 import { useReview } from "./review.tsx";
-import { filesTop, readingLine } from "./codeNav.ts";
+import { filesTop, readingLine, scrollPageBy } from "./codeNav.ts";
 import { expandThread } from "./components/TextComments.tsx";
 
 const [request, setRequest] = createSignal<Thread | null>(null);
@@ -91,7 +91,7 @@ function waitFor(thread: Thread, mine: number) {
     const path = anchorFile(thread.anchor);
     const file = path && [...document.querySelectorAll<HTMLElement>("section.diff:not(.embedded)")].find((f) => f.dataset.path === path);
     // Where the Code page itself puts a file gone to (`n`/`p`, the file tree).
-    if (file) window.scrollBy({ top: file.getBoundingClientRect().top - filesTop(file.closest(".code-layout") ?? undefined) });
+    if (file) scrollPageBy(file.getBoundingClientRect().top - filesTop(file.closest(".code-layout") ?? undefined));
   };
   look();
 }
@@ -124,5 +124,5 @@ function scrollTo(el: HTMLElement) {
   const top = code ? readingLine(code) : Math.max(0, document.querySelector(".masthead")?.getBoundingClientRect().bottom ?? 0) + MARGIN;
   const rect = el.getBoundingClientRect();
   const spare = window.innerHeight - top - rect.height;
-  window.scrollBy({ top: rect.top - top - Math.max(0, spare / 2) });
+  scrollPageBy(rect.top - top - Math.max(0, spare / 2));
 }
