@@ -1,0 +1,21 @@
+pnpm-workspace.yaml
+  s_78b487da7b04f9::t_b8b17f854e737e 1-9
+.github/workflows/plugin.yml
+  s_78b487da7b04f9::t_b8b17f854e737e 38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d7d9415425fd2da78e722872e6445e8a6906dd2c",
+  "prompts": {},
+  "sessions": {
+    "s_78b487da7b04f9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a8cfe0b4-4341-4bcf-b31d-a9c73c2a37cf",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
