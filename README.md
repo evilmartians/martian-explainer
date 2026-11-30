@@ -6,7 +6,7 @@ The agent explains a change from several *aspects* (high level, data, UI, archit
 
 # Install
 
-Needs Node 22+. In Claude Code:
+Needs Node 20+. In Claude Code:
 
 ```
 /plugin install mex --marketplace evilmartians/martian-explicator
@@ -55,7 +55,7 @@ Then restart the session.
 
 ## In a dev container
 
-When the agent runs inside a container, Node 22+ and access to this repository are needed in the container, and the review server runs there too, so the browser on the host has to reach it:
+When the agent runs inside a container, Node 20+ and access to this repository are needed in the container, and the review server runs there too, so the browser on the host has to reach it:
 
 - VS Code Dev Containers and Codespaces need nothing: the new port is forwarded automatically and the page opens on the host through `$BROWSER`. If the printed `localhost` URL does not open (VS Code picked another local port, or in Codespaces), use the forwarded address from the Ports panel.
 - Other setups (plain `docker run`, the `devcontainer` CLI) do not forward ports by themselves. Make the server listen on all interfaces on a fixed port and publish that port, e.g. in `devcontainer.json`:

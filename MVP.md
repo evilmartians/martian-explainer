@@ -116,7 +116,7 @@ Skill commands:
 - `/mex:customize` - `mex customize` copies the built-in `aspects.md` and `aspects-followup.md` to the project's `.mex/` (skipping existing ones), so the prompt can be edited per project and tried with `/mex rerun`
 
 Setup (the plugin is loaded in place from the checkout, so edits apply on the next run):
-- `pnpm install && pnpm run build` in the checkout (`dist/` is not committed)
+- `pnpm install && pnpm run build` in the checkout (`dist/` is not committed); working on mex needs Node 22.6+, since the dev server and the unit tests run the TypeScript sources with `--experimental-strip-types`, while the built plugin runs on Node 20+ (CI checks that)
 - `claude --plugin-dir /path/to/mex` in the project to review, then `/mex uncommitted changes`
 - after changing the UI or the CLI: `pnpm run build` again; changing `SKILL.md` or `aspects.md` needs nothing
 - Codex has no `--plugin-dir`, and an installed plugin is a copy: `pnpm run codex:install` builds and (re)installs the plugin from the checkout, run it after every change and start a new Codex session; `pnpm run codex:uninstall` removes it and the local marketplace
