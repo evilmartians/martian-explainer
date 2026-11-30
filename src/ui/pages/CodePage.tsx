@@ -12,6 +12,7 @@ import { openFinishDialog } from "../components/FinishDialog.tsx";
 import { focusRequest } from "../threadFocus.ts";
 import type { DiffFile } from "../../core/types.ts";
 import { anchorFile } from "../../core/anchor.ts";
+import { changeCount } from "../../core/diff.ts";
 
 /**
  * The whole diff of the round, GitHub-like, with a collapsible file tree on
@@ -41,6 +42,8 @@ export function CodePage() {
     return allFiles().filter((f) => (!q || f.path.toLowerCase().includes(q)) && !(hideViewed() && viewed.isViewed(f)));
   });
   const tree = createMemo(() => buildTree(files()));
+  // For the "change N of M" of the toolbar: a collapsed file does not render its changes.
+  const changeCounts = createMemo(() => new Map(files().map((f) => [f.path, changeCount(f)])));
   const viewedCount = () => allFiles().filter(viewed.isViewed).length;
   const totals = () => {
     const list = allFiles();
@@ -55,7 +58,10 @@ export function CodePage() {
   // Collapsed files: generated and viewed ones by default; toggling sets it explicitly.
   const [openState, setOpenState] = createStore<Record<string, boolean>>({});
   const isOpen = (f: DiffFile) => openState[f.path] ?? !(f.noise || viewed.isViewed(f));
-  const setOpen = (f: DiffFile, open: boolean) => setOpenState(f.path, open);
+  const setOpen = (f: DiffFile, open: boolean) => {
+    setOpenState(f.path, open);
+    if (open) nav.opened(f.path);
+  };
 
   const [sidebar, setSidebar] = createSignal(stored("mex.sidebar") !== "closed");
   const [width, setWidth] = createSignal(Number(stored("mex.sidebarWidth")) || 300);
@@ -74,13 +80,13 @@ export function CodePage() {
   const [toast, setToast] = createSignal<string>();
   const [celebrate, setCelebrate] = createSignal(false);
 
-  // Scroll spy: the file and change under the reading line.
+  // Scroll spy: the file the reader is in, and how many changes are behind them.
   let frame = 0;
   const track = () => {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       setCurrent(nav.currentFile());
-      setPosition(nav.position());
+      setPosition(nav.position(changesIn));
     });
   };
   onMount(() => {
@@ -91,6 +97,9 @@ export function CodePage() {
       window.removeEventListener("resize", track);
     });
   });
+  // The page changes without scrolling too: a file loads its lines, a thread comes in.
+  const resized = new ResizeObserver(track);
+  onCleanup(() => resized.disconnect());
   // Anything that changes the rows changes the positions.
   createEffect(on([files, mode, wholeFile, viewedCount, () => ({ ...openState }), () => review()], track));
 
@@ -120,8 +129,31 @@ export function CodePage() {
     const value = !viewed.isViewed(file);
     const next = after(file)[0];
     markViewed([file], value);
-    nav.clearFocus();
     nav.showFile(value && next ? next.path : file.path);
+    track();
+  };
+
+  /**
+   * Opens or closes a file by a click on its header. Closing the file the
+   * reader is in leaves them at that file; with another one, they stay where
+   * they are.
+   */
+  const toggleOpen = (file: DiffFile) => {
+    const inside = nav.inFile(file.path);
+    nav.stay(() => setOpen(file, !isOpen(file)));
+    if (inside && !isOpen(file)) nav.closedFile(file.path);
+    track();
+  };
+
+  /**
+   * Viewed from the file tree, for a file or a directory of them. The reader
+   * is not taken anywhere; when the file they are in collapses, they are at
+   * that file.
+   */
+  const markViewedInTree = (list: DiffFile[], value: boolean) => {
+    const inside = value ? list.find((f) => nav.inFile(f.path)) : undefined;
+    nav.stay(() => markViewed(list, value));
+    if (inside) nav.showFile(inside.path);
     track();
   };
 
@@ -163,15 +195,24 @@ export function CodePage() {
     if (path) requestAnimationFrame(() => nav.showFile(path));
   };
 
+  // j, k, ] and [ go through everything in the diff: a collapsed file that
+  // holds what the key steps through is a stop on the way, opened with x.
+  const changesIn = (path: string) => changeCounts().get(path) ?? 0;
+  /** A step made with a key: the toolbar follows it even when the page did not scroll; at the end, `end` says so. */
+  const stepped = (moved: boolean, end: string) => {
+    track();
+    if (!moved) say(end);
+  };
+
   const keys: Record<string, () => void> = {
-    j: () => nav.change(1) || say("Last change. u jumps to the next unviewed file"),
-    k: () => nav.change(-1) || say("First change"),
-    n: () => nav.file(1) || say("Last file"),
-    p: () => nav.file(-1) || say("First file"),
+    j: () => stepped(nav.change(1, changesIn), "Last change. u jumps to the next unviewed file"),
+    k: () => stepped(nav.change(-1, changesIn), "First change"),
+    n: () => stepped(nav.file(1), "Last file"),
+    p: () => stepped(nav.file(-1), "First file"),
     J: () => keys.n(),
     K: () => keys.p(),
-    "]": () => nav.thread(1) || say("No more comments below"),
-    "[": () => nav.thread(-1) || say("No more comments above"),
+    "]": () => stepped(nav.thread(1, threadCount), "No more comments below"),
+    "[": () => stepped(nav.thread(-1, threadCount), "No more comments above"),
     u: nextUnviewed,
     v: () => {
       const file = fileByPath(nav.currentFile());
@@ -208,9 +249,11 @@ export function CodePage() {
         return;
       }
       const target = e.target as HTMLElement;
-      if (target.closest("input, textarea, select, [contenteditable]")) return;
+      // Keys typed into a field are text. A checkbox takes none of these keys: after ticking "Viewed" they go on working.
+      const field = target.closest<HTMLElement>("input, textarea, select, [contenteditable]");
+      if (field && !(field instanceof HTMLInputElement && field.type === "checkbox")) return;
       const action = keys[e.key];
-      if (!action || (help() && e.key !== "?")) return;
+      if (!action || celebrate() || (help() && e.key !== "?")) return;
       e.preventDefault();
       action();
     };
@@ -263,7 +306,12 @@ export function CodePage() {
   return (
     <Show when={viewed.loaded() && review()} fallback={<p class="muted">Loading…</p>}>
       {(r) => (
-        <div ref={root} class="code-layout" classList={{ "sidebar-closed": !sidebar() }} style={{ "--sidebar-w": `${width()}px` }}>
+        <div
+          ref={(el) => {
+            root = el;
+            resized.observe(el);
+          }}
+          class="code-layout" classList={{ "sidebar-closed": !sidebar() }} style={{ "--sidebar-w": `${width()}px` }}>
           <aside class="file-sidebar" aria-label="Changed files">
             <div class="sidebar-head">
               <div class="sidebar-title">
@@ -309,7 +357,7 @@ export function CodePage() {
                   nodes={tree()}
                   current={current()}
                   isViewed={viewed.isViewed}
-                  setViewed={markViewed}
+                  setViewed={markViewedInTree}
                   threadCount={threadCount}
                   onSelect={select}
                 />
@@ -388,7 +436,7 @@ export function CodePage() {
                   wholeFile={wholeFile()}
                   wholeChange={whole()}
                   open={isOpen(file)}
-                  onToggle={() => setOpen(file, !isOpen(file))}
+                  onToggle={() => toggleOpen(file)}
                   // The file stays open when its last hunk is ticked: it is being read, and collapsing it would move the page.
                   onHunkViewed={() => setOpen(file, true)}
                   actions={
@@ -473,7 +521,7 @@ function ShortcutHelp(props: { onClose: () => void }) {
             </For>
           </tbody>
         </table>
-        <p class="muted modal-note">The current change is highlighted on the left edge; j from the last change of a file goes into the next file.</p>
+        <p class="muted modal-note">The current change is highlighted on the left edge; j from the last change of a file goes into the next file. A collapsed file with changes is a stop on the way: x opens it.</p>
       </div>
     </div>
   );

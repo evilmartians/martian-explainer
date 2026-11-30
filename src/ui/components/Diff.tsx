@@ -5,7 +5,7 @@ import { EXPAND_STEP, layoutSlots, sections, windowsOf, type Extensions, type Sl
 import { useReview } from "../review.tsx";
 import type { DiffFile, DiffLine, Hunk, LineAnchor, Source, Thread } from "../../core/types.ts";
 import { isRange, lineLabel, rangeStart } from "../../core/anchor.ts";
-import { lineKey, useComments } from "../comments.tsx";
+import { lineKey, lineOf, useComments } from "../comments.tsx";
 import { useViewed } from "../viewed.tsx";
 import { CommentThread } from "./CommentThread.tsx";
 
@@ -305,10 +305,7 @@ type Selection = { from: DiffLine; to: DiffLine };
 function useLineComments(file: () => DiffFile, lines: () => DiffLine[], disabled: () => boolean) {
   const comments = useComments();
   const threads = createMemo(() => (disabled() ? new Map<string, Thread[]>() : comments.lineThreads(file().path)));
-  const anchorOf = (line: DiffLine): LineAnchor =>
-    line.kind === "del"
-      ? { kind: "line", file: file().path, side: "old", line: line.oldNumber! }
-      : { kind: "line", file: file().path, side: "new", line: line.newNumber! };
+  const anchorOf = (line: DiffLine): LineAnchor => ({ kind: "line", file: file().path, ...lineOf(line) });
   const keyOf = (line: DiffLine) => lineKey(anchorOf(line));
   const order = createMemo(() => new Map(lines().map((l, i) => [keyOf(l), i])));
   const byKey = createMemo(() => new Map(lines().map((l) => [keyOf(l), l])));
