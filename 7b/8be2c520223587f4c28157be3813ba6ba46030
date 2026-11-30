@@ -1,0 +1,31 @@
+.claude-plugin/marketplace.json
+  s_f32dd2eb9d1430::t_7d08b423811acb 3,11,16
+.claude-plugin/plugin.json
+  s_f32dd2eb9d1430::t_e12f471d3b0e9b 6-7
+.codex-plugin/plugin.json
+  s_f32dd2eb9d1430::t_d4905145f2870a 7
+.github/workflows/plugin.yml
+  s_f32dd2eb9d1430::t_9019aea21142e9 5,8
+MVP.md
+  s_f32dd2eb9d1430::t_505cbc69af2d62 128-129
+README.md
+  s_f32dd2eb9d1430::t_3e55d9bc29a07e 12,19,30
+plugins/breadcrumbs/.claude-plugin/plugin.json
+  s_f32dd2eb9d1430::t_9357c099af7ac8 6-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7b8be2c520223587f4c28157be3813ba6ba46030",
+  "prompts": {},
+  "sessions": {
+    "s_f32dd2eb9d1430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cd33e74e-2d14-44fc-b678-5ff3a593572e",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
