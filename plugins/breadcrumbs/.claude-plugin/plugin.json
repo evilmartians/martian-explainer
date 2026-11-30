@@ -2,5 +2,6 @@
   "name": "mex-breadcrumbs",
   "description": "Alpha: log the decisions that steer an implementation (questions the user answered, defaults the agent chose) for the mex Decisions page. Install it only per project (--scope project or --scope local): installed for your user it runs in every project and session, untested.",
   "version": "0.1.0",
-  "author": { "name": "Ivan Buryak" }
+  "author": { "name": "Ivan Buryak" },
+  "license": "MIT"
 }

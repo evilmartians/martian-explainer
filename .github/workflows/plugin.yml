@@ -38,7 +38,7 @@ jobs:
         run: |
           out="$RUNNER_TEMP/plugin"
           mkdir -p "$out"
-          cp -R .claude-plugin .codex-plugin .agents bin skills codex dist plugins package.json README.md "$out/"
+          cp -R .claude-plugin .codex-plugin .agents bin skills codex dist plugins package.json README.md LICENSE "$out/"
           # Installed copies are refreshed only when the version changes, so every build gets its own.
           node -e '
             for (const f of process.argv.slice(1)) {

@@ -3,6 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "description": "Martian Explicator: a skill and local UI for reviewing code changes by aspects",
+  "license": "MIT",
   "type": "module",
   "engines": { "node": ">=22" },
   "packageManager": "pnpm@12.16.1",
