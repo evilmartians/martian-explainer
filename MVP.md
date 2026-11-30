@@ -123,7 +123,7 @@ Setup (the plugin is loaded in place from the checkout, so edits apply on the ne
 
 Codex packaging: `.codex-plugin/plugin.json` points at `codex/skills/`, Codex versions of the two skills (Codex has no `${CLAUDE_PLUGIN_ROOT}`, `$ARGUMENTS` or `allowed-tools`; the skill finds `bin/mex` relative to its own directory, and `agents/openai.yaml` turns off implicit invocation). A change to `skills/*/SKILL.md` has to be repeated in `codex/skills/*/SKILL.md`. Codex's sandbox blocks binding and connecting to localhost, so the Codex skill runs every `mex` command with escalated permissions.
 
-Sharing for trying out (see README.md, "Try it"):
+Distribution (see README.md, "Install"):
 - `.github/workflows/plugin.yml` runs on every push to `main`: typecheck, tests, build, then publishes the built plugin (`dist/cli.js` has its dependencies bundled in, so there is no `node_modules`) as a single force-pushed commit to the `plugin` branch
 - the Claude Code marketplace is on `main`: `.claude-plugin/marketplace.json` lists the plugins with sources that point at the `plugin` branch (`github` for mex, `git-subdir` for mex-breadcrumbs, both with `ref: plugin`), users add it with `/plugin marketplace add evilmartians/martian-explicator`; the workflow leaves that file out of the `plugin` branch
 - for Codex the `plugin` branch is still the marketplace: `.agents/plugins/marketplace.json` lists the plugin at `./`, `codex plugin marketplace add evilmartians/martian-explicator --ref plugin`

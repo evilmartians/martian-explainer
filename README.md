@@ -4,9 +4,9 @@ A skill and UI that helps reviewing code changes (PRs, branches, diffs).
 
 The agent explains a change from several *aspects* (high level, data, UI, architecture, ...), and a local web UI presents those explanations next to the diff. The list of aspects and the instructions for each of them live in a markdown file, so the content of the review is a prompt you can edit, not something hardcoded into the tool.
 
-# Try it
+# Install
 
-A prototype, not a release. Needs Node 22+ and read access to this repository (Claude Code uses your git credentials; for HTTPS run `gh auth login && gh auth setup-git` once). In Claude Code:
+Needs Node 22+. In Claude Code:
 
 ```
 /plugin install mex --marketplace evilmartians/martian-explicator
