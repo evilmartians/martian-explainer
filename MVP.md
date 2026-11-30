@@ -116,7 +116,7 @@ Skill commands:
 - `/mex:customize` - `mex customize` copies the built-in `aspects.md` and `aspects-followup.md` to the project's `.mex/` (skipping existing ones), so the prompt can be edited per project and tried with `/mex rerun`
 
 Setup (the plugin is loaded in place from the checkout, so edits apply on the next run):
-- `pnpm install && pnpm run build` in the checkout (`dist/` is not committed; the server needs `node_modules` anyway)
+- `pnpm install && pnpm run build` in the checkout (`dist/` is not committed)
 - `claude --plugin-dir /path/to/mex` in the project to review, then `/mex uncommitted changes`
 - after changing the UI or the CLI: `pnpm run build` again; changing `SKILL.md` or `aspects.md` needs nothing
 - Codex has no `--plugin-dir`, and an installed plugin is a copy: `pnpm run codex:install` builds and (re)installs the plugin from the checkout, run it after every change and start a new Codex session; `pnpm run codex:uninstall` removes it and the local marketplace
@@ -124,7 +124,7 @@ Setup (the plugin is loaded in place from the checkout, so edits apply on the ne
 Codex packaging: `.codex-plugin/plugin.json` points at `codex/skills/`, Codex versions of the two skills (Codex has no `${CLAUDE_PLUGIN_ROOT}`, `$ARGUMENTS` or `allowed-tools`; the skill finds `bin/mex` relative to its own directory, and `agents/openai.yaml` turns off implicit invocation). A change to `skills/*/SKILL.md` has to be repeated in `codex/skills/*/SKILL.md`. Codex's sandbox blocks binding and connecting to localhost, so the Codex skill runs every `mex` command with escalated permissions.
 
 Sharing for trying out (see README.md, "Try it"):
-- `.github/workflows/plugin.yml` runs on every push to `main`: typecheck, tests, build, then publishes the built plugin (with production `node_modules`) as a single force-pushed commit to the `plugin` branch
+- `.github/workflows/plugin.yml` runs on every push to `main`: typecheck, tests, build, then publishes the built plugin (`dist/cli.js` has its dependencies bundled in, so there is no `node_modules`) as a single force-pushed commit to the `plugin` branch
 - the `plugin` branch is also the marketplace: `.claude-plugin/marketplace.json` lists the plugin at `./`, users add it with `/plugin marketplace add evilmartians/martian-explicator#plugin`; for Codex `.agents/plugins/marketplace.json` does the same, `codex plugin marketplace add evilmartians/martian-explicator --ref plugin`
 - each build stamps the version in both `plugin.json` files as `<version>-<commit>`, because installed copies are refreshed only when the version changes
 

@@ -1,10 +1,3 @@
-# A flat node_modules of real directories, as npm makes it, instead of pnpm's
-# default tree of symlinks into node_modules/.pnpm. node_modules is shipped as
-# is: the plugin branch commits it (.github/workflows/plugin.yml), and
-# `pnpm run codex:install` has Codex copy the checkout. A copy that drops
-# symlinks would leave dist/cli.js unable to find marked and shiki.
-nodeLinker: hoisted
-
 # pnpm runs no dependency install scripts unless they are allowed here, and
 # fails the install when one is left undecided.
 allowBuilds:

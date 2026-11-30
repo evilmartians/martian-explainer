@@ -10,7 +10,7 @@
   "scripts": {
     "build": "pnpm run build:ui && pnpm run build:server && pnpm run build:breadcrumbs",
     "build:ui": "vite build",
-    "build:server": "esbuild src/cli/index.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/cli.js",
+    "build:server": "esbuild src/cli/index.ts --bundle --platform=node --format=esm --outfile=dist/cli.js",
     "build:breadcrumbs": "esbuild src/cli/breadcrumbs.ts --bundle --platform=node --format=esm --outfile=plugins/breadcrumbs/dist/breadcrumbs.js",
     "dev": "concurrently -n server,ui -c blue,green \"pnpm:dev:server\" \"pnpm:dev:ui\"",
     "dev:server": "node --watch --experimental-strip-types src/cli/index.ts serve --review fixtures/sample --port 3719 --no-open",
@@ -21,16 +21,14 @@
     "codex:install": "pnpm run build && codex plugin marketplace add \"$PWD\" && codex plugin remove mex@mex && codex plugin add mex@mex",
     "codex:uninstall": "codex plugin remove mex@mex && (codex plugin marketplace remove mex || true)"
   },
-  "dependencies": {
-    "marked": "^15.0.0",
-    "shiki": "^3.0.0"
-  },
   "devDependencies": {
     "@playwright/test": "^1.64.1",
     "@solidjs/router": "^0.15.0",
     "@types/node": "^22.0.0",
     "concurrently": "^9.0.0",
     "esbuild": "^0.25.0",
+    "marked": "^15.0.0",
+    "shiki": "^3.0.0",
     "solid-js": "^1.9.0",
     "typescript": "^5.7.0",
     "vite": "^6.0.0",
