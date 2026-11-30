@@ -4,7 +4,7 @@ import type { ViewedState } from "./types.ts";
 
 /**
  * `viewed.json` in a round directory: the files the reviewer has marked as
- * viewed on the Code page, and the changed lines marked as reviewed hunk by
+ * viewed on the Code page, and the changed lines marked as viewed hunk by
  * hunk. Kept on disk rather than in the browser because every `mex serve`
  * gets a new port, and with it a new origin.
  */
@@ -32,13 +32,13 @@ export function setViewed(roundDir: string, keys: string[], viewed: boolean): Vi
   return write(roundDir, { ...state, files: [...files].sort() });
 }
 
-/** Marks changed `lines` (`old:<n>` / `new:<n>`) of the file `fileKey` as reviewed or not; returns the new state. */
-export function setReviewedLines(roundDir: string, fileKey: string, lines: string[], reviewed: boolean): ViewedState {
+/** Marks changed `lines` (`old:<n>` / `new:<n>`) of the file `fileKey` as viewed or not; returns the new state. */
+export function setViewedLines(roundDir: string, fileKey: string, lines: string[], viewed: boolean): ViewedState {
   const state = readViewed(roundDir);
   // An own entry only: a key such as `constructor` is not a file with marks.
   const marked = new Set(Object.hasOwn(state.lines, fileKey) ? state.lines[fileKey] : []);
   for (const line of lines) {
-    if (reviewed) marked.add(line);
+    if (viewed) marked.add(line);
     else marked.delete(line);
   }
   const all = { ...state.lines, [fileKey]: [...marked].sort() };
