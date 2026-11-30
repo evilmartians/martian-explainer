@@ -18,8 +18,6 @@ Claude/Codex plugin made by [Evil Martians](https://evilmartians.com/) to review
 
 <img src="docs/compromises.jpg" alt="Martian Explainer review UI: compromises">
 
-<img src="docs/tasks.jpg" alt="Martian Explainer review UI: comments and tasks">
-
 It is professional tool to increase quality of software after other agentic tooling but optimized to **save time** and not sacrifices in project understating and feature delivery.
 
 ---
@@ -40,6 +38,8 @@ _Right now the tool support only on-machine development. We are planning to fix 
 6. Run `/mex` again for next quick review round that everything was fixed.
 7. Optionally you can review code for hidden side-effects asking agent on any line for its explanations.
 8. Create PR.
+
+<img src="docs/tasks.jpg" alt="Martian Explainer review UI: comments and tasks">
 
 You can also use this tool to review others PR locally (for now).
 
