@@ -35,7 +35,7 @@ jobs:
       - run: pnpm test
       - run: pnpm run build
       - name: Keep only runtime dependencies
-        run: rm -rf node_modules && pnpm install --frozen-lockfile --prod --config.node-linker=hoisted
+        run: rm -rf node_modules && pnpm install --frozen-lockfile --prod
       - name: Assemble the plugin
         run: |
           out="$RUNNER_TEMP/plugin"
