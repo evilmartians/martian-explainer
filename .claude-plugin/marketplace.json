@@ -1,13 +1,13 @@
 {
   "name": "mex",
-  "description": "Martian Explicator: review code changes by aspects in a local web UI. Add it with: /plugin marketplace add evilmartians/martian-explicator",
+  "description": "Martian Explainer: review code changes by aspects in a local web UI. Add it with: /plugin marketplace add evilmartians/martian-explicator",
   "owner": {
     "name": "Ivan Buryak"
   },
   "plugins": [
     {
       "name": "mex",
-      "description": "Martian Explicator: review code changes by aspects in a local web UI",
+      "description": "Martian Explainer: review code changes by aspects in a local web UI",
       "source": { "source": "github", "repo": "evilmartians/martian-explicator", "ref": "plugin" }
     },
     {

@@ -1,4 +1,4 @@
-# Martian Explicator
+# Martian Explainer
 
 A skill and UI that helps reviewing code changes (PRs, branches, diffs).
 

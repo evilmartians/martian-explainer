@@ -9,7 +9,7 @@ UI server stack is
 UI server lifecycle:
 - opens on random free port
 - opens browser automatically; the skill starts it right after `mex start`, before any aspect is written, so the code diff can be read while the aspects are generated
-- while some aspects declared in `aspects.md` are still missing and the agent has not entered the `mex wait` loop yet: a spinner with a written/declared counter (`2/6`) next to "Review" in the top bar on every page, the same counter in the browser tab's title ("[2/6] martian explicator"), and below the written aspects on the main page a message saying how many are still being written
+- while some aspects declared in `aspects.md` are still missing and the agent has not entered the `mex wait` loop yet: a spinner with a written/declared counter (`2/6`) next to "Review" in the top bar on every page, the same counter in the browser tab's title ("[2/6] martian explainer"), and below the written aspects on the main page a message saying how many are still being written
 - watches the review directory and pushes changes to the open pages (no manual refresh)
 - autoclose after 30mins if it is not used and page is not opened in any browser
 - can be closed by the skill when it decides that review is finished
