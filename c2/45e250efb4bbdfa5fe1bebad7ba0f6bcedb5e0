@@ -1,0 +1,19 @@
+e2e/change-nav.spec.ts
+  s_fed52da599e68d::t_275b7e6e73eb98 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c245e250efb4bbdfa5fe1bebad7ba0f6bcedb5e0",
+  "prompts": {},
+  "sessions": {
+    "s_fed52da599e68d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df41cb90-5a9b-492b-98f1-484a0ba012a8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
