@@ -2,15 +2,15 @@ import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMou
 import { createStore } from "solid-js/store";
 import { useSearchParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
-import { lineKey, lineOf, useComments } from "../comments.tsx";
+import { useComments } from "../comments.tsx";
 import { useViewed } from "../viewed.tsx";
-import { createCodeNav, type Holders } from "../codeNav.ts";
+import { createCodeNav } from "../codeNav.ts";
 import { Diff, fileAnchor, type DiffMode } from "../components/Diff.tsx";
 import { FileTree, buildTree, treeFiles } from "../components/FileTree.tsx";
 import { useSelectionPopover } from "../components/TextComments.tsx";
 import { openFinishDialog } from "../components/FinishDialog.tsx";
 import { focusRequest } from "../threadFocus.ts";
-import type { Anchor, DiffFile } from "../../core/types.ts";
+import type { DiffFile } from "../../core/types.ts";
 import { anchorFile } from "../../core/anchor.ts";
 import { changeCount } from "../../core/diff.ts";
 
@@ -71,7 +71,6 @@ export function CodePage() {
   // Text selected inside a line thread can be quoted in a reply to it.
   const selection = useSelectionPopover(() => main);
   const nav = createCodeNav(() => root);
-  onCleanup(nav.dispose);
   const [current, setCurrent] = createSignal<string>();
   const [position, setPosition] = createSignal({ index: 0, total: 0 });
   const [help, setHelp] = createSignal(false);
@@ -84,7 +83,7 @@ export function CodePage() {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
       setCurrent(nav.currentFile());
-      setPosition(nav.position(withChanges));
+      setPosition(nav.position(changesIn));
     });
   };
   onMount(() => {
@@ -95,6 +94,9 @@ export function CodePage() {
       window.removeEventListener("resize", track);
     });
   });
+  // The page changes without scrolling too: a file loads its lines, a thread comes in.
+  const resized = new ResizeObserver(track);
+  onCleanup(() => resized.disconnect());
   // Anything that changes the rows changes the positions.
   createEffect(on([files, mode, wholeFile, viewedCount, () => ({ ...openState }), () => review()], track));
 
@@ -124,34 +126,31 @@ export function CodePage() {
     const value = !viewed.isViewed(file);
     const next = after(file)[0];
     markViewed([file], value);
-    nav.clearFocus();
-    // Without a next file the reader stays at this one, now closed: it is behind them.
-    if (value && next) nav.showFile(next.path);
-    else nav.showFile(file.path, value);
+    nav.showFile(value && next ? next.path : file.path);
     track();
   };
 
   /**
-   * Opens or closes a file by a click on its header, which does not move the
-   * page. Closing the file the reader is in leaves them at its end; closing
-   * another one changes nothing about where they are.
+   * Opens or closes a file by a click on its header. Closing the file the
+   * reader is in leaves them at that file; with another one, they stay where
+   * they are.
    */
   const toggleOpen = (file: DiffFile) => {
     const inside = nav.inFile(file.path);
-    setOpen(file, !isOpen(file));
+    nav.stay(() => setOpen(file, !isOpen(file)));
     if (inside && !isOpen(file)) nav.closedFile(file.path);
     track();
   };
 
   /**
    * Viewed from the file tree, for a file or a directory of them. The reader
-   * is not taken anywhere; when the file they are in collapses, they stay at
-   * it, with what it holds behind them.
+   * is not taken anywhere; when the file they are in collapses, they are at
+   * that file.
    */
   const markViewedInTree = (list: DiffFile[], value: boolean) => {
     const inside = value ? list.find((f) => nav.inFile(f.path)) : undefined;
-    markViewed(list, value);
-    if (inside) nav.showFile(inside.path, true);
+    nav.stay(() => markViewed(list, value));
+    if (inside) nav.showFile(inside.path);
     track();
   };
 
@@ -193,26 +192,9 @@ export function CodePage() {
     if (path) requestAnimationFrame(() => nav.showFile(path));
   };
 
-  // j, k, ] and [ go through everything in the diff: a collapsed file on the
-  // way is opened, viewed or not, when it holds what the key steps through.
-  const openForNav = (path: string) => {
-    const file = fileByPath(path);
-    if (file) setOpen(file, true);
-  };
-  const withChanges: Holders = { count: (path) => changeCounts().get(path) ?? 0, open: openForNav };
-  /** A thread on a line is shown under that line, so only when the file shows the line. */
-  const showsThread = (file: DiffFile, anchor: Anchor) =>
-    anchor.kind !== "line" ||
-    (wholeFile() && file.lineCount !== undefined) ||
-    file.hunks.some((h) => h.lines.some((l) => lineKey(lineOf(l)) === lineKey(anchor)));
-  const withThreads: Holders = {
-    count: (path) => {
-      const file = fileByPath(path);
-      const threads = whole() ? [] : (comments.state()?.threads ?? []);
-      return file ? threads.filter((t) => anchorFile(t.anchor) === path && showsThread(file, t.anchor)).length : 0;
-    },
-    open: openForNav,
-  };
+  // j, k, ] and [ go through everything in the diff: a collapsed file that
+  // holds what the key steps through is a stop on the way, opened with x.
+  const changesIn = (path: string) => changeCounts().get(path) ?? 0;
   /** A step made with a key: the toolbar follows it even when the page did not scroll; at the end, `end` says so. */
   const stepped = (moved: boolean, end: string) => {
     track();
@@ -220,14 +202,14 @@ export function CodePage() {
   };
 
   const keys: Record<string, () => void> = {
-    j: () => stepped(nav.change(1, withChanges), "Last change. u jumps to the next unviewed file"),
-    k: () => stepped(nav.change(-1, withChanges), "First change"),
+    j: () => stepped(nav.change(1, changesIn), "Last change. u jumps to the next unviewed file"),
+    k: () => stepped(nav.change(-1, changesIn), "First change"),
     n: () => stepped(nav.file(1), "Last file"),
     p: () => stepped(nav.file(-1), "First file"),
     J: () => keys.n(),
     K: () => keys.p(),
-    "]": () => stepped(nav.thread(1, withThreads), "No more comments below"),
-    "[": () => stepped(nav.thread(-1, withThreads), "No more comments above"),
+    "]": () => stepped(nav.thread(1, threadCount), "No more comments below"),
+    "[": () => stepped(nav.thread(-1, threadCount), "No more comments above"),
     u: nextUnviewed,
     v: () => {
       const file = fileByPath(nav.currentFile());
@@ -236,10 +218,8 @@ export function CodePage() {
     x: () => {
       const file = fileByPath(nav.currentFile());
       if (!file) return;
-      // At the top of a page where nothing was visited the first file is closed unread: it stays ahead.
-      const inside = nav.inFile(file.path);
       setOpen(file, !isOpen(file));
-      nav.showFile(file.path, inside && !isOpen(file));
+      nav.showFile(file.path);
       track();
     },
     c: commentOnChange,
@@ -323,7 +303,12 @@ export function CodePage() {
   return (
     <Show when={viewed.loaded() && review()} fallback={<p class="muted">Loading…</p>}>
       {(r) => (
-        <div ref={root} class="code-layout" classList={{ "sidebar-closed": !sidebar() }} style={{ "--sidebar-w": `${width()}px` }}>
+        <div
+          ref={(el) => {
+            root = el;
+            resized.observe(el);
+          }}
+          class="code-layout" classList={{ "sidebar-closed": !sidebar() }} style={{ "--sidebar-w": `${width()}px` }}>
           <aside class="file-sidebar" aria-label="Changed files">
             <div class="sidebar-head">
               <div class="sidebar-title">
@@ -533,7 +518,7 @@ function ShortcutHelp(props: { onClose: () => void }) {
             </For>
           </tbody>
         </table>
-        <p class="muted modal-note">The current change is highlighted on the left edge; j from the last change of a file goes into the next file, and opens it when it is collapsed.</p>
+        <p class="muted modal-note">The current change is highlighted on the left edge; j from the last change of a file goes into the next file. A collapsed file with changes is a stop on the way: x opens it.</p>
       </div>
     </div>
   );

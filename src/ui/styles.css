@@ -1315,6 +1315,11 @@ kbd + kbd {
 .diff-table tr.chg-focus > td {
   animation: chg-flash 0.6s ease-out;
 }
+/* A collapsed file the keyboard navigation has stopped at. */
+.diff.collapsed.file-focus > .diff-header {
+  box-shadow: inset 3px 0 0 #fd8c73;
+  animation: chg-flash 0.6s ease-out;
+}
 @keyframes chg-flash {
   from {
     filter: var(--flash);
