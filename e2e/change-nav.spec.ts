@@ -198,43 +198,52 @@ async function openWhole(page: Page, mex: Mex, more = "") {
   await openCode(page, mex, `?diff=full${more}`);
 }
 
-test("j and k walk a long diff there and back, stopping at the collapsed file", async ({ page, mex }) => {
-  await openWhole(page, mex);
-  await expect(position(page)).toHaveText("change – of 12");
+// In the split and the whole-file views the rows are other elements; in a window
+// up to 1280 px wide the toolbar is not sticky, and files go to the top of the window.
+for (const [view, query, width] of [
+  ["", "", 1400],
+  [" in the split view", "&mode=split", 1400],
+  [" in the whole-file view", "&context=file", 1400],
+  [" in a narrow window", "", 1200],
+] as const) {
+  test(`j and k walk a long diff there and back, stopping at the collapsed file${view}`, async ({ page, mex }) => {
+    await page.setViewportSize({ width, height: 500 });
+    await openCode(page, mex, `?diff=full${query}`);
+    await expect(position(page)).toHaveText("change – of 12");
 
-  const down: string[] = [];
-  for (let i = 1; i <= 12; i++) {
+    const down: string[] = [];
+    for (let i = 1; i <= 12; i++) {
+      await page.keyboard.press("j");
+      down.push((await at(page))!);
+      await expect(position(page)).toHaveText(`change ${i} of 12`);
+    }
+    expect(new Set(down).size).toBe(12);
+    expect(down.at(-1)).toBe("package-lock.json (collapsed)");
+    await expect(page.locator(".toast")).toHaveCount(0);
     await page.keyboard.press("j");
-    down.push((await at(page))!);
-    await expect(position(page)).toHaveText(`change ${i} of 12`);
-  }
-  expect(new Set(down).size).toBe(12);
-  expect(down.at(-1)).toBe("package-lock.json (collapsed)");
-  await expect(page.locator(".toast")).toHaveCount(0);
-  await page.keyboard.press("j");
-  await expect(page.locator(".toast")).toHaveText("Last change. u jumps to the next unviewed file");
+    await expect(page.locator(".toast")).toHaveText("Last change. u jumps to the next unviewed file");
 
-  const up: string[] = [down.at(-1)!];
-  for (let i = 11; i >= 1; i--) {
+    const up: string[] = [down.at(-1)!];
+    for (let i = 11; i >= 1; i--) {
+      await page.keyboard.press("k");
+      up.push((await at(page))!);
+      await expect(position(page)).toHaveText(`change ${i} of 12`);
+    }
+    expect(up.reverse()).toEqual(down);
     await page.keyboard.press("k");
-    up.push((await at(page))!);
-    await expect(position(page)).toHaveText(`change ${i} of 12`);
-  }
-  expect(up.reverse()).toEqual(down);
-  await page.keyboard.press("k");
-  await expect(page.locator(".toast")).toHaveText("First change");
-});
+    await expect(page.locator(".toast")).toHaveText("First change");
+  });
+}
 
 test("j stops at a collapsed file the reader has scrolled to", async ({ page, mex }) => {
   const lock = "package-lock.json";
   await openWhole(page, mex);
   // By hand, not by a key: the header of the collapsed file is in sight, below the reading line.
   await page.evaluate((path) => {
-    const header = document.querySelector(`section.diff[data-path="${path}"]`)!;
-    const toolbar = document.querySelector(".code-toolbar")!;
-    window.scrollBy({ top: header.getBoundingClientRect().top - toolbar.getBoundingClientRect().bottom - 150 });
+    const header = document.querySelector(`section.diff[data-path="${path}"] .diff-header`)!;
+    // Files go to where their headers stick; the reading line is about a hundred pixels below that.
+    window.scrollBy({ top: header.getBoundingClientRect().top - parseFloat(getComputedStyle(header).top) - 150 });
   }, lock);
-  await expect(position(page)).toHaveText("change 11 of 12");
 
   await page.keyboard.press("j");
   await expect(stoppedAt(page)).toHaveAttribute("data-path", lock);
@@ -347,7 +356,44 @@ test("Viewed ticked in the file tree for a file above keeps the change the reade
   expect(await at(page)).not.toBe(where);
 });
 
+test("a file opened by its header is no longer marked when it is closed from elsewhere", async ({ page, mex }) => {
+  await openWhole(page, mex);
+  await collapse(page, ORDERS);
+  await page.keyboard.press("j");
+  await page.keyboard.press("j");
+  await expect(stoppedAt(page)).toHaveAttribute("data-path", ORDERS);
+  await file(page, ORDERS).locator(".diff-header").click();
+  await expect(file(page, ORDERS)).not.toHaveClass(closed);
+
+  // To the end of the page: the reader is in another file.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await inTree(page, ORDERS).check();
+  await expect(file(page, ORDERS)).toHaveClass(closed);
+  await expect(stoppedAt(page)).toHaveCount(0);
+});
+
 // Other keys.
+
+test("c at a collapsed file has no change to comment on", async ({ page, mex }) => {
+  await openCode(page, mex);
+  await collapse(page, ROW);
+  await page.keyboard.press("j");
+  await page.keyboard.press("j");
+  await expect(stoppedAt(page)).toHaveAttribute("data-path", ROW);
+  await page.keyboard.press("c");
+  await expect(page.locator(".toast")).toHaveText("No change here to comment on");
+  await expect(page.locator("tr.chg-focus")).toHaveCount(0);
+});
+
+test("the keys do nothing behind the note that every file is viewed", async ({ page, mex }) => {
+  await openCode(page, mex);
+  await markViewed(page, ROW);
+  await markViewed(page, ORDERS); // the reader is taken to the next file
+  await expect(page.locator(".celebration")).toBeVisible();
+  await expect(stoppedAt(page)).toHaveAttribute("data-path", ROW);
+  await page.keyboard.press("k");
+  await expect(stoppedAt(page)).toHaveAttribute("data-path", ROW);
+});
 
 test("] takes the highlight off the change the reader left", async ({ page, mex }) => {
   await comment(mex, { kind: "line", file: ROW, side: "new", line: 13 }, "Why two digits?");
@@ -364,7 +410,7 @@ test("n and p go through the files, closed ones too", async ({ page, mex }) => {
   const paths = await page.locator("section.diff").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.path!));
   const atTop = () =>
     page.evaluate(() => {
-      const line = document.querySelector(".code-toolbar")!.getBoundingClientRect().bottom;
+      const line = parseFloat(getComputedStyle(document.querySelector(".diff-header")!).top);
       const files = [...document.querySelectorAll<HTMLElement>("section.diff")];
       return files.find((f) => Math.abs(f.getBoundingClientRect().top - line) < 3)?.dataset.path;
     });

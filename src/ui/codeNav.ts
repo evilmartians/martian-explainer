@@ -191,6 +191,12 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
       window.scrollBy({ top: place.el.getBoundingClientRect().top - place.at });
       settle(place.el);
     },
+    /** A file was opened, in whatever way: it is no longer a collapsed file the reader has stopped at. */
+    opened(path: string) {
+      if (focusedFile?.dataset.path !== path) return;
+      focusedFile.classList.remove("file-focus");
+      focusedFile = null;
+    },
     /**
      * The file just moved to, while the reader is still there; otherwise the
      * one under the reading line. Collapsing files makes the page short, so
@@ -206,9 +212,10 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
     inFile(path: string): boolean {
       return !fresh() && this.currentFile() === path;
     },
-    /** The current change: the focused one, or the last one above the reading line. */
+    /** The current change: the focused one, or the last one above the reading line. At a collapsed file there is none. */
     currentChange(): HTMLElement | undefined {
       if (focused[0]?.isConnected) return focused[0];
+      if (here()?.el.matches(COLLAPSED)) return undefined;
       const starts = all(CHANGE);
       return starts[countAbove(starts, line() + 2) - 1];
     },

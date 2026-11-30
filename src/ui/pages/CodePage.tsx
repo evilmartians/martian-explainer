@@ -58,7 +58,10 @@ export function CodePage() {
   // Collapsed files: generated and viewed ones by default; toggling sets it explicitly.
   const [openState, setOpenState] = createStore<Record<string, boolean>>({});
   const isOpen = (f: DiffFile) => openState[f.path] ?? !(f.noise || viewed.isViewed(f));
-  const setOpen = (f: DiffFile, open: boolean) => setOpenState(f.path, open);
+  const setOpen = (f: DiffFile, open: boolean) => {
+    setOpenState(f.path, open);
+    if (open) nav.opened(f.path);
+  };
 
   const [sidebar, setSidebar] = createSignal(stored("mex.sidebar") !== "closed");
   const [width, setWidth] = createSignal(Number(stored("mex.sidebarWidth")) || 300);
@@ -77,7 +80,7 @@ export function CodePage() {
   const [toast, setToast] = createSignal<string>();
   const [celebrate, setCelebrate] = createSignal(false);
 
-  // Scroll spy: the file and change under the reading line.
+  // Scroll spy: the file the reader is in, and how many changes are behind them.
   let frame = 0;
   const track = () => {
     cancelAnimationFrame(frame);
@@ -250,7 +253,7 @@ export function CodePage() {
       const field = target.closest<HTMLElement>("input, textarea, select, [contenteditable]");
       if (field && !(field instanceof HTMLInputElement && field.type === "checkbox")) return;
       const action = keys[e.key];
-      if (!action || (help() && e.key !== "?")) return;
+      if (!action || celebrate() || (help() && e.key !== "?")) return;
       e.preventDefault();
       action();
     };
