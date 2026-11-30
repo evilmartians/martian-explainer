@@ -2,10 +2,10 @@
 # The Claude Code marketplace is not on that branch: .claude-plugin/marketplace.json
 # lives on main and its entries (mex, and the alpha mex-breadcrumbs, which a
 # project enables on its own) point at the `plugin` branch:
-# /plugin marketplace add evilmartians/martian-explicator
+# /plugin marketplace add evilmartians/martian-explainer
 # For Codex the `plugin` branch is still the marketplace too: it carries
 # .codex-plugin/plugin.json and .agents/plugins/marketplace.json:
-# codex plugin marketplace add evilmartians/martian-explicator --ref plugin
+# codex plugin marketplace add evilmartians/martian-explainer --ref plugin
 # The branch holds a single force-pushed commit: the built UI and CLI. The CLI
 # has its dependencies bundled in, so users need only Node.
 name: Build plugin

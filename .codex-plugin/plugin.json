@@ -4,7 +4,7 @@
   "description": "Martian Explainer: review code changes by aspects in a local web UI",
   "author": { "name": "Ivan Buryak" },
   "license": "MIT",
-  "repository": "https://github.com/evilmartians/martian-explicator",
+  "repository": "https://github.com/evilmartians/martian-explainer",
   "keywords": ["code review", "pull request", "diff", "explain"],
   "skills": "./codex/skills/",
   "interface": {

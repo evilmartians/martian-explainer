@@ -1,6 +1,6 @@
 {
   "name": "mex",
-  "description": "Martian Explainer: review code changes by aspects in a local web UI. Add it with: /plugin marketplace add evilmartians/martian-explicator",
+  "description": "Martian Explainer: review code changes by aspects in a local web UI. Add it with: /plugin marketplace add evilmartians/martian-explainer",
   "owner": {
     "name": "Ivan Buryak"
   },
@@ -8,12 +8,12 @@
     {
       "name": "mex",
       "description": "Martian Explainer: review code changes by aspects in a local web UI",
-      "source": { "source": "github", "repo": "evilmartians/martian-explicator", "ref": "plugin" }
+      "source": { "source": "github", "repo": "evilmartians/martian-explainer", "ref": "plugin" }
     },
     {
       "name": "mex-breadcrumbs",
       "description": "Alpha: log the decisions behind a change for the mex Decisions page. Install it only per project (--scope project or --scope local): installed for your user it runs in every project and session, untested.",
-      "source": { "source": "git-subdir", "url": "evilmartians/martian-explicator", "path": "plugins/breadcrumbs", "ref": "plugin" }
+      "source": { "source": "git-subdir", "url": "evilmartians/martian-explainer", "path": "plugins/breadcrumbs", "ref": "plugin" }
     }
   ]
 }

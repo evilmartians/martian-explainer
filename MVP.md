@@ -125,8 +125,8 @@ Codex packaging: `.codex-plugin/plugin.json` points at `codex/skills/`, Codex ve
 
 Distribution (see README.md, "Install"):
 - `.github/workflows/plugin.yml` runs on every push to `main`: typecheck, tests, build, then publishes the built plugin (`dist/cli.js` has its dependencies bundled in, so there is no `node_modules`) as a single force-pushed commit to the `plugin` branch
-- the Claude Code marketplace is on `main`: `.claude-plugin/marketplace.json` lists the plugins with sources that point at the `plugin` branch (`github` for mex, `git-subdir` for mex-breadcrumbs, both with `ref: plugin`), users add it with `/plugin marketplace add evilmartians/martian-explicator`; the workflow leaves that file out of the `plugin` branch
-- for Codex the `plugin` branch is still the marketplace: `.agents/plugins/marketplace.json` lists the plugin at `./`, `codex plugin marketplace add evilmartians/martian-explicator --ref plugin`
+- the Claude Code marketplace is on `main`: `.claude-plugin/marketplace.json` lists the plugins with sources that point at the `plugin` branch (`github` for mex, `git-subdir` for mex-breadcrumbs, both with `ref: plugin`), users add it with `/plugin marketplace add evilmartians/martian-explainer`; the workflow leaves that file out of the `plugin` branch
+- for Codex the `plugin` branch is still the marketplace: `.agents/plugins/marketplace.json` lists the plugin at `./`, `codex plugin marketplace add evilmartians/martian-explainer --ref plugin`
 - each build stamps the version in both `plugin.json` files as `<version>-<commit>`, because installed copies are refreshed only when the version changes
 
 Dev loop without an agent:
