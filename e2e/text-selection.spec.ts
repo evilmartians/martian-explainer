@@ -7,14 +7,18 @@ import { expect, test } from "./fixtures.ts";
 
 const popover = (page: Page) => page.locator(".selection-popover");
 
-/** Drags from the end of `paragraph` back to (x, y) given relative to its first line's left edge. */
+/**
+ * Drags from just past the end of `paragraph` back to (x, y) given relative to its first line's left edge.
+ * Starting 1px inside the last glyph instead lands on its edge with some fonts (Geist's full stop), where
+ * Chrome does not start a selection at all.
+ */
 async function dragBack(page: Page, paragraph: ReturnType<Page["locator"]>, dx: number, dy: number) {
   const r = await paragraph.evaluate((p) => {
     const range = document.createRange();
     range.selectNodeContents(p);
     const rects = range.getClientRects();
     const first = rects[0], last = rects[rects.length - 1];
-    return { sx: first.left, sy: first.top + first.height / 2, ex: last.right - 1, ey: last.top + last.height / 2 };
+    return { sx: first.left, sy: first.top + first.height / 2, ex: last.right + 1, ey: last.top + last.height / 2 };
   });
   await page.mouse.move(r.ex, r.ey);
   await page.mouse.down();

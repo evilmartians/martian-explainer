@@ -531,8 +531,8 @@ function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansi
 
 /** Slots per chunk of a diff table. */
 const CHUNK_SLOTS = 100;
-/** Height of a line row, for the size of a chunk not laid out yet. */
-const ROW_HEIGHT = 24;
+/** Height of a line row, for the size of a chunk not laid out yet: the line height of `.diff-table` in styles.css. */
+const ROW_HEIGHT = 20;
 
 /** The rows of a table, and the same rows grouped by chunk (`ids` in order). */
 type Chunked<T> = { rows: T[]; ids: number[]; byId: Map<number, T[]> };
@@ -778,11 +778,15 @@ function HunkRow(props: { header: HeaderBlock; expansion: Expansion; marks: Mark
           </label>
         </Show>
         <Show when={h()}>
-          {(hunk) => (
-            <>
-              @@ -{hunk().oldStart},{hunk().oldLines} +{hunk().newStart},{hunk().newLines} @@ {hunk().header}
-            </>
-          )}
+          {(hunk) => {
+            const text = () => `@@ -${hunk().oldStart},${hunk().oldLines} +${hunk().newStart},${hunk().newLines} @@ ${hunk().header}`;
+            // One line, cut with an ellipsis: a header that wraps changes the row's height whenever the width changes.
+            return (
+              <span class="hunk-text" title={text()}>
+                {text()}
+              </span>
+            );
+          }}
         </Show>
         <Show when={failed()}>{(e) => <span class="error"> {e().message}</span>}</Show>
       </td>

@@ -1,7 +1,7 @@
 import { createHighlighter, bundledLanguages, type Highlighter } from "shiki";
 import type { DiffFile, Hunk } from "./types.ts";
 
-const THEMES = { light: "github-light", dark: "github-dark-default" } as const;
+const THEMES = { light: "vitesse-light", dark: "vitesse-dark" } as const;
 
 let highlighterPromise: Promise<Highlighter> | null = null;
 

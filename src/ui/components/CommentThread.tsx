@@ -219,6 +219,6 @@ function focusEnd(el: HTMLTextAreaElement) {
   el.focus({ preventScroll: true });
   el.setSelectionRange(el.value.length, el.value.length);
   requestAnimationFrame(() =>
-    requestAnimationFrame(() => (el.closest(".composer") ?? el).scrollIntoView({ block: "nearest", behavior: "smooth" })),
+    requestAnimationFrame(() => (el.closest(".composer") ?? el).scrollIntoView({ block: "nearest" })),
   );
 }

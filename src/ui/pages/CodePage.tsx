@@ -13,6 +13,7 @@ import { focusRequest } from "../threadFocus.ts";
 import type { DiffFile } from "../../core/types.ts";
 import { anchorFile } from "../../core/anchor.ts";
 import { changeCount } from "../../core/diff.ts";
+import { ArrowDownIcon, ArrowUpIcon, SidebarIcon } from "../icons.tsx";
 
 /**
  * The whole diff of the round, GitHub-like, with a collapsible file tree on
@@ -31,10 +32,19 @@ export function CodePage() {
   const wholeFile = () => params.context === "file";
   const setWholeFile = (on: boolean) => setParams({ context: on ? "file" : undefined });
   const incremental = () => review()?.round.kind === "incremental";
-  const whole = () => incremental() && params.diff === "full";
+  /** What the toolbar's "Since round N | Whole change" asks for; the files follow once they have arrived. */
+  const wantWhole = () => incremental() && params.diff === "full";
+  // The whole change is fetched when asked for. Until it has arrived the files on screen stay,
+  // and then both swap at once: no empty list in between.
+  const shown = createMemo<{ whole: boolean; diff: DiffFile[] }>((prev) => {
+    const want = wantWhole();
+    const diff = want ? review()?.fullDiff : review()?.diff;
+    return diff ? { whole: want, diff } : (prev ?? { whole: false, diff: [] });
+  });
+  const whole = () => shown().whole;
 
   // Files in the tree's order, so that reading top to bottom follows the tree.
-  const allFiles = createMemo(() => treeFiles(buildTree((whole() ? review()?.fullDiff : review()?.diff) ?? [])));
+  const allFiles = createMemo(() => treeFiles(buildTree(shown().diff)));
   const [query, setQuery] = createSignal("");
   const [hideViewed, setHideViewed] = createSignal(false);
   const files = createMemo(() => {
@@ -70,6 +80,90 @@ export function CodePage() {
 
   let root!: HTMLDivElement;
   let main!: HTMLDivElement;
+  let aside!: HTMLElement;
+  let toolbar!: HTMLDivElement;
+
+  /**
+   * The toolbar wraps (and stops sticking) only when its items do not fit on one
+   * line. Measured, not a breakpoint: the room depends on the file tree's width,
+   * and on whether it is shown. No item stretches, so the width they need is the
+   * same wrapped or not, and the check does not flip back and forth.
+   */
+  const [toolbarWraps, setToolbarWraps] = createSignal(false);
+  const fitToolbar = () => {
+    const items = [...toolbar.children] as HTMLElement[];
+    const style = getComputedStyle(toolbar);
+    const gap = parseFloat(style.columnGap) || 0;
+    const need = items.reduce((w, el) => w + el.getBoundingClientRect().width, 0) + gap * (items.length - 1);
+    // The room inside the toolbar's padding: with the tree hidden, the padding keeps the toggle's place free.
+    const room = toolbar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    setToolbarWraps(Math.ceil(need) > room);
+  };
+  const toolbarResized = new ResizeObserver(fitToolbar);
+  createEffect(on([() => files(), mode, wholeFile], () => settleChunks()));
+  onCleanup(() => toolbarResized.disconnect());
+
+  /**
+   * Hides or shows the file tree. From the button, the tree's column narrows to
+   * nothing and the code widens with it, continuously, the way a window resizes:
+   * the code never jumps to its new width (.sidebar-animating in styles.css).
+   * From the keyboard (b), pressed all day, it is instant.
+   */
+  const [animating, setAnimating] = createSignal(false);
+  let animationDone: ReturnType<typeof setTimeout> | undefined;
+  const toggleSidebar = (animate: boolean) => {
+    clearTimeout(animationDone);
+    const smooth = animate && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setAnimating(smooth);
+    setSidebar(!sidebar());
+    if (smooth) animationDone = setTimeout(() => setAnimating(false), 300);
+  };
+  onCleanup(() => clearTimeout(animationDone));
+
+  /**
+   * A diff chunk the browser has not laid out yet takes a guessed height (Chunks in Diff.tsx),
+   * and new chunks on screen are only laid out a frame after they appear: the page would show
+   * guessed heights for one frame and then jump (switching to the whole change, to split view).
+   * So, before the first paint, the new chunks on and near the screen are laid out at once.
+   */
+  const settleChunks = () => {
+    if (!root) return;
+    // Wider than the screen: the browser itself lays out chunks a margin beyond it in the next frame.
+    const above = -window.innerHeight;
+    const below = window.innerHeight * 3;
+    const eager: HTMLElement[] = [];
+    for (const chunk of root.querySelectorAll<HTMLElement>(".diff-chunk")) {
+      const rect = chunk.getBoundingClientRect(); // each read sees the real heights of the ones made eager before
+      if (rect.top > below) break;
+      if (rect.bottom < above) continue;
+      chunk.classList.add("eager");
+      eager.push(chunk);
+    }
+    // From then on content-visibility keeps their remembered size.
+    requestAnimationFrame(() => requestAnimationFrame(() => eager.forEach((c) => c.classList.remove("eager"))));
+  };
+
+  /**
+   * The tree fills the window below its top, so its footer is always in sight:
+   * above it, banners that scroll away (the round note) push it down until they
+   * have scrolled off; its fixed height in CSS would leave its bottom off screen.
+   */
+  let sidebarH = 0;
+  const fitSidebar = () => {
+    if (!aside) return;
+    const h = Math.round(window.innerHeight - Math.max(0, aside.getBoundingClientRect().top));
+    if (h === sidebarH) return;
+    sidebarH = h;
+    aside.style.setProperty("--sidebar-h", `${h}px`);
+  };
+  onMount(() => {
+    window.addEventListener("scroll", fitSidebar, { passive: true });
+    window.addEventListener("resize", fitSidebar);
+    onCleanup(() => {
+      window.removeEventListener("scroll", fitSidebar);
+      window.removeEventListener("resize", fitSidebar);
+    });
+  });
   let filter!: HTMLInputElement;
   // Text selected inside a line thread can be quoted in a reply to it.
   const selection = useSelectionPopover(() => main);
@@ -228,7 +322,7 @@ export function CodePage() {
     c: commentOnChange,
     s: toggleMode,
     f: toggleWholeFile,
-    b: () => setSidebar(!sidebar()),
+    b: () => toggleSidebar(false),
     "/": () => {
       setSidebar(true);
       filter.focus();
@@ -276,7 +370,7 @@ export function CodePage() {
     const thread = focusRequest();
     const path = thread && anchorFile(thread.anchor);
     if (!path) return;
-    if (whole()) return void setParams({ diff: undefined });
+    if (wantWhole()) return void setParams({ diff: undefined });
     const file = allFiles().find((f) => f.path === path);
     if (!file) return;
     untrack(() => {
@@ -311,17 +405,33 @@ export function CodePage() {
             root = el;
             resized.observe(el);
           }}
-          class="code-layout" classList={{ "sidebar-closed": !sidebar() }} style={{ "--sidebar-w": `${width()}px` }}>
-          <aside class="file-sidebar" aria-label="Changed files">
+          class="code-layout" classList={{ "sidebar-closed": !sidebar(), "sidebar-animating": animating(), "toolbar-wraps": toolbarWraps() }} style={{ "--sidebar-w": `${width()}px` }}>
+          <aside
+            class="file-sidebar"
+            aria-label="Changed files"
+            ref={(el) => {
+              aside = el;
+              requestAnimationFrame(fitSidebar);
+            }}
+          >
+            {/* Outside the panel, so it stays where it is while the panel narrows: beside "Files" when open, beside the toolbar when not. */}
+            <button
+              class="icon-button sidebar-toggle"
+              title={sidebar() ? "Hide the file tree (b)" : "Show the file tree (b)"}
+              aria-label={sidebar() ? "Hide the file tree" : "Show the file tree"}
+              aria-expanded={sidebar()}
+              onClick={() => toggleSidebar(true)}
+            >
+              <SidebarIcon />
+            </button>
+            <div class="sidebar-panel">
+            <div class="sidebar-content" inert={!sidebar() || undefined}>
             <div class="sidebar-head">
               <div class="sidebar-title">
                 <span>Files</span>
                 <span class="sidebar-count">
                   {viewedCount()} / {allFiles().length} viewed
                 </span>
-                <button class="icon-button" title="Hide the file tree (b)" onClick={() => setSidebar(false)}>
-                  «
-                </button>
               </div>
               <div class="progress" title={`${viewedCount()} of ${allFiles().length} files viewed`}>
                 <div class="progress-bar" style={{ width: `${(100 * viewedCount()) / Math.max(1, allFiles().length)}%` }} />
@@ -368,25 +478,25 @@ export function CodePage() {
                 Keyboard shortcuts <kbd>?</kbd>
               </button>
             </div>
+            </div>
+            </div>
             <div class="sidebar-resize" onPointerDown={startResize} title="Drag to resize" />
           </aside>
 
           <div class="code-main" ref={main}>
-            <div class="code-toolbar">
-              <Show when={!sidebar()}>
-                <button class="icon-button" title="Show the file tree (b)" onClick={() => setSidebar(true)}>
-                  »
-                </button>
-                <span class="sidebar-count">
-                  {viewedCount()} / {allFiles().length} viewed
-                </span>
-              </Show>
+            <div
+              class="code-toolbar"
+              ref={(el) => {
+                toolbar = el;
+                toolbarResized.observe(el);
+              }}
+            >
               <Show when={incremental()}>
                 <div class="segmented">
-                  <button classList={{ active: !whole() }} onClick={() => setParams({ diff: undefined })}>
+                  <button classList={{ active: !wantWhole() }} onClick={() => setParams({ diff: undefined })}>
                     Since round {Number(r().round.since)}
                   </button>
-                  <button classList={{ active: whole() }} onClick={() => setParams({ diff: "full" })}>
+                  <button classList={{ active: wantWhole() }} onClick={() => setParams({ diff: "full" })}>
                     Whole change
                   </button>
                 </div>
@@ -395,14 +505,14 @@ export function CodePage() {
                 {allFiles().length} files, <span class="add">+{totals().additions}</span> <span class="del">−{totals().deletions}</span>
               </span>
               <div class="change-nav" title="Changes: j next, k previous">
-                <button class="icon-button" onClick={() => keys.k()} title="Previous change (k)">
-                  ↑
+                <button class="icon-button" onClick={() => keys.k()} title="Previous change (k)" aria-label="Previous change">
+                  <ArrowUpIcon />
                 </button>
                 <span class="change-pos">
                   change {position().index || "–"} of {position().total}
                 </span>
-                <button class="icon-button" onClick={() => keys.j()} title="Next change (j)">
-                  ↓
+                <button class="icon-button" onClick={() => keys.j()} title="Next change (j)" aria-label="Next change">
+                  <ArrowDownIcon />
                 </button>
               </div>
               <div class="segmented" title="f switches">
@@ -421,9 +531,6 @@ export function CodePage() {
                   Split
                 </button>
               </div>
-              <button class="icon-button" title="Keyboard shortcuts (?)" onClick={() => setHelp(true)}>
-                ?
-              </button>
             </div>
             <Show when={whole()}>
               <p class="muted code-note">The whole change as of this round. Comments are made on the changes since round {Number(r().round.since)}.</p>

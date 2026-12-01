@@ -82,10 +82,12 @@ function Layout(props: { children?: JSX.Element }) {
               )}
             </Show>
           </nav>
-          <div class="topbar-subject">{review()?.subject}</div>
-          <RoundPicker />
-          <div class="topbar-status">
+          {/* In the true middle of the page, whatever the sides hold (the bar is a grid of two equal sides around it). */}
+          <div class="topbar-center">
+            <RoundPicker />
             <ThreadsMenu />
+          </div>
+          <div class="topbar-status">
             <Show when={review.isLatest() && !comments.state()?.finished && comments.state()}>
               {(s) => (
                 <>
@@ -102,13 +104,13 @@ function Layout(props: { children?: JSX.Element }) {
                 </>
               )}
             </Show>
+            <ThemePicker />
             {/* On a past round too: the review is finished as a whole, whatever round is being read. */}
             <Show when={comments.state() && !comments.state()?.finished}>
-              <button class="button" onClick={openFinishDialog}>
+              <button class="button primary" onClick={openFinishDialog}>
                 Finish review
               </button>
             </Show>
-            <ThemePicker />
           </div>
         </header>
         <Show when={comments.state()?.finished}>

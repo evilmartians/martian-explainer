@@ -7,7 +7,11 @@ const [themeChoice, setChoice] = createSignal<ThemeChoice>(localStorage.theme ??
 
 function apply() {
   const c = themeChoice();
-  document.documentElement.classList.toggle("dark", c === "dark" || (c === "system" && systemDark.matches));
+  const root = document.documentElement;
+  // The theme changes at once everywhere: without this, controls with colour transitions fade into it while the rest snaps.
+  root.classList.add("theme-switching");
+  root.classList.toggle("dark", c === "dark" || (c === "system" && systemDark.matches));
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("theme-switching")));
 }
 
 systemDark.addEventListener("change", apply);

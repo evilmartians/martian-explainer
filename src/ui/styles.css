@@ -1,96 +1,144 @@
+/* Geist, bundled in ./fonts (SIL OFL, see fonts/LICENSE.txt): mex runs on localhost and must not need a font CDN. */
+@font-face {
+  font-family: "Geist";
+  src: url("./fonts/Geist-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist";
+  src: url("./fonts/Geist-Italic-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist Mono";
+  src: url("./fonts/GeistMono-Variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Neutral greys and ink, after Vercel's Geist palette (see DESIGN.md). Diff colours are
+   the ones Geist's code block uses for added and removed lines. */
 :root {
   color-scheme: light;
-  --fg: #1f2328;
-  --fg-muted: #59636e;
+  --fg: #171717;
+  --fg-muted: #666666;
   --bg: #ffffff;
-  --bg-subtle: #f6f8fa;
-  --border: #d1d9e0;
-  --accent: #0969da;
-  --add-bg: #dafbe1;
-  --add-num-bg: #aceebb;
-  --del-bg: #ffebe9;
-  --del-num-bg: #ffcecb;
-  --hunk-bg: #ddf4ff;
+  --bg-subtle: #fafafa;
+  --border: #ebebeb;
+  --accent: #171717;
+  --on-accent: #ffffff;
+  --add-bg: oklch(0.946 0.0674 144.23);
+  --add-num-bg: oklch(0.946 0.0674 144.23);
+  --add-bar: oklch(0.5175 0.1453 147.65);
+  --del-bg: oklch(0.9433 0.0369 15.0115);
+  --del-num-bg: oklch(0.9433 0.0369 15.0115);
+  --del-bar: oklch(0.5499 0.232 25.29);
+  --hunk-bg: #f7f7f7;
   /* The foreground of the highlighting theme (THEMES in core/highlight.ts): code in it comes without a span. */
-  --code-fg: #24292e;
+  --code-fg: #393a34;
 
-  --success: #1a7f37;
-  --success-emphasis: #1f883d;
-  --danger: #d1242f;
-  --danger-emphasis: #cf222e;
-  --attention: #9a6700;
-  --attention-emphasis: #9a6700;
-  --done: #8250df;
-  --done-emphasis: #8250df;
-  --severe: #bc4c00;
-  --accent-emphasis: #0969da;
-  --success-border: #4ac26b;
-  --attention-bg: #fff8c5;
-  --quote-active-bg: #f8e08e;
-  --mark: #d4a72c;
-  --mark-strong: #bf8700;
-  --nav-mark: #fd8c73;
+  --success: oklch(0.5175 0.1453 147.65);
+  --success-emphasis: oklch(0.5175 0.1453 147.65);
+  --danger: oklch(0.5499 0.232 25.29);
+  --danger-emphasis: oklch(0.5499 0.232 25.29);
+  --attention: oklch(0.58 0.13 70);
+  --attention-emphasis: oklch(0.62 0.14 70);
+  --done: oklch(0.52 0.2 295);
+  --done-emphasis: oklch(0.52 0.2 295);
+  --severe: oklch(0.6 0.17 45);
+  --accent-emphasis: #171717;
+  --success-border: oklch(0.75 0.12 147);
+  --attention-bg: oklch(0.97 0.05 95);
+  --quote-active-bg: oklch(0.92 0.1 95);
+  --mark: oklch(0.8 0.14 85);
+  --mark-strong: oklch(0.7 0.15 75);
+  --nav-mark: #171717;
 
-  --button-bg: #f6f8fa;
-  --button-hover-bg: #eef1f4;
-  --primary-hover: #1a7f37;
+  --button-bg: #ffffff;
+  --button-hover-bg: #f5f5f5;
+  --primary-hover: #383838;
   --hover-bg: rgba(0, 0, 0, 0.04);
-  --counter-bg: rgba(0, 0, 0, 0.08);
-  --spinner-track: rgba(0, 0, 0, 0.15);
+  --counter-bg: rgba(0, 0, 0, 0.06);
+  --spinner-track: rgba(0, 0, 0, 0.12);
   --strike: rgba(0, 0, 0, 0.25);
-  --emphasis-bg: #1f2328;
-  --backdrop: rgba(31, 35, 40, 0.4);
+  --emphasis-bg: #171717;
+  --backdrop: rgba(0, 0, 0, 0.32);
   --shadow-depth: 1;
-  --flash: brightness(0.9);
 
-  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  /* Surfaces raised off a fill: the active segment of a segmented control. */
+  --raised: #ffffff;
+  --border-strong: #d4d4d4;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23666666' fill-rule='evenodd' d='M2.97 5.47a.75.75 0 0 1 1.06 0L8 9.44l3.97-3.97a.75.75 0 1 1 1.06 1.06l-4.5 4.5a.75.75 0 0 1-1.06 0l-4.5-4.5a.75.75 0 0 1 0-1.06'/%3E%3C/svg%3E");
+  --shadow-menu: 0 0 0 1px var(--border), 0 4px 8px -4px rgb(0 0 0 / 0.04), 0 16px 24px -8px rgb(0 0 0 / 0.08);
+  --shadow-modal: 0 0 0 1px var(--border), 0 8px 16px -8px rgb(0 0 0 / 0.08), 0 24px 48px -12px rgb(0 0 0 / 0.16);
+
+  /* Shape and motion, shared by both themes */
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --control-h: 28px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  --sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: "Geist Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   --topbar-h: 52px;
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
 }
 
 :root.dark {
   color-scheme: dark;
-  --fg: #f0f6fc;
-  --fg-muted: #9198a1;
-  --bg: #0d1117;
-  --bg-subtle: #151b23;
-  --border: #3d444d;
-  --accent: #4493f8;
-  --add-bg: #2ea04326;
-  --add-num-bg: #3fb9504d;
-  --del-bg: #f851491a;
-  --del-num-bg: #f851494d;
-  --hunk-bg: #388bfd1a;
-  --code-fg: #e6edf3;
+  --fg: #ededed;
+  --fg-muted: #a1a1a1;
+  --bg: #0a0a0a;
+  --bg-subtle: #111111;
+  --border: #262626;
+  --accent: #ededed;
+  --on-accent: #0a0a0a;
+  --add-bg: oklch(0.62 0.15 150 / 0.16);
+  --add-num-bg: oklch(0.62 0.15 150 / 0.16);
+  --add-bar: oklch(0.72 0.16 150);
+  --del-bg: oklch(0.62 0.2 25 / 0.16);
+  --del-num-bg: oklch(0.62 0.2 25 / 0.16);
+  --del-bar: oklch(0.68 0.2 25);
+  --hunk-bg: #141414;
+  --code-fg: #dbd7caee;
 
-  --success: #3fb950;
-  --success-emphasis: #238636;
-  --danger: #f85149;
-  --danger-emphasis: #da3633;
-  --attention: #d29922;
-  --attention-emphasis: #9e6a03;
-  --done: #ab7df8;
-  --done-emphasis: #8957e5;
-  --severe: #db6d28;
-  --accent-emphasis: #1f6feb;
-  --success-border: #2ea04366;
-  --attention-bg: #bb800926;
-  --quote-active-bg: #d2992266;
-  --mark: #bb8009;
-  --mark-strong: #d29922;
-  --nav-mark: #f78166;
+  --success: oklch(0.72 0.16 150);
+  --success-emphasis: oklch(0.55 0.14 150);
+  --danger: oklch(0.68 0.2 25);
+  --danger-emphasis: oklch(0.55 0.2 25);
+  --attention: oklch(0.8 0.14 80);
+  --attention-emphasis: oklch(0.55 0.12 75);
+  --done: oklch(0.72 0.16 295);
+  --done-emphasis: oklch(0.52 0.18 295);
+  --severe: oklch(0.72 0.15 50);
+  --accent-emphasis: #ededed;
+  --success-border: oklch(0.6 0.12 150 / 0.4);
+  --attention-bg: oklch(0.7 0.13 80 / 0.15);
+  --quote-active-bg: oklch(0.7 0.13 80 / 0.4);
+  --mark: oklch(0.65 0.13 80);
+  --mark-strong: oklch(0.78 0.14 80);
+  --nav-mark: #ededed;
 
-  --button-bg: #212830;
-  --button-hover-bg: #262c36;
-  --primary-hover: #29903b;
-  --hover-bg: #656c7633;
-  --counter-bg: #656c7633;
+  --button-bg: #0a0a0a;
+  --button-hover-bg: #1a1a1a;
+  --primary-hover: #cccccc;
+  --hover-bg: rgba(255, 255, 255, 0.06);
+  --counter-bg: rgba(255, 255, 255, 0.1);
   --spinner-track: rgba(255, 255, 255, 0.15);
   --strike: rgba(255, 255, 255, 0.3);
-  --emphasis-bg: #3d444d;
-  --backdrop: rgba(1, 4, 9, 0.6);
+  --emphasis-bg: #2e2e2e;
+  --backdrop: rgba(0, 0, 0, 0.6);
+  --raised: #262626;
+  --border-strong: #3d3d3d;
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23a1a1a1' fill-rule='evenodd' d='M2.97 5.47a.75.75 0 0 1 1.06 0L8 9.44l3.97-3.97a.75.75 0 1 1 1.06 1.06l-4.5 4.5a.75.75 0 0 1-1.06 0l-4.5-4.5a.75.75 0 0 1 0-1.06'/%3E%3C/svg%3E");
+  --shadow-menu: 0 0 0 1px var(--border), 0 4px 8px -4px rgb(0 0 0 / 0.4), 0 16px 24px -8px rgb(0 0 0 / 0.5);
+  --shadow-modal: 0 0 0 1px var(--border), 0 8px 16px -8px rgb(0 0 0 / 0.5), 0 24px 48px -12px rgb(0 0 0 / 0.6);
   --shadow-depth: 3;
-  --flash: brightness(1.4);
 }
 
 * {
@@ -101,7 +149,7 @@ body {
   margin: 0;
   font-family: var(--sans);
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 20px;
   color: var(--fg);
   background: var(--bg);
 }
@@ -112,6 +160,11 @@ a {
 }
 a:hover {
   text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 input,
@@ -143,14 +196,22 @@ code {
 
 /* Top bar */
 
+/* Tabs on the left, the round and its conversations in the true middle, the rest on the right:
+   two equal side columns keep the middle column centred on the page. */
 .topbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 24px;
   padding: 0 24px;
   height: 52px;
-  background: var(--bg-subtle);
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
+}
+.topbar-center {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* The topbar plus, once the review is finished, its banner: stays on screen. */
@@ -166,10 +227,13 @@ code {
   --topbar-h: 93px;
 }
 
+/* Tabs as pills, like Linear's: the active one sits on a fill, the others are quiet until hovered. */
 .topbar-nav {
   display: flex;
-  gap: 4px;
+  align-items: center;
+  gap: 2px;
   height: 100%;
+  margin-left: -10px;
 }
 
 .topbar-nav a,
@@ -177,10 +241,13 @@ code {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 0 12px;
-  color: var(--fg);
-  border-bottom: 2px solid transparent;
+  height: var(--control-h);
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  color: var(--fg-muted);
+  font-size: 13px;
   font-weight: 500;
+  transition: color 150ms ease, background-color 150ms ease;
 }
 .topbar-nav .nav-disabled {
   color: var(--fg-muted);
@@ -189,32 +256,32 @@ code {
 }
 .topbar-nav a:hover {
   text-decoration: none;
+  color: var(--fg);
   background: var(--hover-bg);
 }
 .topbar-nav a.active {
-  border-bottom-color: var(--nav-mark);
-  font-weight: 600;
+  color: var(--fg);
+  background: var(--counter-bg);
 }
 .topbar-nav .count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
   background: var(--counter-bg);
-  border-radius: 10px;
-  padding: 0 6px;
   font-size: 12px;
+  line-height: 18px;
   font-weight: 500;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
-.topbar-subject {
-  color: var(--fg-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex: 1;
-}
+
 
 .topbar-status {
+  justify-self: end;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   white-space: nowrap;
 }
 .streaming-off {
@@ -243,7 +310,7 @@ code {
 }
 
 .banner {
-  background: var(--hunk-bg);
+  background: var(--bg-subtle);
   border-bottom: 1px solid var(--border);
   padding: 8px 24px;
   text-align: center;
@@ -268,14 +335,26 @@ code {
 
 /* Rounds */
 
+/* The native arrow sits off-centre and differs per browser: our own chevron (Gravity UI chevron-down), in the muted colour. */
 .round-picker {
+  appearance: none;
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 16px;
   font: inherit;
   font-size: 13px;
-  padding: 3px 6px;
+  font-weight: 500;
+  height: var(--control-h);
+  padding: 0 28px 0 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
+  border-radius: var(--radius-sm);
+  background-color: var(--button-bg);
   color: var(--fg);
+  cursor: pointer;
+}
+.round-picker:hover {
+  border-color: var(--border-strong);
 }
 .round-note {
   border-bottom: 1px solid var(--border);
@@ -286,7 +365,7 @@ code {
 }
 .thread-ref {
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   padding: 10px 14px;
   margin: 12px 0 20px;
   background: var(--bg-subtle);
@@ -300,22 +379,34 @@ code {
 /* Buttons */
 
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--control-h);
   font: inherit;
   font-size: 13px;
-  padding: 4px 12px;
+  font-weight: 500;
+  padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--button-bg);
   color: var(--fg);
   cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 160ms var(--ease-out);
 }
 .button:hover {
   background: var(--button-hover-bg);
 }
+/* A press the pointer made is felt; Enter and Space stay instant (:active is set by them too, but :focus-visible marks them). */
+.button:active:not(:disabled):not(:focus-visible) {
+  transform: scale(0.97);
+}
 .button.primary {
-  background: var(--success-emphasis);
-  border-color: var(--success-emphasis);
-  color: #fff;
+  background: var(--accent-emphasis);
+  border-color: var(--accent-emphasis);
+  color: var(--on-accent);
 }
 .button.primary:hover {
   background: var(--primary-hover);
@@ -330,6 +421,7 @@ code {
   border: 0;
   padding: 0;
   color: var(--accent);
+  text-underline-offset: 3px;
   cursor: pointer;
 }
 .link-button:hover {
@@ -341,6 +433,8 @@ code {
   margin: 0 auto;
   padding: 24px;
 }
+
+
 /* The Code page uses the whole width: tree on the left, diffs on the right. */
 .page:has(> .code-layout) {
   max-width: none;
@@ -362,12 +456,23 @@ code {
 .aspect-page > :not(.with-margin) {
   max-width: var(--text-w);
 }
-
 /* Prose (rendered markdown) */
 
 .prose {
   font-size: 16px;
-  line-height: 1.6;
+  line-height: 24px;
+}
+.prose code {
+  font-size: 0.875em;
+}
+.prose a {
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 150ms ease;
+}
+.prose a:hover {
+  text-decoration-color: currentColor;
 }
 .prose p {
   margin: 0 0 1em;
@@ -375,9 +480,11 @@ code {
 .prose pre {
   background: var(--bg-subtle);
   padding: 12px 16px;
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   overflow-x: auto;
-  font-size: inherit;
+  font-size: 14px;
+  line-height: 20px;
 }
 .prose pre code {
   background: none;
@@ -394,14 +501,16 @@ code {
 .prose h2,
 .prose h3 {
   margin: 1.4em 0 0.5em;
-  font-size: 18px;
+  font-size: 16px;
+  line-height: 24px;
+  letter-spacing: -0.32px;
   /* Clear the sticky header when a `#section` link scrolls here. */
   scroll-margin-top: calc(var(--topbar-h) + 16px);
 }
 .prose blockquote {
   margin: 0 0 1em;
   padding: 0 12px;
-  border-left: 3px solid var(--border);
+  border-left: 2px solid var(--border-strong);
   color: var(--fg-muted);
 }
 .prose .media {
@@ -410,7 +519,7 @@ code {
   max-height: 70vh;
   margin: 0.5em 0;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 
 /* Main page */
@@ -418,20 +527,28 @@ code {
 .aspects {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
 .aspect-card {
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 16px 20px;
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+  background: var(--bg);
 }
 .aspect-card h2 {
   margin: 0 0 8px;
-  font-size: 18px;
+  font-size: 20px;
+  line-height: 26px;
+  letter-spacing: -0.4px;
+  font-weight: 600;
 }
 .aspect-card h2 a {
   color: var(--fg);
+}
+.aspect-card h2 a:hover {
+  text-decoration: none;
+  color: var(--fg-muted);
 }
 .aspect-card .prose p:last-child {
   margin-bottom: 0.5em;
@@ -440,14 +557,23 @@ code {
   display: flex;
   gap: 16px;
   font-size: 13px;
+  font-weight: 500;
+}
+.aspect-card-footer a {
+  color: var(--fg-muted);
+  transition: color 150ms ease;
+}
+.aspect-card-footer a:hover {
+  color: var(--fg);
+  text-decoration: none;
 }
 .in-progress {
   display: flex;
   align-items: baseline;
   gap: 10px;
-  border: 1px dashed var(--border);
-  border-radius: 6px;
-  padding: 16px 20px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
 }
 .in-progress.stopped {
   border-style: solid;
@@ -498,8 +624,11 @@ code {
   margin: 0 0 8px;
 }
 .aspect-page h1 {
-  font-size: 26px;
+  font-size: 24px;
   margin: 0 0 16px;
+  line-height: 32px;
+  letter-spacing: -0.96px;
+  font-weight: 600;
 }
 .aspect-page hr {
   border: 0;
@@ -527,29 +656,40 @@ code {
   background: var(--quote-active-bg);
 }
 
+
+
+
 .selection-popover {
   position: absolute;
   transform: translate(-50%, calc(-100% - 8px));
   display: flex;
-  border-radius: 6px;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius);
   background: var(--emphasis-bg);
-  box-shadow: 0 2px 8px rgb(0 0 0 / calc(0.15 * var(--shadow-depth)));
+  box-shadow: 0 4px 12px rgb(0 0 0 / calc(0.12 * var(--shadow-depth)));
   z-index: 5;
+  /* Comes up on every selection: a fade, no scale. */
+  transition: opacity 150ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+  }
 }
 .selection-popover button {
   font: inherit;
   font-size: 13px;
-  padding: 4px 10px;
+  font-weight: 500;
+  height: 26px;
+  padding: 0 10px;
   border: 0;
+  border-radius: var(--radius-sm);
   background: none;
   color: #fff;
   cursor: pointer;
-}
-.selection-popover button + button {
-  border-left: 1px solid rgba(255, 255, 255, 0.25);
+  transition: background-color 150ms ease;
 }
 .selection-popover button:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
 }
 
 /* The comment margin: each thread at the height of its quote (placed by MarginThreads). */
@@ -572,12 +712,12 @@ code {
   left: 0;
   right: 0;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--bg);
   transition: top 0.15s ease, box-shadow 0.15s ease;
 }
 .margin-card.active {
-  box-shadow: 0 2px 10px rgb(0 0 0 / calc(0.12 * var(--shadow-depth)));
+  box-shadow: var(--shadow-menu);
 }
 .margin-card-head {
   display: flex;
@@ -586,7 +726,7 @@ code {
   width: 100%;
   padding: 6px 12px;
   border: 0;
-  border-radius: 6px 6px 0 0;
+  border-radius: var(--radius) var(--radius) 0 0;
   background: var(--attention-bg);
   font: inherit;
   font-size: 16px;
@@ -597,7 +737,7 @@ button.margin-card-head {
   cursor: pointer;
 }
 .margin-card.collapsed .margin-card-head {
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 .margin-quote {
   flex: 1;
@@ -625,7 +765,7 @@ button.margin-card-head {
   max-width: none;
   border: 0;
   border-top: 1px solid var(--border);
-  border-radius: 0 0 6px 6px;
+  border-radius: 0 0 var(--radius) var(--radius);
 }
 /* A long discussion scrolls inside its card instead of growing it; the reply box stays below. */
 .margin-card .thread-messages {
@@ -654,6 +794,57 @@ button.margin-card-head {
     margin-bottom: 12px;
   }
 }
+
+/*
+ * The comments panel (CommentsPanel.tsx): the conversations of the round, at the right edge under the top bar.
+ * In a wide window .content keeps clear of it; in a narrow one it lies over the page, under a shadow.
+ * It stays rendered while closed, off the window's edge: what is typed in it is not lost, and nothing in it
+ * counts as on screen (CommentThread tells what was read by that).
+ */
+:root {
+  --panel-w: 360px;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 .quote {
   margin: 0 0 8px;
   padding: 4px 12px;
@@ -664,25 +855,29 @@ button.margin-card-head {
 
 .thread {
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--bg);
   font-family: var(--sans);
-  /* Comments read at the size of the description text (.prose) and the code (.diff-table). */
+  /* Comments read at the size of the description text (.prose); beside code they drop to the code's 14/20 (see the end of this file). */
   font-size: 16px;
-  line-height: 1.5;
+  line-height: 24px;
   white-space: normal;
   max-width: 760px;
 }
 .thread + .thread {
   margin-top: 8px;
 }
+
+
+
+
 .message {
-  padding: 8px 12px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--border);
 }
 .message-author {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--fg-muted);
   margin-bottom: 2px;
 }
@@ -701,7 +896,7 @@ button.margin-card-head {
 .message.noted {
   margin: 8px 12px 0;
   border-bottom: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-size: 13px;
   background: var(--add-bg);
 }
@@ -723,9 +918,9 @@ button.margin-card-head {
   width: 100%;
   font: inherit;
   font-size: 16px;
-  padding: 8px;
+  padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   resize: vertical;
 }
 .composer-actions {
@@ -734,10 +929,11 @@ button.margin-card-head {
   gap: 8px;
   margin-top: 6px;
 }
-/* Comment and Cancel at the size of the text they send. */
+/* Comment and Cancel one step up from the toolbars', beside the text they send. */
 .composer-actions .button {
-  font-size: 16px;
-  padding: 5px 14px;
+  height: 32px;
+  font-size: 14px;
+  padding: 0 14px;
 }
 
 .comment-row td {
@@ -771,25 +967,27 @@ button.margin-card-head {
   border-bottom: 1px solid var(--border);
 }
 .file-comment {
-  padding: 1px 8px;
+  height: 24px;
+  padding: 0 8px;
   font-family: var(--sans);
   font-size: 12px;
+  font-weight: 500;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
+  border-radius: var(--radius-sm);
+  background: var(--button-bg);
   color: var(--fg);
   cursor: pointer;
+  transition: background-color 150ms ease;
 }
 .file-comment:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--button-hover-bg);
 }
 
 .add-comment {
   position: absolute;
   left: 1px;
   /* in the middle of the line's first row (24px) */
-  top: 3px;
+  top: 1px;
   width: 18px;
   height: 18px;
   display: flex;
@@ -798,9 +996,9 @@ button.margin-card-head {
   line-height: 1;
   padding: 0 0 1px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 5px;
   background: var(--accent-emphasis);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -816,7 +1014,7 @@ button.margin-card-head {
 
 .aspect-problems {
   border: 1px dashed var(--danger);
-  border-radius: 6px;
+  border-radius: var(--radius);
   padding: 8px 12px;
   margin: 12px 0;
   color: var(--danger);
@@ -831,7 +1029,7 @@ button.margin-card-head {
 
 .diff-missing {
   border: 1px dashed var(--danger);
-  border-radius: 6px;
+  border-radius: var(--radius);
   padding: 8px 12px;
   margin: 12px 0 20px;
   color: var(--danger);
@@ -845,26 +1043,76 @@ button.margin-card-head {
   display: grid;
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
 }
+/* Hidden, the tree takes no room at all; the code starts after the toggle, which stays where it was. */
 .code-layout.sidebar-closed {
-  grid-template-columns: 0 minmax(0, 1fr);
+  grid-template-columns: 0px minmax(0, 1fr);
 }
-.code-layout.sidebar-closed .file-sidebar {
-  visibility: hidden;
+/* The code lines up with the toggle's left edge (12px); the toolbar's controls start after the toggle. */
+.sidebar-closed .code-main {
+  padding-left: 12px;
+}
+.sidebar-closed .code-toolbar {
+  padding-left: 36px;
+}
+/* A wrapped toolbar scrolls away while the toggle stays: the code keeps clear of it. */
+.sidebar-closed.toolbar-wraps .code-main {
+  padding-left: 52px;
+}
+.sidebar-closed.toolbar-wraps .code-toolbar {
+  padding-left: 0;
+}
+/* From the toggle button only (CodePage): the column narrows and the code widens together, like a window
+   being resized, instead of the code jumping to its new width. */
+.code-layout.sidebar-animating {
+  transition: grid-template-columns 250ms var(--ease-out);
+}
+.sidebar-animating .code-main,
+.sidebar-animating .code-toolbar {
+  transition: padding-left 250ms var(--ease-out);
 }
 body.resizing {
   cursor: col-resize;
   user-select: none;
 }
 
+/* The sidebar is as wide as its column. Its panel clips the tree, which keeps its own width and
+   its right edge on the column's: as the column narrows, the tree slides out to the left under it.
+   Its height fills the window below it (--sidebar-h, set by CodePage), so the footer is in sight. */
 .file-sidebar {
   position: sticky;
   top: var(--topbar-h);
-  height: calc(100vh - var(--topbar-h));
+  /* above the sticky toolbar (4): with the tree hidden, the toggle sits over the toolbar's start */
+  z-index: 5;
+  height: var(--sidebar-h, calc(100vh - var(--topbar-h)));
+  min-width: 0;
+}
+.sidebar-panel {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+  /* the separator, as an inset shadow: it goes with the panel when the panel has no width left */
+  box-shadow: inset -1px 0 0 var(--border);
+}
+.sidebar-content {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--sidebar-w);
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--border);
-  background: var(--bg);
-  min-width: 0;
+}
+/* Same place open or closed: in the first row, centred on the toolbar's line (45px) beside it. */
+.file-sidebar > .sidebar-toggle {
+  position: absolute;
+  /* (45 - 28) / 2, rounded down to a whole pixel so the icon stays sharp; on the toolbar's controls' line */
+  top: 8px;
+  left: 12px;
+  z-index: 1;
+}
+.sidebar-closed .sidebar-resize {
+  display: none;
 }
 .sidebar-resize {
   position: absolute;
@@ -876,19 +1124,30 @@ body.resizing {
   z-index: 3;
 }
 .sidebar-resize:hover {
-  background: var(--accent);
-  opacity: 0.3;
+  background: var(--border-strong);
 }
 .sidebar-head {
-  padding: 10px 12px 8px;
+  padding: 0 12px 10px;
   border-bottom: 1px solid var(--border);
+}
+/* As tall as the toolbar beside it, so "Files" and the toolbar's controls share a line; room for the toggle on the left. */
+.sidebar-title {
+  height: 45px;
+  padding-left: 36px;
 }
 .sidebar-title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   font-weight: 600;
 }
+.sidebar-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
 .sidebar-count {
   margin-left: auto;
   font-size: 12px;
@@ -901,18 +1160,16 @@ body.resizing {
   margin-left: 0;
 }
 .progress {
-  height: 6px;
-  margin: 8px 0;
-  border-radius: 3px;
-  background: var(--bg-subtle);
-  box-shadow: inset 0 0 0 1px var(--border);
+  height: 4px;
+  margin: 0 0 10px;
+  border-radius: 2px;
+  background: var(--counter-bg);
   overflow: hidden;
 }
 .progress-bar {
   height: 100%;
-  background: var(--success-emphasis);
-  border-radius: 3px;
-  transition: width 0.3s ease;
+  background: var(--fg);
+  border-radius: 2px;
 }
 .filter-row {
   display: flex;
@@ -922,15 +1179,20 @@ body.resizing {
 .file-filter {
   flex: 1;
   min-width: 0;
+  height: var(--control-h);
   font: inherit;
   font-size: 13px;
-  padding: 3px 8px;
+  padding: 0 8px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
-.file-filter:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
+/* Inputs: Vercel's focus, a darker edge and a soft ring instead of a hard outline. */
+.file-filter:focus,
+.finish-note:focus,
+.composer textarea:focus {
+  outline: none;
+  border-color: var(--fg-muted);
+  box-shadow: 0 0 0 3px var(--counter-bg);
 }
 .hide-viewed {
   display: flex;
@@ -985,7 +1247,7 @@ body.resizing {
   color: var(--fg-muted);
   background: none;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 .theme-toggle:hover,
@@ -995,20 +1257,24 @@ body.resizing {
 }
 .theme-picker {
   position: relative;
-  margin-right: -6px;
 }
 .theme-menu {
   position: absolute;
   right: 0;
   top: calc(100% + 6px);
   z-index: 50;
-  min-width: 132px;
+  min-width: 140px;
   font-size: 13px;
   padding: 4px;
   background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, calc(0.12 * var(--shadow-depth)));
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-menu);
+  transform-origin: top right;
+  transition: opacity 150ms var(--ease-out), scale 150ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    scale: 0.96;
+  }
 }
 .theme-menu button {
   display: flex;
@@ -1021,7 +1287,7 @@ body.resizing {
   text-align: left;
   background: none;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 .theme-menu button:hover {
@@ -1043,19 +1309,21 @@ body.resizing {
   margin: 0;
   padding: 0;
 }
+/* Rows as rounded fills inside the sidebar's padding, like Linear's lists. */
 .tree-row {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 10px 2px calc(10px + var(--depth) * 14px);
+  margin: 0 6px;
+  padding: 2px 8px 2px calc(8px + var(--depth) * 14px);
   font-size: 13px;
   line-height: 22px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
-  border-left: 2px solid transparent;
 }
 .tree-row:hover {
-  background: var(--bg-subtle);
+  background: var(--hover-bg);
 }
 .tree-dir {
   color: var(--fg-muted);
@@ -1074,8 +1342,7 @@ body.resizing {
   font-size: 12px;
 }
 .tree-file.current {
-  background: var(--hunk-bg);
-  border-left-color: var(--accent);
+  background: var(--counter-bg);
 }
 .tree-file.viewed .tree-name {
   color: var(--fg-muted);
@@ -1088,38 +1355,40 @@ body.resizing {
 .tree-meta {
   margin-left: auto;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
   padding-left: 6px;
 }
+/* M / A / D / R as coloured letters, no tile behind them. */
 .tree-status {
   flex: none;
-  width: 16px;
-  height: 16px;
-  line-height: 16px;
+  width: 14px;
   text-align: center;
-  border-radius: 4px;
-  font-size: 10px;
-  font-weight: 700;
-  color: #fff;
-  background: var(--attention-emphasis);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--attention);
 }
 .status-added {
-  background: var(--success-emphasis);
+  color: var(--success);
 }
 .status-deleted {
-  background: var(--danger-emphasis);
+  color: var(--danger);
 }
 .status-renamed {
-  background: var(--accent-emphasis);
+  color: var(--fg-muted);
 }
 .tree-threads {
   flex: none;
-  font-size: 11px;
-  line-height: 16px;
-  padding: 0 6px;
-  border-radius: 8px;
-  background: var(--done-emphasis);
-  color: #fff;
+  min-width: 18px;
+  font-size: 12px;
+  line-height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--counter-bg);
+  color: var(--fg);
+  text-align: center;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 /* The click target of a "viewed" checkbox: 4px around the box on every side,
    so a near miss does not open the file. */
@@ -1133,7 +1402,7 @@ body.resizing {
 .viewed-check {
   margin: 0;
   flex: none;
-  accent-color: var(--success-emphasis);
+  accent-color: var(--fg);
   cursor: pointer;
 }
 
@@ -1154,8 +1423,11 @@ body.resizing {
   border-bottom: 1px solid var(--border);
 }
 .code-totals {
-  flex: 1;
   white-space: nowrap;
+}
+/* The rest of the toolbar sits on the right; a margin, not a stretched item, so the items' widths stay their own (see fitToolbar). */
+.code-toolbar .change-nav {
+  margin-left: auto;
 }
 .code-note {
   margin: 0 0 12px;
@@ -1176,19 +1448,23 @@ body.resizing {
 .icon-button {
   font: inherit;
   font-size: 13px;
-  min-width: 26px;
-  height: 26px;
+  min-width: var(--control-h);
+  height: var(--control-h);
   padding: 0 6px;
-  border: 1px solid transparent;
-  border-radius: 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--fg-muted);
   cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
 }
 .icon-button:hover {
-  background: var(--bg-subtle);
-  border-color: var(--border);
+  background: var(--hover-bg);
   color: var(--fg);
+}
+.icon-button > .icon {
+  display: block;
+  margin: 0 auto;
 }
 .code-end {
   text-align: center;
@@ -1200,40 +1476,47 @@ kbd {
   min-width: 20px;
   padding: 0 5px;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 18px;
   text-align: center;
-  color: var(--fg);
+  color: var(--fg-muted);
   background: var(--bg-subtle);
   border: 1px solid var(--border);
-  border-bottom-width: 2px;
-  border-radius: 4px;
+  border-radius: 5px;
 }
 kbd + kbd {
   margin-left: 4px;
 }
 
+/* A track with the active segment raised out of it. */
 .segmented {
   display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  overflow: hidden;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius);
+  background: var(--counter-bg);
   flex: none;
 }
 .segmented button {
+  height: 24px;
   border: 0;
-  background: var(--bg-subtle);
-  color: var(--fg);
-  padding: 4px 12px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-muted);
+  padding: 0 10px;
   font: inherit;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
 }
-.segmented button + button {
-  border-left: 1px solid var(--border);
+.segmented button:hover {
+  color: var(--fg);
 }
 .segmented button.active {
-  background: var(--bg);
-  font-weight: 600;
+  background: var(--raised);
+  color: var(--fg);
+  box-shadow: 0 1px 2px rgb(0 0 0 / calc(0.08 * var(--shadow-depth)));
 }
 
 /* Files on the Code page */
@@ -1256,30 +1539,37 @@ kbd + kbd {
 .viewed-toggle {
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding: 1px 8px;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
   font-family: var(--sans);
   font-size: 12px;
+  font-weight: 500;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
+  border-radius: var(--radius-sm);
+  background: var(--button-bg);
   cursor: pointer;
   user-select: none;
+  transition: background-color 150ms ease;
+}
+.viewed-toggle:hover {
+  background: var(--button-hover-bg);
 }
 .viewed-toggle input {
   margin: 0;
-  accent-color: var(--success-emphasis);
+  accent-color: var(--fg);
   cursor: pointer;
 }
 .viewed-toggle.checked {
-  background: var(--add-bg);
-  border-color: var(--success-border);
+  background: var(--counter-bg);
+  color: var(--fg-muted);
 }
 
 /* The same toggle in a hunk header, for one hunk. */
 .viewed-toggle.hunk-viewed {
   float: right;
-  margin: 2px 0 2px 12px;
+  height: 20px;
+  margin: 0 0 0 12px;
   padding: 0 8px;
   line-height: 18px;
   color: var(--fg);
@@ -1290,21 +1580,13 @@ kbd + kbd {
 }
 
 /* The current change of the keyboard navigation: a bar on the left edge. */
+/* No flash when it moves: j and k are pressed hundreds of times, and the bar already shows where the reader is. */
 .diff-table tr.chg-focus > td:first-child {
   box-shadow: inset 3px 0 0 var(--nav-mark);
-}
-.diff-table tr.chg-focus > td {
-  animation: chg-flash 0.6s ease-out;
 }
 /* A collapsed file the keyboard navigation has stopped at. */
 .diff.collapsed.file-focus > .diff-header {
   box-shadow: inset 3px 0 0 var(--nav-mark);
-  animation: chg-flash 0.6s ease-out;
-}
-@keyframes chg-flash {
-  from {
-    filter: var(--flash);
-  }
 }
 
 /* Toast, shortcut help, celebration */
@@ -1314,14 +1596,14 @@ kbd + kbd {
   left: 50%;
   bottom: 24px;
   transform: translateX(-50%);
-  padding: 6px 14px;
-  border-radius: 6px;
+  padding: 8px 14px;
+  border-radius: var(--radius);
   background: var(--emphasis-bg);
   color: #fff;
   font-size: 13px;
+  font-weight: 500;
   box-shadow: 0 4px 12px rgb(0 0 0 / calc(0.2 * var(--shadow-depth)));
   z-index: 20;
-  animation: toast-in 0.15s ease-out;
 }
 @keyframes toast-in {
   from {
@@ -1329,6 +1611,13 @@ kbd + kbd {
     transform: translate(-50%, 6px);
   }
 }
+
+
+
+
+
+
+
 
 .modal-backdrop {
   position: fixed;
@@ -1341,11 +1630,24 @@ kbd + kbd {
 }
 .modal {
   background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: 0 12px 32px rgb(0 0 0 / calc(0.2 * var(--shadow-depth)));
-  padding: 16px 20px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-modal);
+  padding: 20px 24px;
   width: min(460px, calc(100vw - 32px));
+}
+/* Only the finish dialog, opened by a click, eases in; the shortcut help opens with "?" and appears at once. */
+.finish-modal {
+  transition: opacity 200ms var(--ease-out), scale 200ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+.modal-backdrop:has(.finish-modal) {
+  transition: opacity 200ms ease;
+  @starting-style {
+    opacity: 0;
+  }
 }
 .modal-title {
   display: flex;
@@ -1354,14 +1656,15 @@ kbd + kbd {
   font-weight: 600;
   font-size: 16px;
   margin-bottom: 8px;
+  letter-spacing: -0.32px;
 }
 .shortcuts {
   width: 100%;
   border-collapse: collapse;
 }
 .shortcuts td {
-  padding: 5px 0;
-  border-top: 1px solid var(--bg-subtle);
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
 }
 .shortcuts td:first-child {
   width: 90px;
@@ -1383,14 +1686,10 @@ kbd + kbd {
   padding: 10px 12px;
   font: inherit;
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 20px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   resize: vertical;
-}
-.finish-note:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
 }
 .finish-actions {
   display: flex;
@@ -1440,16 +1739,24 @@ kbd + kbd {
   transform: translateX(-50%);
   pointer-events: auto;
   background: var(--bg);
-  border: 1px solid var(--success-border);
-  border-radius: 10px;
-  box-shadow: 0 12px 32px rgb(0 0 0 / calc(0.18 * var(--shadow-depth)));
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-modal);
   padding: 14px 20px;
   text-align: center;
   animation: toast-in 0.25s ease-out;
 }
+@media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
+  }
+  .celebration-card {
+    animation: none;
+  }
+}
 .celebration-title {
   font-weight: 600;
   font-size: 16px;
+  letter-spacing: -0.32px;
 }
 .celebration-actions {
   display: flex;
@@ -1462,14 +1769,14 @@ kbd + kbd {
 
 .diff {
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   margin-bottom: 16px;
 }
 .diff-chunk:last-child tr:last-child td:first-child {
-  border-bottom-left-radius: 6px;
+  border-bottom-left-radius: var(--radius);
 }
 .diff-chunk:last-child tr:last-child td:last-child {
-  border-bottom-right-radius: 6px;
+  border-bottom-right-radius: var(--radius);
 }
 /*
  * A diff table is split in chunks (see Chunks in Diff.tsx); the browser skips
@@ -1478,6 +1785,10 @@ kbd + kbd {
  */
 .diff-chunk {
   content-visibility: auto;
+}
+/* New chunks on and near the screen, for their first frames: laid out at once instead of at a guessed height (see settleChunks in CodePage). */
+.diff-chunk.eager {
+  content-visibility: visible;
 }
 .diff.embedded {
   margin: 12px 0 20px;
@@ -1497,11 +1808,11 @@ kbd + kbd {
   top: var(--topbar-h);
   /* above the positioned cells of the diff (.marker, .num) scrolling under it */
   z-index: 2;
-  border-radius: 6px 6px 0 0;
+  border-radius: var(--radius) var(--radius) 0 0;
 }
 .diff-header:last-child {
   border-bottom: 0;
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 .diff.embedded .diff-header {
   cursor: default;
@@ -1512,7 +1823,8 @@ kbd + kbd {
   color: var(--fg-muted);
 }
 .diff-path {
-  font-weight: 600;
+  font-weight: 500;
+  color: var(--fg);
 }
 .diff-header .stat {
   margin-left: auto;
@@ -1523,9 +1835,10 @@ kbd + kbd {
 
 .badge {
   font-family: var(--sans);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 500;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 999px;
   padding: 0 7px;
   color: var(--fg-muted);
 }
@@ -1550,9 +1863,9 @@ kbd + kbd {
   width: 100%;
   border-collapse: collapse;
   font-family: var(--mono);
-  /* the size of the description text (.prose) */
-  font-size: 16px;
-  line-height: 24px;
+  /* Geist copy-14-mono, like Linear and Vercel (DESIGN.md). ROW_HEIGHT in components/Diff.tsx follows the line height. */
+  font-size: 14px;
+  line-height: 20px;
   table-layout: fixed;
 }
 .diff-table td {
@@ -1591,6 +1904,13 @@ kbd + kbd {
   color: var(--fg-muted);
   padding: 2px 12px;
 }
+/* Beside the floated "Viewed" toggle (a block of its own, so it stops at the toggle), one line. */
+.hunk-text {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .diff-table .hunk td.hunk-expand {
   padding: 0;
   text-align: center;
@@ -1604,12 +1924,12 @@ kbd + kbd {
   background: transparent;
   color: var(--fg-muted);
   font: inherit;
-  line-height: 24px;
+  line-height: 20px;
   cursor: pointer;
 }
 .expand:hover {
   background: var(--accent-emphasis);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .unified tr.add td {
@@ -1623,6 +1943,25 @@ kbd + kbd {
 }
 .unified tr.del .num {
   background: var(--del-num-bg);
+}
+/* Vercel's change bar: 2px on the left edge of a changed line (the viewed and current-change bars below take its place). */
+.unified .add > td:first-child {
+  box-shadow: inset 2px 0 0 var(--add-bar);
+}
+.unified .del > td:first-child {
+  box-shadow: inset 2px 0 0 var(--del-bar);
+}
+.split .num.add {
+  box-shadow: inset 2px 0 0 var(--add-bar);
+}
+.split .num.del {
+  box-shadow: inset 2px 0 0 var(--del-bar);
+}
+.diff-table tr.add .marker {
+  color: var(--add-bar);
+}
+.diff-table tr.del .marker {
+  color: var(--del-bar);
 }
 
 .split .num.add,
@@ -1679,8 +2018,8 @@ body.selecting-lines * {
   position: absolute;
   box-sizing: border-box;
   border: 2px solid var(--mark);
-  border-left: 5px solid var(--mark-strong);
-  border-radius: 6px;
+  border-left: 4px solid var(--mark-strong);
+  border-radius: var(--radius-sm);
   /* below the sticky file header (z-index 2) */
   z-index: 1;
 }
@@ -1696,8 +2035,11 @@ body.selecting-lines * {
   max-width: var(--text-w);
 }
 .decisions-header h1 {
-  font-size: 26px;
+  font-size: 24px;
   margin: 0 0 4px;
+  line-height: 32px;
+  letter-spacing: -0.96px;
+  font-weight: 600;
 }
 .decisions-header p {
   margin: 0 0 20px;
@@ -1711,23 +2053,35 @@ body.selecting-lines * {
   margin-bottom: 12px;
   font-size: 13px;
 }
+.decisions-toolbar .link-button {
+  font-weight: 500;
+  color: var(--fg-muted);
+  transition: color 150ms ease;
+}
+.decisions-toolbar .link-button:hover {
+  color: var(--fg);
+  text-decoration: none;
+}
 .decisions-filter {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
 }
 .chip {
+  height: 26px;
   font: inherit;
   font-size: 13px;
-  background: var(--bg);
+  font-weight: 500;
+  background: var(--button-bg);
   color: var(--fg);
   border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 2px 10px;
+  border-radius: 999px;
+  padding: 0 10px;
   cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
 }
 .chip:hover {
-  background: var(--bg-subtle);
+  background: var(--button-hover-bg);
 }
 .chip.active {
   background: var(--fg);
@@ -1738,31 +2092,36 @@ body.selecting-lines * {
   opacity: 0.7;
   margin-left: 2px;
 }
+/* One list, rows divided by hairlines (like Linear's), not a stack of cards. */
+/* As wide as the toolbar above it, also when the margin goes below the list on a narrow window. */
 .decisions {
+  max-width: var(--text-w);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-.decision {
-  --source: var(--fg-muted);
   border: 1px solid var(--border);
-  border-left: 3px solid var(--source);
-  border-radius: 6px;
+  border-radius: var(--radius-lg);
   background: var(--bg);
+  overflow: hidden;
+}
+/* Where a decision came from: a dot in --dot beside its label (see .source-badge). */
+.decision {
+  --dot: var(--border-strong);
+}
+.decision + .decision {
+  border-top: 1px solid var(--border);
 }
 /* The agent's own calls stand out: nobody signed off on them. */
-.decision.source-default,
-.chip.source-default:not(.active) {
-  --source: var(--severe);
+.decision.source-default {
+  --dot: var(--severe);
 }
 .decision.source-plan {
-  --source: var(--accent);
+  --dot: var(--fg);
 }
 .decision summary {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  padding: 12px 16px 12px 12px;
+  padding: 12px 16px 12px 14px;
   cursor: pointer;
   list-style: none;
 }
@@ -1770,29 +2129,44 @@ body.selecting-lines * {
   display: none;
 }
 .decision summary:hover {
-  background: var(--bg-subtle);
+  background: var(--hover-bg);
 }
 .decision .chevron {
   flex: none;
   margin-top: 3px;
   color: var(--fg-muted);
-  transition: transform 0.1s;
+  transition: transform 150ms var(--ease-out);
 }
 .decision[open] .chevron {
   transform: rotate(90deg);
 }
 .decision-question {
   flex: 1;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.45;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -0.32px;
 }
+/* Not a pill: a coloured dot and a quiet label, at the question's baseline. */
 .decision .source-badge {
   flex: none;
-  margin-top: 2px;
-  color: var(--source);
-  border-color: var(--source);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: 13px;
+  color: var(--fg-muted);
   white-space: nowrap;
+}
+.decision .source-badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dot);
 }
 /* Not part of the decision's text: a selection across it leaves them out. */
 .decision .source-badge,
@@ -1806,11 +2180,10 @@ body.selecting-lines * {
 }
 /* The decision a hovered margin thread is on, when no passage of it can be highlighted. */
 .decision.thread-subject-active {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--mark) 55%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mark) 55%, transparent);
 }
 .decision-body {
-  padding: 4px 16px 12px 36px;
-  border-top: 1px solid var(--border);
+  padding: 0 16px 16px 38px;
 }
 .decision-field {
   margin-top: 12px;
@@ -1818,13 +2191,12 @@ body.selecting-lines * {
 .decision-field h3 {
   margin: 0 0 4px;
   font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: 500;
   color: var(--fg-muted);
 }
 .decision-field .prose {
-  font-size: 15px;
+  font-size: 16px;
+  line-height: 24px;
 }
 .decision-field .prose > :first-child {
   margin-top: 0;
@@ -1834,8 +2206,9 @@ body.selecting-lines * {
 }
 .decision-answer {
   margin: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
+  line-height: 24px;
 }
 .decision-alternatives,
 .decision-files {
@@ -1855,27 +2228,32 @@ body.selecting-lines * {
   max-height: 480px;
   overflow: auto;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   padding: 8px 12px;
   background: var(--bg-subtle);
 }
 .decision-details h1 {
-  font-size: 18px;
+  font-size: 20px;
+  line-height: 26px;
+  letter-spacing: -0.4px;
+  font-weight: 600;
 }
 .decision-details h2 {
   font-size: 16px;
+  letter-spacing: -0.32px;
 }
 .decision-details h3,
 .decision-details h4 {
-  font-size: 15px;
+  font-size: 16px;
+  line-height: 24px;
 }
 .decision-meta {
   margin: 12px 0 0;
   font-size: 12px;
 }
 .decisions-empty {
-  border: 1px dashed var(--border);
-  border-radius: 6px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
   padding: 16px 20px;
 }
 .decisions-empty p {
@@ -1895,11 +2273,15 @@ body.selecting-lines * {
   gap: 6px;
 }
 .threads-menu-button .count {
+  min-width: 18px;
   background: var(--counter-bg);
-  border-radius: 10px;
-  padding: 0 6px;
+  border-radius: 999px;
+  padding: 0 5px;
   font-size: 12px;
+  line-height: 18px;
   font-weight: 500;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 .threads-menu-button .count.waiting {
   background: var(--attention-bg);
@@ -1913,11 +2295,23 @@ body.selecting-lines * {
   max-height: min(70vh, 560px);
   overflow-y: auto;
   background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / calc(0.16 * var(--shadow-depth)));
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-menu);
   white-space: normal;
   z-index: 20;
+  transform-origin: top right;
+  transition: opacity 150ms var(--ease-out), scale 150ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+/* In the middle of the top bar: the popup opens centred under its button. */
+.topbar-center .threads-popup {
+  right: auto;
+  left: 50%;
+  translate: -50% 0;
+  transform-origin: top center;
 }
 .threads-empty {
   margin: 0;
@@ -1969,7 +2363,7 @@ body.selecting-lines * {
 }
 .threads-item:hover:not(:disabled),
 .threads-item:focus-visible {
-  background: var(--bg-subtle);
+  background: var(--hover-bg);
 }
 .threads-item:disabled {
   opacity: 0.6;
@@ -2016,7 +2410,7 @@ body.selecting-lines * {
 .finish-threads {
   margin: 10px 0 0;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   font-size: 13px;
 }
 .finish-threads > summary {
@@ -2084,6 +2478,7 @@ body.selecting-lines * {
     position: static;
   }
   .topbar {
+    display: flex;
     flex-wrap: wrap;
     gap: 0 16px;
     height: auto;
@@ -2094,9 +2489,8 @@ body.selecting-lines * {
     flex-wrap: wrap;
     height: auto;
   }
-  .topbar-nav a,
-  .topbar-nav .nav-disabled {
-    height: 52px;
+  .topbar-nav {
+    min-height: 52px;
   }
   .topbar > :not(.topbar-nav) {
     margin-block: 8px;
@@ -2104,6 +2498,7 @@ body.selecting-lines * {
   .topbar-status {
     flex-wrap: wrap;
     row-gap: 8px;
+    margin-left: auto;
   }
   .round-picker {
     min-width: 0;
@@ -2116,19 +2511,23 @@ body.selecting-lines * {
   }
 }
 
-/* The Code page's toolbar and file headers wrap; the toolbar, now of any height, scrolls away with the page. */
+/* The Code page's toolbar wraps when its items do not fit (CodePage sets .toolbar-wraps); it then scrolls away with the page. */
+.code-layout.toolbar-wraps {
+  --toolbar-h: 0px;
+}
+.toolbar-wraps .code-toolbar {
+  position: static;
+  flex-wrap: wrap;
+  row-gap: 8px;
+  height: auto;
+  min-height: 45px;
+  padding-block: 8px;
+}
+.toolbar-wraps .code-toolbar .change-nav {
+  margin-left: 0;
+}
+/* File headers wrap on narrow windows. */
 @media (max-width: 1280px) {
-  .code-layout {
-    --toolbar-h: 0px;
-  }
-  .code-toolbar {
-    position: static;
-    flex-wrap: wrap;
-    row-gap: 8px;
-    height: auto;
-    min-height: 45px;
-    padding-block: 8px;
-  }
   .diff-header {
     flex-wrap: wrap;
   }
@@ -2145,14 +2544,33 @@ body.selecting-lines * {
     grid-template-columns: minmax(0, 1fr);
   }
   .file-sidebar {
-    position: static;
+    position: relative;
+    top: auto;
     height: auto;
     max-height: 50vh;
-    border-right: 0;
     border-bottom: 1px solid var(--border);
   }
-  .code-layout.sidebar-closed .file-sidebar {
+  .sidebar-panel {
+    position: static;
+    max-height: 50vh;
+    box-shadow: none;
+  }
+  .sidebar-content {
+    position: static;
+    width: auto;
+    max-height: 50vh;
+  }
+  .code-layout.sidebar-closed .sidebar-panel {
     display: none;
+  }
+  .code-layout.sidebar-closed .file-sidebar {
+    height: 45px;
+  }
+  .sidebar-closed .code-main {
+    padding-left: 12px;
+  }
+  .sidebar-closed .code-toolbar {
+    padding-left: 0;
   }
   .tree-scroll {
     min-height: 0;
@@ -2163,4 +2581,34 @@ body.selecting-lines * {
   .code-main {
     padding-inline: 12px;
   }
+}
+
+/* Comments beside code read at the code's size (14/20); on the Review screen they stay at 16/24. */
+.diff-table .comment-row .thread,
+.diff-table .comment-row .prose,
+.diff-table .comment-row .composer textarea,
+.file-threads .thread,
+.file-threads .prose,
+.file-threads .composer textarea {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Geist Mono: no ligatures, so `!=`, `=>` and `->` read as typed. */
+code,
+pre,
+.diff-table {
+  font-variant-ligatures: none;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Set for a frame while the theme changes (theme.ts). */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
 }
