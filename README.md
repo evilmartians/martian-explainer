@@ -73,10 +73,10 @@ codex plugin marketplace add evilmartians/martian-explainer --ref plugin
 codex plugin add mex@mex
 ```
 
-To collect decisions in Claude, run:
+You can enable `Decisions` tab by enabling decisions collectings skill. Install it only locally and it will cost a small anount of context.
 
 ```sh
-/plugin install mex-breadcrumbs@mex
+/plugin install mex-breadcrumbs@mex --scope local
 ```
 
 ### Dev Containers
