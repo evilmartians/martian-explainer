@@ -34,7 +34,7 @@ _Right now, the tool supports only local development. We plan to fix this soon._
 
 1. Generate changes using Codex or Claude.
 2. Run `/mex` or `$mex:mex` in the agent session _that wrote the code_.
-3. Open `http://localhost:3719/` in your browser.
+3. The review opens automatically in your browser.
 4. Review the agent’s decisions and doubts. Ask for changes.
 5. Press `Finish review`. The agent will fix everything you found.
 6. Run `/mex` again for a quick review round to check that everything was fixed.
