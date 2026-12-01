@@ -1,5 +1,6 @@
 import { For, Show, createEffect, createSignal } from "solid-js";
 import type { DiffFile } from "../../core/types.ts";
+import { ChevronDownIcon } from "../icons.tsx";
 
 export type TreeNode = { kind: "dir"; name: string; path: string; children: TreeNode[] } | { kind: "file"; name: string; file: DiffFile };
 
@@ -101,7 +102,9 @@ function DirNode(props: TreeProps & { node: TreeNode & { kind: "dir" }; depth: n
             onChange={(e) => props.setViewed(files(), e.currentTarget.checked)}
           />
         </label>
-        <span class="tree-chevron">{open() ? "▾" : "▸"}</span>
+        <span class="tree-chevron" classList={{ closed: !open() }}>
+          <ChevronDownIcon />
+        </span>
         <span class="tree-name">{props.node.name}</span>
         <Show when={!open()}>
           <span class="tree-meta muted">

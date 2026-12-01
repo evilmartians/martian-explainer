@@ -9,6 +9,7 @@ import { fileAnchor } from "../components/Diff.tsx";
 import { useComments } from "../comments.tsx";
 import { anchorQuote, describeAnchor } from "../../core/anchor.ts";
 import type { DiffRef, Thread, ThreadRef } from "../../core/types.ts";
+import { ArrowLeftIcon, ArrowRightIcon } from "../icons.tsx";
 
 /** One aspect in full: summary, then details with embedded diffs; its discussion in the margin beside them. */
 export function AspectPage() {
@@ -92,9 +93,15 @@ export function AspectPage() {
             <selection.Popover />
 
             <nav class="aspect-nav">
-              <Show when={neighbour(-1)}>{(p) => <A href={review.link(`/aspects/${p().id}`)}>← {p().question}</A>}</Show>
+              <Show when={neighbour(-1)}>{(p) => <A class="aspect-nav-prev" href={review.link(`/aspects/${p().id}`)}>
+                    <ArrowLeftIcon />
+                    <span>{p().question}</span>
+                  </A>}</Show>
               <span />
-              <Show when={neighbour(1)}>{(n) => <A href={review.link(`/aspects/${n().id}`)}>{n().question} →</A>}</Show>
+              <Show when={neighbour(1)}>{(n) => <A class="aspect-nav-next" href={review.link(`/aspects/${n().id}`)}>
+                    <span>{n().question}</span>
+                    <ArrowRightIcon />
+                  </A>}</Show>
             </nav>
           </article>
         )}

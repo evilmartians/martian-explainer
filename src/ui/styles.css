@@ -21,61 +21,73 @@
   font-display: swap;
 }
 
-/* Neutral greys and ink, after Vercel's Geist palette (see DESIGN.md). Diff colours are
-   the ones Geist's code block uses for added and removed lines. */
+/*
+ * Colours: Radix Colors scales (gray, amber, grass, red, violet, orange; MIT, https://www.radix-ui.com/colors),
+ * written in OKLCH. Step numbers follow Radix's roles: 1-2 backgrounds, 3-5 component fills, 6-8 borders,
+ * 9-10 solid colours, 11-12 text. Text colours are moved in lightness only (hue kept), where needed, until they
+ * reach these APCA contrasts (Lc) on every surface they sit on: 90 for text, 60 for secondary text and coloured
+ * labels, 45 for line numbers. Code is coloured by GitHub's Primer themes (core/highlight.ts), every token at
+ * Lc 60 or more on every line (core/syntaxColors.ts).
+ */
 :root {
   color-scheme: light;
-  --fg: #171717;
-  --fg-muted: #666666;
-  --bg: #ffffff;
-  --bg-subtle: #fafafa;
-  --border: #ebebeb;
-  --accent: #171717;
-  --on-accent: #ffffff;
-  --add-bg: oklch(0.946 0.0674 144.23);
-  --add-num-bg: oklch(0.946 0.0674 144.23);
-  --add-bar: oklch(0.5175 0.1453 147.65);
-  --del-bg: oklch(0.9433 0.0369 15.0115);
-  --del-num-bg: oklch(0.9433 0.0369 15.0115);
-  --del-bar: oklch(0.5499 0.232 25.29);
-  --hunk-bg: #f7f7f7;
-  /* The foreground of the highlighting theme (THEMES in core/highlight.ts): code in it comes without a span. */
-  --code-fg: #393a34;
+  --fg: oklch(0.244 0 0); /* gray 12 */
+  --fg-muted: oklch(0.503 0 0); /* gray 11 */
+  --bg: oklch(1 0 0);
+  --bg-subtle: oklch(0.982 0 0); /* gray 2 */
+  --border: oklch(0.907 0 0); /* gray 5 */
+  --border-strong: oklch(0.851 0 0); /* gray 7 */
+  --accent: oklch(0.244 0 0);
+  --on-accent: oklch(1 0 0);
+  /* Changed lines in a pale tint (step 3), so the colour stays in the code on them, not under it. */
+  --add-bg: oklch(0.96 0.022 145.4); /* grass 3 */
+  --add-num-bg: oklch(0.935 0.038 146.5); /* grass 4 */
+  --add-bar: oklch(0.651 0.147 147.4); /* grass 9 */
+  --del-bg: oklch(0.955 0.021 13.9); /* red 3 */
+  --del-num-bg: oklch(0.922 0.04 16); /* red 4 */
+  --del-bar: oklch(0.626 0.193 23); /* red 9 */
+  --hunk-bg: oklch(0.982 0 0);
+  /* The highlighting theme's foreground (THEMES in core/highlight.ts): code in it comes without a span. */
+  --code-fg: oklch(0.254 0.011 254); /* #1f2328 */
 
-  --success: oklch(0.5175 0.1453 147.65);
-  --success-emphasis: oklch(0.5175 0.1453 147.65);
-  --danger: oklch(0.5499 0.232 25.29);
-  --danger-emphasis: oklch(0.5499 0.232 25.29);
-  --attention: oklch(0.58 0.13 70);
-  --attention-emphasis: oklch(0.62 0.14 70);
-  --done: oklch(0.52 0.2 295);
-  --done-emphasis: oklch(0.52 0.2 295);
-  --severe: oklch(0.6 0.17 45);
-  --accent-emphasis: #171717;
-  --success-border: oklch(0.75 0.12 147);
-  --attention-bg: oklch(0.97 0.05 95);
-  --quote-active-bg: oklch(0.92 0.1 95);
-  --mark: oklch(0.8 0.14 85);
-  --mark-strong: oklch(0.7 0.15 75);
-  --nav-mark: #171717;
+  --success: oklch(0.526 0.129 147.2); /* grass 11 */
+  --success-emphasis: oklch(0.651 0.147 147.4); /* grass 9 */
+  --danger: oklch(0.557 0.197 25.2); /* red 11 */
+  --danger-emphasis: oklch(0.626 0.193 23); /* red 9 */
+  --attention: oklch(0.571 0.129 63.9); /* amber 11 */
+  --done: oklch(0.508 0.159 288.6); /* violet 11 */
+  --severe: oklch(0.691 0.191 45); /* orange 9 */
+  --accent-emphasis: oklch(0.244 0 0);
+  --attention-bg: oklch(0.97 0.068 100.4); /* amber 3 */
+  --quote-active-bg: oklch(0.918 0.133 98.2); /* amber 5 */
+  --mark: oklch(0.758 0.14 76.7); /* amber 8 */
+  --mark-strong: oklch(0.854 0.157 84.1); /* amber 9 */
+  /* Keyboard focus, and where the keyboard has taken the reader in the diff: the ink. */
+  --focus: oklch(0.244 0 0);
 
-  --button-bg: #ffffff;
-  --button-hover-bg: #f5f5f5;
-  --primary-hover: #383838;
-  --hover-bg: rgba(0, 0, 0, 0.04);
-  --counter-bg: rgba(0, 0, 0, 0.06);
-  --spinner-track: rgba(0, 0, 0, 0.12);
-  --strike: rgba(0, 0, 0, 0.25);
-  --emphasis-bg: #171717;
-  --backdrop: rgba(0, 0, 0, 0.32);
+  --button-bg: oklch(1 0 0);
+  --button-hover-bg: oklch(0.955 0 0); /* gray 3 */
+  --primary-hover: oklch(0.341 0 0);
+  --hover-bg: oklch(0 0 0 / 0.04);
+  --counter-bg: oklch(0 0 0 / 0.06);
+  /* The track of a segmented control: a step under the surface it lies on. */
+  --track: oklch(0 0 0 / 0.06);
+  --spinner-track: oklch(0 0 0 / 0.12);
+  --strike: oklch(0 0 0 / 0.25);
+  --emphasis-bg: oklch(0.244 0 0);
+  --backdrop: oklch(0 0 0 / 0.32);
   --shadow-depth: 1;
 
   /* Surfaces raised off a fill: the active segment of a segmented control. */
-  --raised: #ffffff;
-  --border-strong: #d4d4d4;
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23666666' fill-rule='evenodd' d='M2.97 5.47a.75.75 0 0 1 1.06 0L8 9.44l3.97-3.97a.75.75 0 1 1 1.06 1.06l-4.5 4.5a.75.75 0 0 1-1.06 0l-4.5-4.5a.75.75 0 0 1 0-1.06'/%3E%3C/svg%3E");
-  --shadow-menu: 0 0 0 1px var(--border), 0 4px 8px -4px rgb(0 0 0 / 0.04), 0 16px 24px -8px rgb(0 0 0 / 0.08);
-  --shadow-modal: 0 0 0 1px var(--border), 0 8px 16px -8px rgb(0 0 0 / 0.08), 0 24px 48px -12px rgb(0 0 0 / 0.16);
+  --raised: oklch(1 0 0);
+  /* Edges drawn over a surface rather than beside it: translucent, so they darken whatever they lie on (a yellow head, a white body) instead of laying a grey line next to it. */
+  --ring: oklch(0 0 0 / 0.08);
+  --ring-strong: oklch(0 0 0 / 0.16);
+  /* An SVG in a data URL takes the hex of --fg-muted. */
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23646464' fill-rule='evenodd' d='M2.97 5.47a.75.75 0 0 1 1.06 0L8 9.44l3.97-3.97a.75.75 0 1 1 1.06 1.06l-4.5 4.5a.75.75 0 0 1-1.06 0l-4.5-4.5a.75.75 0 0 1 0-1.06'/%3E%3C/svg%3E");
+  /* Floating surfaces: a translucent ring (--ring) and a soft shadow. */
+  --shadow-menu: 0 0 0 1px var(--ring), 0 4px 8px -4px oklch(0 0 0 / 0.04), 0 16px 24px -8px oklch(0 0 0 / 0.08);
+  --shadow-modal: 0 0 0 1px var(--ring), 0 8px 16px -8px oklch(0 0 0 / 0.08), 0 24px 48px -12px oklch(0 0 0 / 0.16);
 
   /* Shape and motion, shared by both themes */
   --radius-sm: 6px;
@@ -89,55 +101,59 @@
   --topbar-h: 52px;
 }
 
+/* Radix's dark scales, with the page one step up from Radix's darkest (gray 2), surfaces a step above it. */
 :root.dark {
   color-scheme: dark;
-  --fg: #ededed;
-  --fg-muted: #a1a1a1;
-  --bg: #0a0a0a;
-  --bg-subtle: #111111;
-  --border: #262626;
-  --accent: #ededed;
-  --on-accent: #0a0a0a;
-  --add-bg: oklch(0.62 0.15 150 / 0.16);
-  --add-num-bg: oklch(0.62 0.15 150 / 0.16);
-  --add-bar: oklch(0.72 0.16 150);
-  --del-bg: oklch(0.62 0.2 25 / 0.16);
-  --del-num-bg: oklch(0.62 0.2 25 / 0.16);
-  --del-bar: oklch(0.68 0.2 25);
-  --hunk-bg: #141414;
-  --code-fg: #dbd7caee;
+  --fg: oklch(0.949 0 0); /* gray 12 */
+  --fg-muted: oklch(0.786 0 0); /* gray 11, lightened to Lc 60 on --bg-subtle and --attention-bg */
+  --bg: oklch(0.213 0 0); /* gray 2 */
+  --bg-subtle: oklch(0.252 0 0); /* gray 3 */
+  --border: oklch(0.348 0 0); /* gray 6 */
+  --border-strong: oklch(0.402 0 0); /* gray 7 */
+  --accent: oklch(0.949 0 0);
+  --on-accent: oklch(0.178 0 0); /* gray 1 */
+  /* Radix's dark tints are too strong under code: grass 9 and red 9 over the page at 12% (the numbers at 20%). */
+  --add-bg: oklch(0.271 0.024 150.1);
+  --add-num-bg: oklch(0.309 0.038 149.5);
+  --add-bar: oklch(0.651 0.147 147.4); /* grass 9 */
+  --del-bg: oklch(0.262 0.03 17.2);
+  --del-num-bg: oklch(0.296 0.048 18.4);
+  --del-bar: oklch(0.626 0.193 23); /* red 9 */
+  --hunk-bg: oklch(0.252 0 0);
+  --code-fg: oklch(0.943 0.011 243.7); /* #e6edf3 */
 
-  --success: oklch(0.72 0.16 150);
-  --success-emphasis: oklch(0.55 0.14 150);
-  --danger: oklch(0.68 0.2 25);
-  --danger-emphasis: oklch(0.55 0.2 25);
-  --attention: oklch(0.8 0.14 80);
-  --attention-emphasis: oklch(0.55 0.12 75);
-  --done: oklch(0.72 0.16 295);
-  --done-emphasis: oklch(0.52 0.18 295);
-  --severe: oklch(0.72 0.15 50);
-  --accent-emphasis: #ededed;
-  --success-border: oklch(0.6 0.12 150 / 0.4);
-  --attention-bg: oklch(0.7 0.13 80 / 0.15);
-  --quote-active-bg: oklch(0.7 0.13 80 / 0.4);
-  --mark: oklch(0.65 0.13 80);
-  --mark-strong: oklch(0.78 0.14 80);
-  --nav-mark: #ededed;
+  --success: oklch(0.78 0.142 148.5); /* grass 11 */
+  --success-emphasis: oklch(0.651 0.147 147.4); /* grass 9 */
+  --danger: oklch(0.786 0.122 22.1); /* red 11, lightened */
+  --danger-emphasis: oklch(0.626 0.193 23); /* red 9 */
+  --attention: oklch(0.862 0.173 89); /* amber 11 */
+  --done: oklch(0.784 0.121 293.2); /* violet 11 */
+  --severe: oklch(0.691 0.191 45); /* orange 9 */
+  --accent-emphasis: oklch(0.949 0 0);
+  --attention-bg: oklch(0.296 0.063 73.9); /* amber 4 */
+  --quote-active-bg: oklch(0.386 0.078 75.3); /* amber 6 */
+  --mark: oklch(0.854 0.157 84.1); /* amber 9 */
+  --mark-strong: oklch(0.885 0.181 94.8); /* amber 10 */
 
-  --button-bg: #0a0a0a;
-  --button-hover-bg: #1a1a1a;
-  --primary-hover: #cccccc;
-  --hover-bg: rgba(255, 255, 255, 0.06);
-  --counter-bg: rgba(255, 255, 255, 0.1);
-  --spinner-track: rgba(255, 255, 255, 0.15);
-  --strike: rgba(255, 255, 255, 0.3);
-  --emphasis-bg: #2e2e2e;
-  --backdrop: rgba(0, 0, 0, 0.6);
-  --raised: #262626;
-  --border-strong: #3d3d3d;
-  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23a1a1a1' fill-rule='evenodd' d='M2.97 5.47a.75.75 0 0 1 1.06 0L8 9.44l3.97-3.97a.75.75 0 1 1 1.06 1.06l-4.5 4.5a.75.75 0 0 1-1.06 0l-4.5-4.5a.75.75 0 0 1 0-1.06'/%3E%3C/svg%3E");
-  --shadow-menu: 0 0 0 1px var(--border), 0 4px 8px -4px rgb(0 0 0 / 0.4), 0 16px 24px -8px rgb(0 0 0 / 0.5);
-  --shadow-modal: 0 0 0 1px var(--border), 0 8px 16px -8px rgb(0 0 0 / 0.5), 0 24px 48px -12px rgb(0 0 0 / 0.6);
+  /* Buttons stand out of the dark page, as the active segment does: raised, not sunk. */
+  --button-bg: oklch(0.348 0 0); /* gray 6, as --raised */
+  --button-hover-bg: oklch(0.402 0 0); /* gray 7 */
+  --primary-hover: oklch(0.845 0 0);
+  --hover-bg: oklch(1 0 0 / 0.06);
+  --counter-bg: oklch(1 0 0 / 0.1);
+  --track: oklch(0 0 0 / 0.3);
+  --spinner-track: oklch(1 0 0 / 0.15);
+  --strike: oklch(1 0 0 / 0.3);
+  --emphasis-bg: oklch(0.313 0 0); /* gray 5 */
+  --backdrop: oklch(0 0 0 / 0.6);
+  --raised: oklch(0.348 0 0); /* gray 6 */
+  --ring: oklch(1 0 0 / 0.1);
+  --ring-strong: oklch(1 0 0 / 0.2);
+  --focus: oklch(0.949 0 0);
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23b9b9b9' fill-rule='evenodd' d='M2.97 5.47a.75.75 0 0 1 1.06 0L8 9.44l3.97-3.97a.75.75 0 1 1 1.06 1.06l-4.5 4.5a.75.75 0 0 1-1.06 0l-4.5-4.5a.75.75 0 0 1 0-1.06'/%3E%3C/svg%3E");
+  /* And a faint lit rim along their top. */
+  --shadow-menu: 0 0 0 1px var(--ring), inset 0 1px 0 oklch(1 0 0 / 0.06), 0 4px 8px -4px oklch(0 0 0 / 0.4), 0 16px 24px -8px oklch(0 0 0 / 0.5);
+  --shadow-modal: 0 0 0 1px var(--ring), inset 0 1px 0 oklch(1 0 0 / 0.06), 0 8px 16px -8px oklch(0 0 0 / 0.5), 0 24px 48px -12px oklch(0 0 0 / 0.6);
   --shadow-depth: 3;
 }
 
@@ -163,8 +179,20 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+/* A checkbox's own corners are almost square, and its ring with them: the Viewed toggles, which look like
+   buttons, ring the whole toggle; a checkbox alone takes rounded corners for its ring. */
+input[type="checkbox"]:focus-visible {
+  border-radius: 4px;
+}
+.viewed-toggle:has(> input[type="checkbox"]:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.viewed-toggle > input[type="checkbox"]:focus-visible {
+  outline: none;
 }
 
 input,
@@ -263,6 +291,10 @@ code {
   color: var(--fg);
   background: var(--counter-bg);
 }
+/* Counts keep their width as they change. */
+.count {
+  font-variant-numeric: tabular-nums;
+}
 .topbar-nav .count {
   min-width: 18px;
   padding: 0 5px;
@@ -274,8 +306,6 @@ code {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-
-
 
 .topbar-status {
   justify-self: end;
@@ -434,7 +464,6 @@ code {
   padding: 24px;
 }
 
-
 /* The Code page uses the whole width: tree on the left, diffs on the right. */
 .page:has(> .code-layout) {
   max-width: none;
@@ -560,6 +589,9 @@ code {
   font-weight: 500;
 }
 .aspect-card-footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--fg-muted);
   transition: color 150ms ease;
 }
@@ -646,6 +678,19 @@ code {
   padding-top: 16px;
   border-top: 1px solid var(--border);
 }
+/* The arrow at the first line of a question that may wrap. */
+.aspect-nav a {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.aspect-nav a .icon {
+  flex: none;
+  margin-top: calc((1lh - 16px) / 2);
+}
+.aspect-nav-next {
+  text-align: right;
+}
 
 /* Comments */
 
@@ -656,18 +701,16 @@ code {
   background: var(--quote-active-bg);
 }
 
-
-
-
 .selection-popover {
   position: absolute;
   transform: translate(-50%, calc(-100% - 8px));
   display: flex;
   gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius);
+  /* 12 outside, 4 in, 8 for the buttons: the curves run parallel. A faint lit rim, as on all dark bars. */
+  padding: 4px;
+  border-radius: var(--radius-lg);
   background: var(--emphasis-bg);
-  box-shadow: 0 4px 12px rgb(0 0 0 / calc(0.12 * var(--shadow-depth)));
+  box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.08), 0 4px 12px oklch(0 0 0 / calc(0.12 * var(--shadow-depth)));
   z-index: 5;
   /* Comes up on every selection: a fade, no scale. */
   transition: opacity 150ms var(--ease-out);
@@ -682,14 +725,14 @@ code {
   height: 26px;
   padding: 0 10px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: none;
-  color: #fff;
+  color: oklch(1 0 0);
   cursor: pointer;
   transition: background-color 150ms ease;
 }
 .selection-popover button:hover {
-  background: rgba(255, 255, 255, 0.14);
+  background: oklch(1 0 0 / 0.14);
 }
 
 /* The comment margin: each thread at the height of its quote (placed by MarginThreads). */
@@ -707,37 +750,76 @@ code {
   margin: 0;
   font-size: 13px;
 }
+/* The card clips what is in it to its rounded shape, so nothing pokes out of its corners while its thread slides. */
 .margin-card {
   position: absolute;
   left: 0;
   right: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  overflow: clip;
+  border-radius: var(--radius-lg);
   background: var(--bg);
-  transition: top 0.15s ease, box-shadow 0.15s ease;
+  transition: top 0.15s ease, box-shadow 150ms ease;
+}
+/* The edge: a ring drawn over the head and the thread, so it tints each (see --ring). A layer of its own, above
+   them: a thread fading in or out is a layer too while it fades, and would cover an outline of the card's own
+   until the fade ends, when the edge would come back all at once. */
+.margin-card::after,
+.inline-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--ring);
+  pointer-events: none;
+  transition: box-shadow 150ms ease;
+}
+.margin-card.active::after,
+.inline-card:hover::after {
+  box-shadow: inset 0 0 0 1px var(--ring-strong);
+}
+/* While its thread slides shut (slide.ts), the card behind it is the head's yellow: the thread fades out to it, so
+   the card shrinks into its head as one shape. Not while it opens: the room it makes would be a yellow slab for
+   the first frames, before the thread fades in over it, and flash. */
+.margin-card:has(> .margin-card-body.shutting),
+.inline-card:has(> .inline-card-body.shutting) {
+  background: var(--attention-bg);
+}
+/* The cards below one that slides move with it, frame by frame (MarginThreads places them as it resizes),
+   not on a transition of their own that would trail behind. */
+.margin:has(.margin-card-body.sliding) .margin-card {
+  transition-property: box-shadow;
 }
 .margin-card.active {
-  box-shadow: var(--shadow-menu);
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.04), 0 4px 12px -4px oklch(0 0 0 / 0.08);
 }
+/* The quoted passage: a step under the comments' 16/24, as a label of what they are about. */
 .margin-card-head {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 8px;
   width: 100%;
-  padding: 6px 12px;
+  padding: 8px 12px;
   border: 0;
-  border-radius: var(--radius) var(--radius) 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--attention-bg);
   font: inherit;
-  font-size: 16px;
+  font-size: 14px;
+  line-height: 20px;
   color: var(--fg-muted);
   text-align: left;
 }
 button.margin-card-head {
   cursor: pointer;
 }
-.margin-card.collapsed .margin-card-head {
-  border-radius: var(--radius);
+/* Rounded below too once the thread is gone (for its focus ring; the card clips the corners anyway). */
+.margin-card.shut .margin-card-head {
+  border-radius: var(--radius-lg);
+}
+/* Inside the card, which clips. */
+.margin-card-head:focus-visible {
+  outline-offset: -2px;
 }
 .margin-quote {
   flex: 1;
@@ -747,33 +829,68 @@ button.margin-card-head {
   -webkit-line-clamp: 3;
   overflow: hidden;
 }
-.margin-card.collapsed .margin-quote {
+.margin-card.shut .margin-quote {
   -webkit-line-clamp: 1;
+}
+/*
+ * "1 message · waiting" of a closed card, laid over the end of the quote's line, which fades out under it: the
+ * quote keeps its width, and its words never jump as the summary comes and goes. It comes in over the last part
+ * of a close, overlapping it, so the card closes and shows it in one movement; when the card opens it goes at once,
+ * quickly. Its right edge is the chevron's left, less the head's gap (12px padding, 16px chevron, 8px gap).
+ */
+.margin-summary {
+  position: absolute;
+  top: 8px;
+  right: 36px;
+  display: flex;
+  align-items: baseline;
+  height: 20px;
+  line-height: 16px;
+  padding-left: 24px;
+  background: linear-gradient(to right, transparent, var(--attention-bg) 20px);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms var(--ease-out);
+}
+/* An empty 14/20 run, as the quote's line: the summary's 12px text stands on the same baseline as the quote. */
+.margin-summary::before {
+  content: "\200b";
+  font-size: 14px;
+  line-height: 20px;
+}
+.margin-card.collapsed .margin-summary {
+  opacity: 1;
+  transition: opacity 180ms var(--ease-out) 100ms;
 }
 .margin-meta {
   display: flex;
+  align-items: center;
   gap: 6px;
   flex-shrink: 0;
+  height: 20px;
   white-space: nowrap;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .margin-chevron {
-  font-size: 14px;
-  line-height: 18px;
+  display: flex;
+  transition: transform 150ms var(--ease-out);
+}
+.margin-card.collapsed .margin-chevron {
+  transform: rotate(-90deg);
 }
 .margin-card .thread {
   max-width: none;
   border: 0;
-  border-top: 1px solid var(--border);
-  border-radius: 0 0 var(--radius) var(--radius);
+  border-top: 1px solid var(--ring);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 /* A long discussion scrolls inside its card instead of growing it; the reply box stays below. */
 .margin-card .thread-messages {
   max-height: 420px;
   overflow-y: auto;
-}
-.margin-card .thread-messages:last-child .message:last-child {
-  border-bottom: 0;
 }
 .margin-card .prose pre {
   padding: 8px 10px;
@@ -789,8 +906,10 @@ button.margin-card-head {
   .margin {
     margin-top: 24px;
   }
+  /* Relative, not placed: its ring is laid out against it; a top left from the wide layout does not count. */
   .margin-card {
-    position: static;
+    position: relative;
+    top: auto !important;
     margin-bottom: 12px;
   }
 }
@@ -804,46 +923,6 @@ button.margin-card-head {
 :root {
   --panel-w: 360px;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 .quote {
   margin: 0 0 8px;
@@ -868,15 +947,22 @@ button.margin-card-head {
   margin-top: 8px;
 }
 
-
-
-
+/* Messages and the reply box sit 12px in from every side as the eye measures it: a line of 16/24 text
+   carries 4px of leading above and below, so a message takes 2px less padding at the top and bottom. */
 .message {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--border);
+}
+/* A hairline under each message, 12px short of either side (the messages' own inset); none under the last. */
+.thread .message:not(.noted) {
+  background: linear-gradient(var(--border), var(--border)) 50% 100% / calc(100% - 24px) 1px no-repeat;
+}
+.thread-messages:last-child .message:last-child,
+.threads-full-item .message:last-child {
+  background: none;
 }
 .message-author {
   font-size: 12px;
+  line-height: 16px;
   font-weight: 500;
   color: var(--fg-muted);
   margin-bottom: 2px;
@@ -891,11 +977,31 @@ button.margin-card-head {
   color: var(--fg-muted);
   font-style: italic;
 }
+/* The agent at work on an answer: a band of light passes over the line, left to right, and again.
+   Constant motion, so linear. The text is the muted colour under the band, so it reads the same without it. */
+.thinking {
+  background: linear-gradient(90deg, transparent, var(--fg), transparent) -96px 0 / 96px 100% no-repeat var(--fg-muted);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: thinking 1.8s linear infinite;
+}
+@keyframes thinking {
+  to {
+    background-position: calc(100% + 96px) 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thinking {
+    animation: none;
+    background: none;
+    color: inherit;
+  }
+}
 /* The changes the thread asks for, as the final review note gets them: a light green block set in from the
    thread's edges, so a thread that asks for changes stands out among the ones that only ask. */
 .message.noted {
   margin: 8px 12px 0;
-  border-bottom: 0;
   border-radius: var(--radius-sm);
   font-size: 13px;
   background: var(--add-bg);
@@ -905,6 +1011,9 @@ button.margin-card-head {
   margin-bottom: 8px;
 }
 .message.noted .message-author {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   color: var(--success);
 }
 .message.noted ul {
@@ -912,7 +1021,7 @@ button.margin-card-head {
   padding-left: 18px;
 }
 .composer {
-  padding: 8px 12px;
+  padding: 12px;
 }
 .composer textarea {
   width: 100%;
@@ -927,7 +1036,7 @@ button.margin-card-head {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 /* Comment and Cancel one step up from the toolbars', beside the text they send. */
 .composer-actions .button {
@@ -936,28 +1045,151 @@ button.margin-card-head {
   padding: 0 14px;
 }
 
-.comment-row td {
-  padding: 8px 12px 8px 60px;
-  background: var(--bg-subtle);
-  border-top: 1px solid var(--border);
+/*
+ * Threads in a diff (InlineCard in Diff.tsx): the margin cards' look, set on the code column. A card starts 4px
+ * before the code column and its text 12px into it, so its text and the code's start on one line: the unified
+ * view's gutter is 2 × 50px of numbers and a 20px marker, the split view's 50px of numbers on either half.
+ */
+.diff-table .comment-row > td,
+.file-threads {
+  padding: 8px 12px 8px 116px;
+  background: var(--bg);
+}
+.diff-table.split .comment-row.side-old > td,
+.diff:has(.diff-table.split) .file-threads {
+  padding-left: 46px;
+}
+.diff-table.split .comment-row.side-new > td {
+  padding-left: calc(50% + 46px);
+}
+.file-threads {
   border-bottom: 1px solid var(--border);
 }
-.comment-row .thread:last-child,
-.comment-row .composer {
-  margin-bottom: 0;
-}
-.line-thread + .line-thread,
-.line-thread + .line-composer,
-.file-threads > .thread + .range-label {
+.inline-card + .inline-card {
   margin-top: 8px;
 }
-/* "Lines 12–15" above a thread or composer on several lines, or the whole file. */
-.range-label {
-  margin-bottom: 4px;
+/* The lines of the thread card under the pointer: their numbers take its yellow (the diff keeps its own colours
+   otherwise). */
+.diff-table tr.line.thread-hover > td.num,
+.diff-table td.num.thread-hover {
+  background: var(--attention-bg);
+}
+.diff-table td.num {
+  transition: background-color 120ms ease;
+}
+/* A card as the margin's: 12px corners it clips to (the edge and the yellow while it shuts are shared above). */
+.inline-card {
+  position: relative;
+  max-width: 760px;
+  overflow: clip;
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  white-space: normal;
+}
+/*
+ * The head: one line, one baseline. The first message sets the line, 14/20 (there is always one, empty in a new
+ * comment's head); the label and the summary, 12px, stand on its baseline on 16px lines, so they fit inside it and
+ * the head stays 36px, as a margin card's. The chevron sits on the line's middle.
+ */
+.inline-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--attention-bg);
   font-family: var(--sans);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 14px;
+  line-height: 20px;
   color: var(--fg-muted);
+  text-align: left;
+}
+button.inline-card-head {
+  cursor: pointer;
+}
+.inline-card.shut .inline-card-head {
+  border-radius: var(--radius-lg);
+}
+.inline-card.composing .inline-card-head {
+  background: var(--quote-active-bg);
+}
+.inline-card-head:focus-visible {
+  outline-offset: -2px;
+}
+.inline-label {
+  flex: none;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Fills the line whether shown or not, so the summary keeps its place at the end: shown while folded, coming in
+   over the last part of the fold and going quickly when the card opens (as a margin card's summary). */
+.inline-excerpt {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg);
+  opacity: 0;
+  transition: opacity 120ms var(--ease-out);
+}
+.inline-card.collapsed .inline-excerpt {
+  opacity: 1;
+  transition: opacity 180ms var(--ease-out) 100ms;
+}
+/* Gives way to the chevron in a narrow card, after the first message has. */
+.inline-meta {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.inline-chevron {
+  flex: none;
+  align-self: center;
+  display: flex;
+  transition: transform 150ms var(--ease-out);
+}
+.inline-card.collapsed .inline-chevron {
+  transform: rotate(-90deg);
+}
+/* The thread in it: no box of its own; the changes it asks for and the reply box sit 4px in, at 8px corners. */
+.inline-card .thread {
+  max-width: none;
+  border: 0;
+  border-top: 1px solid var(--ring);
+  border-radius: 0;
+}
+.inline-card .message.noted {
+  margin: 0 4px 4px;
+  padding: 8px;
+  border-radius: var(--radius);
+  font-size: inherit;
+}
+.inline-card .composer {
+  padding: 4px;
+}
+.inline-card .composer textarea {
+  padding: 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--bg-subtle);
+}
+.inline-card .composer textarea:focus {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.inline-card .composer-actions {
+  margin: 8px 4px 4px 8px;
 }
 
 /* Comments on the file as a whole, between its header and its lines. */
@@ -986,15 +1218,14 @@ button.margin-card-head {
 .add-comment {
   position: absolute;
   left: 1px;
-  /* in the middle of the line's first row (24px) */
+  /* in the middle of the line's first row (20px) */
   top: 1px;
   width: 18px;
   height: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
-  line-height: 1;
-  padding: 0 0 1px;
+  padding: 0;
   border: 0;
   border-radius: 5px;
   background: var(--accent-emphasis);
@@ -1054,12 +1285,16 @@ button.margin-card-head {
 .sidebar-closed .code-toolbar {
   padding-left: 36px;
 }
-/* A wrapped toolbar scrolls away while the toggle stays: the code keeps clear of it. */
-.sidebar-closed.toolbar-wraps .code-main {
-  padding-left: 52px;
-}
+/* A wrapped toolbar scrolls away: the toggle goes into it, right before its first control (.toolbar-toggle),
+   instead of standing alone over a column of its own. */
 .sidebar-closed.toolbar-wraps .code-toolbar {
   padding-left: 0;
+}
+.sidebar-closed.toolbar-wraps .file-sidebar > .sidebar-toggle {
+  display: none;
+}
+.sidebar-closed.toolbar-wraps .toolbar-toggle {
+  display: inline-flex;
 }
 /* From the toggle button only (CodePage): the column narrows and the code widens together, like a window
    being resized, instead of the code jumping to its new width. */
@@ -1147,6 +1382,16 @@ body.resizing {
   justify-content: center;
   padding: 0;
 }
+/* The toolbar's own copy of the toggle (CodePage), shown only where the tree's would stand apart. */
+.toolbar-toggle {
+  display: none;
+}
+.toolbar-lead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
 
 .sidebar-count {
   margin-left: auto;
@@ -1223,19 +1468,8 @@ body.resizing {
 .sidebar-foot .link-button {
   color: var(--fg-muted);
 }
-.theme-picker svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.theme-picker .icon {
   flex: none;
-}
-.theme-picker svg .fill {
-  fill: currentColor;
-  stroke: none;
 }
 .theme-toggle {
   display: inline-flex;
@@ -1287,15 +1521,13 @@ body.resizing {
   text-align: left;
   background: none;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   cursor: pointer;
 }
 .theme-menu button:hover {
   background: var(--hover-bg);
 }
-.theme-menu svg {
-  width: 14px;
-  height: 14px;
+.theme-menu .icon {
   color: var(--fg-muted);
 }
 .theme-check {
@@ -1329,8 +1561,13 @@ body.resizing {
   color: var(--fg-muted);
 }
 .tree-chevron {
-  width: 10px;
-  font-size: 11px;
+  display: flex;
+  flex: none;
+  color: var(--fg-muted);
+  transition: transform 150ms var(--ease-out);
+}
+.tree-chevron.closed {
+  transform: rotate(-90deg);
 }
 .tree-name {
   overflow: hidden;
@@ -1441,9 +1678,13 @@ body.resizing {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.change-pos {
-  min-width: 96px;
+.change-index {
+  display: inline-block;
   text-align: center;
+}
+/* Short of room, "change" goes and the count stays (CodePage, compact). */
+.code-toolbar.compact .change-word {
+  display: none;
 }
 .icon-button {
   font: inherit;
@@ -1494,8 +1735,19 @@ kbd + kbd {
   gap: 2px;
   padding: 2px;
   border-radius: var(--radius);
-  background: var(--counter-bg);
+  background: var(--track);
   flex: none;
+}
+/* In the dark theme a hairline sets the sunk track off the page around it. */
+:root.dark .segmented {
+  box-shadow: inset 0 0 0 1px var(--ring);
+}
+/* Icons for words (Unified / Split): square segments, the icon in the middle. */
+.segmented.icons button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
 }
 .segmented button {
   height: 24px;
@@ -1516,7 +1768,7 @@ kbd + kbd {
 .segmented button.active {
   background: var(--raised);
   color: var(--fg);
-  box-shadow: 0 1px 2px rgb(0 0 0 / calc(0.08 * var(--shadow-depth)));
+  box-shadow: 0 1px 2px oklch(0 0 0 / calc(0.08 * var(--shadow-depth)));
 }
 
 /* Files on the Code page */
@@ -1566,27 +1818,32 @@ kbd + kbd {
 }
 
 /* The same toggle in a hunk header, for one hunk. */
+/* As tall as the file's own Viewed; it reaches into the row's padding, so a one-line header keeps its height. */
 .viewed-toggle.hunk-viewed {
   float: right;
-  height: 20px;
-  margin: 0 0 0 12px;
-  padding: 0 8px;
-  line-height: 18px;
+  margin: -2px 0 -2px 12px;
   color: var(--fg);
 }
-/* Changed lines marked as viewed: a bar on the left edge, under the current change's. */
+/* Changed lines marked as viewed: a bar on the left edge, under the current change's (see the change bars). */
 .diff-table tr.viewed > td:first-child {
-  box-shadow: inset 3px 0 0 var(--success-emphasis);
+  --bar: var(--success-emphasis);
+  --bar-w: 3px;
 }
 
-/* The current change of the keyboard navigation: a bar on the left edge. */
-/* No flash when it moves: j and k are pressed hundreds of times, and the bar already shows where the reader is. */
-.diff-table tr.chg-focus > td:first-child {
-  box-shadow: inset 3px 0 0 var(--nav-mark);
+/*
+ * Where the keyboard has taken the reader (codeNav.ts): shown while they move with it (j, k, n, ], the toolbar's
+ * arrows), in the focus colour, as a focus ring would be; a click anywhere else hides it again (showNavMarks in
+ * CodePage.tsx). The current change: a bar on the left edge. No flash when it moves: j and k are pressed
+ * hundreds of times, and the bar already shows where the reader is.
+ */
+.nav-marks .diff-table tr.chg-focus > td:first-child {
+  --bar: var(--focus);
+  --bar-w: 3px;
 }
-/* A collapsed file the keyboard navigation has stopped at. */
-.diff.collapsed.file-focus > .diff-header {
-  box-shadow: inset 3px 0 0 var(--nav-mark);
+/* A collapsed file stopped at: a ring around it, as around a focused control. */
+.nav-marks .diff.collapsed.file-focus {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
 }
 
 /* Toast, shortcut help, celebration */
@@ -1597,12 +1854,12 @@ kbd + kbd {
   bottom: 24px;
   transform: translateX(-50%);
   padding: 8px 14px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--emphasis-bg);
-  color: #fff;
+  color: oklch(1 0 0);
   font-size: 13px;
   font-weight: 500;
-  box-shadow: 0 4px 12px rgb(0 0 0 / calc(0.2 * var(--shadow-depth)));
+  box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.08), 0 4px 12px oklch(0 0 0 / calc(0.2 * var(--shadow-depth)));
   z-index: 20;
 }
 @keyframes toast-in {
@@ -1611,13 +1868,6 @@ kbd + kbd {
     transform: translate(-50%, 6px);
   }
 }
-
-
-
-
-
-
-
 
 .modal-backdrop {
   position: fixed;
@@ -1767,16 +2017,12 @@ kbd + kbd {
 
 /* Diff */
 
+/* The box clips the rows to its rounded corners (clip, not hidden: its header stays sticky). */
 .diff {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   margin-bottom: 16px;
-}
-.diff-chunk:last-child tr:last-child td:first-child {
-  border-bottom-left-radius: var(--radius);
-}
-.diff-chunk:last-child tr:last-child td:last-child {
-  border-bottom-right-radius: var(--radius);
+  overflow: clip;
 }
 /*
  * A diff table is split in chunks (see Chunks in Diff.tsx); the browser skips
@@ -1793,6 +2039,18 @@ kbd + kbd {
 .diff.embedded {
   margin: 12px 0 20px;
 }
+/* While something slides open or shut (slide.ts): a file's code, a comment card's thread. */
+.sliding {
+  overflow: clip;
+}
+/* Lines an expand brings in (reveal in Diff.tsx) fade in. They do not grow: a table row cannot, and the code
+   below would slide under the reader's eyes for no gain. */
+.revealing tr {
+  transition: opacity 200ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+  }
+}
 
 .diff-header {
   display: flex;
@@ -1808,19 +2066,29 @@ kbd + kbd {
   top: var(--topbar-h);
   /* above the positioned cells of the diff (.marker, .num) scrolling under it */
   z-index: 2;
-  border-radius: var(--radius) var(--radius) 0 0;
+  /* Square: in place, the box's own rounded clip rounds it; stuck under the toolbar over a file scrolled past, it
+     stays square, so the code going under it does not show at its corners. */
+  border-radius: 0;
 }
 .diff-header:last-child {
   border-bottom: 0;
-  border-radius: var(--radius);
 }
 .diff.embedded .diff-header {
   cursor: default;
   position: static;
 }
 .diff-toggle {
-  width: 10px;
+  display: flex;
+  flex: none;
   color: var(--fg-muted);
+  transition: transform 150ms var(--ease-out);
+}
+.diff.collapsed .diff-toggle {
+  transform: rotate(-90deg);
+}
+/* A snippet's header has no toggle: nothing to keep room for. */
+.diff.embedded .diff-toggle {
+  display: none;
 }
 .diff-path {
   font-weight: 500;
@@ -1902,23 +2170,30 @@ kbd + kbd {
 .diff-table .hunk td {
   background: var(--hunk-bg);
   color: var(--fg-muted);
-  padding: 2px 12px;
+  padding: 6px 12px;
 }
-/* Beside the floated "Viewed" toggle (a block of its own, so it stops at the toggle), one line. */
+/* The hunk's header in full, wrapping as the code does, beside the floated "Viewed" toggle. */
 .hunk-text {
   display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  white-space: pre-wrap;
+  word-break: break-all;
 }
 .diff-table .hunk td.hunk-expand {
   padding: 0;
   text-align: center;
   vertical-align: middle;
 }
+/* A quiet icon button, as in the toolbars: grey, a light plate under the pointer. */
 .expand {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
   width: 32px;
+  height: 24px;
+  margin: 2px 0;
+  border-radius: var(--radius-sm);
+  transition: background-color 150ms ease, color 150ms ease;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1928,8 +2203,8 @@ kbd + kbd {
   cursor: pointer;
 }
 .expand:hover {
-  background: var(--accent-emphasis);
-  color: var(--on-accent);
+  background: var(--counter-bg);
+  color: var(--fg);
 }
 
 .unified tr.add td {
@@ -1944,18 +2219,28 @@ kbd + kbd {
 .unified tr.del .num {
   background: var(--del-num-bg);
 }
-/* Vercel's change bar: 2px on the left edge of a changed line (the viewed and current-change bars below take its place). */
-.unified .add > td:first-child {
-  box-shadow: inset 2px 0 0 var(--add-bar);
-}
-.unified .del > td:first-child {
-  box-shadow: inset 2px 0 0 var(--del-bar);
-}
+/*
+ * Change bars, Vercel's: 2px on the left edge of a changed line, in --bar (the viewed and current-change bars
+ * take their place, 3px wide, see above). On the last line of a file the bar stops where the box's corner begins,
+ * straight, instead of bending round it.
+ */
+.unified .add > td:first-child,
 .split .num.add {
-  box-shadow: inset 2px 0 0 var(--add-bar);
+  --bar: var(--add-bar);
 }
+.unified .del > td:first-child,
 .split .num.del {
-  box-shadow: inset 2px 0 0 var(--del-bar);
+  --bar: var(--del-bar);
+}
+.unified tr > td:first-child,
+.split td.num {
+  box-shadow: inset var(--bar-w, 2px) 0 0 var(--bar, transparent);
+}
+.diff-chunk:last-child tr:last-child > td:first-child {
+  box-shadow: none;
+  background-image: linear-gradient(var(--bar, transparent), var(--bar, transparent));
+  background-size: var(--bar-w, 2px) calc(100% - var(--radius));
+  background-repeat: no-repeat;
 }
 .diff-table tr.add .marker {
   color: var(--add-bar);
@@ -2014,25 +2299,30 @@ body.selecting-lines * {
   inset: 0;
   pointer-events: none;
 }
+/* One even ring round the lines, no heavier edge on one side. */
 .line-frame {
   position: absolute;
   box-sizing: border-box;
   border: 2px solid var(--mark);
-  border-left: 4px solid var(--mark-strong);
   border-radius: var(--radius-sm);
   /* below the sticky file header (z-index 2) */
   z-index: 1;
 }
-.line-frame.hover {
-  border: 2px solid color-mix(in srgb, var(--mark) 55%, transparent);
-}
+
 
 /* Decisions page: the questions that steered the implementation. */
 .page:has(.decisions-page) {
   --text-w: 820px;
 }
+/* As wide as the list below: in a window too narrow for both at full width the list's column gives way
+   to the margin, and the toolbar's right end (Expand all) follows it. */
 .decisions-page > :not(.with-margin) {
-  max-width: var(--text-w);
+  max-width: min(var(--text-w), 100% - 40px - var(--margin-w));
+}
+@media (max-width: 1180px) {
+  .decisions-page > :not(.with-margin) {
+    max-width: var(--text-w);
+  }
 }
 .decisions-header h1 {
   font-size: 24px;
@@ -2106,9 +2396,26 @@ body.selecting-lines * {
 /* Where a decision came from: a dot in --dot beside its label (see .source-badge). */
 .decision {
   --dot: var(--border-strong);
+  position: relative;
 }
 .decision + .decision {
   border-top: 1px solid var(--border);
+}
+/* The rows at the ends take the list's rounded corners (12px less its 1px border), so a ring or a hover
+   fill on them follows the corner instead of being cut by it. */
+.decision:first-child,
+.decision:first-child summary {
+  border-top-left-radius: 11px;
+  border-top-right-radius: 11px;
+}
+.decision:last-child,
+.decision:last-child:not([open]) summary {
+  border-bottom-left-radius: 11px;
+  border-bottom-right-radius: 11px;
+}
+/* Inside the list's clipped edge rather than around it. */
+.decision summary:focus-visible {
+  outline-offset: -2px;
 }
 /* The agent's own calls stand out: nobody signed off on them. */
 .decision.source-default {
@@ -2133,7 +2440,8 @@ body.selecting-lines * {
 }
 .decision .chevron {
   flex: none;
-  margin-top: 3px;
+  display: flex;
+  margin-top: 4px;
   color: var(--fg-muted);
   transition: transform 150ms var(--ease-out);
 }
@@ -2178,9 +2486,18 @@ body.selecting-lines * {
   float: right;
   margin: 12px 0 8px 16px;
 }
-/* The decision a hovered margin thread is on, when no passage of it can be highlighted. */
-.decision.thread-subject-active {
+/* The decision a hovered margin thread is on, when no passage of it can be highlighted: a ring laid over
+   the row (and the hairline above it), so the question's hover fill does not cover it. */
+.decision.thread-subject-active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mark) 55%, transparent);
+  pointer-events: none;
+}
+.decision + .decision.thread-subject-active::after {
+  top: -1px;
 }
 .decision-body {
   padding: 0 16px 16px 38px;
@@ -2232,20 +2549,17 @@ body.selecting-lines * {
   padding: 8px 12px;
   background: var(--bg-subtle);
 }
-.decision-details h1 {
-  font-size: 20px;
-  line-height: 26px;
-  letter-spacing: -0.4px;
-  font-weight: 600;
-}
-.decision-details h2 {
-  font-size: 16px;
-  letter-spacing: -0.32px;
-}
-.decision-details h3,
-.decision-details h4 {
+/* A plan quoted inside a decision: its headings stay at the text's 16/24, as in all prose here, so its
+   title does not outrank the question above it. */
+.decision-details :is(h1, h2, h3, h4) {
+  margin: 1em 0 0.25em;
   font-size: 16px;
   line-height: 24px;
+  letter-spacing: -0.32px;
+  font-weight: 600;
+}
+.decision-details > :first-child {
+  margin-top: 0;
 }
 .decision-meta {
   margin: 12px 0 0;
@@ -2294,6 +2608,8 @@ body.selecting-lines * {
   width: min(420px, calc(100vw - 32px));
   max-height: min(70vh, 560px);
   overflow-y: auto;
+  /* Rows 4px in from the edge, lit as rounded plates (8 inside its 12). */
+  padding: 4px;
   background: var(--bg);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-menu);
@@ -2321,9 +2637,9 @@ body.selecting-lines * {
 .threads-item {
   display: block;
   width: 100%;
-  padding: 8px 14px;
+  padding: 8px 10px;
   border: 0;
-  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius);
   background: none;
   font: inherit;
   font-size: 13px;
@@ -2331,35 +2647,41 @@ body.selecting-lines * {
   text-align: left;
   cursor: pointer;
 }
-.threads-group:last-child .threads-item:last-child {
-  border-bottom: 0;
+/* One hairline between groups, across the rows' width. */
+.threads-group + .threads-group {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
 }
 /* The aspect or file a run of threads is on; stays in sight while its threads scroll. */
+/* The popup keeps one size, 13px; what matters is told by weight and tone: the group in bold, the comment in the
+   text colour, where it is and its state in grey. Its group title is a quiet label, not a grey bar; still sticky,
+   on the plain background, readable over the rows scrolling under it. Mono sits a pixel smaller to look the same. */
 .threads-group-title {
   position: sticky;
   top: 0;
-  padding: 5px 14px;
-  background: var(--bg-subtle);
-  border-bottom: 1px solid var(--border);
-  font-size: 12px;
+  padding: 8px 10px 4px;
+  background: var(--bg);
+  font-size: 13px;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 .threads-group-title.code {
   font-family: var(--mono);
+  font-size: 12px;
 }
 .threads-label {
   flex: 1;
   min-width: 0;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
   color: var(--fg-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The quoted passage a thread is on: a yellow label (.quote), rounded like the plate it sits on. */
 .threads-label.quote {
-  font-weight: 400;
+  border-radius: var(--radius-sm);
 }
 .threads-item:hover:not(:disabled),
 .threads-item:focus-visible {
@@ -2388,9 +2710,10 @@ body.selecting-lines * {
 }
 .threads-meta {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--fg-muted);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .threads-meta.waiting {
   color: var(--attention);
@@ -2414,10 +2737,26 @@ body.selecting-lines * {
   font-size: 13px;
 }
 .finish-threads > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   padding: 6px 12px;
   cursor: pointer;
   font-weight: 500;
   user-select: none;
+  list-style: none;
+}
+.finish-threads > summary::-webkit-details-marker {
+  display: none;
+}
+/* Gravity's chevron, as on the decisions, instead of the browser's triangle. */
+.finish-threads .chevron {
+  flex: none;
+  color: var(--fg-muted);
+  transition: transform 150ms var(--ease-out);
+}
+.finish-threads[open] .chevron {
+  transform: rotate(90deg);
 }
 .finish-threads[open] > summary {
   border-bottom: 1px solid var(--border);
@@ -2440,12 +2779,9 @@ body.selecting-lines * {
 .threads-full-item .thread {
   max-width: none;
 }
-.threads-full-item .message:last-child {
-  border-bottom: 0;
-}
 .threads-show {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 /* A thread just brought on screen from a list of threads (threadFocus.ts). */
@@ -2563,8 +2899,12 @@ body.selecting-lines * {
   .code-layout.sidebar-closed .sidebar-panel {
     display: none;
   }
+  /* Hidden, the tree leaves no row of its own: its toggle is in the toolbar. */
   .code-layout.sidebar-closed .file-sidebar {
-    height: 45px;
+    display: none;
+  }
+  .sidebar-closed .toolbar-toggle {
+    display: inline-flex;
   }
   .sidebar-closed .code-main {
     padding-left: 12px;

@@ -126,9 +126,12 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
   const step = (stops: HTMLElement[], cursor: Cursor, dir: 1 | -1) =>
     stops[dir === 1 ? cursor.behind : cursor.behind - (cursor.current ? 2 : 1)] ?? null;
 
+  /** The `selector` targets in open files: a collapsed file's body may still be on the page, sliding shut (useSlide in Diff.tsx). */
+  const open = (selector: string) => all(selector).filter((el) => !el.closest(COLLAPSED));
+
   /** The `selector` targets on the page and the collapsed files that hold more of them, in document order. */
   const stopsOf = (selector: string, count: Count) => {
-    const stops = all(selector);
+    const stops = open(selector);
     // The few collapsed files are put in among the many targets; no target is inside one of them.
     for (const file of all(COLLAPSED)) {
       if (count(file.dataset.path!) === 0) continue;
@@ -220,7 +223,7 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
     currentChange(): HTMLElement | undefined {
       if (focused[0]?.isConnected) return focused[0];
       if (here()?.el.matches(COLLAPSED)) return undefined;
-      const starts = all(CHANGE);
+      const starts = open(CHANGE);
       return starts[countAbove(starts, line() + 2) - 1];
     },
     /** Rows of the current change; the last one is where a comment on it goes. */

@@ -27,9 +27,11 @@ async function comment(mex: Mex, anchor: Anchor, text: string) {
   expect(res.ok).toBe(true);
 }
 
+/** Closes a file by its header and waits until its body has slid shut, so the next step sees the page as it ends up. */
 async function collapse(page: Page, path: string) {
   await file(page, path).locator(".diff-header").click();
   await expect(file(page, path)).toHaveClass(/\bcollapsed\b/);
+  await expect(file(page, path).locator(".diff-content")).toHaveCount(0);
 }
 
 /** Marks a file as viewed with the mouse; the checkbox keeps the focus, and the keys work all the same. */

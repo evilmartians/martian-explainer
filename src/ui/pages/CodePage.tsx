@@ -5,7 +5,8 @@ import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
 import { useViewed } from "../viewed.tsx";
 import { createCodeNav } from "../codeNav.ts";
-import { Diff, fileAnchor, type DiffMode } from "../components/Diff.tsx";
+import { Diff, fileAnchor, settleChunksIn, type DiffMode } from "../components/Diff.tsx";
+import { settleSlides } from "../slide.ts";
 import { FileTree, buildTree, treeFiles } from "../components/FileTree.tsx";
 import { useSelectionPopover } from "../components/TextComments.tsx";
 import { openFinishDialog } from "../components/FinishDialog.tsx";
@@ -13,7 +14,7 @@ import { focusRequest } from "../threadFocus.ts";
 import type { DiffFile } from "../../core/types.ts";
 import { anchorFile } from "../../core/anchor.ts";
 import { changeCount } from "../../core/diff.ts";
-import { ArrowDownIcon, ArrowUpIcon, SidebarIcon } from "../icons.tsx";
+import { ArrowDownIcon, ArrowUpIcon, SidebarIcon, SplitIcon, UnifiedIcon, XmarkIcon } from "../icons.tsx";
 
 /**
  * The whole diff of the round, GitHub-like, with a collapsible file tree on
@@ -22,6 +23,9 @@ import { ArrowDownIcon, ArrowUpIcon, SidebarIcon } from "../icons.tsx";
  * of the hunks and the lines around them; in an incremental round `?diff=full` shows
  * the whole change instead of the changes since the previous round.
  */
+/** Shows where the keyboard has taken the reader: the nav marks of styles.css, hidden again by a press elsewhere. */
+const showNavMarks = () => document.documentElement.classList.add("nav-marks");
+
 export function CodePage() {
   const review = useReview();
   const comments = useComments();
@@ -90,15 +94,24 @@ export function CodePage() {
    * same wrapped or not, and the check does not flip back and forth.
    */
   const [toolbarWraps, setToolbarWraps] = createSignal(false);
+  // Short of room, the change counter drops its word ("1 of 3") before the toolbar wraps.
+  const [compact, setCompact] = createSignal(false);
+  let wordWidth = 0;
   const fitToolbar = () => {
     const items = [...toolbar.children] as HTMLElement[];
     const style = getComputedStyle(toolbar);
     const gap = parseFloat(style.columnGap) || 0;
-    const need = items.reduce((w, el) => w + el.getBoundingClientRect().width, 0) + gap * (items.length - 1);
+    const word = toolbar.querySelector<HTMLElement>(".change-word");
+    if (word && word.offsetWidth > 0) wordWidth = word.getBoundingClientRect().width;
+    // What the items need with the counter's word, shown or not.
+    const need = items.reduce((w, el) => w + el.getBoundingClientRect().width, 0) + gap * (items.length - 1) + (compact() ? wordWidth : 0);
     // The room inside the toolbar's padding: with the tree hidden, the padding keeps the toggle's place free.
     const room = toolbar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    setToolbarWraps(Math.ceil(need) > room);
+    setCompact(Math.ceil(need) > room);
+    setToolbarWraps(Math.ceil(need - wordWidth) > room);
   };
+  // Refit when the toolbar resizes, and when an item does without it: the totals and the counter grow with the
+  // whole change ("5 files, +38 −10", "of 12"), and would push the last control out past the end.
   const toolbarResized = new ResizeObserver(fitToolbar);
   createEffect(on([() => files(), mode, wholeFile], () => settleChunks()));
   onCleanup(() => toolbarResized.disconnect());
@@ -127,20 +140,8 @@ export function CodePage() {
    * So, before the first paint, the new chunks on and near the screen are laid out at once.
    */
   const settleChunks = () => {
-    if (!root) return;
     // Wider than the screen: the browser itself lays out chunks a margin beyond it in the next frame.
-    const above = -window.innerHeight;
-    const below = window.innerHeight * 3;
-    const eager: HTMLElement[] = [];
-    for (const chunk of root.querySelectorAll<HTMLElement>(".diff-chunk")) {
-      const rect = chunk.getBoundingClientRect(); // each read sees the real heights of the ones made eager before
-      if (rect.top > below) break;
-      if (rect.bottom < above) continue;
-      chunk.classList.add("eager");
-      eager.push(chunk);
-    }
-    // From then on content-visibility keeps their remembered size.
-    requestAnimationFrame(() => requestAnimationFrame(() => eager.forEach((c) => c.classList.remove("eager"))));
+    if (root) settleChunksIn(root, -window.innerHeight, window.innerHeight * 3);
   };
 
   /**
@@ -349,9 +350,18 @@ export function CodePage() {
       const action = keys[e.key];
       if (!action || celebrate() || (help() && e.key !== "?")) return;
       e.preventDefault();
+      settleSlides();
+      showNavMarks();
       action();
     };
     window.addEventListener("keydown", onKey);
+    // A press anywhere is not a move of the keyboard's: its marks go, until the next move (a toolbar arrow puts them back on its click).
+    const onPointer = () => document.documentElement.classList.remove("nav-marks");
+    window.addEventListener("pointerdown", onPointer, true);
+    onCleanup(() => {
+      window.removeEventListener("pointerdown", onPointer, true);
+      document.documentElement.classList.remove("nav-marks");
+    });
     onCleanup(() => window.removeEventListener("keydown", onKey));
   });
 
@@ -486,11 +496,28 @@ export function CodePage() {
           <div class="code-main" ref={main}>
             <div
               class="code-toolbar"
+              classList={{ compact: compact() }}
               ref={(el) => {
                 toolbar = el;
                 toolbarResized.observe(el);
+                // Its items, once they are in it (the page renders after the review loads).
+                requestAnimationFrame(() => {
+                  for (const item of el.children) toolbarResized.observe(item);
+                });
               }}
             >
+              {/* The toggle in the toolbar, right before its first control, when the hidden tree's own toggle would
+                  stand apart: a toolbar that wraps (and scrolls away), and a narrow window (styles.css). */}
+              <div class="toolbar-lead">
+                <button
+                  class="icon-button sidebar-toggle toolbar-toggle"
+                  title="Show the file tree (b)"
+                  aria-label="Show the file tree"
+                  aria-expanded={false}
+                  onClick={() => toggleSidebar(true)}
+                >
+                  <SidebarIcon />
+                </button>
               <Show when={incremental()}>
                 <div class="segmented">
                   <button classList={{ active: !wantWhole() }} onClick={() => setParams({ diff: undefined })}>
@@ -501,17 +528,23 @@ export function CodePage() {
                   </button>
                 </div>
               </Show>
+              </div>
               <span class="code-totals">
                 {allFiles().length} files, <span class="add">+{totals().additions}</span> <span class="del">−{totals().deletions}</span>
               </span>
               <div class="change-nav" title="Changes: j next, k previous">
-                <button class="icon-button" onClick={() => keys.k()} title="Previous change (k)" aria-label="Previous change">
+                <button class="icon-button" onClick={() => (showNavMarks(), keys.k())} title="Previous change (k)" aria-label="Previous change">
                   <ArrowUpIcon />
                 </button>
                 <span class="change-pos">
-                  change {position().index || "–"} of {position().total}
+                  <span class="change-word">change </span>
+                  {/* As wide as the total, so the counter does not shift as the reader moves. */}
+                  <span class="change-index" style={{ "min-width": `${String(position().total).length}ch` }}>
+                    {position().index || "–"}
+                  </span>{" "}
+                  of {position().total}
                 </span>
-                <button class="icon-button" onClick={() => keys.j()} title="Next change (j)" aria-label="Next change">
+                <button class="icon-button" onClick={() => (showNavMarks(), keys.j())} title="Next change (j)" aria-label="Next change">
                   <ArrowDownIcon />
                 </button>
               </div>
@@ -523,12 +556,12 @@ export function CodePage() {
                   Whole file
                 </button>
               </div>
-              <div class="segmented" title="s switches">
-                <button classList={{ active: mode() === "unified" }} onClick={() => setMode("unified")}>
-                  Unified
+              <div class="segmented icons" title="s switches">
+                <button classList={{ active: mode() === "unified" }} onClick={() => setMode("unified")} aria-label="Unified" title="Unified (s)">
+                  <UnifiedIcon />
                 </button>
-                <button classList={{ active: mode() === "split" }} onClick={() => setMode("split")}>
-                  Split
+                <button classList={{ active: mode() === "split" }} onClick={() => setMode("split")} aria-label="Split" title="Split (s)">
+                  <SplitIcon />
                 </button>
               </div>
             </div>
@@ -610,8 +643,8 @@ function ShortcutHelp(props: { onClose: () => void }) {
       <div class="modal" role="dialog" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
         <div class="modal-title">
           Keyboard shortcuts
-          <button class="icon-button" onClick={props.onClose} title="Close (Esc)">
-            ×
+          <button class="icon-button" onClick={props.onClose} title="Close (Esc)" aria-label="Close">
+            <XmarkIcon />
           </button>
         </div>
         <table class="shortcuts">

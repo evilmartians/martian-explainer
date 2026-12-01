@@ -10,6 +10,7 @@ import { FinishDialog, openFinishDialog } from "./components/FinishDialog.tsx";
 import { ThreadsMenu } from "./components/ThreadList.tsx";
 import { ThemePicker } from "./components/ThemePicker.tsx";
 import type { AgentState, RoundInfo } from "../core/types.ts";
+import { CircleCheckFillIcon } from "./icons.tsx";
 
 export function App(props: { children?: JSX.Element }) {
   return (
@@ -115,9 +116,7 @@ function Layout(props: { children?: JSX.Element }) {
         </header>
         <Show when={comments.state()?.finished}>
           <div class="banner finished">
-            <svg class="finished-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path fill="currentColor" d="M8 16A8 8 0 1 1 8 0a8 8 0 0 1 0 16Zm3.78-9.72a.75.75 0 0 0-1.06-1.06L6.75 9.19 5.28 7.72a.75.75 0 0 0-1.06 1.06l2 2a.75.75 0 0 0 1.06 0l4.5-4.5Z" />
-            </svg>
+            <CircleCheckFillIcon class="finished-icon" />
             {/* Only what is known: whether the agent took the event, and whether the server still answers. */}
             {!serverConnected()
               ? "Review finished and saved. The server is closed; this page will not update any more."

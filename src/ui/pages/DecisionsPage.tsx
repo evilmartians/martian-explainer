@@ -6,6 +6,7 @@ import { useComments } from "../comments.tsx";
 import { fileAnchor } from "../components/Diff.tsx";
 import { MarginThreads, useSelectionPopover } from "../components/TextComments.tsx";
 import { focusRequest } from "../threadFocus.ts";
+import { ChevronRightIcon } from "../icons.tsx";
 import type { BreadcrumbSource, DecisionView } from "../../core/types.ts";
 
 /** In the order the filter shows them: the agent's own calls first, they need the closest look. */
@@ -170,9 +171,9 @@ function Decision(props: {
           if (selected && !selected.isCollapsed && selected.containsNode(ev.currentTarget, true)) ev.preventDefault();
         }}
       >
-        <svg class="chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <path fill="currentColor" d="M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.75.75 0 0 1-1.06-1.06L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z" />
-        </svg>
+        <span class="chevron">
+          <ChevronRightIcon />
+        </span>
         <span class="decision-question" innerHTML={e().questionHtml} />
         <span class="badge source-badge" data-unquoted title={info().title}>
           {info().label}
