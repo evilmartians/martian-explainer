@@ -14,8 +14,6 @@ A Claude/Codex plugin by [Evil Martians](https://evilmartians.com/) for reviewin
 - Review **data and API** changes separately.
 - _Optionally_, it is just a nice UX for reading agent changes and finding **hidden side effects** the agent did not notice.
 
-<img src="docs/decisions.jpg" alt="Martian Explainer review UI: decisions">
-
 <img src="docs/ui.jpg" alt="Martian Explainer review UI: design and UI">
 
 <img src="docs/compromises.jpg" alt="Martian Explainer review UI: compromises">
@@ -78,6 +76,8 @@ You can enable `Decisions` tab by enabling decisions collectings skill. Install 
 ```sh
 /plugin install mex-breadcrumbs@mex --scope local
 ```
+
+<img src="docs/decisions.jpg" alt="Martian Explainer review UI: decisions">
 
 ### Dev Containers
 
