@@ -1,6 +1,6 @@
 # Martian Explainer
 
-<img align="right" width="96" height="96" alt="Martian Explainer logo" src="docs/logo.svg">
+<img align="right" width="96" height="96" alt="Martian Explainer logo" src="src/ui/logo.svg">
 
 > **Review agent decisions instead of code.**
 
