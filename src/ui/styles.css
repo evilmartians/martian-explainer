@@ -69,6 +69,8 @@
   --button-hover-bg: oklch(0.955 0 0); /* gray 3 */
   --primary-hover: oklch(0.341 0 0);
   --hover-bg: oklch(0 0 0 / 0.04);
+  /* The sentence under the pointer in aspect text. */
+  --sentence-bg: oklch(0 0 0 / 0.06);
   --counter-bg: oklch(0 0 0 / 0.06);
   /* The track of a segmented control: a step under the surface it lies on. */
   --track: oklch(0 0 0 / 0.06);
@@ -140,6 +142,7 @@
   --button-hover-bg: oklch(0.402 0 0); /* gray 7 */
   --primary-hover: oklch(0.845 0 0);
   --hover-bg: oklch(1 0 0 / 0.06);
+  --sentence-bg: oklch(1 0 0 / 0.1);
   --counter-bg: oklch(1 0 0 / 0.1);
   --track: oklch(0 0 0 / 0.3);
   --spinner-track: oklch(1 0 0 / 0.15);
@@ -726,6 +729,10 @@ code {
 
 /* Comments */
 
+/* The sentence under the pointer (sentenceHover.ts): under the quotes' highlight, a commented passage keeps its colour. */
+::highlight(mex-sentence) {
+  background: var(--sentence-bg);
+}
 ::highlight(mex-quote) {
   background: var(--attention-bg);
 }
@@ -762,6 +769,26 @@ code {
   color: oklch(1 0 0);
   cursor: pointer;
   transition: background-color 150ms ease;
+}
+/* Its line is right under the top bar: under the line. */
+.selection-popover.below {
+  transform: translate(-50%, 8px);
+}
+.selection-popover button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.selection-popover kbd {
+  flex: none;
+  min-width: 18px;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 16px;
+  border-color: oklch(1 0 0 / 0.28);
+  background: none;
+  color: oklch(1 0 0 / 0.6);
 }
 .selection-popover button:hover {
   background: oklch(1 0 0 / 0.14);
