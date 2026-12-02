@@ -35,7 +35,7 @@ _Right now, the tool supports only local development. We plan to fix this soon._
 3. The review opens automatically in your browser.
 4. Review the agent’s decisions and doubts. Ask for changes.
 5. Press `Finish review`. The agent will fix everything you found.
-6. Run `/mex` again for a quick review round to check that everything was fixed.
+6. Ask for the review again for a quick review round to check that everything was fixed.
 7. Optionally, review the code for hidden side effects by asking the agent to explain any line.
 8. Create a PR.
 
@@ -71,6 +71,14 @@ codex plugin marketplace add evilmartians/martian-explainer --ref plugin
 codex plugin add mex@mex
 ```
 
+Other agents that support [Agent Skills](https://agentskills.io/) and can run local shell commands, with Vercel's Skills CLI (it needs Node.js 22.20 or later):
+
+```sh
+npx skills add https://github.com/evilmartians/martian-explainer/tree/plugin/standalone/mex -g
+```
+
+`-g` installs the skill for all your projects. Without it, the skill is copied into the project: add its directory to `.gitignore`, or the first review of uncommitted changes will include the skill's own files. Keep the agent session open during the review: it answers your comments and acts on the final note.
+
 You can enable the `Decisions` tab by enabling the decision-collection skill. Install it only locally and it will cost a small amount of context.
 
 ```sh
@@ -80,14 +88,6 @@ claude plugin install mex-breadcrumbs@mex --scope local
 Subagents started with the Agent tool log their decisions too, into the checkout they work in: with `isolation: "worktree"` that is the worktree's own `.mex/breadcrumbs/`, under the branch checked out there. Read-only agents (Explore, Plan and the like) are not asked to.
 
 <img src="docs/decisions.jpg" alt="Martian Explainer review UI: decisions">
-
-For agents that support [Agent Skills](https://agentskills.io/) and can run local shell commands, install the standalone skill with Vercel's Skills CLI (Node.js 22.20 or later):
-
-```sh
-npx skills add https://github.com/evilmartians/martian-explainer/tree/plugin/standalone/mex
-```
-
-Select your agents when prompted. Add `-g` to install across projects, or `--all` to target every agent supported by the installer. In the agent session that wrote the code, ask it to use the `mex` skill to review your changes. Keep that session open to answer review comments and act on the final note.
 
 ### Dev Containers
 

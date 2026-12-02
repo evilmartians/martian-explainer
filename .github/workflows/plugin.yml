@@ -6,6 +6,8 @@
 # For Codex the `plugin` branch is still the marketplace too: it carries
 # .codex-plugin/plugin.json and .agents/plugins/marketplace.json:
 # codex plugin marketplace add evilmartians/martian-explainer --ref plugin
+# Other agents install the standalone Agent Skill from standalone/mex on that branch:
+# npx skills add https://github.com/evilmartians/martian-explainer/tree/plugin/standalone/mex
 # The branch holds a single force-pushed commit: the built UI and CLI. The CLI
 # has its dependencies bundled in, so users need only Node.
 name: Build plugin
@@ -41,11 +43,15 @@ jobs:
           out="$RUNNER_TEMP/plugin"
           mkdir -p "$out"
           cp -R .claude-plugin .codex-plugin .agents exe skills codex dist plugins package.json README.md LICENSE "$out/"
+          # The standalone skill is installed as a directory of its own, so it carries
+          # its own CLI and a package.json that marks dist/cli.js as an ES module.
+          # The CLI reads its built-in prompts from skills/mex/ next to dist/.
           standalone="$out/standalone/mex"
           mkdir -p "$standalone/skills/mex"
-          cp standalone/mex/SKILL.md standalone/mex/package.json LICENSE "$standalone/"
-          cp -R dist "$standalone/"
-          cp skills/mex/aspects.md skills/mex/aspects-followup.md "$standalone/skills/mex/"
+          cp -R standalone/mex/. dist LICENSE "$standalone/"
+          cp skills/mex/aspects*.md "$standalone/skills/mex/"
+          # Fails when a built-in prompt is missing from the standalone skill.
+          (cd "$(mktemp -d)" && node "$standalone/dist/cli.js" customize)
           # The Claude Code marketplace is served from main, not from this branch.
           rm "$out/.claude-plugin/marketplace.json"
           # Installed copies are refreshed only when the version changes, so every build gets its own.
