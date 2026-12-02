@@ -1,7 +1,7 @@
 ---
 name: mex
 description: Martian Explainer - explain a code change by aspects in a local web UI. Use when the user runs /mex with what to review (uncommitted changes, this branch, a PR, last N commits) or /mex rerun.
-argument-hint: [what to review [full | fresh | diff-only] | rerun [aspect]]
+argument-hint: "[what to review [full | fresh | diff-only] | rerun [aspect]]"
 disable-model-invocation: true
 allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/mex *), Bash(git diff *), Bash(git status *), Bash(git rev-parse *), Bash(git log *), Bash(git fetch *), Bash(gh pr *), Read(.mex/reviews/**), Edit(.mex/reviews/**)
 ---
