@@ -93,6 +93,13 @@ names what the thread is on (the quoted passage, or "Lines 23–27") with a summ
 reply box sit 4px in at 8px corners. Clicking the head folds the card to the head, where the first
 message (or the summary) then shows.
 
+## Finish review
+
+The one loud control, since it is pressed once per review: a pink jelly (`.finish-button`), the same in both
+themes and outside the Radix scales. A pastel body lit white from the top and right, its own deeper pink at the
+left and bottom (inset shadows), a square-ish start (8px) and a round end, a 600 label (Lc 72) and the arrow at
+the end on a halo of the body's pink. Hover lifts it a little; a press scales it like any button.
+
 ## Icons
 
 Gravity UI (MIT), copied as paths into `src/ui/icons.tsx`, 16px, filled. No text glyphs as icons (×, ✓,

@@ -445,6 +445,38 @@ code {
   opacity: 0.5;
   cursor: default;
 }
+/* "Finish review" is pressed once per review, so it may delight: a pink jelly, the same in both themes. The body is lit
+   white from the top and right and takes its own deeper pink at the left and bottom; a square-ish start and a round end;
+   the arrow sits on a halo of the body's pink (a stroke painted under it). Label Lc 72 on the body. */
+.button.finish-button {
+  --jelly: oklch(0.932 0.06 326.9);
+  --jelly-shade: oklch(0.815 0.122 339.5);
+  --jelly-light: oklch(0.986 0.011 330.1);
+  --jelly-ink: oklch(0.737 0.187 350.2);
+  --jelly-halo: oklch(0.908 0.072 329.8);
+  height: 32px;
+  padding: 0 10px 0 14px;
+  border: 0;
+  border-radius: 8px 16px 16px 8px;
+  background: var(--jelly);
+  box-shadow: inset 3px -3px 5px -2px var(--jelly-shade), inset -3px 3px 4px -2px var(--jelly-light);
+  color: oklch(0.45 0.17 350);
+  font-weight: 600;
+  transition: transform 160ms var(--ease-out), filter 150ms ease;
+}
+@media (hover: hover) {
+  .button.finish-button:hover {
+    filter: brightness(1.03) saturate(1.08);
+  }
+}
+.finish-button .icon {
+  overflow: visible;
+  color: var(--jelly-ink);
+  stroke: var(--jelly-halo);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
 .link-button {
   font: inherit;
   background: none;
