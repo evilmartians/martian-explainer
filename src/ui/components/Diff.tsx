@@ -922,7 +922,6 @@ function HunkRow(props: { header: HeaderBlock; expansion: Expansion; marks: Mark
         <Show when={h()}>
           {(hunk) => {
             const text = () => `@@ -${hunk().oldStart},${hunk().oldLines} +${hunk().newStart},${hunk().newLines} @@ ${hunk().header}`;
-            // One line, cut with an ellipsis: a header that wraps changes the row's height whenever the width changes.
             return (
               <span class="hunk-text" title={text()}>
                 {text()}
