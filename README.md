@@ -4,7 +4,7 @@
 
 > **Review agent decisions instead of code.**
 
-A Claude/Codex plugin by [Evil Martians](https://evilmartians.com/) for reviewing agent decisions and high-level questions that are hard to control with a harness, like:
+A tool by [Evil Martians](https://evilmartians.com/) for reviewing agent decisions and high-level questions that are hard to control with a harness, like:
 
 - Did the agent fix the **root cause** of the issue **or just the symptom**?
 - Did some harness **rule cause more problems** than it solved in this particular task?
@@ -30,8 +30,8 @@ It is a professional tool for improving software quality on top of other agentic
 
 _Right now, the tool supports only local development. We plan to fix this soon._
 
-1. Generate changes using Codex or Claude.
-2. Run `/mex` or `$mex:mex` in the agent session _that wrote the code_.
+1. Generate changes with your coding agent.
+2. Ask the agent to use the `mex` skill in the session _that wrote the code_. With the native plugins, run `/mex` in Claude Code or `$mex:mex` in Codex.
 3. The review opens automatically in your browser.
 4. Review the agent’s decisions and doubts. Ask for changes.
 5. Press `Finish review`. The agent will fix everything you found.
@@ -78,6 +78,14 @@ You can enable `Decisions` tab by enabling decisions collectings skill. Install 
 ```
 
 <img src="docs/decisions.jpg" alt="Martian Explainer review UI: decisions">
+
+For agents that support [Agent Skills](https://agentskills.io/) and can run local shell commands, install the standalone skill with Vercel's Skills CLI (Node.js 22.20 or later):
+
+```sh
+npx skills add https://github.com/evilmartians/martian-explainer/tree/plugin/standalone/mex
+```
+
+Select your agents when prompted. Add `-g` to install across projects, or `--all` to target every agent supported by the installer. In the agent session that wrote the code, ask it to use the `mex` skill to review your changes. Keep that session open to answer review comments and act on the final note.
 
 ### Dev Containers
 

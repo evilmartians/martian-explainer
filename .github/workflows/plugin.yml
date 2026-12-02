@@ -41,6 +41,11 @@ jobs:
           out="$RUNNER_TEMP/plugin"
           mkdir -p "$out"
           cp -R .claude-plugin .codex-plugin .agents bin skills codex dist plugins package.json README.md LICENSE "$out/"
+          standalone="$out/standalone/mex"
+          mkdir -p "$standalone/skills/mex"
+          cp standalone/mex/SKILL.md standalone/mex/package.json LICENSE "$standalone/"
+          cp -R dist "$standalone/"
+          cp skills/mex/aspects.md skills/mex/aspects-followup.md "$standalone/skills/mex/"
           # The Claude Code marketplace is served from main, not from this branch.
           rm "$out/.claude-plugin/marketplace.json"
           # Installed copies are refreshed only when the version changes, so every build gets its own.
