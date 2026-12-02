@@ -155,16 +155,21 @@ test("Escape cancels the comment and clears the selection", async ({ page, mex }
   await expect(selectionFrame(page)).toHaveCount(0);
 });
 
-test("pointing at a saved range comment frames its lines", async ({ page, mex }) => {
+test("pointing at a saved range comment lights its line numbers", async ({ page, mex }) => {
   await openCode(page, mex);
   await drag(page, gutter(page, "new:26"), gutter(page, "new:29"));
   await submit(page, "Range to point at");
   await page.mouse.move(5, 500);
-  await expect(page.locator(".line-frame.hover")).toHaveCount(0);
+  await expect(file(page).locator("tr.thread-hover")).toHaveCount(0);
 
   await page.locator(".line-thread").hover();
 
-  await expectFrameAround(page.locator(".line-frame.hover"), row(page, "new:26"), row(page, "new:29"));
+  for (const key of ["new:26", "new:27", "new:28", "new:29"]) await expect(row(page, key)).toHaveClass(/\bthread-hover\b/);
+  await expect(row(page, "new:25")).not.toHaveClass(/\bthread-hover\b/);
+  await expect(row(page, "new:30")).not.toHaveClass(/\bthread-hover\b/);
+
+  await page.mouse.move(5, 500);
+  await expect(file(page).locator("tr.thread-hover")).toHaveCount(0);
 });
 
 test("the reply box of a line comment takes text", async ({ page, mex }) => {

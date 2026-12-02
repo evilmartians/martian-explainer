@@ -5,6 +5,7 @@ import { useComments } from "../comments.tsx";
 import { MarginThreads, threadCount, useSelectionPopover } from "../components/TextComments.tsx";
 import { AspectProblems } from "../components/AspectProblems.tsx";
 import { useProgress } from "../progress.ts";
+import { ArrowRightIcon } from "../icons.tsx";
 
 const plural = (n: number) => (n === 1 ? "aspect" : "aspects");
 
@@ -47,7 +48,8 @@ export function MainPage() {
                   </Show>
                   <div class="aspect-card-footer">
                     <A class="more" href={review.link(`/aspects/${aspect.id}`)}>
-                      Details →
+                      Details
+                      <ArrowRightIcon />
                     </A>
                     <Show when={comments.threadsForAspect(aspect.id).length > 0}>
                       <span class="muted">{threadCount(comments.threadsForAspect(aspect.id))}</span>

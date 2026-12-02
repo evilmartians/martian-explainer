@@ -5,9 +5,12 @@ import { EXPAND_STEP, layoutSlots, sections, windowsOf, type Extensions, type Sl
 import { useReview } from "../review.tsx";
 import type { DiffFile, DiffLine, Hunk, LineAnchor, Source, Thread } from "../../core/types.ts";
 import { isRange, lineLabel, rangeStart } from "../../core/anchor.ts";
-import { lineKey, lineOf, useComments } from "../comments.tsx";
+import { lineKey, lineOf, useComments, type Conversation } from "../comments.tsx";
 import { useViewed } from "../viewed.tsx";
-import { CommentThread } from "./CommentThread.tsx";
+import { CommentThread, type FirstComment } from "./CommentThread.tsx";
+import { isThreadCollapsed, threadSummary, toggleThreadCollapsed } from "./TextComments.tsx";
+import { ChevronDownIcon, ExpandAllIcon, ExpandDownIcon, ExpandUpIcon, PlusIcon } from "../icons.tsx";
+import { createSlide } from "../slide.ts";
 
 export type DiffMode = "unified" | "split";
 
@@ -59,6 +62,9 @@ export function Diff(props: {
   const expansion = useExpansion(full, () => props.file.hunks, sourceUrl, () => !!props.wholeFile && open());
   const fc = useFileComments(() => props.file.path, () => !!props.wholeChange);
   const viewed = useViewed();
+  let section: HTMLElement | undefined;
+  let header: HTMLElement | undefined;
+  const slide = useSlide(open, () => section, () => header);
   const marks: Marks = {
     is: (line) => viewed.isLineViewed(full(), line),
     set: (lines, value) => {
@@ -69,13 +75,26 @@ export function Diff(props: {
 
   return (
     <section
+      ref={section}
       class="diff"
       classList={{ embedded: props.embedded, collapsed: !open() }}
       id={props.embedded ? undefined : fileAnchor(props.file.path)}
       data-path={props.file.path}
     >
-      <header class="diff-header" onClick={() => !props.embedded && toggle()}>
-        <span class="diff-toggle">{props.embedded ? "" : open() ? "▾" : "▸"}</span>
+      <header
+        ref={header}
+        class="diff-header"
+        onClick={() => {
+          if (props.embedded) return;
+          slide.byClick();
+          toggle();
+        }}
+      >
+        <span class="diff-toggle">
+          <Show when={!props.embedded}>
+            <ChevronDownIcon />
+          </Show>
+        </span>
         <span class="diff-path">
           <Show when={props.file.status === "renamed"}>
             <span class="muted">{props.file.oldPath} → </span>
@@ -114,36 +133,79 @@ export function Diff(props: {
           </span>
         </Show>
       </header>
-      <Show when={open() && fc.conversations().length > 0}>
-        <div class="file-threads">
-          <For each={fc.conversations()}>
-            {(c) => (
-              <>
-                <Show when={!c.thread()}>
-                  <div class="range-label">Whole file</div>
-                </Show>
-                <CommentThread thread={c.thread()} first={{ placeholder: "Ask about the file as a whole or leave a comment", start: fc.start, cancel: fc.cancel }} />
-              </>
-            )}
-          </For>
+      {/* Stays mounted while it slides shut (useSlide). */}
+      <Show when={slide.mounted()}>
+        <div class="diff-content" ref={slide.ref}>
+          <Show when={fc.conversations().length > 0}>
+            <div class="file-threads">
+              <For each={fc.conversations()}>
+                {(c) => (
+                  <InlineCard
+                    label="Whole file"
+                    conversation={c}
+                    first={{ placeholder: "Ask about the file as a whole or leave a comment", start: fc.start, cancel: fc.cancel }}
+                  />
+                )}
+              </For>
+            </div>
+          </Show>
+          <Show when={!props.file.binary} fallback={<div class="diff-note">Binary file not shown.</div>}>
+            {/* A deleted file's diff already has every line; anything else without its new version stays in hunks. */}
+            <Show when={props.wholeFile && props.file.lineCount === undefined && props.file.status !== "deleted"}>
+              <div class="diff-note">Only the changes are shown: the full file is not available (the code on disk may no longer match this diff).</div>
+            </Show>
+            <Show when={expansion.error()?.action === "whole" && expansion.error()}>
+              {(e) => <div class="diff-note error">{e().message}</div>}
+            </Show>
+            <Show when={mode() === "unified"} fallback={<SplitTable file={props.file} blocks={expansion.blocks()} expansion={expansion} marks={marks} noComments={props.wholeChange} />}>
+              <UnifiedTable file={props.file} blocks={expansion.blocks()} expansion={expansion} marks={marks} noComments={props.wholeChange} />
+            </Show>
+          </Show>
         </div>
-      </Show>
-      <Show when={open()}>
-        <Show when={!props.file.binary} fallback={<div class="diff-note">Binary file not shown.</div>}>
-          {/* A deleted file's diff already has every line; anything else without its new version stays in hunks. */}
-          <Show when={props.wholeFile && props.file.lineCount === undefined && props.file.status !== "deleted"}>
-            <div class="diff-note">Only the changes are shown: the full file is not available (the code on disk may no longer match this diff).</div>
-          </Show>
-          <Show when={expansion.error()?.action === "whole" && expansion.error()}>
-            {(e) => <div class="diff-note error">{e().message}</div>}
-          </Show>
-          <Show when={mode() === "unified"} fallback={<SplitTable file={props.file} blocks={expansion.blocks()} expansion={expansion} marks={marks} noComments={props.wholeChange} />}>
-            <UnifiedTable file={props.file} blocks={expansion.blocks()} expansion={expansion} marks={marks} noComments={props.wholeChange} />
-          </Show>
-        </Show>
       </Show>
     </section>
   );
+}
+
+/**
+ * A file's body slides (slide.ts) only as far as the window shows it: what lies below the window changes at
+ * once, unseen. A close is at once while the header is stuck over the file scrolled past (the page goes back to
+ * the file then, see closedFile in codeNav.ts), and near the end of the page (the window would follow the page as
+ * it shortens): in both the file would move on the screen, and the keyboard's place in the diff is kept by where
+ * things are on the screen.
+ */
+function useSlide(open: () => boolean, section: () => HTMLElement | undefined, header: () => HTMLElement | undefined) {
+  const room = (el: HTMLElement) => Math.max(0, innerHeight - el.getBoundingClientRect().top);
+  return createSlide(open, {
+    reach: (body, height) => Math.min(height, room(body)),
+    // Measured before the browser has laid out the new chunks, the body would have their guessed height (the
+    // lines without the comments among them), and slide to that before jumping to its own.
+    prepare: (body) => settleChunksIn(body, 0, innerHeight),
+    shutAtOnce: (body) => {
+      const s = section(), h = header();
+      const stuck = !!s && !!h && s.getBoundingClientRect().top < h.getBoundingClientRect().top - 1;
+      const pulls = document.documentElement.scrollHeight - body.getBoundingClientRect().height < scrollY + innerHeight;
+      return stuck || pulls;
+    },
+  });
+}
+
+/**
+ * A diff chunk the browser has not laid out yet takes a guessed height (Chunks), and new chunks on screen are
+ * only laid out a frame after they appear. This lays out at once the chunks in `root` between `above` and `below`
+ * (from the window's top), for the frames until the browser keeps their real size itself.
+ */
+export function settleChunksIn(root: ParentNode, above: number, below: number) {
+  const eager: HTMLElement[] = [];
+  for (const chunk of root.querySelectorAll<HTMLElement>(".diff-chunk")) {
+    const rect = chunk.getBoundingClientRect(); // each read sees the real heights of the ones made eager before
+    if (rect.top > below) break;
+    if (rect.bottom < above) continue;
+    chunk.classList.add("eager");
+    eager.push(chunk);
+  }
+  // From then on content-visibility keeps their remembered size.
+  requestAnimationFrame(() => requestAnimationFrame(() => eager.forEach((c) => c.classList.remove("eager"))));
 }
 
 /** The changed lines marked as viewed, for the file a diff shows. */
@@ -390,7 +452,6 @@ function useLineComments(file: () => DiffFile, lines: () => DiffLine[], disabled
     /** The shown line with this `data-line-key`. */
     lineOf: (key: string) => byKey().get(key),
     hasSelection: () => !!shown(),
-    hasHover: () => !!hovered(),
     /** The threads under a line, then the comment being written on the selection that ends there. */
     conversationsOf: (line: DiffLine) => comments.conversations(threads().get(keyOf(line)) ?? [], composed()?.last === line ? pending() : undefined),
     /** Pointer down in a line's gutter: starts a selection there, or extends the current one with shift. */
@@ -414,7 +475,7 @@ function useLineComments(file: () => DiffFile, lines: () => DiffLine[], disabled
       const sp = shown();
       return !!sp && within(line, sp.lo, sp.hi);
     },
-    /** In the range of the thread under the pointer. */
+    /** In the range of the thread under the pointer: its line numbers take the card's yellow. */
     isHighlighted: (line: DiffLine) => {
       const a = hovered();
       if (!a) return false;
@@ -457,7 +518,7 @@ function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expan
                 <>
                   <tr
                     class={`line ${row.line.kind}`}
-                    classList={{ chg: row.line.kind !== "context", "chg-start": starts().has(row), viewed: props.marks.is(row.line) }}
+                    classList={{ chg: row.line.kind !== "context", "chg-start": starts().has(row), viewed: props.marks.is(row.line), "thread-hover": lc.isHighlighted(row.line) }}
                     data-line-key={lc.keyOf(row.line)}
                   >
                     <td class="num" onPointerDown={(e) => lc.press(e, row.line)}>
@@ -508,12 +569,22 @@ function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansi
               ) : (
                 <>
                   <tr class="line" classList={{ chg: changed(row), "chg-start": starts().has(row), viewed: viewed(row) }}>
-                    <td class={`num ${row.left?.kind ?? "empty"}`} data-line-key={key(row.left)} onPointerDown={(e) => press(e, row.left)}>
+                    <td
+                      class={`num ${row.left?.kind ?? "empty"}`}
+                      classList={{ "thread-hover": !!row.left && lc.isHighlighted(row.left) }}
+                      data-line-key={key(row.left)}
+                      onPointerDown={(e) => press(e, row.left)}
+                    >
                       {row.left?.oldNumber}
                       <Show when={row.left}>{(l) => <AddCommentButton lc={lc} line={l()} />}</Show>
                     </td>
                     <td class={`code ${row.left?.kind ?? "empty"}`} innerHTML={row.left?.html ?? ""} data-line-key={key(row.left)} />
-                    <td class={`num ${row.right?.kind ?? "empty"}`} data-line-key={key(row.right)} onPointerDown={(e) => press(e, row.right)}>
+                    <td
+                      class={`num ${row.right?.kind ?? "empty"}`}
+                      classList={{ "thread-hover": !!row.right && lc.isHighlighted(row.right) }}
+                      data-line-key={key(row.right)}
+                      onPointerDown={(e) => press(e, row.right)}
+                    >
                       {row.right?.newNumber}
                       <Show when={row.right !== row.left && row.right}>{(r) => <AddCommentButton lc={lc} line={r()} />}</Show>
                     </td>
@@ -531,8 +602,8 @@ function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansi
 
 /** Slots per chunk of a diff table. */
 const CHUNK_SLOTS = 100;
-/** Height of a line row, for the size of a chunk not laid out yet. */
-const ROW_HEIGHT = 24;
+/** Height of a line row, for the size of a chunk not laid out yet: the line height of `.diff-table` in styles.css. */
+const ROW_HEIGHT = 20;
 
 /** The rows of a table, and the same rows grouped by chunk (`ids` in order). */
 type Chunked<T> = { rows: T[]; ids: number[]; byId: Map<number, T[]> };
@@ -598,9 +669,9 @@ function Chunks<T>(props: { chunks: Chunked<T>; class: string; commentable: bool
 }
 
 /**
- * Frames drawn over the table: around the lines selected for a new comment
- * (with a bar on the left) and around the lines of the thread under the
- * pointer. Measured from the cells marked with `data-line-key`, so the frame
+ * The frame drawn over the table around the lines selected for a new comment
+ * (the lines of a thread under the pointer light their numbers instead, see
+ * `thread-hover`). Measured from the cells marked with `data-line-key`, so the frame
  * keeps the diff's colours visible and spans whatever cells the lines occupy
  * (one side or both in the split view). Re-measured when the selection or
  * the rows change, and when the table resizes (threads opening, expanding).
@@ -609,7 +680,6 @@ function SelectionFrames(props: { lc: LineComments; rows: () => unknown }) {
   type Box = { top: number; left: number; width: number; height: number };
   const [tick, setTick] = createSignal(0);
   const [selected, setSelected] = createSignal<Box | null>(null);
-  const [hovered, setHovered] = createSignal<Box | null>(null);
   let frames!: HTMLDivElement;
   const host = () => frames?.parentElement ?? undefined;
 
@@ -641,13 +711,11 @@ function SelectionFrames(props: { lc: LineComments; rows: () => unknown }) {
     tick();
     props.rows();
     setSelected(measure(props.lc.hasSelection(), props.lc.isSelected));
-    setHovered(measure(props.lc.hasHover(), props.lc.isHighlighted));
   });
 
   const style = (b: Box) => ({ top: `${b.top}px`, left: `${b.left}px`, width: `${b.width}px`, height: `${b.height}px` });
   return (
     <div ref={frames} class="line-frames" aria-hidden="true">
-      <Show when={hovered()}>{(b) => <div class="line-frame hover" style={style(b())} />}</Show>
       <Show when={selected()}>{(b) => <div class="line-frame" style={style(b())} />}</Show>
     </div>
   );
@@ -696,44 +764,118 @@ function AddCommentButton(props: { lc: LineComments; line: DiffLine }) {
         class="add-comment"
         title="Comment on this line. Drag along the line numbers to select several lines; shift+click extends the selection"
         // A pointer press is handled by the gutter cell; `detail` 0 is a keyboard or scripted click.
+        aria-label="Comment on this line"
         onClick={(e) => e.detail === 0 && props.lc.select(props.line, e.shiftKey)}
       >
-        +
+        <PlusIcon />
       </button>
     </Show>
   );
 }
 
-/** The row under a line holding its threads and/or the composer. */
+/**
+ * The row under a line holding its threads and/or the composer, as cards on the code column. In the split
+ * view they sit on the half of the side they are on.
+ */
 function LineThreads(props: { line: DiffLine; lc: LineComments; cols: number }) {
+  const conversations = () => props.lc.conversationsOf(props.line);
+  const side = () => {
+    const c = conversations()[0];
+    return ((c?.thread()?.anchor as LineAnchor | undefined) ?? props.lc.selectionAnchor())?.side ?? "new";
+  };
   return (
-    <Show when={props.lc.conversationsOf(props.line).length > 0}>
-      <tr class="comment-row">
+    <Show when={conversations().length > 0}>
+      <tr class={`comment-row side-${side()}`}>
         <td colSpan={props.cols}>
-          <For each={props.lc.conversationsOf(props.line)}>
+          <For each={conversations()}>
             {(c) => {
               const threadAnchor = () => c.thread()?.anchor as LineAnchor | undefined;
               const anchor = () => threadAnchor() ?? props.lc.selectionAnchor();
               return (
-                <div
+                <InlineCard
                   class={c.thread() ? "line-thread" : "line-composer"}
-                  onMouseEnter={() => threadAnchor() && props.lc.hover(threadAnchor()!)}
-                  onMouseLeave={() => props.lc.hover(null)}
-                >
-                  <Show when={anchor() && isRange(anchor()!)}>
-                    <div class="range-label">{lineLabel(anchor()!)}</div>
-                  </Show>
-                  <CommentThread
-                    thread={c.thread()}
-                    first={{ initialText: props.lc.draft(), onTextChange: props.lc.setDraft, start: props.lc.start, cancel: props.lc.cancel }}
-                  />
-                </div>
+                  label={anchor() ? lineLabel(anchor()!) : ""}
+                  ranged={!!anchor() && isRange(anchor()!)}
+                  conversation={c}
+                  first={{ initialText: props.lc.draft(), onTextChange: props.lc.setDraft, start: props.lc.start, cancel: props.lc.cancel }}
+                  onHover={(on) => props.lc.hover(on ? (threadAnchor() ?? null) : null)}
+                />
               );
             }}
           </For>
         </td>
       </tr>
     </Show>
+  );
+}
+
+/**
+ * A thread in a diff, as a card on the code column (styles.css, .inline-card): a head naming what it is on and how
+ * it stands, then the thread. A click on the head folds the card to its head (slide.ts), the first message showing
+ * in it then, as a margin card does; a new comment's card does not fold. `ranged`: on several lines (the label is
+ * then a `.range-label`).
+ */
+function InlineCard(props: {
+  label: string;
+  conversation: Conversation;
+  first: FirstComment;
+  ranged?: boolean;
+  class?: string;
+  onHover?: (on: boolean) => void;
+}) {
+  const thread = () => props.conversation.thread();
+  const collapsed = () => thread() !== undefined && isThreadCollapsed(thread()!.id);
+  const slide = createSlide(() => !collapsed(), { fade: true, duration: (d) => Math.min(250, Math.max(150, d / 1.2)) });
+  const label = () => <span classList={{ "inline-label": true, "range-label": !!props.ranged }}>{props.label}</span>;
+  return (
+    <div
+      class={`inline-card ${props.class ?? ""}`}
+      classList={{ collapsed: collapsed(), shut: !slide.mounted(), composing: !thread() }}
+      onMouseEnter={() => props.onHover?.(true)}
+      onMouseLeave={() => props.onHover?.(false)}
+    >
+      <Show
+        when={thread()}
+        fallback={
+          <div class="inline-card-head">
+            {label()}
+            {/* Empty, holding the line's height and baseline (styles.css). */}
+            <span class="inline-excerpt" aria-hidden="true">
+              {"\u200b"}
+            </span>
+            <span class="inline-meta">New comment</span>
+          </div>
+        }
+      >
+        {(t) => (
+          <button
+            class="inline-card-head"
+            onClick={() => {
+              slide.byClick();
+              toggleThreadCollapsed(t().id);
+            }}
+            title={collapsed() ? "Expand" : "Collapse"}
+            aria-expanded={!collapsed()}
+          >
+            {label()}
+            {/* The first message, shown while the card is folded (styles.css). */}
+            <span class="inline-excerpt" aria-hidden={!collapsed()}>
+              {t().messages[0]?.text}
+            </span>
+            <span class="inline-meta">{threadSummary(t())}</span>
+            <span class="inline-chevron">
+              <ChevronDownIcon />
+            </span>
+          </button>
+        )}
+      </Show>
+      {/* Stays mounted while it slides shut (slide.ts). */}
+      <Show when={slide.mounted()}>
+        <div class="inline-card-body" ref={slide.ref}>
+          <CommentThread thread={thread()} first={props.first} />
+        </div>
+      </Show>
+    </div>
   );
 }
 
@@ -755,12 +897,12 @@ function HunkRow(props: { header: HeaderBlock; expansion: Expansion; marks: Mark
   return (
     <tr class="hunk">
       <td class="hunk-expand" colSpan={props.numCols}>
-        <Show when={!props.header.all} fallback={<ExpandButton title="Expand all" label="↕" onClick={() => expand("all")} />}>
+        <Show when={!props.header.all} fallback={<ExpandButton title="Expand all" icon={<ExpandAllIcon />} onClick={() => expand("all")} />}>
           <Show when={props.header.down}>
-            <ExpandButton title="Expand down" label="↓" onClick={() => expand("down")} />
+            <ExpandButton title="Expand down" icon={<ExpandDownIcon />} onClick={() => expand("down")} />
           </Show>
           <Show when={props.header.up}>
-            <ExpandButton title="Expand up" label="↑" onClick={() => expand("up")} />
+            <ExpandButton title="Expand up" icon={<ExpandUpIcon />} onClick={() => expand("up")} />
           </Show>
         </Show>
       </td>
@@ -778,11 +920,14 @@ function HunkRow(props: { header: HeaderBlock; expansion: Expansion; marks: Mark
           </label>
         </Show>
         <Show when={h()}>
-          {(hunk) => (
-            <>
-              @@ -{hunk().oldStart},{hunk().oldLines} +{hunk().newStart},{hunk().newLines} @@ {hunk().header}
-            </>
-          )}
+          {(hunk) => {
+            const text = () => `@@ -${hunk().oldStart},${hunk().oldLines} +${hunk().newStart},${hunk().newLines} @@ ${hunk().header}`;
+            return (
+              <span class="hunk-text" title={text()}>
+                {text()}
+              </span>
+            );
+          }}
         </Show>
         <Show when={failed()}>{(e) => <span class="error"> {e().message}</span>}</Show>
       </td>
@@ -790,10 +935,29 @@ function HunkRow(props: { header: HeaderBlock; expansion: Expansion; marks: Mark
   );
 }
 
-function ExpandButton(props: { title: string; label: string; onClick: () => void }) {
+/**
+ * The lines an expand brings in fade in (`.revealing` in styles.css) instead of appearing in one frame. Only rows
+ * inserted while the class is on do: the ones already there stay as they are. It stays on a while, for a first
+ * expand that waits for the file to load.
+ */
+function reveal(file: Element | null) {
+  if (!file || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  file.classList.add("revealing");
+  setTimeout(() => file.classList.remove("revealing"), 1000);
+}
+
+function ExpandButton(props: { title: string; icon: JSX.Element; onClick: () => void }) {
   return (
-    <button class="expand" title={props.title} onClick={props.onClick}>
-      {props.label}
+    <button
+      class="expand"
+      title={props.title}
+      aria-label={props.title}
+      onClick={(e) => {
+        reveal(e.currentTarget.closest(".diff"));
+        props.onClick();
+      }}
+    >
+      {props.icon}
     </button>
   );
 }

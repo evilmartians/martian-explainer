@@ -14,6 +14,8 @@ import { Portal } from "solid-js/web";
 import type { DecisionAnchor, TextAnchor, Thread } from "../../core/types.ts";
 import { useComments, type Conversation } from "../comments.tsx";
 import { CommentThread, quoteInReply } from "./CommentThread.tsx";
+import { ChevronDownIcon } from "../icons.tsx";
+import { createSlide } from "../slide.ts";
 
 /** What a margin thread is on: a passage of an aspect or of a decision, or a decision as a whole. */
 export type Quoting = TextAnchor | DecisionAnchor;
@@ -187,6 +189,10 @@ export function expandThread(id: number) {
   if (collapsed().has(id)) toggleCollapsed(id);
 }
 
+/** Whether the card of thread `id` (in the margin or in a diff) is folded to its head. */
+export const isThreadCollapsed = (id: number) => collapsed().has(id);
+export { toggleCollapsed as toggleThreadCollapsed };
+
 const GAP = 8;
 
 /**
@@ -285,7 +291,13 @@ export function MarginThreads(props: {
   const schedule = () => {
     if (!frame) frame = requestAnimationFrame(() => ((frame = 0), layout()));
   };
-  const resizes = new ResizeObserver(schedule);
+  // On a resize the cards are placed in the same frame: one sliding open or shut moves those below it frame by
+  // frame, together (no transition of their own then, see styles.css). Other changes wait for the next frame.
+  const resizes = new ResizeObserver(() => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    layout();
+  });
   createEffect(() => {
     const text = props.text();
     if (text) resizes.observe(text);
@@ -328,8 +340,36 @@ export function MarginThreads(props: {
           const quoting: Quoting = (c.thread()?.anchor as Quoting | undefined) ?? untrack(pending)!;
           const id = () => c.thread()?.id;
           const isCollapsed = () => id() !== undefined && collapsed().has(id()!);
+          let cardEl: HTMLElement | undefined;
+          // Its thread slides and fades into the head (styles.css, .margin-card); a long one takes a little longer.
+          // The quote in the head goes from its three lines to one (or back) in the same timing, not at the end.
+          const slide = createSlide(() => !isCollapsed(), {
+            fade: true,
+            duration: (d) => Math.min(250, Math.max(150, d / 1.2)),
+            alongside: (way, timing) => {
+              const quote = cardEl?.querySelector<HTMLElement>(".margin-quote");
+              if (!quote) return [];
+              const at = quote.getBoundingClientRect().height;
+              const turning = quote.getAnimations().length > 0;
+              for (const a of quote.getAnimations()) a.cancel();
+              const own = quote.getBoundingClientRect().height; // its lines as it is now: up to three
+              const line = parseFloat(getComputedStyle(quote).lineHeight);
+              const from = turning ? at : way === "opening" ? line : own;
+              const to = way === "opening" ? own : line;
+              return from === to ? [] : [quote.animate({ height: [`${from}px`, `${to}px`] }, timing)];
+            },
+          });
           return (
-            <div class="margin-card" classList={{ collapsed: isCollapsed(), active: !c.thread() || hovered() === c }} ref={card(c, quoting)} {...hover(c)}>
+            <div
+              class="margin-card"
+              // `collapsed` from the click (the chevron turns at once), `shut` once the thread is gone (the head takes its short form then).
+              classList={{ collapsed: isCollapsed(), shut: !slide.mounted(), active: !c.thread() || hovered() === c }}
+              ref={(el) => {
+                cardEl = el;
+                card(c, quoting)(el);
+              }}
+              {...hover(c)}
+            >
               <Show
                 when={c.thread()}
                 fallback={
@@ -339,28 +379,42 @@ export function MarginThreads(props: {
                 }
               >
                 {(t) => (
-                  <button class="margin-card-head" onClick={() => toggleCollapsed(t().id)} title={isCollapsed() ? "Expand" : "Collapse"} aria-expanded={!isCollapsed()}>
+                  <button
+                    class="margin-card-head"
+                    onClick={() => {
+                      slide.byClick();
+                      toggleCollapsed(t().id);
+                    }}
+                    title={isCollapsed() ? "Expand" : "Collapse"}
+                    aria-expanded={!isCollapsed()}
+                  >
                     <span class="margin-quote">{cardLabel(quoting)}</span>
+                    {/* Laid over the end of the quote while the card is closed (styles.css). */}
+                    <span class="margin-summary" aria-hidden={!isCollapsed()}>
+                      {threadSummary(t())}
+                    </span>
                     <span class="margin-meta">
-                      <Show when={isCollapsed()}>
-                        <span>{messageSummary(t())}</span>
-                      </Show>
-                      <span class="margin-chevron">{isCollapsed() ? "▸" : "▾"}</span>
+                      <span class="margin-chevron">
+                        <ChevronDownIcon />
+                      </span>
                     </span>
                   </button>
                 )}
               </Show>
-              <Show when={!isCollapsed()}>
-                <CommentThread
-                  thread={c.thread()}
-                  first={{
-                    start: async (text) => {
-                      await comments.start(quoting, text, c);
-                      props.onDone();
-                    },
-                    cancel: props.onDone,
-                  }}
-                />
+              {/* Stays mounted while it slides shut (slide.ts). */}
+              <Show when={slide.mounted()}>
+                <div class="margin-card-body" ref={slide.ref}>
+                  <CommentThread
+                    thread={c.thread()}
+                    first={{
+                      start: async (text) => {
+                        await comments.start(quoting, text, c);
+                        props.onDone();
+                      },
+                      cancel: props.onDone,
+                    }}
+                  />
+                </div>
               </Show>
             </div>
           );
@@ -375,6 +429,16 @@ export function messageSummary(t: Thread): string {
   const n = t.messages.length;
   const waiting = t.messages.at(-1)?.author === "user";
   return `${n} ${n === 1 ? "message" : "messages"}${waiting ? " · waiting" : ""}`;
+}
+
+/** A card's summary of its thread: the messages, the changes it asks for, and whether it waits for the agent. */
+export function threadSummary(t: Thread): string {
+  const n = t.messages.length;
+  const c = t.changes?.length ?? 0;
+  const parts = [`${n} ${n === 1 ? "message" : "messages"}`];
+  if (c > 0) parts.push(`${c} requested ${c === 1 ? "change" : "changes"}`);
+  if (t.messages.at(-1)?.author === "user") parts.push("waiting");
+  return parts.join(" · ");
 }
 
 /** Uses the CSS Custom Highlight API: no DOM changes, works across element boundaries; browsers without it show nothing. */

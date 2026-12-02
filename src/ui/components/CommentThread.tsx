@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createSignal, on } from "solid-js";
 import type { Thread } from "../../core/types.ts";
 import { useComments } from "../comments.tsx";
+import { CheckIcon } from "../icons.tsx";
 
 // A passage selected inside a thread, waiting to be quoted in its reply box.
 const [quoted, setQuoted] = createSignal<{ threadId: number; quote: string } | null>(null);
@@ -77,7 +78,10 @@ export function CommentThread(props: { thread: Thread | undefined; first?: First
         <Show when={props.thread?.changes}>
           {(changes) => (
             <div class="message noted">
-              <div class="message-author">{changes().length === 1 ? "Requested change" : "Requested changes"}</div>
+              <div class="message-author">
+                <CheckIcon />
+                {changes().length === 1 ? "Requested change" : "Requested changes"}
+              </div>
               <Show when={changes().length > 1} fallback={changes()[0].text}>
                 <ul>
                   <For each={changes()}>{(c) => <li>{c.text}</li>}</For>
@@ -90,7 +94,7 @@ export function CommentThread(props: { thread: Thread | undefined; first?: First
           <div class="message pending">
             <Show when={!readOnly()} fallback={<span>Not answered.</span>}>
               <Show when={comments.state()?.agentConnected} fallback={<span>Waiting for the agent. It is not listening right now; the answer comes when it reconnects.</span>}>
-                <Show when={comments.state()?.unstreamed?.[props.thread!.id]} fallback={<span>{progress()?.activity ?? "Agent is thinking"}…</span>}>
+                <Show when={comments.state()?.unstreamed?.[props.thread!.id]} fallback={<span class="thinking">{progress()?.activity ?? "Agent is thinking"}…</span>}>
                   {(reason) => <span>The agent in the terminal is answering this one, so the answer will arrive in one piece. It could not be streamed: {reason()}</span>}
                 </Show>
               </Show>
@@ -219,6 +223,6 @@ function focusEnd(el: HTMLTextAreaElement) {
   el.focus({ preventScroll: true });
   el.setSelectionRange(el.value.length, el.value.length);
   requestAnimationFrame(() =>
-    requestAnimationFrame(() => (el.closest(".composer") ?? el).scrollIntoView({ block: "nearest", behavior: "smooth" })),
+    requestAnimationFrame(() => (el.closest(".composer") ?? el).scrollIntoView({ block: "nearest" })),
   );
 }

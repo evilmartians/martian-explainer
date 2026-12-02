@@ -1,7 +1,8 @@
 import { createHighlighter, bundledLanguages, type Highlighter } from "shiki";
 import type { DiffFile, Hunk } from "./types.ts";
+import { SYNTAX_DARK, SYNTAX_LIGHT } from "./syntaxColors.ts";
 
-const THEMES = { light: "github-light", dark: "github-dark-default" } as const;
+const THEMES = { light: "github-light-default", dark: "github-dark-default" } as const;
 
 let highlighterPromise: Promise<Highlighter> | null = null;
 
@@ -86,7 +87,7 @@ function highlightBlock(highlighter: Highlighter, lines: string[], lang: string)
     for (const t of tokens[k] ?? []) {
       const light = t.variants.light?.color?.toLowerCase() ?? fgLight;
       const dark = t.variants.dark?.color?.toLowerCase() ?? fgDark;
-      const style = t.content.trim() && (light !== fgLight || dark !== fgDark) ? `--l:${light};--d:${dark}` : null;
+      const style = t.content.trim() && (light !== fgLight || dark !== fgDark) ? `--l:${SYNTAX_LIGHT[light] ?? light};--d:${SYNTAX_DARK[dark] ?? dark}` : null;
       const last = runs[runs.length - 1];
       if (last && (last.style === style || !t.content.trim())) last.text += t.content;
       else runs.push({ style, text: t.content });

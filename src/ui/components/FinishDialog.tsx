@@ -4,6 +4,7 @@ import { useComments } from "../comments.tsx";
 import { useReview } from "../review.tsx";
 import { changeItem, draftNote } from "../finalNote.ts";
 import { ThreadsInFull } from "./ThreadList.tsx";
+import { ChevronRightIcon, XmarkIcon } from "../icons.tsx";
 
 // Module-level so that any "Finish review" button can open the one dialog
 // rendered by the layout, and a draft survives closing and reopening it.
@@ -56,8 +57,24 @@ export function FinishDialog() {
     setDraft((note) => draftNote(note, items, drafted));
   });
 
+  // Closing fades the dialog out, faster than it came in (150ms against 200ms), then takes it away.
+  // "Show in the review" takes it away at once: the page moves to a thread under it.
+  let backdrop: HTMLDivElement | undefined;
+  let dialog: HTMLDivElement | undefined;
+  let leaving = false;
+  const leave = () => {
+    if (leaving) return;
+    if (!backdrop || !dialog || matchMedia("(prefers-reduced-motion: reduce)").matches) return setOpen(false);
+    leaving = true;
+    const timing = { duration: 150, easing: "cubic-bezier(0.23, 1, 0.32, 1)", fill: "forwards" as const };
+    backdrop.animate({ opacity: [1, 0] }, timing);
+    dialog.animate({ opacity: [1, 0], scale: [1, 0.97] }, timing).finished.then(() => {
+      leaving = false;
+      setOpen(false);
+    });
+  };
   const close = () => {
-    if (!busy()) setOpen(false);
+    if (!busy()) leave();
   };
   const finish = async () => {
     if (busy()) return;
@@ -66,7 +83,7 @@ export function FinishDialog() {
     try {
       await comments.finish(draft());
       setDraft("");
-      setOpen(false);
+      leave();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -76,8 +93,9 @@ export function FinishDialog() {
 
   return (
     <Show when={open()}>
-      <div class="modal-backdrop" onClick={close}>
+      <div class="modal-backdrop" ref={backdrop} onClick={close}>
         <div
+          ref={dialog}
           class="modal finish-modal"
           role="dialog"
           aria-modal="true"
@@ -92,8 +110,8 @@ export function FinishDialog() {
         >
           <div class="modal-title" id="finish-title">
             Finish review
-            <button class="icon-button" onClick={close} title="Close (Esc)">
-              ×
+            <button class="icon-button" onClick={close} title="Close (Esc)" aria-label="Close">
+              <XmarkIcon />
             </button>
           </div>
           <p class="muted finish-summary">
@@ -112,8 +130,11 @@ export function FinishDialog() {
           />
           <Show when={threads().length > 0}>
             <details class="finish-threads">
-              <summary>{threads().length === 1 ? "Read the conversation" : `Read all ${threads().length} conversations`}</summary>
-              <ThreadsInFull threads={threads()} onShow={past() ? undefined : close} />
+              <summary>
+                <ChevronRightIcon class="chevron" />
+                {threads().length === 1 ? "Read the conversation" : `Read all ${threads().length} conversations`}
+              </summary>
+              <ThreadsInFull threads={threads()} onShow={past() ? undefined : () => setOpen(false)} />
             </details>
           </Show>
           <Show when={error()}>
