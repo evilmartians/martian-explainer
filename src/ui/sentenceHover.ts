@@ -9,10 +9,10 @@ import { splitSentences } from "./sentences.ts";
 
 /** On one sentence for this long: it is lit. A pointer only crossing a sentence leaves it sooner. */
 const SETTLE_MS = 90;
-/** Off the sentence and not on the way to its actions for this long: they go. */
-const LEAVE_MS = 250;
-/** Stopped on the way to the actions: the sentence under the pointer takes over after all. */
+/** Stopped on the way to the actions: they go after all (or the sentence under the pointer takes over). */
 const STALL_MS = 300;
+/** This far back from the nearest it came to the actions, the pointer is no longer going to them (px). */
+const TURN_BACK = 4;
 /** Nothing is lit this soon after the page scrolled. */
 const SCROLL_QUIET_MS = 150;
 
@@ -60,9 +60,13 @@ export function trackSentences(o: {
   let layoutGen = 0; // goes up when the text may have moved: line boxes are measured again
   let lit: Sentence | null = null;
   let pending: Sentence | null = null;
-  let settleTimer = 0, leaveTimer = 0, stallTimer = 0, frame = 0;
+  let settleTimer = 0, stallTimer = 0, frame = 0;
   let stalled = false, mouseIsDown = false;
-  let px = -1, py = -1, anchorX = 0, anchorY = 0, lastScroll = 0;
+  let px = -1, py = -1, lastScroll = 0;
+  // Where the pointer last was on the lit sentence, and how far from the actions that is.
+  let anchorX = 0, anchorY = 0, anchorGap = Infinity;
+  // Since the pointer left the lit sentence: the nearest it has come to the actions, and whether it has been on them.
+  let nearest = Infinity, fromActions = false;
   let target: Element | null = null;
   let watched: HTMLElement | undefined;
 
@@ -184,15 +188,14 @@ export function trackSentences(o: {
     css.highlights.set(HIGHLIGHT, highlight);
   }
 
-  const stop = (...timers: Array<"settle" | "leave" | "stall">) => {
+  const stop = (...timers: Array<"settle" | "stall">) => {
     for (const t of timers) {
       if (t === "settle") (clearTimeout(settleTimer), (settleTimer = 0), (pending = null));
-      if (t === "leave") (clearTimeout(leaveTimer), (leaveTimer = 0));
       if (t === "stall") (clearTimeout(stallTimer), (stallTimer = 0));
     }
   };
   function clear() {
-    stop("settle", "leave", "stall");
+    stop("settle", "stall");
     stalled = false;
     if (!lit) return;
     lit = null;
@@ -209,16 +212,33 @@ export function trackSentences(o: {
     if (selecting() || !o.enabled()) return;
     clear();
     lit = s;
-    anchorX = x;
-    anchorY = y;
     paint(s.range);
     const box = s.block.getBoundingClientRect();
     o.show(s, { left: line.left + box.left, right: line.right + box.left, top: line.top + box.top, bottom: line.bottom + box.top }, x);
+    onSentence(x, y);
+  }
+
+  /** How far the point is from the actions; 0 on them. */
+  function gapTo(r: DOMRect, x: number, y: number): number {
+    return Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+  }
+  /** The pointer is on the lit sentence, here. */
+  function onSentence(x: number, y: number) {
+    const r = o.actions()?.getBoundingClientRect();
+    anchorX = x;
+    anchorY = y;
+    anchorGap = r ? gapTo(r, x, y) : Infinity;
+    nearest = Infinity;
+    fromActions = false;
+    stalled = false;
+    stop("stall");
   }
 
   /**
-   * On the way to the actions: inside the triangle from where the pointer last was on the lit sentence to the
-   * near edge of the actions (a menu's "safe triangle"). There the lit sentence stays, whatever else is crossed.
+   * Whether the pointer, off the lit sentence, is going to its actions. It is when it is inside the triangle from
+   * where it last was on the sentence to the near edge of the actions (a menu's "safe triangle") and is getting
+   * nearer to them: nearer than it was on the sentence, and not turning back. Coming back from the actions, the
+   * triangle alone counts. There the lit sentence stays, whatever else is crossed; anywhere else it goes at once.
    */
   function onTheWay(x: number, y: number): boolean {
     const r = o.actions()?.getBoundingClientRect();
@@ -230,7 +250,12 @@ export function trackSentences(o: {
     const ax = anchorX, ay = anchorY + (above ? 10 : -10);
     const side = (x1: number, y1: number, x2: number, y2: number) => (x - x2) * (y1 - y2) - (x1 - x2) * (y - y2);
     const d1 = side(ax, ay, r.left - 12, edge), d2 = side(r.left - 12, edge, r.right + 12, edge), d3 = side(r.right + 12, edge, ax, ay);
-    return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+    if ((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)) return false;
+    if (fromActions) return true;
+    const gap = gapTo(r, x, y);
+    if (gap > anchorGap - 0.5 || gap > nearest + TURN_BACK) return false;
+    nearest = Math.min(nearest, gap);
+    return true;
   }
 
   /** The hover work: at most once per animation frame, however many moves came in. */
@@ -238,7 +263,10 @@ export function trackSentences(o: {
     frame = 0;
     if (!o.enabled()) return unlight();
     if (selecting() || performance.now() - lastScroll < SCROLL_QUIET_MS) return;
-    if (target && o.actions()?.contains(target)) return stop("settle", "leave", "stall");
+    if (target && o.actions()?.contains(target)) {
+      fromActions = true;
+      return stop("settle", "stall");
+    }
     const hit = sentenceAt(target, px, py);
     if (!lit) {
       // Nothing lit: the sentence the pointer stays on for SETTLE_MS is.
@@ -255,13 +283,10 @@ export function trackSentences(o: {
         }, SETTLE_MS);
       }
     } else if (hit?.s === lit) {
-      anchorX = px;
-      anchorY = py;
-      stalled = false;
-      stop("leave", "stall");
+      onSentence(px, py);
     } else if (!stalled && onTheWay(px, py)) {
       // Heading for the actions: the lit sentence stays, unless the pointer stops here.
-      stop("leave", "stall");
+      stop("stall");
       stallTimer = window.setTimeout(() => {
         stallTimer = 0;
         stalled = true;
@@ -269,8 +294,8 @@ export function trackSentences(o: {
       }, STALL_MS);
     } else if (hit) {
       light(hit.s, hit.line, px, py); // from one sentence to the next: at once
-    } else if (!leaveTimer) {
-      leaveTimer = window.setTimeout(unlight, LEAVE_MS);
+    } else {
+      unlight(); // off its text and not going to its actions: it goes at once
     }
   }
 
@@ -286,8 +311,7 @@ export function trackSentences(o: {
   };
   const onLeave = () => {
     target = null;
-    stop("settle");
-    if (lit && !leaveTimer) leaveTimer = window.setTimeout(unlight, LEAVE_MS);
+    unlight();
   };
   // A press starts an ordinary selection (or is a plain click): the sentence's actions get out of the way.
   const onDown = (e: MouseEvent) => {

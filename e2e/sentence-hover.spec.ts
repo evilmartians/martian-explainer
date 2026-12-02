@@ -82,20 +82,67 @@ for (const [name, open] of [
   });
 }
 
-test("the actions stay while the pointer travels to them over other text, and go when it leaves", async ({ page, mex }) => {
+/** Two frames on: the page has done its work for the last move of the pointer. */
+const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+
+test("the actions stay while the pointer travels to them over other text", async ({ page, mex }) => {
   const p = await mainPage(page, mex.url);
-  await pointAt(page, p, "asks for confirmation");
+  // On the second line of the paragraph: the way up to the actions crosses the line above.
+  await pointAt(page, p, "silently doing nothing");
   await expect(popover(page)).toBeVisible();
   const sentence = await lit(page);
 
   const box = (await popover(page).boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 15 });
-  await page.waitForTimeout(400); // longer than the sentence would stay lit with the pointer away
+  await page.waitForTimeout(400);
   await expect(popover(page)).toBeVisible();
   expect(await lit(page)).toBe(sentence);
 
-  await page.mouse.move(box.x + box.width / 2, 2, { steps: 10 }); // up, away from the text
-  await expect(popover(page)).toBeHidden();
+  // And back down from them to the sentence.
+  const { x, y } = await pointOn(p, "silently doing nothing");
+  await page.mouse.move(x, y, { steps: 15 });
+  await settled(page);
+  await expect(popover(page)).toBeVisible();
+  expect(await lit(page)).toBe(sentence);
+});
+
+test("the lit sentence and its actions go at once when the pointer leaves the text for somewhere else", async ({ page, mex }) => {
+  const p = await mainPage(page, mex.url);
+  const end = await p.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const rects = range.getClientRects();
+    const last = rects[rects.length - 1];
+    return { x: last.right, y: last.top + last.height / 2 };
+  });
+
+  // Sideways, into the blank after the end of the last line: under the actions, but no nearer to them.
+  await pointAt(page, p, "doing nothing");
+  await expect(popover(page)).toBeVisible();
+  await page.mouse.move(end.x + 40, end.y, { steps: 6 });
+  await settled(page);
+  expect(await popover(page).count()).toBe(0);
+  expect(await lit(page)).toBeNull();
+
+  // Down, away from the actions.
+  await pointAt(page, p, "doing nothing");
+  await expect(popover(page)).toBeVisible();
+  await page.mouse.move(end.x - 60, end.y + 24, { steps: 6 });
+  await settled(page);
+  expect(await popover(page).count()).toBe(0);
+  expect(await lit(page)).toBeNull();
+
+  // Towards the actions, then turning back before reaching them.
+  await pointAt(page, p, "asks for confirmation");
+  await expect(popover(page)).toBeVisible();
+  const from = await pointOn(p, "asks for confirmation");
+  const box = (await popover(page).boundingBox())!;
+  await page.mouse.move(from.x, box.y + box.height + 2, { steps: 4 }); // in the gap under them
+  await settled(page);
+  await expect(popover(page)).toBeVisible();
+  await page.mouse.move(from.x + 300, box.y + box.height + 2, { steps: 8 }); // and off sideways
+  await settled(page);
+  expect(await popover(page).count()).toBe(0);
   expect(await lit(page)).toBeNull();
 });
 
