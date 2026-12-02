@@ -71,7 +71,7 @@ codex plugin marketplace add evilmartians/martian-explainer --ref plugin
 codex plugin add mex@mex
 ```
 
-You can enable `Decisions` tab by enabling decisions collectings skill. Install it only locally and it will cost a small anount of context.
+You can enable `Decisions` tab by enabling decisions collectings skill. Install it only locally and it will cost a small amount of context.
 
 ```sh
 /plugin install mex-breadcrumbs@mex --scope local
