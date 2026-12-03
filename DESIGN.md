@@ -93,6 +93,17 @@ names what the thread is on (the quoted passage, or "Lines 23–27") with a summ
 reply box sit 4px in at 8px corners. Clicking the head folds the card to the head, where the first
 message (or the summary) then shows.
 
+## Summary lists, tables and diagrams
+
+An item of a summary list (a compromise, a change with a wide blast radius) has its title on a line of its
+own at 500, the text under it, and its likelihood as a dot and a label (red for Likely, orange for Possible,
+grey for Unlikely) before the explanation in the secondary tone. No bullets. Tables in an explanation are
+14/20 with 12px column heads in the secondary tone and hairlines between rows, no outer border.
+
+Diagrams (a `mermaid` block, drawn by `src/ui/diagrams.ts`) take the page's colours: subtle fills, grey
+borders, lines in the secondary tone, Geist at 14px, flat with no shadows. They are redrawn when the theme
+changes. Mermaid is loaded only on a page that has a diagram.
+
 ## Finish review
 
 The one loud control, since it is pressed once per review: a pink jelly (`.finish-button`), the same in both

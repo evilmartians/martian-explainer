@@ -5,9 +5,13 @@
   "description": "Martian Explainer: a skill and local UI for reviewing code changes by aspects",
   "license": "MIT",
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "packageManager": "pnpm@12.16.1",
-  "bin": { "mex": "./bin/mex" },
+  "bin": {
+    "mex": "./bin/mex"
+  },
   "scripts": {
     "build": "pnpm run build:ui && pnpm run build:server && pnpm run build:breadcrumbs",
     "build:ui": "vite build",
@@ -29,6 +33,7 @@
     "concurrently": "^9.0.0",
     "esbuild": "^0.25.0",
     "marked": "^15.0.0",
+    "mermaid": "^12.4.1",
     "shiki": "^3.0.0",
     "solid-js": "^1.9.0",
     "typescript": "^5.7.0",

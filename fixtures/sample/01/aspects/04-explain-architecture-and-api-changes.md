@@ -1,8 +1,24 @@
 # Explain architecture and API changes
 
-The public surface of `src/api/orders.ts` grows by one type (`OrderStatus`), one optional parameter on `listOrders`, and one new function `cancelOrder`. The UI row now imports a mutating function directly, which is the first place a presentational component calls the API without going through its parent.
+| Call | Before | Now |
+|---|---|---|
+| `listOrders` | one argument, all orders | an optional status as the second argument; old calls work as before |
+| `cancelOrder` | did not exist | the first write in a module that only read |
+
+The UI row now imports a mutating function directly, which is the first place a presentational component calls the API without going through its parent.
 
 ---
+
+The orders table used to get everything from its parent; now a row also reaches the API on its own.
+
+```mermaid
+flowchart LR
+  list[Orders list] -->|orders| row[Order row]
+  list -->|listOrders| api[orders API]
+  row -->|cancelOrder| api
+  row -.->|onChange| list
+  api --> db[(orders table)]
+```
 
 `listOrders(customerId, status?)` is backwards compatible: existing callers pass one argument and get all orders as before.
 

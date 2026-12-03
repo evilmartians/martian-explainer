@@ -96,3 +96,18 @@ test("derives aspect file names from aspects.md", () => {
   );
   assert.equal(specs[1].question, "Tell about assumptions and rules which force compromises");
 });
+
+test("gives a summary item its title line and likelihood mark, keeping the text", () => {
+  const a = parseAspect("05-x", "# Q\n\n- [Free text](#free-text): anything can be stored, `x` too.\n\n  Possible: only one writer today.\n\n- plain item\n\n---\n\n## Free text\n", diff);
+  assert.match(a.summaryHtml, /<li class="item"><p><span class="item-title"><a href="\/aspects\/05-x#free-text">Free text<\/a><\/span><span class="item-sep">: <\/span><span class="item-text">anything can be stored, <code>x<\/code> too\.<\/span><\/p>/);
+  assert.match(a.summaryHtml, /<p class="item-likelihood"><span class="likelihood likelihood-possible">Possible<\/span><span class="item-sep">: <\/span>only one writer today\.<\/p>/);
+  assert.match(a.summaryHtml, /<li>\s*<p>plain item<\/p>/);
+  assert.equal(a.summaryHtml.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(), "Free text: anything can be stored, x too. Possible: only one writer today. plain item");
+});
+
+test("leaves a mermaid block as a diagram for the UI to draw, outside the quotable text", () => {
+  const a = parseAspect("04-x", "# Q\n\ns\n\n---\n\n```mermaid\nflowchart LR\n  a --> b[\"<x>\"]\n```\n\n```ts\nconst a = 1;\n```\n", diff);
+  const html = a.details.flatMap((b) => (b.type === "html" ? [b.html] : [])).join("");
+  assert.match(html, /<div class="diagram" data-unquoted><pre><code>flowchart LR\n {2}a --&gt; b\[&quot;&lt;x&gt;&quot;\]<\/code><\/pre><\/div>/);
+  assert.match(html, /<pre><code class="language-ts">/);
+});
