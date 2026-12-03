@@ -79,7 +79,7 @@ npx skills add https://github.com/evilmartians/martian-explainer/tree/plugin/sta
 
 `-g` installs the skill for all your projects. Without it, the skill is copied into the project: add its directory to `.gitignore`, or the first review of uncommitted changes will include the skill's own files. Keep the agent session open during the review: it answers your comments and acts on the final note.
 
-You can enable `Decisions` tab by enabling decisions collectings skill. Install it only locally and it will cost a small anount of context.
+You can enable `Decisions` tab by enabling decisions collectings skill. Install it only locally and it will cost a small amount of context.
 
 ```sh
 /plugin install mex-breadcrumbs@mex --scope local
