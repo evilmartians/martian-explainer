@@ -1,0 +1,38 @@
+src/ui/diagrams.ts
+  s_3c7f3e57813432::t_87a47953378e24 13,32,75-97,101,107-109,119
+  s_3c7f3e57813432::t_1e13ed65c80552 125-135,138
+  s_3c7f3e57813432::t_5ce4c83e120894 139-146
+src/core/aspect.ts
+  s_3c7f3e57813432::t_7385e8a73ed737 40,42-43,62-63,68,86-88,143-146,151
+  s_3c7f3e57813432::t_87a47953378e24 53-58
+  s_3c7f3e57813432::t_250f8cbc3b10a9 59
+fixtures/sample/01/aspects/05-explain-compromises-and-questionable.md
+  s_3c7f3e57813432::t_87a47953378e24 3,7,11
+skills/mex/aspects.md
+  s_3c7f3e57813432::t_87a47953378e24 100,103,114,121
+src/ui/styles.css
+  s_3c7f3e57813432::t_87a47953378e24 621-623
+  s_3c7f3e57813432::t_7385e8a73ed737 566-567
+  s_3c7f3e57813432::t_62e09cf9f3fd9d 624
+src/ui/components/TextComments.tsx
+  s_3c7f3e57813432::t_87a47953378e24 143
+src/core/aspect.test.ts
+  s_3c7f3e57813432::t_ed56b216d78747 3,114-116
+  s_3c7f3e57813432::t_7385e8a73ed737 117-130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "643f4ed30b3d61e6383f6ec48f5026d746299276",
+  "prompts": {},
+  "sessions": {
+    "s_3c7f3e57813432": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a8ea244a-f043-46e5-8ae9-eb617cbc031a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
