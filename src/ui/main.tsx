@@ -6,6 +6,7 @@ import { MainPage } from "./pages/MainPage.tsx";
 import { AspectPage } from "./pages/AspectPage.tsx";
 import { CodePage } from "./pages/CodePage.tsx";
 import { DecisionsPage } from "./pages/DecisionsPage.tsx";
+import { watchDiagrams } from "./diagrams.ts";
 
 render(
   () => (
@@ -18,3 +19,5 @@ render(
   ),
   document.getElementById("root")!,
 );
+
+watchDiagrams();

@@ -1,4 +1,4 @@
-import { Marked, type MarkedExtension } from "marked";
+import { Marked, type MarkedExtension, type Token, type Tokens } from "marked";
 import { parseDiffRef, resolveDiffRef } from "./diff.ts";
 import { parseThreadRef } from "./threads.ts";
 import type { Aspect, DetailsBlock, DiffFile, Thread, ThreadRef } from "./types.ts";
@@ -37,8 +37,10 @@ function media(mediaUrl: string): MarkedExtension {
  * point at the aspect page (with `query`, e.g. `?round=01` on a past round),
  * so a summary can link into the details from the main page too.
  */
-function aspectMarked(aspectId: string, mediaUrl: string, query: string): Marked {
+function aspectMarked(aspectId: string, mediaUrl: string, query: string, part: { summary: boolean }): Marked {
   const seen = new Map<string, number>();
+  /** The links into this aspect's own sections, written `#section`; `walkTokens` rewrites their address. */
+  const sections = new WeakSet<Token>();
   return new Marked(media(mediaUrl), {
     renderer: {
       heading({ tokens, depth, text }) {
@@ -48,11 +50,60 @@ function aspectMarked(aspectId: string, mediaUrl: string, query: string): Marked
         const id = n === 1 ? base : `${base}-${n}`;
         return `<h${depth} id="${escapeHtml(id)}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
       },
+      // A ```mermaid block is a diagram: the UI draws it from this source (ui/diagrams.ts), and a
+      // source it cannot draw stays readable as code. Only in aspects: a comment is rendered again
+      // with every word of an answer being written. Not part of the text a comment can quote.
+      code({ text, lang }) {
+        if (lang?.trim() !== "mermaid") return false;
+        return `<div class="diagram" data-unquoted><pre><code>${escapeHtml(text)}</code></pre></div>\n`;
+      },
+      // An item of a summary list, `- [Title](#section): what it costs` with an optional
+      // `Likely: why` paragraph: the title gets a line of its own and the likelihood a mark.
+      // Only in the summary and only for a link to a section of this aspect: a list in the
+      // details, or one of links elsewhere, is an ordinary list.
+      // The text stays as written (the `: ` is only hidden), so a quote across it is still found.
+      listitem(item) {
+        const [first, ...rest] = item.tokens;
+        const [link, after, ...more] = inlineOf(first);
+        if (!part.summary || item.task || !link || !sections.has(link) || after?.type !== "text" || !SEP.test(after.raw)) return false;
+        const sep = after.raw.match(SEP)![0];
+        const title = `<span class="item-title">${this.parser.parseInline([link])}</span>${hidden(sep)}`;
+        let html = `<p>${title}<span class="item-text">${this.parser.parseInline([cut(after, sep.length), ...more])}</span></p>\n`;
+        for (const block of rest) {
+          const [head, ...tail] = inlineOf(block);
+          const m = head?.type === "text" ? head.raw.match(LIKELIHOOD) : null;
+          if (!m) {
+            html += this.parser.parse([block], true);
+            continue;
+          }
+          const mark = `<span class="likelihood likelihood-${m[1].toLowerCase()}">${m[1]}</span>${hidden(m[2])}`;
+          html += `<p class="item-likelihood">${mark}${this.parser.parseInline([cut(head, m[0].length), ...tail])}</p>\n`;
+        }
+        return `<li class="item">${html}</li>\n`;
+      },
     },
     walkTokens(token) {
-      if (token.type === "link" && token.href.startsWith("#")) token.href = `/aspects/${aspectId}${query}${token.href}`;
+      if (token.type !== "link" || !token.href.startsWith("#")) return;
+      sections.add(token);
+      token.href = `/aspects/${aspectId}${query}${token.href}`;
     },
   });
+}
+
+const SEP = /^:\s+/;
+const LIKELIHOOD = /^(Likely|Possible|Unlikely)(:\s+)/;
+
+/** The separator after an item's title or likelihood: in the text, not on the page. */
+const hidden = (sep: string) => `<span class="item-sep">${sep}</span>`;
+
+/** The inline tokens of a paragraph of a list item (a `text` block there, a `paragraph` after a nested block). */
+function inlineOf(block: Token | undefined): Token[] {
+  return block && (block.type === "paragraph" || block.type === "text") ? ((block as Tokens.Paragraph).tokens ?? []) : [];
+}
+
+/** A text token without its first `n` characters. */
+function cut<T extends Token>(token: T, n: number): T {
+  return { ...token, raw: token.raw.slice(n), text: (token as Tokens.Text).text.slice(n) };
 }
 
 function slugify(text: string): string {
@@ -89,12 +140,15 @@ export function parseAspect(
   const { question, body } = splitHeading(source);
   const { summary, details, separator } = splitSummary(body);
   const problems = checkAspect(source);
-  const md = aspectMarked(id, opts.mediaUrl ?? MEDIA_URL, opts.linkQuery ?? "");
+  const part = { summary: true };
+  const md = aspectMarked(id, opts.mediaUrl ?? MEDIA_URL, opts.linkQuery ?? "", part);
+  const summaryHtml = separator ? render(md, summary) : "";
+  part.summary = false;
   const aspect: Aspect = {
     id,
     question: question || id,
     // Without a separator there is no telling where the summary ends: all of it is details.
-    summaryHtml: separator ? render(md, summary) : "",
+    summaryHtml,
     details: renderDetails(md, separator ? details : body, diff, opts.thread ?? (() => null)),
   };
   if (problems.length > 0) aspect.problems = problems;
