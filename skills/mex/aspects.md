@@ -97,10 +97,10 @@ When several calls or endpoints change for their callers, show that in the summa
 
 The places a reviewer must read closely because a mistake there costs much more than elsewhere, or because they shape what the next changes will look like. Look for: authentication, permissions and anything touching secrets or user input that reaches a query, a shell or HTML; money; deleting or rewriting data, migrations that cannot be rolled back; concurrency, retries, transactions; code many other parts call (shared helpers, base classes, middleware, global config); build, CI, deploy and infrastructure; dependency upgrades; defaults and feature flags; contracts other teams or services rely on; a new pattern, abstraction or convention the rest of the code will copy. Name only what actually is in this change, not the categories that are absent.
 
-The summary is a bullet list, most dangerous first, one item per change. Each item is a link to its section in the details, then in a sentence or two: what changed and what goes wrong, for whom, if it is wrong (or, for a new convention, what it commits future code to).
+The summary is a bullet list, most dangerous first, one item per change. Each item is a link to its section in the details, then in a sentence or two: what changed and what goes wrong, for whom, if it is wrong (or, for a new convention, what it commits future code to). The page shows the link as the item's title and the text on a line of its own under it, so start the text with a capital.
 
 ```
-- [Session check moved into middleware](#session-check-moved-into-middleware): every route under `/api` now relies on it, so a bug there opens or closes the whole API at once.
+- [Session check moved into middleware](#session-check-moved-into-middleware): Every route under `/api` now relies on it, so a bug there opens or closes the whole API at once.
 ```
 
 The details have one `##` section per item, in the same order, with the heading text exactly as in the summary link; the link target is the heading lowercased, every run of characters other than letters and digits replaced with `-`, leading and trailing `-` dropped. Each section shows the code, explains how far the effect reaches (which callers, data, users, environments), and says what to check to be sure it is right: a case to try, a caller to read, a test that covers it or is missing.
@@ -111,14 +111,14 @@ Keep only high-severity items: a mistake there would cause an outage, a security
 
 The parts a careful reviewer would frown at: duplication, hacks, TODOs, string-built queries, skipped validation, inconsistent naming. Be specific and point at the code.
 
-The summary is a bullet list, one item per compromise, and nothing else unless there is only one. Each item is a link to its section in the details, then in a sentence or two: what was done, and what it costs, i.e. the downside or side effect that puts it on this list (what breaks, gets slower, gets harder to change, or misleads the next reader, and when). An item that only names the thing ("string-built SQL") is not enough; the reader must see from the summary alone why it is worth a look.
+The summary is a bullet list, one item per compromise, and nothing else unless there is only one. Each item is a link to its section in the details, then in a sentence or two: what was done, and what it costs, i.e. the downside or side effect that puts it on this list (what breaks, gets slower, gets harder to change, or misleads the next reader, and when). The page shows the link as the item's title and the text on a line of its own under it, so start the text with a capital. An item that only names the thing ("string-built SQL") is not enough; the reader must see from the summary alone why it is worth a look.
 
 Write the summary for a reviewer who knows what the product does but not this code. Describe each compromise by what a user or the next developer would notice, not by the code that causes it. Leave function, method, type, and variable names out of the summary; when a part of the code must be mentioned, say what it does in plain words ("the code that highlights Markdown as you type", not `MarkdownStyler.indentParagraphs`). Names belong in the details.
 
 Each item has a second paragraph in the form `Likelihood: explanation`. The likelihood is one of three words: Likely (normal use or the next ordinary change hits it), Possible (needs a specific but realistic input, use, or change), or Unlikely (needs an unusual combination, or someone working around the existing guards). The explanation answers how likely it is that the trigger happens, not only what the trigger is. Name the realistic situations that would set it off (a feature someone would plausibly add next, input users really produce, a change the code or the project already points toward) and say whether they are part of normal use, a likely next step for this project, or far-fetched. "It bites when someone adds X" is not enough without saying how likely adding X is and why. The reader should be able to decide from the item alone whether to dig in, without asking. Separate the two paragraphs with a blank line and indent the second by two spaces, so it stays in the same item.
 
 ```
-- [Status is free text in the database](#status-is-free-text-in-the-database): the allowed statuses are checked only by the app, not by the database, so anything else that writes orders can store a status the UI cannot display.
+- [Status is free text in the database](#status-is-free-text-in-the-database): The allowed statuses are checked only by the app, not by the database, so anything else that writes orders can store a status the UI cannot display.
 
   Possible: today only the app and one migration script write orders; it becomes likely once orders are imported in bulk or a second service writes them, both common next steps for an order table.
 ```

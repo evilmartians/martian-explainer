@@ -563,7 +563,8 @@ code {
  * An item of a summary list (`- [Title](#section): text`, then `Likely: why`): the title on a line of
  * its own, the likelihood as a dot and a label (as .source-badge) before its explanation in the quiet tone.
  */
-.prose ul:has(> .item) {
+/* A list of nothing but such items has no bullets; in a mixed one they stay, or its plain items would lose theirs. */
+.prose ul:has(> .item):not(:has(> li:not(.item))) {
   padding-left: 0;
   list-style: none;
 }
@@ -576,13 +577,6 @@ code {
 .prose .item-title {
   display: block;
   font-weight: 500;
-}
-/* Written after a colon, so in lower case; on a line of its own it starts a sentence. */
-.prose .item-text {
-  display: block;
-}
-.prose .item-text::first-letter {
-  text-transform: uppercase;
 }
 /* Still in the text, so a quote across it is found; the line break stands for it. */
 .prose .item-sep {
@@ -623,6 +617,10 @@ code {
 .prose .diagram {
   margin: 0 0 1em;
   overflow-x: auto;
+}
+/* Not part of the explanation's text (data-unquoted): a selection leaves its labels out. Its source, when shown, can be copied. */
+.prose .diagram svg {
+  user-select: none;
 }
 .prose .diagram svg {
   display: block;

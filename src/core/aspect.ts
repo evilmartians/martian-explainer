@@ -13,12 +13,6 @@ function media(mediaUrl: string): MarkedExtension {
   return {
     gfm: true,
     renderer: {
-      // A ```mermaid block is a diagram: the UI draws it from this source (ui/diagrams.ts), and a
-      // source it cannot draw stays readable as code. Not part of the text a comment can quote.
-      code({ text, lang }) {
-        if (lang?.trim() !== "mermaid") return false;
-        return `<div class="diagram" data-unquoted><pre><code>${escapeHtml(text)}</code></pre></div>\n`;
-      },
       // `![caption](media/x.png)` points into the review directory: rewrite it to
       // the server URL, and render video files as a player instead of an <img>.
       image({ href, title, text }) {
@@ -43,8 +37,10 @@ function media(mediaUrl: string): MarkedExtension {
  * point at the aspect page (with `query`, e.g. `?round=01` on a past round),
  * so a summary can link into the details from the main page too.
  */
-function aspectMarked(aspectId: string, mediaUrl: string, query: string): Marked {
+function aspectMarked(aspectId: string, mediaUrl: string, query: string, part: { summary: boolean }): Marked {
   const seen = new Map<string, number>();
+  /** The links into this aspect's own sections, written `#section`; `walkTokens` rewrites their address. */
+  const sections = new WeakSet<Token>();
   return new Marked(media(mediaUrl), {
     renderer: {
       heading({ tokens, depth, text }) {
@@ -54,13 +50,22 @@ function aspectMarked(aspectId: string, mediaUrl: string, query: string): Marked
         const id = n === 1 ? base : `${base}-${n}`;
         return `<h${depth} id="${escapeHtml(id)}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
       },
+      // A ```mermaid block is a diagram: the UI draws it from this source (ui/diagrams.ts), and a
+      // source it cannot draw stays readable as code. Only in aspects: a comment is rendered again
+      // with every word of an answer being written. Not part of the text a comment can quote.
+      code({ text, lang }) {
+        if (lang?.trim() !== "mermaid") return false;
+        return `<div class="diagram" data-unquoted><pre><code>${escapeHtml(text)}</code></pre></div>\n`;
+      },
       // An item of a summary list, `- [Title](#section): what it costs` with an optional
       // `Likely: why` paragraph: the title gets a line of its own and the likelihood a mark.
+      // Only in the summary and only for a link to a section of this aspect: a list in the
+      // details, or one of links elsewhere, is an ordinary list.
       // The text stays as written (the `: ` is only hidden), so a quote across it is still found.
       listitem(item) {
         const [first, ...rest] = item.tokens;
         const [link, after, ...more] = inlineOf(first);
-        if (link?.type !== "link" || !link.href.includes("#") || after?.type !== "text" || !SEP.test(after.raw)) return false;
+        if (!part.summary || item.task || !link || !sections.has(link) || after?.type !== "text" || !SEP.test(after.raw)) return false;
         const sep = after.raw.match(SEP)![0];
         const title = `<span class="item-title">${this.parser.parseInline([link])}</span>${hidden(sep)}`;
         let html = `<p>${title}<span class="item-text">${this.parser.parseInline([cut(after, sep.length), ...more])}</span></p>\n`;
@@ -78,7 +83,9 @@ function aspectMarked(aspectId: string, mediaUrl: string, query: string): Marked
       },
     },
     walkTokens(token) {
-      if (token.type === "link" && token.href.startsWith("#")) token.href = `/aspects/${aspectId}${query}${token.href}`;
+      if (token.type !== "link" || !token.href.startsWith("#")) return;
+      sections.add(token);
+      token.href = `/aspects/${aspectId}${query}${token.href}`;
     },
   });
 }
@@ -133,12 +140,15 @@ export function parseAspect(
   const { question, body } = splitHeading(source);
   const { summary, details, separator } = splitSummary(body);
   const problems = checkAspect(source);
-  const md = aspectMarked(id, opts.mediaUrl ?? MEDIA_URL, opts.linkQuery ?? "");
+  const part = { summary: true };
+  const md = aspectMarked(id, opts.mediaUrl ?? MEDIA_URL, opts.linkQuery ?? "", part);
+  const summaryHtml = separator ? render(md, summary) : "";
+  part.summary = false;
   const aspect: Aspect = {
     id,
     question: question || id,
     // Without a separator there is no telling where the summary ends: all of it is details.
-    summaryHtml: separator ? render(md, summary) : "",
+    summaryHtml,
     details: renderDetails(md, separator ? details : body, diff, opts.thread ?? (() => null)),
   };
   if (problems.length > 0) aspect.problems = problems;

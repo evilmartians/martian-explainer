@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkAspect, isSkipped, parseAspect } from "./aspect.ts";
+import { checkAspect, isSkipped, parseAspect, renderMarkdown } from "./aspect.ts";
 import { parseDiff } from "./diff.ts";
 import { aspectSpecs } from "./review.ts";
 
@@ -110,4 +110,21 @@ test("leaves a mermaid block as a diagram for the UI to draw, outside the quotab
   const html = a.details.flatMap((b) => (b.type === "html" ? [b.html] : [])).join("");
   assert.match(html, /<div class="diagram" data-unquoted><pre><code>flowchart LR\n {2}a --&gt; b\[&quot;&lt;x&gt;&quot;\]<\/code><\/pre><\/div>/);
   assert.match(html, /<pre><code class="language-ts">/);
+});
+
+test("keeps a mermaid block in a comment as code", () => {
+  assert.match(renderMarkdown("```mermaid\nflowchart LR\n  a --> b\n```\n"), /^<pre><code class="language-mermaid">/);
+});
+
+test("keeps a list an ordinary list in the details, for links elsewhere and for task items", () => {
+  const a = parseAspect(
+    "05-x",
+    "# Q\n\n- [RFC](https://e.com/doc#rollout): explains it.\n- [x] [Done](#done): applied.\n\n---\n\n## Done\n\n- [Done](#done): see above.\n",
+    diff,
+  );
+  assert.doesNotMatch(a.summaryHtml, /class="item/);
+  assert.match(a.summaryHtml, /<input [^>]*checked[^>]*type="checkbox"|type="checkbox"[^>]*checked/);
+  const html = a.details.flatMap((b) => (b.type === "html" ? [b.html] : [])).join("");
+  assert.doesNotMatch(html, /class="item/);
+  assert.match(html, /<li><a href="\/aspects\/05-x#done">Done<\/a>: see above\.<\/li>/);
 });

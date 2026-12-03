@@ -1,14 +1,14 @@
 # Explain compromises and questionable decisions
 
-- [The orders query is built from string pieces](#the-orders-query-is-built-from-string-pieces): the order list query is glued together with numbered placeholders written by hand, so every new optional filter has to know the numbers of the ones before it.
+- [The orders query is built from string pieces](#the-orders-query-is-built-from-string-pieces): The order list query is glued together with numbered placeholders written by hand, so every new optional filter has to know the numbers of the ones before it.
 
   Likely: filters on an order list are an ordinary next feature, and the second one added either needs a counter or breaks the query, but only for that combination of filters.
 
-- [Cancel skips the payments service](#cancel-skips-the-payments-service): cancelling only marks the order as cancelled, so a paid order is never refunded, and the user gets no feedback when the cancel does nothing.
+- [Cancel skips the payments service](#cancel-skips-the-payments-service): Cancelling only marks the order as cancelled, so a paid order is never refunded, and the user gets no feedback when the cancel does nothing.
 
   Likely: any user who cancels an order they already paid for hits it; there is no unusual input involved, only normal use of the Cancel button.
 
-- [Leftover fallback for orders without a status](#leftover-fallback-for-orders-without-a-status): after the migration every order has a status, but the code still handles a missing one, which tells the next reader that orders without a status still exist.
+- [Leftover fallback for orders without a status](#leftover-fallback-for-orders-without-a-status): After the migration every order has a status, but the code still handles a missing one, which tells the next reader that orders without a status still exist.
 
   Unlikely: it changes no behavior; it only costs a moment of confusion for someone reading the code, and needs no fix unless the migration is rolled back.
 

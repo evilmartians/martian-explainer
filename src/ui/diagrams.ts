@@ -10,6 +10,7 @@ let count = 0;
 const drawn = new Map<string, string>();
 
 const isDark = () => document.documentElement.classList.contains("dark");
+const currentTheme = () => (isDark() ? "dark" : "light");
 
 /** A CSS colour as `#rrggbb`: Mermaid derives its shades from the colours it is given and does not read `oklch()`. */
 function hex(color: string): string {
@@ -28,6 +29,7 @@ function configure(m: Mermaid) {
   m.initialize({
     startOnLoad: false,
     securityLevel: "strict",
+    suppressErrorRendering: true,
     theme: "base",
     look: "classic",
     fontFamily: css.getPropertyValue("--sans").trim(),
@@ -70,24 +72,41 @@ function configure(m: Mermaid) {
   });
 }
 
+/** One drawing at a time: Mermaid's configuration is global and is read when a drawing starts, so it must still be this one's. */
+let queue: Promise<unknown> = Promise.resolve();
+
+/** The drawing of `source` in the colours of `theme`; "" when it cannot be drawn, undefined when the theme changed while it waited. */
+function render(source: string, theme: string): Promise<string | undefined> {
+  const next = queue.then(async () => {
+    if (currentTheme() !== theme) return undefined;
+    // Not `diagram-N`: Mermaid removes whatever has the id it is given, and a heading "Diagram 1" has that one.
+    const id = `mex-diagram-${++count}`;
+    try {
+      const m = await (mermaid ??= import("mermaid").then((x) => x.default));
+      configure(m);
+      return (await m.render(id, source)).svg;
+    } catch {
+      // Mermaid leaves its working element, `d` + the id, in the body when it fails.
+      document.getElementById(`d${id}`)?.remove();
+      return "";
+    }
+  });
+  queue = next;
+  return next;
+}
+
 async function draw(el: HTMLElement) {
   const source = el.dataset.source ?? el.textContent ?? "";
   el.dataset.source = source;
-  const theme = isDark() ? "dark" : "light";
+  const theme = currentTheme();
   if (el.dataset.drawn === theme) return;
   el.dataset.drawn = theme;
   const key = theme + "\n" + source;
   let svg = drawn.get(key);
   if (svg === undefined) {
-    try {
-      const m = await (mermaid ??= import("mermaid").then((x) => x.default));
-      configure(m);
-      svg = (await m.render(`diagram-${++count}`, source)).svg;
-    } catch {
-      // Mermaid leaves its working element, `d` + the id, in the body when it fails.
-      document.getElementById(`ddiagram-${count}`)?.remove();
-      svg = "";
-    }
+    svg = await render(source, theme);
+    // The theme changed while this one waited: the change has started a drawing of its own.
+    if (svg === undefined) return;
     drawn.set(key, svg);
   }
   // Drawn for another theme meanwhile, or gone from the page.
@@ -97,16 +116,33 @@ async function draw(el: HTMLElement) {
 }
 
 const drawAll = () => {
-  const theme = isDark() ? "dark" : "light";
+  const theme = currentTheme();
   for (const el of document.querySelectorAll<HTMLElement>(".diagram")) {
     if (el.dataset.drawn !== theme) void draw(el);
   }
 };
 
+/** Draws the diagrams among what was just added to the page: only those nodes are searched, not the page. */
+function drawAdded(records: MutationRecord[]) {
+  for (const record of records) {
+    for (const node of record.addedNodes) {
+      if (!(node instanceof HTMLElement)) continue;
+      if (node.matches(".diagram")) void draw(node);
+      else for (const el of node.querySelectorAll<HTMLElement>(".diagram")) void draw(el);
+    }
+  }
+}
+
 /** Draws every diagram on the page, as they appear and again when the theme changes. */
 export function watchDiagrams() {
-  new MutationObserver(() => drawAll()).observe(document.body, { childList: true, subtree: true });
-  new MutationObserver(() => drawAll()).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => requestAnimationFrame(drawAll));
+  new MutationObserver(drawAdded).observe(document.body, { childList: true, subtree: true });
+  // The root's class changes for other reasons too (the theme switch itself, the keyboard): redraw only for a new theme.
+  let theme = currentTheme();
+  const themeChanged = () => {
+    if (theme === currentTheme()) return;
+    theme = currentTheme();
+    drawAll();
+  };
+  new MutationObserver(themeChanged).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   drawAll();
 }

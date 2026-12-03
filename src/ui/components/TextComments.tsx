@@ -140,7 +140,7 @@ function selectedTextEnds(range: Range): [Text, Text] | null {
   return first && last ? [first, last] : null;
 }
 
-/** Parts of the text that are never quoted (a decision's badge and its button): labels, not what was written. */
+/** Parts of the text that are never quoted (a decision's badge and its button, a diagram): labels and drawings, not what was written. */
 const UNQUOTED = "[data-unquoted]";
 
 /** The text of `range` as `findRange` will look for it: without the `UNQUOTED` parts, which `Range.toString()` includes. */
