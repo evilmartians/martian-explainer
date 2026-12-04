@@ -23,6 +23,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test --experimental-strip-types src/**/*.test.ts",
     "test:e2e": "playwright test",
+    "screenshots": "node --experimental-strip-types scripts/screenshots.ts",
     "codex:install": "pnpm run build && codex plugin marketplace add \"$PWD\" && codex plugin remove mex@mex && codex plugin add mex@mex",
     "codex:uninstall": "codex plugin remove mex@mex && (codex plugin marketplace remove mex || true)"
   },
