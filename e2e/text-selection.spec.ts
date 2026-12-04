@@ -82,3 +82,26 @@ test("the box of a comment on a passage stays, focused, as the reply box of its 
   await expect(card.locator("textarea")).toHaveAttribute("data-box", "first");
   await expect(card.locator("textarea")).toHaveValue("");
 });
+
+for (const width of [1400, 790]) {
+  test(`the popover of a selection at the edge of the text stays clear of the window's edges (${width}px wide)`, async ({ page, mex }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(mex.url);
+    const p = page.locator(".aspect-card .prose p").first();
+    await expect(p).toBeVisible();
+    // The first word of a paragraph: centred on it, the popover would run past the left edge.
+    const word = await p.evaluate((el) => {
+      const range = document.createRange();
+      range.setStart(el.firstChild!, 0);
+      range.setEnd(el.firstChild!, 3);
+      const r = range.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    await page.mouse.dblclick(word.x, word.y);
+    await expect(popover(page)).toBeVisible();
+    await expect.poll(async () => (await popover(page).boundingBox())!.x).toBeGreaterThanOrEqual(8);
+    const box = (await popover(page).boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(width - 8);
+    expect(box.y + box.height).toBeLessThanOrEqual(word.y); // still above the word
+  });
+}
