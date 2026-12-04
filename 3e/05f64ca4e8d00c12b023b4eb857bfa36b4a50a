@@ -1,0 +1,19 @@
+README.md
+  s_af197f35fb1053::t_acc7c07b4eedc8 50,74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3e05f64ca4e8d00c12b023b4eb857bfa36b4a50a",
+  "prompts": {},
+  "sessions": {
+    "s_af197f35fb1053": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23631-1f4a-7d71-964a-23aab4a4014b",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
