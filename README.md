@@ -93,7 +93,6 @@ Dev Containers in VS Code just work. Other IDEs may need:
 Claude Code:
 
 ```
-claude plugin marketplace update mex
 claude plugin update mex@mex
 ```
 
