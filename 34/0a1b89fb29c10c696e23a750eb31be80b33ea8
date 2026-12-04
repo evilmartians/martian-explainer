@@ -1,0 +1,45 @@
+skills/customize/SKILL.md
+  s_341fe3b7b0e4f7::t_7b6af3129ca21a 5,11
+codex/skills/mex/SKILL.md
+  s_341fe3b7b0e4f7::t_7b6af3129ca21a 8
+codex/skills/customize/SKILL.md
+  s_341fe3b7b0e4f7::t_7b6af3129ca21a 6,9
+plugins/breadcrumbs/hooks/hooks.json
+  s_341fe3b7b0e4f7::t_7b6af3129ca21a 5,8
+.github/workflows/plugin.yml
+  s_341fe3b7b0e4f7::t_7b6af3129ca21a 43
+src/cli/breadcrumbs.ts
+  s_341fe3b7b0e4f7::t_7b6af3129ca21a 19
+package.json
+  s_341fe3b7b0e4f7::t_7b6af3129ca21a 13
+.github/workflows/test.yml
+  s_341fe3b7b0e4f7::t_7b6af3129ca21a 101
+exe/mex
+  s_341fe3b7b0e4f7::t_7b6af3129ca21a 1-5
+src/core/breadcrumbs.test.ts
+  s_341fe3b7b0e4f7::t_7b6af3129ca21a 127,130,132-133
+src/core/hooks.ts
+  s_341fe3b7b0e4f7::t_7b6af3129ca21a 78
+skills/mex/SKILL.md
+  s_341fe3b7b0e4f7::t_7b6af3129ca21a 6,11,20-21,37,47,68,78,98,107,113
+plugins/breadcrumbs/exe/breadcrumbs
+  s_341fe3b7b0e4f7::t_7b6af3129ca21a 1-4
+MVP.md
+  s_341fe3b7b0e4f7::t_7b6af3129ca21a 124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "340a1b89fb29c10c696e23a750eb31be80b33ea8",
+  "prompts": {},
+  "sessions": {
+    "s_341fe3b7b0e4f7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "be2d6ec0-bf15-4c9d-b865-4cfc48cd6132",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
