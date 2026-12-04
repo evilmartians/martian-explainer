@@ -1,0 +1,27 @@
+MVP.md
+  s_8df4158aafc6a6::t_d8a44ed4975bde 128
+README.md
+  s_8df4158aafc6a6::t_d8a44ed4975bde 64,77
+.claude-plugin/marketplace.json
+  s_8df4158aafc6a6::t_d8a44ed4975bde 3
+src/ui/pages/DecisionsPage.tsx
+  s_8df4158aafc6a6::t_d8a44ed4975bde 277
+docs/ARCHITECTURE.md
+  s_8df4158aafc6a6::t_d8a44ed4975bde 59-60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "212b28cd33bf812255161f28e3d975f8467d8fb2",
+  "prompts": {},
+  "sessions": {
+    "s_8df4158aafc6a6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8c60b448-2bad-4536-aa21-34f8a5e73e52",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
