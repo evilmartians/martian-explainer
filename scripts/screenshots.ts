@@ -5,7 +5,7 @@
 // already current.
 //
 // It serves a copy of the fixture with the built CLI, as the e2e tests do, and
-// shoots each page in headless Chromium, so the result does not depend on the
+// shoots each page in headless Chromium and frames it, so the result does not depend on the
 // machine's browser, theme or window size.
 
 import { chromium, type Locator, type Page } from "@playwright/test";
@@ -21,6 +21,17 @@ import { ROOT, serveFixture } from "../e2e/serve.ts";
 const WIDTH = 1040;
 const SCALE = 2;
 const JPEG_QUALITY = 80;
+/**
+ * Each shot is put on a backdrop with a border and a shadow, so that it reads
+ * as a picture of the app and not as a part of the README, on GitHub's light
+ * and dark pages alike. CSS pixels on every side.
+ */
+const FRAME_PADDING = 32;
+const FRAME_CSS = `
+  body { margin: 0; padding: ${FRAME_PADDING}px; background: linear-gradient(135deg, #e6e9f2, #f3e6ee); }
+  img { display: block; width: ${WIDTH}px; border-radius: 10px; outline: 1px solid rgba(20, 20, 40, 0.14);
+    box-shadow: 0 1px 2px rgba(20, 20, 40, 0.08), 0 12px 32px rgba(20, 20, 40, 0.16); }
+`;
 
 interface Shot {
   /** docs/<name>.jpg */
@@ -93,9 +104,17 @@ try {
     await page.getByText("agent connected").waitFor();
     await page.evaluate(() => document.fonts.ready);
     await shot.prepare?.(page);
-    const file = path.join(ROOT, "docs", `${shot.name}.jpg`);
-    await page.screenshot({ path: file, type: "jpeg", quality: JPEG_QUALITY, animations: "disabled", caret: "hide" });
+    const app = await page.screenshot({ type: "png", animations: "disabled", caret: "hide" });
     await page.close();
+
+    const file = path.join(ROOT, "docs", `${shot.name}.jpg`);
+    const frame = await browser.newPage({
+      viewport: { width: WIDTH + 2 * FRAME_PADDING, height: shot.height + 2 * FRAME_PADDING },
+      deviceScaleFactor: SCALE,
+    });
+    await frame.setContent(`<style>${FRAME_CSS}</style><img src="data:image/png;base64,${app.toString("base64")}">`, { waitUntil: "load" });
+    await frame.screenshot({ path: file, type: "jpeg", quality: JPEG_QUALITY });
+    await frame.close();
     console.log(path.relative(ROOT, file));
   }
 } finally {
