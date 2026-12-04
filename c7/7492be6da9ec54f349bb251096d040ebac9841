@@ -1,0 +1,80 @@
+fixtures/readme/01/aspects/01-explain-on-high-level.md
+  s_7a9c9707da3cb2::t_82b82fe8613063 1-19
+fixtures/readme/01/diff.patch
+  s_7a9c9707da3cb2::t_0b9fa735eb9681 1-421
+fixtures/readme/01/aspects/05-explain-compromises-and-questionable.md
+  s_7a9c9707da3cb2::t_b066b87fdda3a2 1-43
+fixtures/readme/01/source/core/post.ts
+  s_7a9c9707da3cb2::t_0b9fa735eb9681 1-41
+fixtures/readme/01/source/web/pages/filters.svelte
+  s_7a9c9707da3cb2::t_0b9fa735eb9681 1-15
+fixtures/readme/01/aspects/04-point-out-changes-with-a-wide-blast.md
+  s_7a9c9707da3cb2::t_9de5966dc86ed6 1-27
+fixtures/readme/01/aspects.md
+  s_7a9c9707da3cb2::t_0b9fa735eb9681 1-2,4-17,19,22-25,27,30,32-36,41-43,54,59-61,74,76
+  s_7a9c9707da3cb2::t_82b82fe8613063 3,18,20-21,26,28-29,31,37-40,44-53,55-58,62-73,75,77
+fixtures/readme/01/source/core/test/refresh.test.ts
+  s_7a9c9707da3cb2::t_0b9fa735eb9681 1-26
+fixtures/readme/01/source/core/refresh.ts
+  s_7a9c9707da3cb2::t_0b9fa735eb9681 1-16
+fixtures/readme/01/source/core/router.ts
+  s_7a9c9707da3cb2::t_0b9fa735eb9681 1-11
+package.json
+  s_7a9c9707da3cb2::t_ce22134ddfce80 26
+fixtures/readme/01/source/web/main/navbar.svelte
+  s_7a9c9707da3cb2::t_0b9fa735eb9681 1-11
+fixtures/readme/01/aspects/03-explain-architecture-and-api-changes.md
+  s_7a9c9707da3cb2::t_82b82fe8613063 1-15
+fixtures/readme/01/source/web/popups/feed.svelte
+  s_7a9c9707da3cb2::t_0b9fa735eb9681 1-21
+fixtures/readme/01/source/web/popups/filter.svelte
+  s_7a9c9707da3cb2::t_0b9fa735eb9681 1-45
+scripts/screenshots.ts
+  s_7a9c9707da3cb2::t_f594ba6caa869d 23
+  s_7a9c9707da3cb2::t_ce22134ddfce80 1-10,12-15,22,24-36,38-40,43-46,48,54,56-57,65-105
+  s_7a9c9707da3cb2::t_7ba7409f3c74d7 11,16-21,37,41-42,47,55,58-64
+  s_7a9c9707da3cb2::t_b12909a4e9cc0d 49-53
+e2e/serve.ts
+  s_7a9c9707da3cb2::t_ce22134ddfce80 1-62
+tsconfig.json
+  s_7a9c9707da3cb2::t_ce22134ddfce80 17
+fixtures/readme/01/review.json
+  s_7a9c9707da3cb2::t_82b82fe8613063 1-4
+fixtures/readme/01/aspects/02-explain-ui-changes-and-how-to-see-them.md
+  s_7a9c9707da3cb2::t_82b82fe8613063 1-19
+fixtures/readme/breadcrumbs.jsonl
+  s_7a9c9707da3cb2::t_10a254f9391876 1-15
+fixtures/readme/01/source/core/schema.ts
+  s_7a9c9707da3cb2::t_0b9fa735eb9681 1-27
+fixtures/readme/01/source/core/test/filter-query.test.ts
+  s_7a9c9707da3cb2::t_0b9fa735eb9681 1-31
+fixtures/readme/01/threads.json
+  s_7a9c9707da3cb2::t_99b12c6e6384dd 36
+  s_7a9c9707da3cb2::t_10a254f9391876 1-35
+fixtures/readme/01/source/core/filter.ts
+  s_7a9c9707da3cb2::t_0b9fa735eb9681 1-47
+fixtures/readme/01/source/core/menu.ts
+  s_7a9c9707da3cb2::t_0b9fa735eb9681 1-15
+fixtures/readme/01/source/unreleased-changes/feature-filters.md
+  s_7a9c9707da3cb2::t_0b9fa735eb9681 1-9
+e2e/fixtures.ts
+  s_7a9c9707da3cb2::t_ce22134ddfce80 4,16-18,22,28
+fixtures/readme/01/source/core/filter-query.ts
+  s_7a9c9707da3cb2::t_0b9fa735eb9681 1-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c77492be6da9ec54f349bb251096d040ebac9841",
+  "prompts": {},
+  "sessions": {
+    "s_7a9c9707da3cb2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2cc453da-d305-4de3-bc79-89e34315a56f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
