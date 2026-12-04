@@ -47,7 +47,7 @@ You can also use this tool to review other people’s PRs locally (for now).
 
 You will like this tool if you agree that:
 
-1. **AI is the most useful tool.** Human time and attention is incredibly valuable, so we optimize for using them wisely.
+1. **AI is the most useful tool.** Human time and attention are incredibly valuable, so we optimize for using them wisely.
 2. **Outcomes** over output.
 3. **Better work** over easier work.
 4. Without review, we just get the same output as everyone else.
@@ -71,7 +71,7 @@ codex plugin marketplace add evilmartians/martian-explainer --ref plugin
 codex plugin add mex@mex
 ```
 
-You can enable `Decisions` tab by enabling decisions collectings skill. Install it only locally and it will cost a small amount of context.
+You can enable the `Decisions` tab by enabling the decision-collection skill. Install it only locally and it will cost a small amount of context.
 
 ```sh
 /plugin install mex-breadcrumbs@mex --scope local
