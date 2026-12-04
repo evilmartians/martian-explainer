@@ -61,7 +61,7 @@ See [the full manifesto](https://www.slopmanifesto.com/).
 Claude:
 
 ```sh
-/plugin install mex --marketplace evilmartians/martian-explainer
+claude plugin install mex --marketplace evilmartians/martian-explainer
 ```
 
 Codex:
@@ -74,7 +74,7 @@ codex plugin add mex@mex
 You can enable the `Decisions` tab by enabling the decision-collection skill. Install it only locally and it will cost a small amount of context.
 
 ```sh
-/plugin install mex-breadcrumbs@mex --scope local
+claude plugin install mex-breadcrumbs@mex --scope local
 ```
 
 <img src="docs/decisions.jpg" alt="Martian Explainer review UI: decisions">
@@ -93,7 +93,6 @@ Dev Containers in VS Code just work. Other IDEs may need:
 Claude Code:
 
 ```
-claude plugin marketplace update mex
 claude plugin update mex@mex
 ```
 
