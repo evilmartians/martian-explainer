@@ -5,7 +5,7 @@ description: Martian Explainer - explain a code change by aspects in a local web
 
 Explain the change the user asked for (the text after `$mex:mex`, called "the request" below) from several aspects and show the result in the mex web UI. The UI is the output of this skill; keep your chat messages to one or two lines.
 
-The `mex` CLI is `bin/mex` in the plugin root, three directories above this SKILL.md (`<this skill's directory>/../../../bin/mex`). Resolve it once with `realpath <this skill's directory>/../../../bin/mex` (the skill directory may be a symlink, so do not shorten the `..` by hand) and use that absolute path, written as `mex` below. Run it from the root of the project being reviewed.
+The `mex` CLI is `exe/mex` in the plugin root, three directories above this SKILL.md (`<this skill's directory>/../../../exe/mex`). Resolve it once with `realpath <this skill's directory>/../../../exe/mex` (the skill directory may be a symlink, so do not shorten the `..` by hand) and use that absolute path, written as `mex` below. Run it from the root of the project being reviewed.
 
 ## Sandbox
 

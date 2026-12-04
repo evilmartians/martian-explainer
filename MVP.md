@@ -121,7 +121,7 @@ Setup (the plugin is loaded in place from the checkout, so edits apply on the ne
 - after changing the UI or the CLI: `pnpm run build` again; changing `SKILL.md` or `aspects.md` needs nothing
 - Codex has no `--plugin-dir`, and an installed plugin is a copy: `pnpm run codex:install` builds and (re)installs the plugin from the checkout, run it after every change and start a new Codex session; `pnpm run codex:uninstall` removes it and the local marketplace
 
-Codex packaging: `.codex-plugin/plugin.json` points at `codex/skills/`, Codex versions of the two skills (Codex has no `${CLAUDE_PLUGIN_ROOT}`, `$ARGUMENTS` or `allowed-tools`; the skill finds `bin/mex` relative to its own directory, and `agents/openai.yaml` turns off implicit invocation). A change to `skills/*/SKILL.md` has to be repeated in `codex/skills/*/SKILL.md`. Codex's sandbox blocks binding and connecting to localhost, so the Codex skill runs every `mex` command with escalated permissions.
+Codex packaging: `.codex-plugin/plugin.json` points at `codex/skills/`, Codex versions of the two skills (Codex has no `${CLAUDE_PLUGIN_ROOT}`, `$ARGUMENTS` or `allowed-tools`; the skill finds `exe/mex` relative to its own directory, and `agents/openai.yaml` turns off implicit invocation). A change to `skills/*/SKILL.md` has to be repeated in `codex/skills/*/SKILL.md`. Codex's sandbox blocks binding and connecting to localhost, so the Codex skill runs every `mex` command with escalated permissions.
 
 Distribution (see README.md, "Install"):
 - `.github/workflows/plugin.yml` runs on every push to `main`: typecheck, tests, build, then publishes the built plugin (`dist/cli.js` has its dependencies bundled in, so there is no `node_modules`) as a single force-pushed commit to the `plugin` branch

@@ -10,7 +10,7 @@
   },
   "packageManager": "pnpm@12.16.1",
   "bin": {
-    "mex": "./bin/mex"
+    "mex": "./exe/mex"
   },
   "scripts": {
     "build": "pnpm run build:ui && pnpm run build:server && pnpm run build:breadcrumbs",
