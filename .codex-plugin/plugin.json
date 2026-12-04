@@ -1,0 +1,28 @@
+{
+  "name": "mex",
+  "version": "0.2.0-a526eca",
+  "description": "Martian Explainer: review code changes by aspects in a local web UI",
+  "author": {
+    "name": "Ivan Buryak"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/evilmartians/martian-explainer",
+  "keywords": [
+    "code review",
+    "pull request",
+    "diff",
+    "explain"
+  ],
+  "skills": "./codex/skills/",
+  "interface": {
+    "displayName": "Martian Explainer",
+    "shortDescription": "Review code changes by aspects in a local web UI",
+    "developerName": "Ivan Buryak",
+    "category": "Developer Tools",
+    "defaultPrompt": [
+      "$mex:mex uncommitted changes",
+      "$mex:mex this branch",
+      "$mex:mex last 3 commits"
+    ]
+  }
+}

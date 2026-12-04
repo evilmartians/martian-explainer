@@ -1,0 +1,44 @@
+{
+  "name": "mex",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Martian Explainer: a skill and local UI for reviewing code changes by aspects",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@12.16.1",
+  "bin": {
+    "mex": "./exe/mex"
+  },
+  "scripts": {
+    "build": "pnpm run build:ui && pnpm run build:server && pnpm run build:breadcrumbs",
+    "build:ui": "vite build",
+    "build:server": "esbuild src/cli/index.ts --bundle --platform=node --format=esm --outfile=dist/cli.js",
+    "build:breadcrumbs": "esbuild src/cli/breadcrumbs.ts --bundle --platform=node --format=esm --outfile=plugins/breadcrumbs/dist/breadcrumbs.js",
+    "dev": "concurrently -n server,ui -c blue,green \"pnpm:dev:server\" \"pnpm:dev:ui\"",
+    "dev:server": "node --watch --experimental-strip-types src/cli/index.ts serve --review fixtures/sample --port 3719 --no-open",
+    "dev:ui": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types src/**/*.test.ts",
+    "test:e2e": "playwright test",
+    "screenshots": "node --experimental-strip-types scripts/screenshots.ts",
+    "codex:install": "pnpm run build && codex plugin marketplace add \"$PWD\" && codex plugin remove mex@mex && codex plugin add mex@mex",
+    "codex:uninstall": "codex plugin remove mex@mex && (codex plugin marketplace remove mex || true)"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "@solidjs/router": "^0.15.0",
+    "@types/node": "^22.0.0",
+    "concurrently": "^9.0.0",
+    "esbuild": "^0.25.0",
+    "marked": "^15.0.0",
+    "mermaid": "^12.4.1",
+    "shiki": "^3.0.0",
+    "solid-js": "^1.9.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0",
+    "vite-plugin-solid": "^2.11.0"
+  }
+}
