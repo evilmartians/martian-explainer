@@ -56,8 +56,8 @@ Comments - GitHub-like comment threads, available on any piece of text of an asp
 Alpha, Claude Code only. While an agent implements something it settles questions: some the user answers (in a planning session, in discussion, by picking an option), many it answers itself with a sensible default. A separate plugin, `mex-breadcrumbs`, logs them so the review can check the decisions, not only the code; the Decisions page shows them. Enable it in the project:
 
 ```
-/plugin install mex-breadcrumbs@mex --scope project   # for everyone on the project
-/plugin install mex-breadcrumbs@mex --scope local     # only you
+claude plugin install mex-breadcrumbs@mex --scope project   # for everyone on the project
+claude plugin install mex-breadcrumbs@mex --scope local     # only you
 ```
 
 The agent logs the decisions only it knows about with a shell command, so Claude Code may ask for permission each time.
