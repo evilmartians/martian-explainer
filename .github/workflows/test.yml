@@ -98,7 +98,7 @@ jobs:
           git add a.ts
           git -c user.name=ci -c user.email=ci@example.com commit -q -m init
           echo 'export const a = 2;' > a.ts
-          git diff | "$GITHUB_WORKSPACE/bin/mex" start "Smoke" --diff-only
+          git diff | "$GITHUB_WORKSPACE/exe/mex" start "Smoke" --diff-only
           test -d .mex/reviews/smoke/01
       # Without pnpm, which may need a newer Node than the plugin does.
       - name: End-to-end tests

@@ -124,11 +124,11 @@ test("ExitPlanMode: the approved plan, titled by its first line", () => {
 
 test("runHook: PostToolUse writes to the log of the event's cwd; SessionStart adds context", async () => {
   const dir = await project();
-  assert.equal(await runHook({ ...asked, cwd: dir }, "/p/bin/breadcrumbs"), null);
+  assert.equal(await runHook({ ...asked, cwd: dir }, "/p/exe/breadcrumbs"), null);
   assert.equal(readBreadcrumbs((await breadcrumbsLocation(dir))!.file!).length, 2);
 
-  const start: any = await runHook({ hook_event_name: "SessionStart", cwd: dir }, "/my plugins/bin/breadcrumbs");
+  const start: any = await runHook({ hook_event_name: "SessionStart", cwd: dir }, "/my plugins/exe/breadcrumbs");
   assert.equal(start.hookSpecificOutput.hookEventName, "SessionStart");
-  assert.match(start.hookSpecificOutput.additionalContext, /^"\/my plugins\/bin\/breadcrumbs" log <<'EOF'$/m);
-  assert.equal(await runHook({ hook_event_name: "SessionStart", cwd: await mkdtemp(path.join(tmpdir(), "mex-")) }, "/p/bin/breadcrumbs"), null, "nothing outside git");
+  assert.match(start.hookSpecificOutput.additionalContext, /^"\/my plugins\/exe\/breadcrumbs" log <<'EOF'$/m);
+  assert.equal(await runHook({ hook_event_name: "SessionStart", cwd: await mkdtemp(path.join(tmpdir(), "mex-")) }, "/p/exe/breadcrumbs"), null, "nothing outside git");
 });

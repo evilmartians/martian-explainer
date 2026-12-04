@@ -75,7 +75,7 @@ export function breadcrumbsFromToolUse(event: HookEvent): BreadcrumbInput[] {
   return [];
 }
 
-/** `command` is the path of the plugin's bin/breadcrumbs; it is shown double-quoted when it has whitespace. */
+/** `command` is the path of the plugin's exe/breadcrumbs; it is shown double-quoted when it has whitespace. */
 export function sessionContext(command: string): string {
   if (/\s/.test(command)) command = `"${command}"`;
   return `mex breadcrumbs: this project keeps a log of the decisions that steer an implementation, so the code review can check them. Whenever you settle an open question while working on the code (the user answered it in conversation or while planning, or you picked a default on your own: behaviour in an edge case, naming, a data shape, a library, error handling, what is in or out of scope), log it right away:
