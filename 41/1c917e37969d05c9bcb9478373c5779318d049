@@ -1,0 +1,25 @@
+plugins/breadcrumbs/hooks/hooks.json
+  s_a810eca46839ba::t_c21712face6f2b 7-9
+README.md
+  s_a810eca46839ba::t_9d17e43f67b51a 80-81
+src/core/breadcrumbs.test.ts
+  s_a810eca46839ba::t_c21712face6f2b 9,135-164
+src/core/hooks.ts
+  s_a810eca46839ba::t_c21712face6f2b 10-13,28-29,32-38,43-45,48,94,106-107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "411c917e37969d05c9bcb9478373c5779318d049",
+  "prompts": {},
+  "sessions": {
+    "s_a810eca46839ba": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d415e4b2-bb72-4d3f-87c6-578584817b30",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
