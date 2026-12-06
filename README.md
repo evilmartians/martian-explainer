@@ -77,6 +77,8 @@ You can enable the `Decisions` tab by enabling the decision-collection skill. In
 claude plugin install mex-breadcrumbs@mex --scope local
 ```
 
+Subagents started with the Agent tool log their decisions too, into the checkout they work in: with `isolation: "worktree"` that is the worktree's own `.mex/breadcrumbs/`, under the branch checked out there. Read-only agents (Explore, Plan and the like) are not asked to.
+
 <img src="docs/decisions.jpg" alt="Martian Explainer review UI: decisions">
 
 ### Dev Containers

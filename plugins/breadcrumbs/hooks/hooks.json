@@ -4,6 +4,9 @@
     "SessionStart": [
       { "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/exe/breadcrumbs\" hook", "timeout": 10 }] }
     ],
+    "SubagentStart": [
+      { "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/exe/breadcrumbs\" hook", "timeout": 10 }] }
+    ],
     "PostToolUse": [
       { "matcher": "AskUserQuestion|ExitPlanMode", "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/exe/breadcrumbs\" hook", "timeout": 10 }] }
     ]
