@@ -105,7 +105,11 @@ codex plugin marketplace upgrade mex
 codex plugin add mex@mex
 ```
 
-Then restart the session.
+If you use the breadcrumbs plugin, update it too:
+
+```
+claude plugin update mex-breadcrumbs@mex --scope local
+```
 
 ### Commands
 
