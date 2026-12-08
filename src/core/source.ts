@@ -52,17 +52,22 @@ export async function blobSize(roundDir: string, projectDir: string | null, id: 
   const saved = await stat(path.join(roundDir, BLOBS_DIR, id)).catch(() => null);
   if (saved?.isFile()) return saved.size;
   if (!projectDir) return null;
-  return catFile(projectDir, "-s", id).then(
-    (out) => Number(out.toString().trim()),
-    () => null,
+  // `cat-file -s` alone answers for a tree or a commit too, and for a blob too large to be read.
+  const type = await catFile(projectDir, "-t", id).catch(() => null);
+  if (type?.toString().trim() !== "blob") return null;
+  const size = await catFile(projectDir, "-s", id).then(
+    (out) => parseInt(out.toString(), 10),
+    () => NaN,
   );
+  return size <= MAX_BLOB ? size : null;
 }
 
 const BLOB_ID = /^[0-9a-f]{4,64}$/;
+const MAX_BLOB = 64 * 1024 * 1024;
 
 /** An abbreviated id (a diff that came on stdin) may fit a commit or a tree too: only blobs are looked at. */
-async function catFile(projectDir: string, what: "blob" | "-s", id: string): Promise<Buffer> {
-  const { stdout } = await promisify(execFile)("git", ["-c", "core.disambiguate=blob", "cat-file", what, id], { cwd: projectDir, encoding: "buffer", maxBuffer: 64 * 1024 * 1024 });
+async function catFile(projectDir: string, what: "blob" | "-t" | "-s", id: string): Promise<Buffer> {
+  const { stdout } = await promisify(execFile)("git", ["-c", "core.disambiguate=blob", "cat-file", what, id], { cwd: projectDir, encoding: "buffer", maxBuffer: MAX_BLOB });
   return stdout;
 }
 

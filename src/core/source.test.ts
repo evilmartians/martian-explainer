@@ -101,4 +101,8 @@ test("a short id that fits a tree as well is read as the blob", async (t) => {
 
   assert.equal(String(await readBlob(project, project, id.slice(0, 4))), `blob ${n}`);
   assert.equal(await blobSize(project, project, id.slice(0, 4)), `blob ${n}`.length);
+
+  // Not a blob: no content, and so no size either.
+  assert.equal(await readBlob(project, project, tree), null);
+  assert.equal(await blobSize(project, project, tree), null);
 });
