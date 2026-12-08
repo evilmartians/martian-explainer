@@ -2,13 +2,13 @@
 name: customize
 description: Martian Explainer - copy the built-in prompts into the project as .mex/aspects.md and .mex/aspects-followup.md so they can be edited. Use when the user runs /mex:customize.
 disable-model-invocation: true
-allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/mex customize)
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/exe/mex customize)
 ---
 
 Give this project its own copy of the mex prompt. Run from the root of the project:
 
 ```
-${CLAUDE_PLUGIN_ROOT}/bin/mex customize
+${CLAUDE_PLUGIN_ROOT}/exe/mex customize
 ```
 
 It copies the built-in `aspects.md` and `aspects-followup.md` to `.mex/` (skipping a file that already exists) and prints the paths it wrote. If both already exist it fails and leaves them untouched; tell the user the project is already customized and where the files are, and stop.

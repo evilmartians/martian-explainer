@@ -1,6 +1,6 @@
 {
   "name": "mex",
-  "description": "Martian Explainer: review code changes by aspects in a local web UI. Add it with: /plugin marketplace add evilmartians/martian-explainer",
+  "description": "Martian Explainer: review code changes by aspects in a local web UI. Add it with: claude plugin marketplace add evilmartians/martian-explainer",
   "owner": {
     "name": "Ivan Buryak"
   },

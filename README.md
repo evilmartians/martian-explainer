@@ -47,7 +47,7 @@ You can also use this tool to review other people’s PRs locally (for now).
 
 You will like this tool if you agree that:
 
-1. **AI is the most useful tool.** Human time and attention is incredibly valuable, so we optimize for using them wisely.
+1. **AI is the most useful tool.** Human time and attention are incredibly valuable, so we optimize for using them wisely.
 2. **Outcomes** over output.
 3. **Better work** over easier work.
 4. Without review, we just get the same output as everyone else.
@@ -61,7 +61,7 @@ See [the full manifesto](https://www.slopmanifesto.com/).
 Claude:
 
 ```sh
-/plugin install mex --marketplace evilmartians/martian-explainer
+claude plugin install mex --marketplace evilmartians/martian-explainer
 ```
 
 Codex:
@@ -79,11 +79,13 @@ npx skills add https://github.com/evilmartians/martian-explainer/tree/plugin/sta
 
 `-g` installs the skill for all your projects. Without it, the skill is copied into the project: add its directory to `.gitignore`, or the first review of uncommitted changes will include the skill's own files. Keep the agent session open during the review: it answers your comments and acts on the final note.
 
-You can enable `Decisions` tab by enabling decisions collectings skill. Install it only locally and it will cost a small amount of context.
+You can enable the `Decisions` tab by enabling the decision-collection skill. Install it only locally and it will cost a small amount of context.
 
 ```sh
-/plugin install mex-breadcrumbs@mex --scope local
+claude plugin install mex-breadcrumbs@mex --scope local
 ```
+
+Subagents started with the Agent tool log their decisions too, into the checkout they work in: with `isolation: "worktree"` that is the worktree's own `.mex/breadcrumbs/`, under the branch checked out there. Read-only agents (Explore, Plan and the like) are not asked to.
 
 <img src="docs/decisions.jpg" alt="Martian Explainer review UI: decisions">
 
@@ -101,7 +103,6 @@ Dev Containers in VS Code just work. Other IDEs may need:
 Claude Code:
 
 ```
-claude plugin marketplace update mex
 claude plugin update mex@mex
 ```
 
@@ -112,7 +113,11 @@ codex plugin marketplace upgrade mex
 codex plugin add mex@mex
 ```
 
-Then restart the session.
+If you use the breadcrumbs plugin, update it too:
+
+```
+claude plugin update mex-breadcrumbs@mex --scope local
+```
 
 ### Commands
 

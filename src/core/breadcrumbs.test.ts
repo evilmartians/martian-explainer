@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { git } from "./git.ts";
 import { appendBreadcrumbs, breadcrumbsLocation, breadcrumbsName, readBreadcrumbs, validateBreadcrumb } from "./breadcrumbs.ts";
-import { breadcrumbsFromToolUse, runHook } from "./hooks.ts";
+import { breadcrumbsFromToolUse, READ_ONLY_AGENTS, runHook } from "./hooks.ts";
 
 async function project() {
   const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
@@ -124,11 +124,41 @@ test("ExitPlanMode: the approved plan, titled by its first line", () => {
 
 test("runHook: PostToolUse writes to the log of the event's cwd; SessionStart adds context", async () => {
   const dir = await project();
-  assert.equal(await runHook({ ...asked, cwd: dir }, "/p/bin/breadcrumbs"), null);
+  assert.equal(await runHook({ ...asked, cwd: dir }, "/p/exe/breadcrumbs"), null);
   assert.equal(readBreadcrumbs((await breadcrumbsLocation(dir))!.file!).length, 2);
 
-  const start: any = await runHook({ hook_event_name: "SessionStart", cwd: dir }, "/my plugins/bin/breadcrumbs");
+  const start: any = await runHook({ hook_event_name: "SessionStart", cwd: dir }, "/my plugins/exe/breadcrumbs");
   assert.equal(start.hookSpecificOutput.hookEventName, "SessionStart");
-  assert.match(start.hookSpecificOutput.additionalContext, /^"\/my plugins\/bin\/breadcrumbs" log <<'EOF'$/m);
-  assert.equal(await runHook({ hook_event_name: "SessionStart", cwd: await mkdtemp(path.join(tmpdir(), "mex-")) }, "/p/bin/breadcrumbs"), null, "nothing outside git");
+  assert.match(start.hookSpecificOutput.additionalContext, /^"\/my plugins\/exe\/breadcrumbs" log <<'EOF'$/m);
+  assert.equal(await runHook({ hook_event_name: "SessionStart", cwd: await mkdtemp(path.join(tmpdir(), "mex-")) }, "/p/exe/breadcrumbs"), null, "nothing outside git");
+});
+
+test("runHook: SubagentStart gives a subagent the session's instruction, in its own directory; read-only agents get nothing", async () => {
+  const dir = await project();
+  const session: any = await runHook({ hook_event_name: "SessionStart", cwd: dir }, "/p/exe/breadcrumbs");
+  for (const agent_type of ["general-purpose", "my-implementer", undefined]) {
+    const start: any = await runHook({ hook_event_name: "SubagentStart", cwd: dir, agent_type }, "/p/exe/breadcrumbs");
+    assert.equal(start.hookSpecificOutput.hookEventName, "SubagentStart");
+    assert.equal(start.hookSpecificOutput.additionalContext, session.hookSpecificOutput.additionalContext, "one text for both");
+  }
+  for (const agent_type of READ_ONLY_AGENTS) {
+    assert.equal(await runHook({ hook_event_name: "SubagentStart", cwd: dir, agent_type }, "/p/exe/breadcrumbs"), null, agent_type);
+  }
+  assert.equal(await runHook({ hook_event_name: "SubagentStart", cwd: await mkdtemp(path.join(tmpdir(), "mex-")), agent_type: "general-purpose" }, "/p/exe/breadcrumbs"), null, "nothing outside git");
+});
+
+test("a subagent in its own worktree logs there, under the branch checked out at that moment", async () => {
+  const dir = await project();
+  await writeFile(path.join(dir, "a.txt"), "a");
+  await git(dir, ["add", "."]);
+  await git(dir, ["commit", "-qm", "init"]);
+  const worktree = path.join(dir, ".claude", "worktrees", "agent-1");
+  await git(dir, ["worktree", "add", "-q", "-b", "worktree-agent-1", worktree]);
+  assert.ok(await runHook({ hook_event_name: "SubagentStart", cwd: worktree, agent_type: "general-purpose" }, "/p/exe/breadcrumbs"));
+
+  await git(worktree, ["switch", "-qc", "issue-7"]);
+  const file = await appendBreadcrumbs(worktree, [{ source: "default", question: "Q?", answer: "A" }]);
+  assert.equal(file, path.join(await realpath(worktree), ".mex", "breadcrumbs", "issue-7.jsonl"));
+  assert.equal((await git(worktree, ["status", "--porcelain"])).trim(), "", "the log is excluded from git in the worktree too");
+  assert.equal(existsSync(path.join(dir, ".mex")), false, "nothing in the parent checkout");
 });

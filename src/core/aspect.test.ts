@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkAspect, isSkipped, parseAspect } from "./aspect.ts";
+import { checkAspect, isSkipped, parseAspect, renderMarkdown } from "./aspect.ts";
 import { parseDiff } from "./diff.ts";
 import { aspectSpecs } from "./review.ts";
 
@@ -95,4 +95,36 @@ test("derives aspect file names from aspects.md", () => {
     ["01-explain-on-high-level.md", "02-tell-about-assumptions-and-rules-which.md"],
   );
   assert.equal(specs[1].question, "Tell about assumptions and rules which force compromises");
+});
+
+test("gives a summary item its title line and likelihood mark, keeping the text", () => {
+  const a = parseAspect("05-x", "# Q\n\n- [Free text](#free-text): anything can be stored, `x` too.\n\n  Possible: only one writer today.\n\n- plain item\n\n---\n\n## Free text\n", diff);
+  assert.match(a.summaryHtml, /<li class="item"><p><span class="item-title"><a href="\/aspects\/05-x#free-text">Free text<\/a><\/span><span class="item-sep">: <\/span><span class="item-text">anything can be stored, <code>x<\/code> too\.<\/span><\/p>/);
+  assert.match(a.summaryHtml, /<p class="item-likelihood"><span class="likelihood likelihood-possible">Possible<\/span><span class="item-sep">: <\/span>only one writer today\.<\/p>/);
+  assert.match(a.summaryHtml, /<li>\s*<p>plain item<\/p>/);
+  assert.equal(a.summaryHtml.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(), "Free text: anything can be stored, x too. Possible: only one writer today. plain item");
+});
+
+test("leaves a mermaid block as a diagram for the UI to draw, outside the quotable text", () => {
+  const a = parseAspect("04-x", "# Q\n\ns\n\n---\n\n```mermaid\nflowchart LR\n  a --> b[\"<x>\"]\n```\n\n```ts\nconst a = 1;\n```\n", diff);
+  const html = a.details.flatMap((b) => (b.type === "html" ? [b.html] : [])).join("");
+  assert.match(html, /<div class="diagram" data-unquoted><pre><code>flowchart LR\n {2}a --&gt; b\[&quot;&lt;x&gt;&quot;\]<\/code><\/pre><\/div>/);
+  assert.match(html, /<pre><code class="language-ts">/);
+});
+
+test("keeps a mermaid block in a comment as code", () => {
+  assert.match(renderMarkdown("```mermaid\nflowchart LR\n  a --> b\n```\n"), /^<pre><code class="language-mermaid">/);
+});
+
+test("keeps a list an ordinary list in the details, for links elsewhere and for task items", () => {
+  const a = parseAspect(
+    "05-x",
+    "# Q\n\n- [RFC](https://e.com/doc#rollout): explains it.\n- [x] [Done](#done): applied.\n\n---\n\n## Done\n\n- [Done](#done): see above.\n",
+    diff,
+  );
+  assert.doesNotMatch(a.summaryHtml, /class="item/);
+  assert.match(a.summaryHtml, /<input [^>]*checked[^>]*type="checkbox"|type="checkbox"[^>]*checked/);
+  const html = a.details.flatMap((b) => (b.type === "html" ? [b.html] : [])).join("");
+  assert.doesNotMatch(html, /class="item/);
+  assert.match(html, /<li><a href="\/aspects\/05-x#done">Done<\/a>: see above\.<\/li>/);
 });

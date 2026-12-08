@@ -42,7 +42,7 @@ jobs:
         run: |
           out="$RUNNER_TEMP/plugin"
           mkdir -p "$out"
-          cp -R .claude-plugin .codex-plugin .agents bin skills codex dist plugins package.json README.md LICENSE "$out/"
+          cp -R .claude-plugin .codex-plugin .agents exe skills codex dist plugins package.json README.md LICENSE "$out/"
           # The standalone skill is installed as a directory of its own, so it carries
           # its own CLI and a package.json that marks dist/cli.js as an ES module.
           # The CLI reads its built-in prompts from skills/mex/ next to dist/.

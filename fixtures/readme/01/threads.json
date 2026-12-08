@@ -1,0 +1,36 @@
+{
+  "nextId": 4,
+  "threads": [
+    {
+      "id": 1,
+      "anchor": {
+        "kind": "line",
+        "file": "unreleased-changes/feature-filters.md",
+        "side": "new",
+        "line": 5
+      },
+      "messages": [
+        {
+          "id": 2,
+          "author": "user",
+          "text": "Create instead `docs/filters.ts` with full filter language description.",
+          "html": "<p>Create instead <code>docs/filters.ts</code> with full filter language description.</p>\n",
+          "createdAt": "2026-03-12T10:05:00.000Z"
+        },
+        {
+          "id": 3,
+          "author": "agent",
+          "text": "I'll note it for the final note: the query-language paragraph on line 5 of `unreleased-changes/feature-filters.md` comes out, and a new doc gets the full description of the language. I read `docs/filters.ts` as `docs/filters.md`, because `docs/` only has Markdown files (`branding.md`, `experiments.md`, `privacy.md`).",
+          "html": "<p>I&#39;ll note it for the final note: the query-language paragraph on line 5 of <code>unreleased-changes/feature-filters.md</code> comes out, and a new doc gets the full description of the language. I read <code>docs/filters.ts</code> as <code>docs/filters.md</code>, because <code>docs/</code> only has Markdown files (<code>branding.md</code>, <code>experiments.md</code>, <code>privacy.md</code>).</p>\n",
+          "createdAt": "2026-03-12T10:05:40.000Z"
+        }
+      ],
+      "changes": [
+        {
+          "id": 1,
+          "text": "Remove the query-language paragraph (line 5, starting \"A query is text in quotes...\") from `unreleased-changes/feature-filters.md`. Create `docs/filters.md` with the full description of the filter query language."
+        }
+      ]
+    }
+  ]
+}

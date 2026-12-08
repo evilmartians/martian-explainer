@@ -16,7 +16,7 @@ const USAGE = `Usage:
 
 /** dist/breadcrumbs.js -> the plugin root. */
 const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const COMMAND = path.join(PLUGIN_ROOT, "bin", "breadcrumbs");
+const COMMAND = path.join(PLUGIN_ROOT, "exe", "breadcrumbs");
 
 async function main([command, ...rest]: string[]) {
   if (rest.length > 0) fail(USAGE.trimEnd());

@@ -7,6 +7,10 @@ import { appendBreadcrumbs, breadcrumbsLocation, type Alternative, type Breadcru
  *
  * - SessionStart: tells the agent to log the decisions only it knows about
  *   with `breadcrumbs log`.
+ * - SubagentStart: tells the same to a subagent started with the Agent tool,
+ *   which never sees the SessionStart text. Its `cwd` is the subagent's own
+ *   directory: the new worktree under `isolation: "worktree"`. Read-only
+ *   agent types (READ_ONLY_AGENTS) are skipped.
  * - PostToolUse on AskUserQuestion and ExitPlanMode: logs the answers and the
  *   approved plan, with no help from the model.
  *
@@ -21,15 +25,27 @@ export interface HookEvent {
   tool_name?: string;
   tool_input?: any;
   tool_response?: any;
+  /** SubagentStart: "general-purpose", "Explore", a custom agent's name... */
+  agent_type?: string;
 }
+
+/**
+ * Built-in agent types that only read or answer: they make no implementation
+ * decisions, and the instruction would only cost them context. Any other type,
+ * custom agents included, gets it.
+ */
+export const READ_ONLY_AGENTS: readonly string[] = ["Explore", "Plan", "web-fetch", "claude-code-guide", "statusline-setup"];
 
 /** What the hook prints on stdout, or null for nothing. */
 export async function runHook(event: HookEvent, command: string): Promise<object | null> {
   const cwd = event.cwd || process.cwd();
   switch (event.hook_event_name) {
+    case "SubagentStart":
+      if (READ_ONLY_AGENTS.includes(event.agent_type ?? "")) return null;
+    // falls through
     case "SessionStart":
       if (!(await breadcrumbsLocation(cwd))) return null;
-      return { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: sessionContext(command) } };
+      return { hookSpecificOutput: { hookEventName: event.hook_event_name, additionalContext: sessionContext(command) } };
     case "PostToolUse":
       await appendBreadcrumbs(cwd, breadcrumbsFromToolUse(event));
       return null;
@@ -75,7 +91,7 @@ export function breadcrumbsFromToolUse(event: HookEvent): BreadcrumbInput[] {
   return [];
 }
 
-/** `command` is the path of the plugin's bin/breadcrumbs; it is shown double-quoted when it has whitespace. */
+/** The instruction for a session and for a subagent alike. `command` is the path of the plugin's exe/breadcrumbs; it is shown double-quoted when it has whitespace. */
 export function sessionContext(command: string): string {
   if (/\s/.test(command)) command = `"${command}"`;
   return `mex breadcrumbs: this project keeps a log of the decisions that steer an implementation, so the code review can check them. Whenever you settle an open question while working on the code (the user answered it in conversation or while planning, or you picked a default on your own: behaviour in an edge case, naming, a data shape, a library, error handling, what is in or out of scope), log it right away:
@@ -87,5 +103,6 @@ EOF
 - "source": "discussed" when the user decided in conversation, "default" when you decided. Answers picked in AskUserQuestion and approved plans are logged automatically; do not log them again.
 - Log decisions a reviewer could reasonably disagree with, not the ones the code or the request forced. One decision per entry; phrase the question so it reads on its own, without this conversation.
 - "reason", "alternatives" and "files" are optional, but they are what makes an entry reviewable. A JSON array logs several entries at once.
-- Log as you go, not at the end of the task; a decision you revise gets a new entry. Keep the quoted delimiter so the shell leaves the JSON alone.`;
+- Log as you go, not at the end of the task; a decision you revise gets a new entry. Keep the quoted delimiter so the shell leaves the JSON alone.
+- An entry goes to the log of the branch checked out in your working directory at that moment. If the work gets its own branch, switch to it before you log the first decision.`;
 }

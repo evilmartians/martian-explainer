@@ -559,6 +559,108 @@ code {
 .prose li {
   margin-bottom: 0.4em;
 }
+/*
+ * An item of a summary list (`- [Title](#section): text`, then `Likely: why`): the title on a line of
+ * its own, the likelihood as a dot and a label (as .source-badge) before its explanation in the quiet tone.
+ */
+/* A list of nothing but such items has no bullets; in a mixed one they stay, or its plain items would lose theirs. */
+.prose ul:has(> .item):not(:has(> li:not(.item))) {
+  padding-left: 0;
+  list-style: none;
+}
+.prose .item {
+  margin-bottom: 1em;
+}
+.prose .item p {
+  margin: 0;
+}
+.prose .item-title {
+  display: block;
+  font-weight: 500;
+}
+/* Still in the text, so a quote across it is found; the line break stands for it. */
+.prose .item-sep {
+  display: none;
+}
+.prose .item-likelihood {
+  margin-top: 4px;
+  color: var(--fg-muted);
+}
+.prose .likelihood {
+  --dot: var(--border-strong);
+  margin-right: 8px;
+  font-weight: 500;
+  color: var(--fg);
+  white-space: nowrap;
+}
+.prose .likelihood::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--dot);
+  vertical-align: middle;
+  translate: 0 -1px;
+}
+.prose .likelihood-likely {
+  --dot: var(--danger-emphasis);
+}
+.prose .likelihood-possible {
+  --dot: var(--severe);
+}
+/*
+ * A diagram (a ```mermaid block, drawn by diagrams.ts in the page's colours). Its source shows only when it
+ * could not be drawn, as the code it is.
+ */
+.prose .diagram {
+  margin: 0 0 1em;
+  overflow-x: auto;
+}
+/* Not part of the explanation's text (data-unquoted): a selection leaves its labels out. Its source, when shown, can be copied. */
+.prose .diagram svg {
+  user-select: none;
+}
+.prose .diagram svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.prose .diagram:not(.diagram-failed) pre {
+  display: none;
+}
+/* A table in an explanation: hairlines between rows, quiet column heads; a wide one scrolls inside the text. */
+.prose table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 0 1em;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+}
+.prose th,
+.prose td {
+  padding: 8px 24px 8px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.prose th {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+.prose tr:last-child td {
+  border-bottom: 0;
+}
+.prose th:last-child,
+.prose td:last-child {
+  padding-right: 0;
+}
 .prose h2,
 .prose h3 {
   margin: 1.4em 0 0.5em;
@@ -610,6 +712,10 @@ code {
 .aspect-card h2 a:hover {
   text-decoration: none;
   color: var(--fg-muted);
+}
+/* A screenshot in a summary stays a preview here; a click opens it in full. */
+.aspect-card .prose .media {
+  max-height: 320px;
 }
 .aspect-card .prose p:last-child {
   margin-bottom: 0.5em;

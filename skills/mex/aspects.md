@@ -14,6 +14,8 @@ For each aspect below write one markdown text in this format:
 
 Rules:
 - Write for reading, not for scanning: paragraphs, not bullet lists, unless a list is genuinely the clearest form.
+- Use a table where the text would otherwise list the same facts about several things: before and after, the fields of a record, the parameters of a call. At most four columns and a few words in a cell; what needs a sentence stays in the text around it. A table replaces those sentences, do not repeat it in prose.
+- Draw a diagram where the text describes a structure or an order of steps that is hard to hold in the head from sentences: which part calls which, what happens in what order between several parties, how records relate. Write it as a fenced `mermaid` block (`flowchart`, `sequenceDiagram`, `erDiagram` or `stateDiagram-v2`), right after the sentence it illustrates. Keep it small: up to about eight nodes, labels of a few words, only the parts this change touches; no colours or styling, the page sets them. A diagram shows what the text says, it does not replace it, and a change simple enough for one sentence gets none. Draw only what you have read in the code.
 - Embed code by reference, never by pasting. A line of the form `@diff path/to/file.ts:12-40` (new-file line numbers; `:12` for a single line; no range for the whole file) is replaced by the actual diff. Put a reference right after the sentence that talks about that code.
 - Show screenshots and recordings by reference too: save the file into `media/` of the round directory printed by `mex start` and put `![what it shows](media/name.png)` on its own line where the text talks about it. `.png`, `.jpg`, `.gif`, `.webp` are shown as images, `.mp4`, `.webm`, `.mov` as a video player. Only reference files you have actually saved.
 - Mention files only when the reader needs to open them; otherwise talk about behaviour.
@@ -27,6 +29,8 @@ What the change does and why, for a reviewer who knows what the product does but
 
 Bad: "navigate() now takes a function from the current route to the next one, so callers no longer need getLatestRoute()."
 Good: "Moving to another screen can now be expressed relative to the current screen, so code that navigates no longer has to look up where the user is first."
+
+When the change alters how something already works in more than one way, follow the first paragraph of the summary with a table of two columns, Before and Now, one row per behaviour, in the same plain words. A change that only adds something new gets no such table.
 
 The details part walks through the change in the order a reader should look at it, not in file order, staying at the level of what each part does rather than how.
 
@@ -43,6 +47,8 @@ The details answer five questions, in this order:
 5. Does the change fix the source of the problem or only the symptom? Answer in a sentence or two; the next aspect gives the full assessment.
 
 The summary says in plain words how the error happens, where the fix intervenes, and whether the decisions behind it put other parts of the app at risk.
+
+When the example passes through three or more parts of the code, show its steps in the details as a sequence diagram, with the step that goes wrong marked by a note.
 
 Do not invent steps you cannot trace in the code. If the available context does not establish how the error is reached, say which step is a guess.
 
@@ -65,13 +71,17 @@ In the details, show the relevant code by reference and explain why the fix does
 
 Data that outlives the process or leaves it: database schema and migrations, stored records, files the program writes and reads back and their formats, persistent caches, messages on queues, payloads of APIs that other systems or older clients depend on. Say what existing data looks like after the change, whether old data is still read correctly, and whether anything needs a backfill or a migration step at deploy.
 
+When the change touches how two or more tables or record types relate, show them in the details as an entity-relationship diagram, with only the fields that matter here.
+
+When stored fields or the fields of a payload change, the summary is a table with one row per field: the field, what it was, what it is now, and what happens to the data that already exists. A sentence after it says what the deploy needs, if anything.
+
 In-memory state is not a data change: component or store state, in-process models and caches, variables. If that is all the change touches, this aspect has nothing to show.
 
 ## Explain UI changes and how to see them
 
 What the user sees differently. For each visible change say where to click to see it and what state is required (logged in, feature flag, an order in a specific status...).
 
-Show the change when the project lets you capture it: a dev server you can start plus a browser tool (Playwright, a Chrome or browser MCP), Storybook, a simulator (`xcrun simctl io booted screenshot`, `adb exec-out screencap -p`), a screenshot or visual-test script in the repo, a TUI you can run and capture. Look for it in the project's README, scripts and tooling and in the tools you have. A screenshot of the new state goes next to the sentence describing it; add the old state only when the difference is not obvious without it; record a short video only for behaviour a still image cannot show (an animation, a multi-step flow, a drag). Crop or size the capture to the part that changed. Stop whatever you started for this once the captures are saved.
+Show the change when the project lets you capture it: a dev server you can start plus a browser tool (Playwright, a Chrome or browser MCP), Storybook, a simulator (`xcrun simctl io booted screenshot`, `adb exec-out screencap -p`), a screenshot or visual-test script in the repo, a TUI you can run and capture. Look for it in the project's README, scripts and tooling and in the tools you have. A screenshot of the new state goes next to the sentence describing it; put the most telling one in the summary, so the main page shows it, and the rest in the details; add the old state only when the difference is not obvious without it; record a short video only for behaviour a still image cannot show (an animation, a multi-step flow, a drag). Crop or size the capture to the part that changed. Stop whatever you started for this once the captures are saved.
 
 Do not spend the review on setup: if capturing needs credentials, seeded data, a service you cannot start, or anything more than a few commands, skip the images and give the clicks and state instead. Never draw a mock-up or make up a picture of what the UI would look like.
 
@@ -79,14 +89,18 @@ Do not spend the review on setup: if capturing needs credentials, seeded data, a
 
 New or changed modules, boundaries, public functions, endpoints, dependencies between parts. What callers have to do differently.
 
+When the change moves a boundary or changes which part depends on which, draw the parts and their dependencies as they are now, in the summary when the diagram is small enough to read at a glance and in the details otherwise. If the shape before the change matters, say what was different in a sentence; do not draw a second diagram.
+
+When several calls or endpoints change for their callers, show that in the summary as a table: the call, what callers did before, what they do now.
+
 ## Point out changes with a wide blast radius
 
 The places a reviewer must read closely because a mistake there costs much more than elsewhere, or because they shape what the next changes will look like. Look for: authentication, permissions and anything touching secrets or user input that reaches a query, a shell or HTML; money; deleting or rewriting data, migrations that cannot be rolled back; concurrency, retries, transactions; code many other parts call (shared helpers, base classes, middleware, global config); build, CI, deploy and infrastructure; dependency upgrades; defaults and feature flags; contracts other teams or services rely on; a new pattern, abstraction or convention the rest of the code will copy. Name only what actually is in this change, not the categories that are absent.
 
-The summary is a bullet list, most dangerous first, one item per change. Each item is a link to its section in the details, then in a sentence or two: what changed and what goes wrong, for whom, if it is wrong (or, for a new convention, what it commits future code to).
+The summary is a bullet list, most dangerous first, one item per change. Each item is a link to its section in the details, then in a sentence or two: what changed and what goes wrong, for whom, if it is wrong (or, for a new convention, what it commits future code to). The page shows the link as the item's title and the text on a line of its own under it, so start the text with a capital.
 
 ```
-- [Session check moved into middleware](#session-check-moved-into-middleware): every route under `/api` now relies on it, so a bug there opens or closes the whole API at once.
+- [Session check moved into middleware](#session-check-moved-into-middleware): Every route under `/api` now relies on it, so a bug there opens or closes the whole API at once.
 ```
 
 The details have one `##` section per item, in the same order, with the heading text exactly as in the summary link; the link target is the heading lowercased, every run of characters other than letters and digits replaced with `-`, leading and trailing `-` dropped. Each section shows the code, explains how far the effect reaches (which callers, data, users, environments), and says what to check to be sure it is right: a case to try, a caller to read, a test that covers it or is missing.
@@ -97,14 +111,14 @@ Keep only high-severity items: a mistake there would cause an outage, a security
 
 The parts a careful reviewer would frown at: duplication, hacks, TODOs, string-built queries, skipped validation, inconsistent naming. Be specific and point at the code.
 
-The summary is a bullet list, one item per compromise, and nothing else unless there is only one. Each item is a link to its section in the details, then in a sentence or two: what was done, and what it costs, i.e. the downside or side effect that puts it on this list (what breaks, gets slower, gets harder to change, or misleads the next reader, and when). An item that only names the thing ("string-built SQL") is not enough; the reader must see from the summary alone why it is worth a look.
+The summary is a bullet list, one item per compromise, and nothing else unless there is only one. Each item is a link to its section in the details, then in a sentence or two: what was done, and what it costs, i.e. the downside or side effect that puts it on this list (what breaks, gets slower, gets harder to change, or misleads the next reader, and when). The page shows the link as the item's title and the text on a line of its own under it, so start the text with a capital. An item that only names the thing ("string-built SQL") is not enough; the reader must see from the summary alone why it is worth a look.
 
 Write the summary for a reviewer who knows what the product does but not this code. Describe each compromise by what a user or the next developer would notice, not by the code that causes it. Leave function, method, type, and variable names out of the summary; when a part of the code must be mentioned, say what it does in plain words ("the code that highlights Markdown as you type", not `MarkdownStyler.indentParagraphs`). Names belong in the details.
 
 Each item has a second paragraph in the form `Likelihood: explanation`. The likelihood is one of three words: Likely (normal use or the next ordinary change hits it), Possible (needs a specific but realistic input, use, or change), or Unlikely (needs an unusual combination, or someone working around the existing guards). The explanation answers how likely it is that the trigger happens, not only what the trigger is. Name the realistic situations that would set it off (a feature someone would plausibly add next, input users really produce, a change the code or the project already points toward) and say whether they are part of normal use, a likely next step for this project, or far-fetched. "It bites when someone adds X" is not enough without saying how likely adding X is and why. The reader should be able to decide from the item alone whether to dig in, without asking. Separate the two paragraphs with a blank line and indent the second by two spaces, so it stays in the same item.
 
 ```
-- [Status is free text in the database](#status-is-free-text-in-the-database): the allowed statuses are checked only by the app, not by the database, so anything else that writes orders can store a status the UI cannot display.
+- [Status is free text in the database](#status-is-free-text-in-the-database): The allowed statuses are checked only by the app, not by the database, so anything else that writes orders can store a status the UI cannot display.
 
   Possible: today only the app and one migration script write orders; it becomes likely once orders are imported in bulk or a second service writes them, both common next steps for an order table.
 ```

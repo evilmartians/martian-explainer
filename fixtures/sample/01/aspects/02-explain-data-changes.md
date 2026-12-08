@@ -1,6 +1,11 @@
 # Explain data changes
 
-One new column: `orders.status`, text, not null, default `'pending'`, plus an index on it. Existing rows become `pending` automatically; no backfill is needed, but note that orders that were already paid in reality will also show up as `pending` until something sets their status.
+| Field | Was | Now | Existing data |
+|---|---|---|---|
+| `orders.status` | absent | text, not null, default `'pending'`, indexed | every order becomes `pending`, also the ones already paid |
+| `status` in the `listOrders` payload | absent | always present | nothing stored |
+
+No backfill is needed for the migration to run, but orders that were paid in reality show up as `pending` until something sets their status.
 
 ---
 
