@@ -1,0 +1,37 @@
+scripts/release.test.ts
+  s_b3c02b35854622::t_352dfafabcb097 1-66
+scripts/release.ts
+  s_b3c02b35854622::t_879af69aac2f61 1-117
+AGENTS.md
+  s_b3c02b35854622::t_746bcb357efd59 1-11
+package.json
+  s_b3c02b35854622::t_1590064f901b7e 24,27
+CHANGELOG.md
+  s_b3c02b35854622::t_d78e1918ae6f53 1-14
+CLAUDE.md
+  s_b3c02b35854622::t_9f7c2aa2beafba 1
+.github/workflows/release.yml
+  s_b3c02b35854622::t_946b513ffe663a 1-11,13-14,16-17,19-66,83-84,87,91-110
+MVP.md
+  s_b3c02b35854622::t_1590064f901b7e 127,129,131,133-139
+tsconfig.json
+  s_b3c02b35854622::t_1590064f901b7e 17
+README.md
+  s_b3c02b35854622::t_1590064f901b7e 43,60,62,65-66,68,71-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1919e6c4fd8613d970c90be434cebb78a92a98c3",
+  "prompts": {},
+  "sessions": {
+    "s_b3c02b35854622": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f32301d-9abf-44b8-8211-9d87748fad13",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
