@@ -22,3 +22,20 @@ test("the tree's toggle stays in place, and the code lines up with it when the t
   await expect(page.getByRole("button", { name: "Hide the file tree" })).toBeVisible();
   await expect(page.locator(".file-sidebar .tree")).toBeInViewport();
 });
+
+// The page scrolling on would move the reader to another file, and the tree would follow it there.
+test("the wheel at the end of the tree does not scroll the page", async ({ page, mex }) => {
+  await page.setViewportSize({ width: 1200, height: 260 });
+  await page.goto(`${mex.url}code`);
+  const tree = page.locator(".tree-scroll");
+  await expect(tree).toBeVisible();
+  const end = await tree.evaluate((el) => (el.scrollTop = el.scrollHeight) && el.scrollTop);
+  expect(end).toBeGreaterThan(0);
+
+  await tree.hover();
+  await page.mouse.wheel(0, 400);
+  await page.mouse.wheel(0, 400);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  expect(await tree.evaluate((el) => el.scrollTop)).toBe(end);
+});
