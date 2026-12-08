@@ -8,6 +8,8 @@ import { listRounds, loadRound, projectDirOf, type LoadedRound } from "../core/r
 import { BREADCRUMBS_DIR } from "../core/breadcrumbs.ts";
 import { loadDecisions } from "../core/decisions.ts";
 import { highlightFile } from "../core/highlight.ts";
+import { imageType } from "../core/image.ts";
+import { blobSize, readBlob } from "../core/source.ts";
 import { MEDIA_DIR, MEDIA_URL } from "../core/aspect.ts";
 import { THREADS_FILE } from "../core/threads.ts";
 import { VIEWED_FILE, readViewed, setViewedLines, setViewed } from "../core/viewed.ts";
@@ -153,6 +155,26 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         if (source === "not in the diff") return json(res, { error: source }, 404);
         if (!source) return json(res, { error: "the file no longer matches the diff" }, 409);
         return json(res, source);
+      }
+      if (route === "GET /api/blob" || route === "HEAD /api/blob") {
+        // An image of the diff, before (`side=old`) or after the change. Only what the diff itself names is served.
+        // HEAD tells the page the file's size, which an <img> cannot.
+        const round = roundParam(url);
+        const review = await state.get(round, full);
+        const file = ((full && review.fullDiff) || review.diff).find((f) => f.path === url.searchParams.get("path"));
+        const old = url.searchParams.get("side") === "old";
+        const id = old ? file?.oldBlob : file?.newBlob;
+        const type = file && imageType(old ? file.oldPath : file.path);
+        const roundDir = path.join(opts.reviewDir, round);
+        // HEAD asks git for the size alone, not for the content.
+        const blob = id && type && req.method === "GET" ? await readBlob(roundDir, projectDir, id) : null;
+        const size = blob ? blob.length : id && type && req.method === "HEAD" ? await blobSize(roundDir, projectDir, id) : null;
+        if (size === null) return json(res, { error: "no such image" }, 404);
+        // A URL that names the content (`v=<id>`) always answers with the same bytes.
+        const cache = url.searchParams.get("v") === id ? "private, max-age=31536000, immutable" : "no-cache";
+        // An SVG opened by its URL is a document: the sandbox keeps a script in it from running on this origin.
+        res.writeHead(200, { "Content-Type": type!, "Content-Length": size, "Cache-Control": cache, "Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff" });
+        return res.end(blob ?? undefined);
       }
       if (route === "GET /api/threads") {
         const round = roundParam(url);

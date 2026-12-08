@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import path from "node:path";
@@ -32,6 +32,46 @@ async function fromCommit(projectDir: string, commit: string, file: string): Pro
   const { stdout } = await promisify(execFile)("git", ["show", `${commit}:./${file}`], { cwd: projectDir, maxBuffer: 64 * 1024 * 1024 });
   return stdout;
 }
+
+/**
+ * The content git keeps under `id` (a blob id as a diff's `index` line has it, possibly abbreviated), for the
+ * images of a diff. Read from the round's own `blobs/<id>` when it has one (the fixtures have no project),
+ * else from the objects of the reviewed project. Null when it is in neither: a diff that came on stdin may
+ * name objects that were never fetched.
+ */
+export async function readBlob(roundDir: string, projectDir: string | null, id: string): Promise<Buffer | null> {
+  if (!BLOB_ID.test(id)) return null;
+  const saved = await readFile(path.join(roundDir, BLOBS_DIR, id)).catch(() => null);
+  if (saved || !projectDir) return saved;
+  return catFile(projectDir, "blob", id).catch(() => null);
+}
+
+/** The length in bytes of what `readBlob` gives for the same arguments, without reading it; null likewise. */
+export async function blobSize(roundDir: string, projectDir: string | null, id: string): Promise<number | null> {
+  if (!BLOB_ID.test(id)) return null;
+  const saved = await stat(path.join(roundDir, BLOBS_DIR, id)).catch(() => null);
+  if (saved?.isFile()) return saved.size;
+  if (!projectDir) return null;
+  // `cat-file -s` alone answers for a tree or a commit too, and for a blob too large to be read.
+  const type = await catFile(projectDir, "-t", id).catch(() => null);
+  if (type?.toString().trim() !== "blob") return null;
+  const size = await catFile(projectDir, "-s", id).then(
+    (out) => parseInt(out.toString(), 10),
+    () => NaN,
+  );
+  return size <= MAX_BLOB ? size : null;
+}
+
+const BLOB_ID = /^[0-9a-f]{4,64}$/;
+const MAX_BLOB = 64 * 1024 * 1024;
+
+/** An abbreviated id (a diff that came on stdin) may fit a commit or a tree too: only blobs are looked at. */
+async function catFile(projectDir: string, what: "blob" | "-t" | "-s", id: string): Promise<Buffer> {
+  const { stdout } = await promisify(execFile)("git", ["-c", "core.disambiguate=blob", "cat-file", what, id], { cwd: projectDir, encoding: "buffer", maxBuffer: MAX_BLOB });
+  return stdout;
+}
+
+export const BLOBS_DIR = "blobs";
 
 function splitLines(text: string): string[] {
   const lines = text.split("\n");

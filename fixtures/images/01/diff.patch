@@ -1,0 +1,28 @@
+diff --git a/web/img/card.png b/web/img/card.png
+index 0163c6a..1840da8 100644
+Binary files a/web/img/card.png and b/web/img/card.png differ
+diff --git a/web/img/badge.png b/web/img/badge.png
+new file mode 100644
+index 0000000..2414c56
+Binary files /dev/null and b/web/img/badge.png differ
+diff --git a/web/img/icon.png b/web/img/icon.png
+deleted file mode 100644
+index cbb57ee..0000000
+Binary files a/web/img/icon.png and /dev/null differ
+diff --git a/web/img/photo.jpg b/web/img/photo.jpg
+index 7a1b2c3..8d4e5f6 100644
+Binary files a/web/img/photo.jpg and b/web/img/photo.jpg differ
+diff --git a/web/fonts/inter.woff2 b/web/fonts/inter.woff2
+index 9a8b7c6..5d4c3b2 100644
+Binary files a/web/fonts/inter.woff2 and b/web/fonts/inter.woff2 differ
+diff --git a/web/card.css b/web/card.css
+index 3f8d4b4..14649bd 100644
+--- a/web/card.css
++++ b/web/card.css
+@@ -1,4 +1,5 @@
+ .card {
+-  width: 240px;
++  width: 320px;
+   height: 160px;
++  background: url(img/card.png);
+ }

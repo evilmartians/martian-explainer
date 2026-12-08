@@ -25,9 +25,10 @@ export function parseDiff(patch: string): DiffFile[] {
       else if (line.startsWith("deleted file mode")) file.status = "deleted";
       else if (line.startsWith("rename from ")) {
         file.status = "renamed";
-        file.oldPath = line.slice("rename from ".length);
-      } else if (line.startsWith("rename to ")) file.path = line.slice("rename to ".length);
+        file.oldPath = unquoted(line.slice("rename from ".length));
+      } else if (line.startsWith("rename to ")) file.path = unquoted(line.slice("rename to ".length));
       else if (line.startsWith("Binary files") || line.startsWith("GIT binary patch")) file.binary = true;
+      else if (line.startsWith("index ")) Object.assign(file, parseIndex(line));
       i++;
     }
 
@@ -102,14 +103,28 @@ export function diffGaps(hunks: Hunk[], lineCount: number): Gap[] {
 }
 
 /**
- * `diff --git a/old b/new`. Git quotes a path (C-style, in double quotes)
- * when it contains spaces, non-ASCII or control characters.
+ * `diff --git a/old b/new`. Git quotes a path (C-style, in double quotes) when it contains non-ASCII or
+ * control characters, but not for a space: `a/my file.png b/my file.png` is split in the middle, where
+ * both halves name the same file. The names of a rename differ; its `rename from` / `rename to` lines
+ * replace whatever was read here.
  */
 function parseGitHeader(line: string): { oldPath: string; path: string } {
   const rest = line.slice("diff --git ".length);
+  const mid = (rest.length - 1) / 2;
+  if (rest[mid] === " " && !rest.startsWith('"')) {
+    const oldPath = stripPrefix(rest.slice(0, mid));
+    if (oldPath !== null && oldPath === stripPrefix(rest.slice(mid + 1))) return { oldPath, path: oldPath };
+  }
   const m = rest.match(/^("(?:[^"\\]|\\.)*"|\S+(?: \S+)*?) ("(?:[^"\\]|\\.)*"|\S+(?: \S+)*)$/);
   if (m) return { oldPath: stripPrefix(m[1]) ?? m[1], path: stripPrefix(m[2]) ?? m[2] };
   return { oldPath: rest, path: rest };
+}
+
+/** `index 3f8d4b4..14649bd 100644`: the content before and after; all zeros stand for no file. */
+function parseIndex(line: string): Pick<DiffFile, "oldBlob" | "newBlob"> {
+  const m = line.match(/^index ([0-9a-f]{4,64})\.\.([0-9a-f]{4,64})(?: |$)/);
+  const id = (s: string) => (/^0+$/.test(s) ? undefined : s);
+  return m ? { oldBlob: id(m[1]), newBlob: id(m[2]) } : {};
 }
 
 function stripPrefix(name: string): string | null {
@@ -117,6 +132,11 @@ function stripPrefix(name: string): string | null {
   if (n.startsWith('"') && n.endsWith('"')) n = unquote(n);
   if (n === "/dev/null") return null;
   return n.replace(/^[ab]\//, "");
+}
+
+/** A path of a `rename from` / `rename to` line: quoted like the ones in the header, but with no `a/` prefix. */
+function unquoted(name: string): string {
+  return name.startsWith('"') && name.endsWith('"') ? unquote(name) : name;
 }
 
 /** Decodes git's C-style quoting: `"a\\303\\251 b"` -> `aé b`. */
@@ -159,7 +179,10 @@ function emptyFile(p: { oldPath: string; path: string }): DiffFile {
   return { ...p, key: "", status, binary: false, noise: false, hunks: [], additions: 0, deletions: 0 };
 }
 
-/** `DiffFile.key`: the path and an FNV-1a hash of the hunks; a collision only costs a wrongly kept mark. */
+/**
+ * `DiffFile.key`: the path and an FNV-1a hash of the hunks; a collision only costs a wrongly kept mark.
+ * A binary file has no hunks, so its content ids are hashed instead.
+ */
 function fileKey(file: DiffFile): string {
   let h = 0x811c9dc5;
   const add = (s: string) => {
@@ -169,6 +192,7 @@ function fileKey(file: DiffFile): string {
     add(`@${hunk.oldStart},${hunk.newStart}`);
     for (const line of hunk.lines) add(line.kind[0] + line.text + "\n");
   }
+  if (file.binary) add(`${file.oldBlob ?? ""}..${file.newBlob ?? ""}`);
   return `${file.path}@${(h >>> 0).toString(16)}`;
 }
 
