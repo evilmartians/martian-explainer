@@ -21,6 +21,8 @@ import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts"
  *   <target>/NN/aspects.md   the prompt file used for this round (a diff-only round has none)
  *   <target>/NN/aspects/NN-slug.md
  *   <target>/NN/media/       screenshots and videos the aspects reference
+ *   <target>/NN/blobs/       optional: the diff's images by blob id, used instead of the
+ *                            project's git objects (see `readBlob`)
  *   <target>/NN/threads.json comment threads
  *   <target>/NN/source/      optional: the changed files as of this round, used instead
  *                            of the reviewed project (the fixtures have no project)

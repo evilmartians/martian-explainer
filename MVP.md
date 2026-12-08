@@ -28,6 +28,7 @@ Review directory:
   - `aspects.md` - copy of the prompt file used for this round, so the output can always be traced to the prompt that produced it
   - `aspects/NN-slug.md` - one file per aspect, `NN` gives the order; the UI lists whatever files exist, so aspects appear as they get written
   - `media/` - screenshots and videos the agent captured for the aspects; served at `/api/media/<round>/<name>`. Emptied by `--reuse --clear`, kept by `--reuse`
+  - `blobs/<id>` - optional: the content of the diff's images, named by the blob ids of its `index` lines; without it they are read from the project's git objects (the fixtures have no project)
   - `threads.json` - the comment threads of the round
   - `viewed.json` - the files marked as viewed on the Code page, as `<path>@<hash of its hunks>` (the file's `key` in `/api/review`) so a file whose diff changed is unviewed again, and under `lines` the changed lines marked as viewed, by the same file key (`old:<n>` for a removed line, `new:<n>` for an added one). On disk because every server gets a new port, and browser storage is per origin
 
@@ -130,7 +131,7 @@ Distribution (see README.md, "Install"):
 - each build stamps the version in both `plugin.json` files as `<version>-<commit>`, because installed copies are refreshed only when the version changes
 
 Dev loop without an agent:
-- `fixtures/<name>/` - saved target directories (rounds with a real `diff.patch` plus the generated aspects); `fixtures/sample` has a full round with comments and an incremental round that answers them
+- `fixtures/<name>/` - saved target directories (rounds with a real `diff.patch` plus the generated aspects); `fixtures/sample` has a full round with comments and an incremental round that answers them, `fixtures/images` a diff of images (`mex serve --review fixtures/images`)
 - `pnpm run dev` - serves `fixtures/sample` with the Vite dev server (hot reload) on top of a `mex serve` process on port 3719
 - `mex serve --review <dir> --no-open` serves any target directory with the built UI
 - `pnpm test` - unit tests for the diff parser, `@diff` resolution and the aspect file format

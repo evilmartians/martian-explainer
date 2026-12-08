@@ -11,6 +11,7 @@ import { CommentThread, type FirstComment } from "./CommentThread.tsx";
 import { isThreadCollapsed, threadSummary, toggleThreadCollapsed } from "./TextComments.tsx";
 import { ChevronDownIcon, ExpandAllIcon, ExpandDownIcon, ExpandUpIcon, PlusIcon } from "../icons.tsx";
 import { createSlide } from "../slide.ts";
+import { ImageDiff } from "./ImageDiff.tsx";
 
 export type DiffMode = "unified" | "split";
 
@@ -107,9 +108,12 @@ export function Diff(props: {
         <Show when={props.file.noise}>
           <span class="badge">generated</span>
         </Show>
-        <span class="stat">
-          <span class="add">+{props.file.additions}</span> <span class="del">−{props.file.deletions}</span>
-        </span>
+        {/* A binary file has no lines to count. */}
+        <Show when={!props.file.binary}>
+          <span class="stat">
+            <span class="add">+{props.file.additions}</span> <span class="del">−{props.file.deletions}</span>
+          </span>
+        </Show>
         <Show when={props.embedded}>
           <A class="diff-open" href={review.link(`/code#${fileAnchor(props.file.path)}`)}>
             Open in Code
@@ -149,7 +153,7 @@ export function Diff(props: {
               </For>
             </div>
           </Show>
-          <Show when={!props.file.binary} fallback={<div class="diff-note">Binary file not shown.</div>}>
+          <Show when={!props.file.binary} fallback={<ImageDiff file={props.file} round={review()?.round.id} wholeChange={props.wholeChange} />}>
             {/* A deleted file's diff already has every line; anything else without its new version stays in hunks. */}
             <Show when={props.wholeFile && props.file.lineCount === undefined && props.file.status !== "deleted"}>
               <div class="diff-note">Only the changes are shown: the full file is not available (the code on disk may no longer match this diff).</div>

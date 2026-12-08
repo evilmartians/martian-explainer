@@ -88,6 +88,13 @@ export interface DiffFile {
   oldPath: string;
   status: DiffStatus;
   binary: boolean;
+  /**
+   * Git's ids of the file's content before and after the change (the diff's `index` line, abbreviated as it is
+   * there); absent on the side where the file does not exist, and when the diff has no such line. An image is
+   * shown from them (see `readBlob` in source.ts).
+   */
+  oldBlob?: string;
+  newBlob?: string;
   /** Lock files, generated files and similar: collapsed by default in the UI. */
   noise: boolean;
   hunks: Hunk[];

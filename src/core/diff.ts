@@ -28,6 +28,7 @@ export function parseDiff(patch: string): DiffFile[] {
         file.oldPath = line.slice("rename from ".length);
       } else if (line.startsWith("rename to ")) file.path = line.slice("rename to ".length);
       else if (line.startsWith("Binary files") || line.startsWith("GIT binary patch")) file.binary = true;
+      else if (line.startsWith("index ")) Object.assign(file, parseIndex(line));
       i++;
     }
 
@@ -112,6 +113,13 @@ function parseGitHeader(line: string): { oldPath: string; path: string } {
   return { oldPath: rest, path: rest };
 }
 
+/** `index 3f8d4b4..14649bd 100644`: the content before and after; all zeros stand for no file. */
+function parseIndex(line: string): Pick<DiffFile, "oldBlob" | "newBlob"> {
+  const m = line.match(/^index ([0-9a-f]{4,64})\.\.([0-9a-f]{4,64})(?: |$)/);
+  const id = (s: string) => (/^0+$/.test(s) ? undefined : s);
+  return m ? { oldBlob: id(m[1]), newBlob: id(m[2]) } : {};
+}
+
 function stripPrefix(name: string): string | null {
   let n = name.replace(/\t.*$/, ""); // some tools append a timestamp
   if (n.startsWith('"') && n.endsWith('"')) n = unquote(n);
@@ -159,7 +167,10 @@ function emptyFile(p: { oldPath: string; path: string }): DiffFile {
   return { ...p, key: "", status, binary: false, noise: false, hunks: [], additions: 0, deletions: 0 };
 }
 
-/** `DiffFile.key`: the path and an FNV-1a hash of the hunks; a collision only costs a wrongly kept mark. */
+/**
+ * `DiffFile.key`: the path and an FNV-1a hash of the hunks; a collision only costs a wrongly kept mark.
+ * A binary file has no hunks, so its content ids are hashed instead.
+ */
 function fileKey(file: DiffFile): string {
   let h = 0x811c9dc5;
   const add = (s: string) => {
@@ -169,6 +180,7 @@ function fileKey(file: DiffFile): string {
     add(`@${hunk.oldStart},${hunk.newStart}`);
     for (const line of hunk.lines) add(line.kind[0] + line.text + "\n");
   }
+  if (file.binary) add(`${file.oldBlob ?? ""}..${file.newBlob ?? ""}`);
   return `${file.path}@${(h >>> 0).toString(16)}`;
 }
 

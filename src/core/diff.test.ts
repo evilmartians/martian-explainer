@@ -44,6 +44,25 @@ test("handles renames and binaries", () => {
   assert.equal(f.binary, true);
 });
 
+test("reads the content ids of a file from its index line", () => {
+  const binary = (index: string) => parseDiff(`diff --git a/a.png b/a.png\n${index}\nBinary files a/a.png and b/a.png differ\n`)[0];
+  const changed = binary("index 0163c6a..1840da8 100644");
+  assert.deepEqual([changed.oldBlob, changed.newBlob], ["0163c6a", "1840da8"]);
+  const added = binary("new file mode 100644\nindex 0000000..2414c56");
+  assert.deepEqual([added.status, added.oldBlob, added.newBlob], ["added", undefined, "2414c56"]);
+  const deleted = binary("deleted file mode 100644\nindex cbb57ee..0000000");
+  assert.deepEqual([deleted.status, deleted.oldBlob, deleted.newBlob], ["deleted", "cbb57ee", undefined]);
+  assert.equal(fixture[2].oldBlob, "5555555");
+  assert.equal(fixture[2].newBlob, "6666666");
+});
+
+test("the key of a binary file changes with its content, the key of a text file does not", () => {
+  const binary = (index: string) => parseDiff(`diff --git a/a.png b/a.png\nindex ${index}\nBinary files a/a.png and b/a.png differ\n`)[0].key;
+  assert.notEqual(binary("0163c6a..1840da8"), binary("0163c6a..2414c56"));
+  const text = (index: string) => parseDiff(`diff --git a/f b/f\nindex ${index}\n--- a/f\n+++ b/f\n@@ -1 +1 @@\n-a\n+b\n`)[0].key;
+  assert.equal(text("0163c6a..1840da8"), text("0163c6a..2414c56"));
+});
+
 test("parses quoted paths in git headers", () => {
   const patch = [
     'diff --git "a/docs/caf\\303\\251 notes.md" "b/docs/caf\\303\\251 notes.md"',

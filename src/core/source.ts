@@ -33,6 +33,25 @@ async function fromCommit(projectDir: string, commit: string, file: string): Pro
   return stdout;
 }
 
+/**
+ * The content git keeps under `id` (a blob id as a diff's `index` line has it, possibly abbreviated), for the
+ * images of a diff. Read from the round's own `blobs/<id>` when it has one (the fixtures have no project),
+ * else from the objects of the reviewed project. Null when it is in neither: a diff that came on stdin may
+ * name objects that were never fetched.
+ */
+export async function readBlob(roundDir: string, projectDir: string | null, id: string): Promise<Buffer | null> {
+  if (!/^[0-9a-f]{4,64}$/.test(id)) return null;
+  const saved = await readFile(path.join(roundDir, BLOBS_DIR, id)).catch(() => null);
+  if (saved || !projectDir) return saved;
+  // `^{blob}` tells git which kind of object is meant, should the abbreviation fit others too.
+  return promisify(execFile)("git", ["cat-file", "blob", `${id}^{blob}`], { cwd: projectDir, encoding: "buffer", maxBuffer: 64 * 1024 * 1024 }).then(
+    ({ stdout }) => stdout,
+    () => null,
+  );
+}
+
+export const BLOBS_DIR = "blobs";
+
 function splitLines(text: string): string[] {
   const lines = text.split("\n");
   if (lines[lines.length - 1] === "") lines.pop();
