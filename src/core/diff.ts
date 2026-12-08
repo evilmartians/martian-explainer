@@ -103,11 +103,18 @@ export function diffGaps(hunks: Hunk[], lineCount: number): Gap[] {
 }
 
 /**
- * `diff --git a/old b/new`. Git quotes a path (C-style, in double quotes)
- * when it contains spaces, non-ASCII or control characters.
+ * `diff --git a/old b/new`. Git quotes a path (C-style, in double quotes) when it contains non-ASCII or
+ * control characters, but not for a space: `a/my file.png b/my file.png` is split in the middle, where
+ * both halves name the same file. The names of a rename differ; its `rename from` / `rename to` lines
+ * replace whatever was read here.
  */
 function parseGitHeader(line: string): { oldPath: string; path: string } {
   const rest = line.slice("diff --git ".length);
+  const mid = (rest.length - 1) / 2;
+  if (rest[mid] === " " && !rest.startsWith('"')) {
+    const oldPath = stripPrefix(rest.slice(0, mid));
+    if (oldPath !== null && oldPath === stripPrefix(rest.slice(mid + 1))) return { oldPath, path: oldPath };
+  }
   const m = rest.match(/^("(?:[^"\\]|\\.)*"|\S+(?: \S+)*?) ("(?:[^"\\]|\\.)*"|\S+(?: \S+)*)$/);
   if (m) return { oldPath: stripPrefix(m[1]) ?? m[1], path: stripPrefix(m[2]) ?? m[2] };
   return { oldPath: rest, path: rest };

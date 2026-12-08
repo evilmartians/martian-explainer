@@ -13,5 +13,7 @@ const IMAGE_TYPES: Record<string, string> = {
 
 /** The media type of an image file, by its name; null for anything else. */
 export function imageType(path: string): string | null {
-  return IMAGE_TYPES[path.slice(path.lastIndexOf(".") + 1).toLowerCase()] ?? null;
+  const dot = path.lastIndexOf(".");
+  const ext = dot < 0 ? "" : path.slice(dot + 1).toLowerCase();
+  return Object.hasOwn(IMAGE_TYPES, ext) ? IMAGE_TYPES[ext] : null;
 }

@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import path from "node:path";
@@ -40,14 +40,30 @@ async function fromCommit(projectDir: string, commit: string, file: string): Pro
  * name objects that were never fetched.
  */
 export async function readBlob(roundDir: string, projectDir: string | null, id: string): Promise<Buffer | null> {
-  if (!/^[0-9a-f]{4,64}$/.test(id)) return null;
+  if (!BLOB_ID.test(id)) return null;
   const saved = await readFile(path.join(roundDir, BLOBS_DIR, id)).catch(() => null);
   if (saved || !projectDir) return saved;
-  // An abbreviated id (a diff that came on stdin) may fit a commit or a tree too: only blobs are looked at.
-  return promisify(execFile)("git", ["-c", "core.disambiguate=blob", "cat-file", "blob", id], { cwd: projectDir, encoding: "buffer", maxBuffer: 64 * 1024 * 1024 }).then(
-    ({ stdout }) => stdout,
+  return catFile(projectDir, "blob", id).catch(() => null);
+}
+
+/** The length in bytes of what `readBlob` gives for the same arguments, without reading it; null likewise. */
+export async function blobSize(roundDir: string, projectDir: string | null, id: string): Promise<number | null> {
+  if (!BLOB_ID.test(id)) return null;
+  const saved = await stat(path.join(roundDir, BLOBS_DIR, id)).catch(() => null);
+  if (saved?.isFile()) return saved.size;
+  if (!projectDir) return null;
+  return catFile(projectDir, "-s", id).then(
+    (out) => Number(out.toString().trim()),
     () => null,
   );
+}
+
+const BLOB_ID = /^[0-9a-f]{4,64}$/;
+
+/** An abbreviated id (a diff that came on stdin) may fit a commit or a tree too: only blobs are looked at. */
+async function catFile(projectDir: string, what: "blob" | "-s", id: string): Promise<Buffer> {
+  const { stdout } = await promisify(execFile)("git", ["-c", "core.disambiguate=blob", "cat-file", what, id], { cwd: projectDir, encoding: "buffer", maxBuffer: 64 * 1024 * 1024 });
+  return stdout;
 }
 
 export const BLOBS_DIR = "blobs";

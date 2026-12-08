@@ -80,6 +80,21 @@ test("unquotes the paths of a rename", () => {
   assert.deepEqual([plain.oldPath, plain.path], ["a/x.png", "b/x.png"]);
 });
 
+test("reads a path with spaces from an unquoted git header", () => {
+  const [changed] = parseDiff("diff --git a/img/Screen Shot 1.png b/img/Screen Shot 1.png\nindex 0163c6a..1840da8 100644\nBinary files a/img/Screen Shot 1.png and b/img/Screen Shot 1.png differ\n");
+  assert.deepEqual([changed.oldPath, changed.path, changed.status], ["img/Screen Shot 1.png", "img/Screen Shot 1.png", "modified"]);
+
+  const [deleted] = parseDiff("diff --git a/my file.png b/my file.png\ndeleted file mode 100644\nindex cbb57ee..0000000\nBinary files a/my file.png and /dev/null differ\n");
+  assert.deepEqual([deleted.oldPath, deleted.path, deleted.status], ["my file.png", "my file.png", "deleted"]);
+
+  // A directory named like the prefix, and a name that repeats itself.
+  assert.equal(parseDiff("diff --git a/b/x y b/b/x y\n")[0].path, "b/x y");
+  assert.equal(parseDiff("diff --git a/x b/x b/x b/x\n")[0].path, "x b/x");
+
+  const [renamed] = parseDiff("diff --git a/old name.png b/new name here.png\nsimilarity index 100%\nrename from old name.png\nrename to new name here.png\n");
+  assert.deepEqual([renamed.oldPath, renamed.path], ["old name.png", "new name here.png"]);
+});
+
 test("parses quoted paths in git headers", () => {
   const patch = [
     'diff --git "a/docs/caf\\303\\251 notes.md" "b/docs/caf\\303\\251 notes.md"',
