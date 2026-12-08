@@ -18,7 +18,7 @@ const MAX_FAILURES = 3;
 const MAX_REASON = 200;
 
 export interface AnswererOptions {
-  /** Opens the headless session: Claude Code or Codex. */
+  /** Opens the headless session: one of `AGENTS`. */
   open: OpenSession;
   /** Target directory with the rounds. */
   reviewDir: string;

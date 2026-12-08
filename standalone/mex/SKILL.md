@@ -9,19 +9,21 @@ The `mex` CLI is `dist/cli.js` next to this SKILL.md, run with Node: `node "<thi
 
 If the request is to customize the prompts, run `mex customize`, report the paths it prints and stop.
 
+The reviewer's comments are answered by a separate read-only session of your agent, which the `mex` server starts itself so that an answer is shown while it is being written. It can start one for OpenCode: that is `--agent opencode` in the commands below. If you are another agent, do not start the review: tell the user that Martian Explainer cannot answer comments through this agent yet (Claude Code and Codex have plugins of their own, see its README) and stop.
+
 ## Sandbox
 
 `mex serve` runs a server on localhost and `mex wait`, `mex answer` and `mex stop` talk to it; a sandbox blocks both, as it blocks the network for `git fetch` and `gh`. If your commands run in a sandbox, run every `mex` command outside it (request escalated permissions, with a justification like "mex talks to its local review server"), so the user can approve the `mex` prefix once for the whole review. Do not try them inside the sandbox first.
 
 ## 1. Start a round of the review
 
-One command starts the round and opens the UI: `mex start` with `--serve`. Make it your first command, alone, whenever the request is one of the table below: do not look at the repository first (no `git status`, no `git log`, no listing of earlier reviews), the reviewer is waiting for the browser to open.
+One command starts the round and opens the UI: `mex start` with `--serve --agent opencode`. Make it your first command, alone, whenever the request is one of the table below: do not look at the repository first (no `git status`, no `git log`, no listing of earlier reviews), the reviewer is waiting for the browser to open.
 
 If the request starts with `rerun`, go to step 2 after one of:
 
 ```
-mex start --reuse --clear --serve   # rerun: all aspects will be rewritten
-mex start --reuse --serve           # rerun <aspect>: the other aspects stay
+mex start --reuse --clear --serve --agent opencode   # rerun: all aspects will be rewritten
+mex start --reuse --serve --agent opencode           # rerun <aspect>: the other aspects stay
 ```
 
 Otherwise turn the request into a target (a stable name for what is reviewed), a base and a head, and run `mex start` with a short human subject. The CLI takes the diff from git itself. An empty request is `uncommitted changes`; when that fails on an empty diff, it is `this branch`.
@@ -37,7 +39,7 @@ Otherwise turn the request into a target (a stable name for what is reviewed), a
 Add `--branch <headRefName>` for a PR, so the review shows the decisions logged on the PR's branch, if any were logged in this checkout.
 
 ```
-mex start "uncommitted changes" --target uncommitted --base HEAD --head WORKTREE --serve
+mex start "uncommitted changes" --target uncommitted --base HEAD --head WORKTREE --serve --agent opencode
 ```
 
 The branch name is the checked-out one; when you do not know it, put `git branch --show-current` into the same command (`b=$(git branch --show-current); ... --target "branch-$b"`), not into a command of its own.
@@ -47,7 +49,7 @@ For a PR, first `gh pr view [N] --json number,title,baseRefName,headRefName,head
 Anything else that is a valid `git diff` argument (staged changes: `--cached`) is piped instead; such a review always covers the whole change:
 
 ```
-git diff --cached | mex start "staged changes" --serve
+git diff --cached | mex start "staged changes" --serve --agent opencode
 ```
 
 If the request ends with `full` (or asks for the whole change, a full review), add `--full`; with `fresh` (start over, forget earlier reviews), add `--fresh`.
@@ -68,10 +70,10 @@ It fails on an empty diff, and then opens nothing; in that case tell the user th
 The UI is open by now: `--serve` started the server in the background (or reused a running one) and opened the browser. If you started the round without it, run this before reading anything:
 
 ```
-mex serve
+mex serve --agent opencode
 ```
 
-The reviewer gets the code diff at once and reads it while you write; the page shows how many aspects are ready and picks up each one as soon as it is saved. The reviewer's comments come to you: step 3.
+The reviewer gets the code diff at once and reads it while you write; the page shows how many aspects are ready and picks up each one as soon as it is saved. With `--agent` the server answers the reviewer's comments itself, in a separate read-only session of the agent, so that an answer appears in the thread while it is being written.
 
 Read `aspects.md` in the round directory. It is the prompt: the text before the first `##` is the rules and the output format, every `##` is one aspect to write. Read `diff.patch` there (and `previous.md` for an incremental round). Read the source files around the change when you need them to understand it, but explain the change, not the files.
 
@@ -104,7 +106,7 @@ mex wait
 It blocks up to 50 seconds and prints one JSON event. Give the command a timeout of at least 60 seconds; if your shell tool returns while it is still running, keep reading its output until the event arrives.
 
 - `{"type":"timeout"}` - nothing happened; call `mex wait` again. Keep looping silently, do not report timeouts.
-- `{"type":"comment","id":N,"anchor":{...},"text":"...","history":[...]}` - the user asked something, and it is yours to answer. `anchor` is one of: lines of the diff (`{"kind":"line","file","side","line"}`; `side` is `old` for deleted lines, `new` otherwise; a range of lines also has `startSide` and `startLine` and runs from there to `side`/`line` in the order of the unified diff, so it may start in deleted lines and end in added ones - read the whole range), a file as a whole (`{"kind":"file","file"}`), a passage of an aspect (`{"kind":"text","aspect","quote"}`), or a decision of the Decisions page (`{"kind":"decision","decision","question"}`: the logged decision with that id and question as a whole, or with `quote` that passage of it; the log is the branch's `.jsonl` file in `.mex/breadcrumbs/`). `history` holds the earlier messages of the same thread, and `changes`, when there are any, the changes to the code the thread has noted so far, each with its `id`. Answer it from the code (read whatever you need), briefly and concretely, in markdown, then:
+- `{"type":"comment","id":N,"anchor":{...},"text":"...","history":[...]}` - the user asked something and the server could not answer it itself, so it is yours to answer (rare: normally you never see comments). `anchor` is one of: lines of the diff (`{"kind":"line","file","side","line"}`; `side` is `old` for deleted lines, `new` otherwise; a range of lines also has `startSide` and `startLine` and runs from there to `side`/`line` in the order of the unified diff, so it may start in deleted lines and end in added ones - read the whole range), a file as a whole (`{"kind":"file","file"}`), a passage of an aspect (`{"kind":"text","aspect","quote"}`), or a decision of the Decisions page (`{"kind":"decision","decision","question"}`: the logged decision with that id and question as a whole, or with `quote` that passage of it; the log is the branch's `.jsonl` file in `.mex/breadcrumbs/`). `history` holds the earlier messages of the same thread, and `changes`, when there are any, the changes to the code the thread has noted so far, each with its `id`. Answer it from the code (read whatever you need), briefly and concretely, in markdown, then:
 
   ```
   mex answer N <<'EOF'
@@ -113,6 +115,12 @@ It blocks up to 50 seconds and prints one JSON event. Give the command a timeout
   ```
 
   and call `mex wait` again. If the user asks for a change to the code, do not make it: changes are made after the review, from the final note. Say in a sentence what would change, and end the answer with a line of its own for each change asked for, `@change: <the change as an instruction that stands on its own: what to do and where, on one line>`. These lines are not shown in the thread: each becomes an item in the draft of the user's final review note. Write one only for a change the user asks for, not for a question or an idea of yours. The comment's `changes` are already noted, so do not repeat them: `@change 2: <the change as it is now>` rewords the one with `id` 2 when the user adjusts it, `@change 2: none` takes it back.
-- `{"type":"finished","note":"..."}` - the user pressed "Finish review". `note` is their final review note (absent when they left none): the overall verdict and what they want done which outranks the individual threads when they conflict. It is also the list of changes to make: its draft starts with the changes noted in the threads, and the user edits it. `changes` (absent when there are none) holds every change the threads asked for, as `{"thread","text"}`. One that the note does not cover, in whatever words, was taken out of it by the user (with no note, that is all of them): never make such a change on your own. Warn the user about it and act only if they confirm. Run `mex stop`, make the changes the final note asks for, then reply briefly: the review is closed, the final note quoted in full if there is one, what you changed, a warning listing the requested changes the note leaves out (if any), which says they will not be made unless the user confirms, and the questions asked (if any) as a short list so the user has a record. The comments are saved; `mex threads` prints them, with the final note, as markdown, so work on them can start from that; the same rule holds there: the note is what to do, and a thread's requested change that the note leaves out needs the user's confirmation. Asking for the same review again after more work reviews only what changed and how the comments were addressed; `full` in the request reviews the whole change again, `diff-only` shows only the diff, without the aspects. `rerun` regenerates the aspects of the latest round, `mex customize` copies the prompts into the project for editing.
+- `{"type":"finished","note":"...","changes":[...]}` - the user pressed "Finish review". Run `mex stop`. `note` is their final review note (absent when they left none): the overall verdict and what they want done, which outranks the individual threads when they conflict. It is also the list of changes to make: its draft starts with the changes noted in the threads, and the user edits it. `changes` (absent when there are none) holds every change the threads asked for, as `{"thread","text"}`. Then, in the same turn:
 
-While looping, the only things you write to the chat are answers that could not be delivered (because `mex answer` failed) and the final message.
+  1. Reply briefly: the review is closed, the final note quoted in full if there is one, and the questions asked (if any) as a short list so the user has a record.
+  2. Make the changes the note asks for, starting at once. Finishing the review with that note is the user's instruction to make them, so do not ask whether to go ahead and do not end your turn to wait for one. `mex threads` prints the saved threads with the final note as markdown, for when an item needs the discussion behind it. When there is no note, or the note asks for no change, there is nothing to make.
+  3. The one thing that needs the user's confirmation is a change in `changes` that the note does not cover, in whatever words: the user took it out of the note (with no note, that is all of them). Never make such a change on your own. This holds back those changes alone, not the ones the note asks for.
+
+  End with a short message: what you changed, the requested changes the note leaves out (if any) with a line that they will not be made unless the user confirms, and that running the same `/mex` again reviews only what changed and how the comments were addressed. For the record, `/mex <what> full` reviews the whole change again, `/mex <what> diff-only` shows only the diff, without the aspects, `/mex rerun` regenerates the aspects of the latest round, and `/mex:customize` copies the prompts into the project for editing; mention these only when the user asks what else they can do.
+
+While looping, the only things you write to the chat are answers that could not be delivered (because `mex answer` failed). The loop ends with the `finished` event.

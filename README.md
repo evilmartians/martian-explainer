@@ -4,7 +4,7 @@
 
 > **Review agent decisions instead of code.**
 
-A tool by [Evil Martians](https://evilmartians.com/) for reviewing agent decisions and high-level questions that are hard to control with a harness, like:
+A Claude/Codex plugin by [Evil Martians](https://evilmartians.com/) for reviewing agent decisions and high-level questions that are hard to control with a harness, like:
 
 - Did the agent fix the **root cause** of the issue **or just the symptom**?
 - Did some harness **rule cause more problems** than it solved in this particular task?
@@ -30,12 +30,12 @@ It is a professional tool for improving software quality on top of other agentic
 
 _Right now, the tool supports only local development. We plan to fix this soon._
 
-1. Generate changes with your coding agent.
-2. Ask the agent to use the `mex` skill in the session _that wrote the code_. With the native plugins, run `/mex` in Claude Code or `$mex:mex` in Codex.
+1. Generate changes using Codex or Claude.
+2. Run `/mex` or `$mex:mex` in the agent session _that wrote the code_.
 3. The review opens automatically in your browser.
 4. Review the agent’s decisions and doubts. Ask for changes.
 5. Press `Finish review`. The agent will fix everything you found.
-6. Ask for the review again for a quick review round to check that everything was fixed.
+6. Run `/mex` again for a quick review round to check that everything was fixed.
 7. Optionally, review the code for hidden side effects by asking the agent to explain any line.
 8. Create a PR.
 
@@ -70,14 +70,6 @@ Codex:
 codex plugin marketplace add evilmartians/martian-explainer --ref plugin
 codex plugin add mex@mex
 ```
-
-Other agents that support [Agent Skills](https://agentskills.io/) and can run local shell commands, with Vercel's Skills CLI (it needs Node.js 22.20 or later):
-
-```sh
-npx skills add https://github.com/evilmartians/martian-explainer/tree/plugin/standalone/mex -g
-```
-
-`-g` installs the skill for all your projects. Without it, the skill is copied into the project: add its directory to `.gitignore`, or the first review of uncommitted changes will include the skill's own files. Keep the agent session open during the review: it answers your comments and acts on the final note.
 
 You can enable the `Decisions` tab by enabling the decision-collection skill. Install it only locally and it will cost a small amount of context.
 
@@ -130,6 +122,14 @@ Running `/mex` again on something that was reviewed before starts a new round: o
 - `/mex rerun [aspect]` regenerates all aspects (or one) for the same diff with the current `aspects.md`, without collecting the diff again.
 - `/mex [what] full` reviews the whole change; `/mex [what] fresh` forgets the earlier rounds.
 - `/mex [what] diff-only` skips the explanation, if you just want our diff tool.
+
+### Other agents
+
+OpenCode can use mex as an [Agent Skill](https://agentskills.io/); ask it to review your changes with mex. Add `-g` to install it for all projects, or add the skill's directory to `.gitignore`.
+
+```sh
+npx skills add https://github.com/evilmartians/martian-explainer/tree/plugin/standalone/mex
+```
 
 ## License
 
