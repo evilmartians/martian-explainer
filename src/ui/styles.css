@@ -1589,6 +1589,9 @@ body.resizing {
 .tree-scroll {
   flex: 1;
   overflow: auto;
+  /* The wheel at the tree's end does not go on to scroll the page: the page moving on to another file would make
+     the tree follow it (FileTree), away from the end the reader scrolled to. */
+  overscroll-behavior: contain;
   padding: 4px 0;
 }
 .tree-empty {
