@@ -1,0 +1,37 @@
+src/ui/styles.css
+  s_2f85477886a19c::t_6eca53a83d8074 2353-2356
+src/core/source.ts
+  s_2f85477886a19c::t_be6f68e9f2a731 46-47
+src/core/diff.test.ts
+  s_2f85477886a19c::t_8e3e304c558e76 66-82
+src/core/git.ts
+  s_2f85477886a19c::t_be6f68e9f2a731 180-184,186
+src/server/index.ts
+  s_2f85477886a19c::t_be6f68e9f2a731 159,161,170-171,173-174
+src/ui/components/Diff.tsx
+  s_2f85477886a19c::t_be6f68e9f2a731 111-113,115-116,156,174-183
+  s_2f85477886a19c::t_190de8133093fc 184-186
+e2e/images.spec.ts
+  s_2f85477886a19c::t_8e3e304c558e76 2,11-14,17,63-72,74,77,82-83,97-129,134-139
+src/core/diff.ts
+  s_2f85477886a19c::t_be6f68e9f2a731 28-29,130-132
+  s_2f85477886a19c::t_b6850c0d7c1659 133-134
+src/ui/components/ImageDiff.tsx
+  s_2f85477886a19c::t_6eca53a83d8074 1,14,18,29-32,35,45,48-50,53-58,109-110,115-117,121-123,126-127,130-138,145-146,148,158,162,165,172-174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "84591a5fb40d945510dca6f2b1701d6ce072e7d0",
+  "prompts": {},
+  "sessions": {
+    "s_2f85477886a19c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "676e71b0-80e1-449b-a0a3-c09e764741a4",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
