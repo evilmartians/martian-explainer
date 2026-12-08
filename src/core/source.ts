@@ -43,8 +43,8 @@ export async function readBlob(roundDir: string, projectDir: string | null, id: 
   if (!/^[0-9a-f]{4,64}$/.test(id)) return null;
   const saved = await readFile(path.join(roundDir, BLOBS_DIR, id)).catch(() => null);
   if (saved || !projectDir) return saved;
-  // `^{blob}` tells git which kind of object is meant, should the abbreviation fit others too.
-  return promisify(execFile)("git", ["cat-file", "blob", `${id}^{blob}`], { cwd: projectDir, encoding: "buffer", maxBuffer: 64 * 1024 * 1024 }).then(
+  // An abbreviated id (a diff that came on stdin) may fit a commit or a tree too: only blobs are looked at.
+  return promisify(execFile)("git", ["-c", "core.disambiguate=blob", "cat-file", "blob", id], { cwd: projectDir, encoding: "buffer", maxBuffer: 64 * 1024 * 1024 }).then(
     ({ stdout }) => stdout,
     () => null,
   );

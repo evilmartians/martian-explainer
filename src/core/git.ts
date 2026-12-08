@@ -177,9 +177,13 @@ async function replayedTree(cwd: string, commit: string, oldBase: string, newBas
   return treeOf(cwd, onto);
 }
 
-/** `git diff from to` in the format the parser expects, whatever the user's git config says. */
+/**
+ * `git diff from to` in the format the parser expects, whatever the user's git config says. The `index` lines
+ * have the blob ids in full: an abbreviation may stop being unique as the repository grows, and the images of
+ * the diff are read by these ids (see `readBlob` in source.ts).
+ */
 export async function diff(cwd: string, from: string, to: string): Promise<string> {
-  return git(cwd, ["diff", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", from, to]);
+  return git(cwd, ["diff", "--no-color", "--no-ext-diff", "--full-index", "--src-prefix=a/", "--dst-prefix=b/", from, to]);
 }
 
 /** Pins `commit` so gc never collects a snapshot that only a review refers to. */

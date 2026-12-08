@@ -63,6 +63,23 @@ test("the key of a binary file changes with its content, the key of a text file 
   assert.equal(text("0163c6a..1840da8"), text("0163c6a..2414c56"));
 });
 
+test("unquotes the paths of a rename", () => {
+  const patch = [
+    'diff --git "a/caf\\303\\251 old.png" "b/img/caf\\303\\251.png"',
+    "similarity index 90%",
+    'rename from "caf\\303\\251 old.png"',
+    'rename to "img/caf\\303\\251.png"',
+    "index 0163c6a..1840da8 100644",
+    'Binary files "a/caf\\303\\251 old.png" and "b/img/caf\\303\\251.png" differ',
+    "",
+  ].join("\n");
+  const [f] = parseDiff(patch);
+  assert.deepEqual([f.status, f.oldPath, f.path, f.binary], ["renamed", "café old.png", "img/café.png", true]);
+  // A path that begins with `a/` is not a prefix here.
+  const [plain] = parseDiff("diff --git a/a/x.png b/b/x.png\nsimilarity index 100%\nrename from a/x.png\nrename to b/x.png\n");
+  assert.deepEqual([plain.oldPath, plain.path], ["a/x.png", "b/x.png"]);
+});
+
 test("parses quoted paths in git headers", () => {
   const patch = [
     'diff --git "a/docs/caf\\303\\251 notes.md" "b/docs/caf\\303\\251 notes.md"',

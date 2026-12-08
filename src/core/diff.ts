@@ -25,8 +25,8 @@ export function parseDiff(patch: string): DiffFile[] {
       else if (line.startsWith("deleted file mode")) file.status = "deleted";
       else if (line.startsWith("rename from ")) {
         file.status = "renamed";
-        file.oldPath = line.slice("rename from ".length);
-      } else if (line.startsWith("rename to ")) file.path = line.slice("rename to ".length);
+        file.oldPath = unquoted(line.slice("rename from ".length));
+      } else if (line.startsWith("rename to ")) file.path = unquoted(line.slice("rename to ".length));
       else if (line.startsWith("Binary files") || line.startsWith("GIT binary patch")) file.binary = true;
       else if (line.startsWith("index ")) Object.assign(file, parseIndex(line));
       i++;
@@ -125,6 +125,11 @@ function stripPrefix(name: string): string | null {
   if (n.startsWith('"') && n.endsWith('"')) n = unquote(n);
   if (n === "/dev/null") return null;
   return n.replace(/^[ab]\//, "");
+}
+
+/** A path of a `rename from` / `rename to` line: quoted like the ones in the header, but with no `a/` prefix. */
+function unquoted(name: string): string {
+  return name.startsWith('"') && name.endsWith('"') ? unquote(name) : name;
 }
 
 /** Decodes git's C-style quoting: `"a\\303\\251 b"` -> `aé b`. */

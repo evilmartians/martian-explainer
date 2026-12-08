@@ -108,12 +108,12 @@ export function Diff(props: {
         <Show when={props.file.noise}>
           <span class="badge">generated</span>
         </Show>
-        {/* A binary file has no lines to count. */}
-        <Show when={!props.file.binary}>
-          <span class="stat">
+        {/* A binary file has no lines to count; the empty stat still keeps what follows at the right end. */}
+        <span class="stat">
+          <Show when={!props.file.binary}>
             <span class="add">+{props.file.additions}</span> <span class="del">−{props.file.deletions}</span>
-          </span>
-        </Show>
+          </Show>
+        </span>
         <Show when={props.embedded}>
           <A class="diff-open" href={review.link(`/code#${fileAnchor(props.file.path)}`)}>
             Open in Code
@@ -153,7 +153,7 @@ export function Diff(props: {
               </For>
             </div>
           </Show>
-          <Show when={!props.file.binary} fallback={<ImageDiff file={props.file} round={review()?.round.id} wholeChange={props.wholeChange} />}>
+          <Show when={!props.file.binary} fallback={<BinaryFile file={props.file} round={review()?.round.id} wholeChange={props.wholeChange} />}>
             {/* A deleted file's diff already has every line; anything else without its new version stays in hunks. */}
             <Show when={props.wholeFile && props.file.lineCount === undefined && props.file.status !== "deleted"}>
               <div class="diff-note">Only the changes are shown: the full file is not available (the code on disk may no longer match this diff).</div>
@@ -168,6 +168,19 @@ export function Diff(props: {
         </div>
       </Show>
     </section>
+  );
+}
+
+/**
+ * The body of a binary file. A refetched review is merged into the old one by position, so this `Diff` may be
+ * handed another file; the image view is made anew for each (its key names the content), and nothing it
+ * loaded or was set to goes over to the next one.
+ */
+function BinaryFile(props: { file: DiffFile; round?: string; wholeChange?: boolean }) {
+  return (
+    <Show when={props.file.key} keyed>
+      {(_key) => <ImageDiff file={props.file} round={props.round} wholeChange={props.wholeChange} />}
+    </Show>
   );
 }
 

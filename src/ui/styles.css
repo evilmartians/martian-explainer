@@ -2350,6 +2350,10 @@ kbd + kbd {
   display: block;
   user-select: none;
 }
+/* An icon drawn larger than it is shows its pixels. */
+.image-stage.enlarged img {
+  image-rendering: pixelated;
+}
 .image-divider {
   position: absolute;
   top: 0;
