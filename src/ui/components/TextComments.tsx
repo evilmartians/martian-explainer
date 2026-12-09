@@ -12,6 +12,7 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import { Portal } from "solid-js/web";
 import type { DecisionAnchor, TextAnchor, Thread } from "../../core/types.ts";
+import { findQuote, quoteBefore, squash } from "../../core/anchor.ts";
 import { useComments, type Conversation } from "../comments.tsx";
 import { CommentThread, quoteInReply } from "./CommentThread.tsx";
 import { ChevronDownIcon } from "../icons.tsx";
@@ -51,17 +52,16 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
       const sel = window.getSelection();
       if (!el || !sel || sel.isCollapsed || sel.rangeCount === 0) return setPopover(null);
       const range = clipTo(sel.getRangeAt(0), el);
-      const text = range && quotedText(range).replace(/\s+/g, " ").trim();
-      if (!range || !text) return setPopover(null);
-      const ends = selectedTextEnds(range);
-      if (!ends) return setPopover(null);
+      const ends = range && selectedTextEnds(range);
+      if (!range || !ends) return setPopover(null);
       const target = selectionTarget(...ends);
       if (!target || comments.readOnly()) return setPopover(null);
+      // A new thread quotes the text as it will be looked up; a reply quotes what is selected in the thread.
+      const holder = target.kind === "new" ? closest(ends[0], HOLDER) : null;
+      const quoted = holder ? selectedQuote(holder, range) : { quote: squash(quotedText(range)).slice(0, QUOTE_LENGTH) };
+      if (!quoted?.quote) return setPopover(null);
       const rect = range.getBoundingClientRect();
-      const quote = text.slice(0, 500);
-      const holder = target.kind === "new" && closest(ends[0], HOLDER);
-      const before = holder ? textBefore(holder, range, quote) : undefined;
-      setPopover({ target, quote, ...(before ? { before } : {}), x: rect.left + rect.width / 2 + window.scrollX, y: rect.top + window.scrollY });
+      setPopover({ target, ...quoted, x: rect.left + rect.width / 2 + window.scrollX, y: rect.top + window.scrollY });
     });
   };
   document.addEventListener("mouseup", onMouseUp);
@@ -147,7 +147,10 @@ function selectedTextEnds(range: Range): [Text, Text] | null {
   return first && last ? [first, last] : null;
 }
 
-/** The text of `range` as `findRange` will look for it: without the `UNQUOTED` parts, which `Range.toString()` includes. */
+/** The longest passage a thread quotes. */
+const QUOTE_LENGTH = 500;
+
+/** The text of `range` without the `UNQUOTED` parts, which `Range.toString()` includes. */
 function quotedText(range: Range): string {
   const root = range.commonAncestorContainer;
   if (root instanceof Text) return closest(root, UNQUOTED) ? "" : range.toString();
@@ -487,25 +490,16 @@ function quotableText(root: Element): { text: string; positions: Array<{ node: T
   return { text, positions };
 }
 
-/** Where `quote` starts in `text`, every time it is there. */
-function occurrences(text: string, quote: string): number[] {
-  const needle = quote.replace(/\s+/g, " ").trim();
-  const found: number[] = [];
-  if (!needle) return found;
-  for (let at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + 1)) found.push(at);
-  return found;
-}
-
 /**
- * Finds `quote` in the text of `root`, ignoring whitespace differences, diff tables and threads: the first
- * time it is there, or with `before` the first time it comes right after that text (see `textBefore`).
+ * Finds the quote of an anchor in the text of `root`, ignoring whitespace differences, diff tables and
+ * threads (see `findQuote`).
  */
 function findRange(root: HTMLElement, quote: string, before?: string): Range | null {
   const { text, positions } = quotableText(root);
-  const start = occurrences(text, quote).find((at) => !before || text.slice(0, at).endsWith(before));
-  if (start === undefined) return null;
+  const start = findQuote(text, quote, before);
+  if (start < 0) return null;
   const from = positions[start];
-  const to = positions[start + quote.replace(/\s+/g, " ").trim().length - 1];
+  const to = positions[start + squash(quote).length - 1];
   const range = document.createRange();
   range.setStart(from.node, from.offset);
   range.setEnd(to.node, to.offset + 1);
@@ -513,20 +507,26 @@ function findRange(root: HTMLElement, quote: string, before?: string): Range | n
 }
 
 /**
- * What tells the `quote` selected by `range` from the same words earlier in `holder`: the text right before
- * it, as much of it as none of the earlier ones follows. Undefined when the selected one is the first, which
- * is what a quote alone stands for.
+ * What a thread on the selection `range` in `holder` quotes: the selected part of the text quotes are
+ * looked up in, so `findRange` finds it again, with the text before it that tells it from the same words
+ * elsewhere. A diff or a thread the selection runs over is not part of it. Null when nothing of that text
+ * is selected.
  */
-function textBefore(holder: Element, range: Range, quote: string): string | undefined {
+function selectedQuote(holder: Element, range: Range): { quote: string; before?: string } | null {
   const { text, positions } = quotableText(holder);
-  const all = occurrences(text, quote);
-  const index = all.findIndex((at) => range.comparePoint(positions[at].node, positions[at].offset) >= 0);
-  if (index <= 0) return undefined;
-  const at = all[index];
-  for (let length = 32; ; length *= 2) {
-    const before = text.slice(Math.max(0, at - length), at);
-    if (length >= at || all.slice(0, index).every((earlier) => !text.slice(0, earlier).endsWith(before))) return before;
-  }
+  // A character is selected when the range has both its ends (comparePoint is 0 from the start of the range to its end).
+  const selected = (p: { node: Text; offset: number }) => range.comparePoint(p.node, p.offset) === 0 && range.comparePoint(p.node, p.offset + 1) === 0;
+  let start = positions.findIndex(selected);
+  if (start < 0) return null;
+  let end = positions.length - 1;
+  while (!selected(positions[end])) end--;
+  while (start <= end && text[start] === " ") start++;
+  end = Math.min(end, start + QUOTE_LENGTH - 1);
+  while (end >= start && text[end] === " ") end--;
+  if (start > end) return null;
+  const quote = text.slice(start, end + 1);
+  const before = quoteBefore(text, quote, start);
+  return before ? { quote, before } : { quote };
 }
 
 function closest(node: Node | null, selector: string): Element | null {

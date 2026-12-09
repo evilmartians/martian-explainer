@@ -171,10 +171,12 @@ export interface FileAnchor {
 }
 
 /**
- * A piece of an aspect's text, identified by the quoted text itself. When the
- * same words also come earlier in the aspect, `before` is the text right
- * before the quoted ones (whitespace runs as one space), enough of it to tell
- * them from the earlier ones; without it the quote is the first of them.
+ * A piece of an aspect's text, identified by the quoted text itself and by
+ * `before`, the text right before it as the page shows it (whitespace runs as
+ * one space): the same words may come more than once, and `before` is enough
+ * to tell the quoted ones from any earlier (see `quoteBefore` in anchor.ts).
+ * There is none for a quote at the very start of the text, nor in anchors
+ * saved before there was one: those are the first place the quote is at.
  */
 export interface TextAnchor {
   kind: "text";

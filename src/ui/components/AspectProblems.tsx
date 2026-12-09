@@ -6,7 +6,8 @@ import { For } from "solid-js";
  */
 export function AspectProblems(props: { problems: string[] }) {
   return (
-    <div class="aspect-problems">
+    // A note of the page, not text of the aspect: not quoted in a comment (data-unquoted, see TextComments.tsx).
+    <div class="aspect-problems" data-unquoted>
       <p>This aspect's file is malformed, so its text is shown only on its own page.</p>
       <ul>
         <For each={props.problems}>{(p) => <li>{p}</li>}</For>

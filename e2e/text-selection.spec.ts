@@ -166,13 +166,55 @@ test("an aspect's heading on the main page is not text to comment on, so a quote
   const card = page.locator(".margin-card", { has: page.locator(".message.user") });
   await expect(card.locator(".message.user")).toContainText("By whom?");
   await expectCardAt(page, card, selected.top);
-  // The first in the text of the aspect, which the heading is not part of.
+  // What it follows is text of the aspect, which the heading is not part of.
   const [thread] = await mex.threads();
-  expect(thread.anchor).toEqual({ kind: "text", aspect: thread.anchor.kind === "text" ? thread.anchor.aspect : "", quote: "addressed" });
+  expect(thread.anchor).toMatchObject({ kind: "text", quote: "addressed", before: "Of the three comments, two were " });
 
   await aspect.locator("h2 a").click();
   const text = page.locator(".aspect-text");
   await expect(text.locator(".prose p").first()).toBeVisible();
   const there = await selectWord(page, text, "addressed", "first");
   await expectCardAt(page, card, there.top);
+});
+
+test("a selection running over an embedded diff quotes the text on both sides of it, and is found again", async ({ page, mex }) => {
+  await page.goto(mex.url);
+  await page.locator(".aspect-card h2 a", { hasText: ADDRESSED }).click();
+  const text = page.locator(".aspect-text");
+  await expect(text.locator(".diff").first()).toBeVisible();
+
+  // From the last words of the paragraph above the first diff to the first words of the one below it.
+  const selected = await text.evaluate((root) => {
+    const diff = root.querySelector(".diff")!;
+    const paragraphs = [...root.querySelectorAll(".prose p")];
+    const above = paragraphs.filter((p) => p.compareDocumentPosition(diff) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1)!;
+    const below = paragraphs.find((p) => p.compareDocumentPosition(diff) & Node.DOCUMENT_POSITION_PRECEDING)!;
+    const texts = (el: Element) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const nodes: Text[] = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+      return nodes;
+    };
+    const from = texts(above).filter((t) => t.length >= 8).at(-1)!;
+    const to = texts(below).find((t) => t.length >= 12)!;
+    const range = document.createRange();
+    range.setStart(from, from.length - 8);
+    range.setEnd(to, 12);
+    above.scrollIntoView({ block: "center" });
+    getSelection()!.removeAllRanges();
+    getSelection()!.addRange(range);
+    document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    const start = document.createRange();
+    start.setStart(from, from.length - 8);
+    start.setEnd(from, from.length);
+    return { head: from.data.slice(-8).trim(), tail: to.data.slice(0, 12).trim(), top: start.getBoundingClientRect().top + scrollY };
+  });
+
+  await popover(page).getByRole("button", { name: "Comment" }).click();
+  const card = page.locator(".margin-card.active");
+  await expect(card.locator(".margin-quote")).toContainText(selected.head);
+  await expect(card.locator(".margin-quote")).toContainText(selected.tail);
+  await expect(card.locator(".margin-quote")).not.toContainText(/Open in Code|Viewed|@@/);
+  // By the selection, not at the top of the aspect as a quote that is not found.
+  await expectCardAt(page, card, selected.top);
 });

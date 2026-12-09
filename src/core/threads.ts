@@ -93,11 +93,11 @@ export function parseThreadRef(text: string): { round: string; id: number } | nu
 /** How much of an anchor's `before` is printed: enough to find the place by eye. */
 const BEFORE_SHOWN = 80;
 
-/** For a quote that is not the first of its words in the text: the line that tells which of them is meant. */
+/** The line that tells where in the text a quote is: its words may come there more than once. */
 function whichOccurrence(anchor: Anchor): string {
   if ((anchor.kind !== "text" && anchor.kind !== "decision") || !anchor.before) return "";
   const before = anchor.before.slice(-BEFORE_SHOWN).trim();
-  return `\n_These words come more than once in the text; the ones meant follow "…${before}"._\n`;
+  return `\n_In the text the quoted words follow "…${before}"._\n`;
 }
 
 export function formatThreads(round: string, threads: Thread[], note?: string): string {
