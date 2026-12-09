@@ -1,0 +1,21 @@
+skills/mex/aspects.md
+  s_682823e89902f4::t_8ec9509e8fb47c 76-78
+fixtures/sample/01/aspects/02-explain-data-changes.md
+  s_682823e89902f4::t_9646a954d82d0c 3,5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "cb0b9d9f220c6ec9faad8ba215335257e275a474",
+  "prompts": {},
+  "sessions": {
+    "s_682823e89902f4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "df1b05b6-e5ef-4e69-8a93-1b33de0f9ffe",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
