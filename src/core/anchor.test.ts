@@ -6,6 +6,8 @@ test("parseAnchor keeps known fields of each kind", () => {
   assert.deepEqual(parseAnchor({ kind: "line", file: "a.ts", side: "new", line: 3, extra: 1 }), { kind: "line", file: "a.ts", side: "new", line: 3 });
   assert.deepEqual(parseAnchor({ kind: "file", file: "a.ts" }), { kind: "file", file: "a.ts" });
   assert.deepEqual(parseAnchor({ kind: "text", aspect: "01-x", quote: "q" }), { kind: "text", aspect: "01-x", quote: "q" });
+  assert.deepEqual(parseAnchor({ kind: "text", aspect: "01-x", quote: "q", before: "the second " }), { kind: "text", aspect: "01-x", quote: "q", before: "the second " });
+  assert.deepEqual(parseAnchor({ kind: "decision", decision: "a1", question: "Retry?", before: "no quote " }), { kind: "decision", decision: "a1", question: "Retry?" });
   assert.deepEqual(parseAnchor({ kind: "decision", decision: "a1", question: "Retry?", extra: 1 }), { kind: "decision", decision: "a1", question: "Retry?" });
   assert.deepEqual(parseAnchor({ kind: "decision", decision: "a1", question: "Retry?", quote: "q" }), { kind: "decision", decision: "a1", question: "Retry?", quote: "q" });
 });
@@ -57,4 +59,6 @@ test("lineLabel and sameAnchor see the range start", () => {
   const decision = { kind: "decision", decision: "a1", question: "Retry?" } as const;
   assert.equal(sameAnchor(decision, { ...decision, question: "Retry at all?" }), true);
   assert.equal(sameAnchor(decision, { ...decision, quote: "q" }), false);
+  const text = { kind: "text", aspect: "01-x", quote: "q" } as const;
+  assert.equal(sameAnchor(text, { ...text, before: "the second " }), false);
 });

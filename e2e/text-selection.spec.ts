@@ -82,3 +82,97 @@ test("the box of a comment on a passage stays, focused, as the reply box of its 
   await expect(card.locator("textarea")).toHaveAttribute("data-box", "first");
   await expect(card.locator("textarea")).toHaveValue("");
 });
+
+/**
+ * Selects the first or the last `word` of the text in `root`, as a drag over it would, and returns how many
+ * times the word is there and where the selected one is on the page.
+ */
+async function selectWord(page: Page, root: ReturnType<Page["locator"]>, word: string, which: "first" | "last") {
+  return root.evaluate(
+    (el, { word, which }) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const found: Array<{ node: Text; at: number }> = [];
+      while (walker.nextNode()) {
+        const node = walker.currentNode as Text;
+        if (node.parentElement!.closest(".diff, .margin, .thread-ref")) continue;
+        for (let at = node.data.indexOf(word); at >= 0; at = node.data.indexOf(word, at + 1)) found.push({ node, at });
+      }
+      const { node, at } = found.at(which === "first" ? 0 : -1)!;
+      const range = document.createRange();
+      range.setStart(node, at);
+      range.setEnd(node, at + word.length);
+      node.parentElement!.scrollIntoView({ block: "center" });
+      getSelection()!.removeAllRanges();
+      getSelection()!.addRange(range);
+      document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+      return { count: found.length, top: range.getBoundingClientRect().top + scrollY, scrollY };
+    },
+    { word, which },
+  );
+}
+
+/** `card` sits at the height `top` of the page. */
+async function expectCardAt(page: Page, card: ReturnType<Page["locator"]>, top: number) {
+  await expect.poll(async () => Math.abs((await card.boundingBox())!.y + (await page.evaluate(() => scrollY)) - top)).toBeLessThan(40);
+}
+
+const ADDRESSED = "review comments were addressed";
+
+test("a comment on words that also come earlier in the text sits by the ones selected", async ({ page, mex }) => {
+  await page.goto(mex.url);
+  await page.locator(".aspect-card h2 a", { hasText: ADDRESSED }).click();
+  const text = page.locator(".aspect-text");
+  await expect(text.locator(".prose p").first()).toBeVisible();
+  const selected = await selectWord(page, text, "asked", "last");
+  expect(selected.count).toBeGreaterThan(1);
+
+  await popover(page).getByRole("button", { name: "Comment" }).click();
+  const card = page.locator(".margin-card.active");
+  await expect(card.locator(".margin-quote")).toHaveText("asked");
+  // The card is at the height of the selected words, and the page has not gone up to the first ones.
+  await expectCardAt(page, card, selected.top);
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(selected.scrollY - 100);
+
+  await card.locator("textarea").fill("Asked where?");
+  await card.locator("textarea").press("ControlOrMeta+Enter");
+  await expect(page.locator(".margin-card .message.user")).toContainText("Asked where?");
+  const [thread] = await mex.threads();
+  expect(thread.anchor).toMatchObject({ kind: "text", quote: "asked", before: expect.stringMatching(/third comment $/) });
+  await page.reload();
+  await expectCardAt(page, page.locator(".margin-card"), selected.top);
+
+  // On the details, so not on the main page.
+  await page.goto(mex.url);
+  await expect(page.locator(".aspect-card .prose p").first()).toBeVisible();
+  await expect(page.locator(".margin-card")).toBeHidden();
+});
+
+test("an aspect's heading on the main page is not text to comment on, so a quote is found the same on both pages", async ({ page, mex }) => {
+  await page.goto(mex.url);
+  const aspect = page.locator(".aspect-card", { hasText: ADDRESSED });
+  await expect(aspect.locator(".prose p").first()).toBeVisible();
+
+  // "addressed" is in the heading and in the summary.
+  const inHeading = await selectWord(page, aspect.locator("h2"), "addressed", "first");
+  expect(inHeading.count).toBe(1);
+  await page.waitForTimeout(100);
+  await expect(popover(page)).toBeHidden();
+
+  const selected = await selectWord(page, aspect.locator(".prose"), "addressed", "first");
+  await popover(page).getByRole("button", { name: "Comment" }).click();
+  const box = page.locator(".margin-card.active textarea");
+  await box.fill("By whom?");
+  await box.press("ControlOrMeta+Enter");
+  const card = page.locator(".margin-card", { has: page.locator(".message.user") });
+  await expect(card.locator(".message.user")).toContainText("By whom?");
+  await expectCardAt(page, card, selected.top);
+  // The first in the text of the aspect, which the heading is not part of.
+  const [thread] = await mex.threads();
+  expect(thread.anchor).toEqual({ kind: "text", aspect: thread.anchor.kind === "text" ? thread.anchor.aspect : "", quote: "addressed" });
+
+  await aspect.locator("h2 a").click();
+  const text = page.locator(".aspect-text");
+  await expect(text.locator(".prose p").first()).toBeVisible();
+  const there = await selectWord(page, text, "addressed", "first");
+  await expectCardAt(page, card, there.top);
+});

@@ -42,7 +42,7 @@ const REPHRASE = "Say this again in different words: it is not clear what it mea
  */
 export function useSelectionPopover(root: () => HTMLElement | undefined) {
   const comments = useComments();
-  const [popover, setPopover] = createSignal<{ target: Target; quote: string; x: number; y: number } | null>(null);
+  const [popover, setPopover] = createSignal<{ target: Target; quote: string; before?: string; x: number; y: number } | null>(null);
   const [quoting, setQuoting] = createSignal<Quoting | null>(null);
 
   const onMouseUp = () => {
@@ -58,7 +58,10 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
       const target = selectionTarget(...ends);
       if (!target || comments.readOnly()) return setPopover(null);
       const rect = range.getBoundingClientRect();
-      setPopover({ target, quote: text.slice(0, 500), x: rect.left + rect.width / 2 + window.scrollX, y: rect.top + window.scrollY });
+      const quote = text.slice(0, 500);
+      const holder = target.kind === "new" && closest(ends[0], HOLDER);
+      const before = holder ? textBefore(holder, range, quote) : undefined;
+      setPopover({ target, quote, ...(before ? { before } : {}), x: rect.left + rect.width / 2 + window.scrollX, y: rect.top + window.scrollY });
     });
   };
   document.addEventListener("mouseup", onMouseUp);
@@ -68,15 +71,15 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
     window.getSelection()?.removeAllRanges();
   };
   const comment = () => {
-    const { target, quote } = popover()!;
-    if (target.kind === "new") setQuoting({ ...target.subject, quote });
+    const { target, quote, before } = popover()!;
+    if (target.kind === "new") setQuoting({ ...target.subject, quote, ...(before ? { before } : {}) });
     else quoteInReply(target.threadId, quote);
     close();
   };
   const ask = (request: string) => {
-    const { target, quote } = popover()!;
+    const { target, quote, before } = popover()!;
     close();
-    if (target.kind === "new") void comments.start({ ...target.subject, quote }, request);
+    if (target.kind === "new") void comments.start({ ...target.subject, quote, ...(before ? { before } : {}) }, request);
     else void comments.reply(target.threadId, `> ${quote}\n\n${request}`);
   };
 
@@ -117,20 +120,24 @@ function clipTo(range: Range, el: HTMLElement): Range | null {
   return clipped.collapsed ? null : clipped;
 }
 
+/** Parts of the text that are never quoted (an aspect's heading on the main page, a decision's badge and its button, a diagram): labels and drawings, not what was written. */
+const UNQUOTED = "[data-unquoted]";
+
 /**
- * The first and last text nodes with selected characters in them. The range's
- * own boundaries can sit outside the text: dragging past the start of a line
- * puts one on a container element, or on the previous block at offset 0.
+ * The first and last text nodes with selected characters to quote in them, so
+ * none for a selection inside an `UNQUOTED` part. The range's own boundaries
+ * can sit outside the text: dragging past the start of a line puts one on a
+ * container element, or on the previous block at offset 0.
  */
 function selectedTextEnds(range: Range): [Text, Text] | null {
   const root = range.commonAncestorContainer;
-  if (root instanceof Text) return [root, root];
+  if (root instanceof Text) return closest(root, UNQUOTED) ? null : [root, root];
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let first: Text | null = null;
   let last: Text | null = null;
   while (walker.nextNode()) {
     const node = walker.currentNode as Text;
-    if (!range.intersectsNode(node)) continue;
+    if (!range.intersectsNode(node) || closest(node, UNQUOTED)) continue;
     const from = node === range.startContainer ? range.startOffset : 0;
     const to = node === range.endContainer ? range.endOffset : node.length;
     if (!node.data.slice(from, to).trim()) continue;
@@ -140,13 +147,10 @@ function selectedTextEnds(range: Range): [Text, Text] | null {
   return first && last ? [first, last] : null;
 }
 
-/** Parts of the text that are never quoted (a decision's badge and its button, a diagram): labels and drawings, not what was written. */
-const UNQUOTED = "[data-unquoted]";
-
 /** The text of `range` as `findRange` will look for it: without the `UNQUOTED` parts, which `Range.toString()` includes. */
 function quotedText(range: Range): string {
   const root = range.commonAncestorContainer;
-  if (root instanceof Text) return range.toString();
+  if (root instanceof Text) return closest(root, UNQUOTED) ? "" : range.toString();
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let text = "";
   while (walker.nextNode()) {
@@ -157,13 +161,16 @@ function quotedText(range: Range): string {
   return text;
 }
 
+/** What holds the text of one aspect or one decision. */
+const HOLDER = "[data-aspect], [data-decision]";
+
 function selectionTarget(anchor: Node | null, focus: Node | null): Target | null {
   const thread = closest(anchor, ".thread[data-thread]");
   if (thread) return thread === closest(focus, ".thread[data-thread]") ? { kind: "reply", threadId: Number(thread.getAttribute("data-thread")) } : null;
   if (closest(anchor, ".diff") || closest(anchor, ".thread") || closest(anchor, ".margin")) return null;
-  const holder = closest(anchor, "[data-aspect], [data-decision]");
+  const holder = closest(anchor, HOLDER);
   // A selection running into another aspect or decision is of neither: its quote would not be found in one.
-  if (!(holder instanceof HTMLElement) || holder !== closest(focus, "[data-aspect], [data-decision]")) return null;
+  if (!(holder instanceof HTMLElement) || holder !== closest(focus, HOLDER)) return null;
   const { aspect, decision, question } = holder.dataset;
   if (decision) return question ? { kind: "new", subject: { kind: "decision", decision, question } } : null;
   return aspect ? { kind: "new", subject: { kind: "text", aspect } } : null;
@@ -251,7 +258,7 @@ export function MarginThreads(props: {
     const placed = [...cards].map(([key, card]) => {
       const selector = holderSelector(card.anchor);
       const holder = text.matches(selector) ? text : text.querySelector<HTMLElement>(selector);
-      const range = holder && card.anchor.quote ? findRange(holder, card.anchor.quote) : null;
+      const range = holder && card.anchor.quote ? findRange(holder, card.anchor.quote, card.anchor.before) : null;
       if (range) ranges.set(key, range);
       // Not found: the quote is in an aspect's details (on the main page) or the text was regenerated.
       card.el.hidden = !!props.hideMissing && !range;
@@ -449,17 +456,19 @@ function setHighlights(name: string, ranges: Range[]) {
   css.highlights.set(name, new (globalThis as any).Highlight(...ranges));
 }
 
-/** Finds `quote` in the text of `root`, ignoring whitespace differences, diff tables and threads. */
-function findRange(root: HTMLElement, quote: string): Range | null {
+/**
+ * The text of `root` as quotes are looked up in it: whitespace runs as one space, without diff tables,
+ * threads and the `UNQUOTED` parts. `positions` tells where each of its characters is.
+ */
+function quotableText(root: Element): { text: string; positions: Array<{ node: Text; offset: number }> } {
   const nodes: Text[] = [];
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (n) => (closest(n, ".diff") || closest(n, ".margin") || closest(n, ".thread-ref") || closest(n, UNQUOTED) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
   });
   while (walker.nextNode()) nodes.push(walker.currentNode as Text);
 
-  // Normalised text with a map back to (node, offset) per character.
   const positions: Array<{ node: Text; offset: number }> = [];
-  let normalised = "";
+  let text = "";
   let lastWasSpace = true;
   for (const node of nodes) {
     for (let i = 0; i < node.data.length; i++) {
@@ -467,23 +476,57 @@ function findRange(root: HTMLElement, quote: string): Range | null {
       if (/\s/.test(ch)) {
         if (lastWasSpace) continue;
         lastWasSpace = true;
-        normalised += " ";
+        text += " ";
       } else {
         lastWasSpace = false;
-        normalised += ch;
+        text += ch;
       }
       positions.push({ node, offset: i });
     }
   }
+  return { text, positions };
+}
+
+/** Where `quote` starts in `text`, every time it is there. */
+function occurrences(text: string, quote: string): number[] {
   const needle = quote.replace(/\s+/g, " ").trim();
-  const start = normalised.indexOf(needle);
-  if (!needle || start < 0) return null;
+  const found: number[] = [];
+  if (!needle) return found;
+  for (let at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + 1)) found.push(at);
+  return found;
+}
+
+/**
+ * Finds `quote` in the text of `root`, ignoring whitespace differences, diff tables and threads: the first
+ * time it is there, or with `before` the first time it comes right after that text (see `textBefore`).
+ */
+function findRange(root: HTMLElement, quote: string, before?: string): Range | null {
+  const { text, positions } = quotableText(root);
+  const start = occurrences(text, quote).find((at) => !before || text.slice(0, at).endsWith(before));
+  if (start === undefined) return null;
   const from = positions[start];
-  const to = positions[start + needle.length - 1];
+  const to = positions[start + quote.replace(/\s+/g, " ").trim().length - 1];
   const range = document.createRange();
   range.setStart(from.node, from.offset);
   range.setEnd(to.node, to.offset + 1);
   return range;
+}
+
+/**
+ * What tells the `quote` selected by `range` from the same words earlier in `holder`: the text right before
+ * it, as much of it as none of the earlier ones follows. Undefined when the selected one is the first, which
+ * is what a quote alone stands for.
+ */
+function textBefore(holder: Element, range: Range, quote: string): string | undefined {
+  const { text, positions } = quotableText(holder);
+  const all = occurrences(text, quote);
+  const index = all.findIndex((at) => range.comparePoint(positions[at].node, positions[at].offset) >= 0);
+  if (index <= 0) return undefined;
+  const at = all[index];
+  for (let length = 32; ; length *= 2) {
+    const before = text.slice(Math.max(0, at - length), at);
+    if (length >= at || all.slice(0, index).every((earlier) => !text.slice(0, earlier).endsWith(before))) return before;
+  }
 }
 
 function closest(node: Node | null, selector: string): Element | null {
