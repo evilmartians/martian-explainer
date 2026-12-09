@@ -5,6 +5,7 @@ import { Diff, fileAnchor } from "./Diff.tsx";
 import { CommentThread } from "./CommentThread.tsx";
 import { isQuestionId } from "../../core/question.ts";
 import { anchorQuote, describeAnchor } from "../../core/anchor.ts";
+import { formatDiffRef } from "../../core/diff.ts";
 import type { CodeLine, DetailsBlock, DiffRef, Thread, ThreadRef } from "../../core/types.ts";
 
 /** The text of an aspect's details or of a question page: prose with the diffs, code and threads it refers to in between. */
@@ -52,15 +53,12 @@ export function FileLink(props: { file: string; lines?: string; class?: string }
   );
 }
 
-const rangeOf = (ref: DiffRef) => (ref.from !== undefined ? `:${ref.from}${ref.to !== ref.from ? `-${ref.to}` : ""}` : "");
-
 // `ref` is not a name for these props: on a component Solid makes it a callback for the element.
 function MissingRef(props: { kind: "diff" | "code"; at: DiffRef }) {
   return (
     <div class="diff-missing">
       <code>
-        @{props.kind} {props.at.path}
-        {rangeOf(props.at)}
+        @{props.kind} {formatDiffRef(props.at)}
       </code>{" "}
       {props.kind === "diff" ? "does not match anything in the diff." : "does not match any lines of a file of the project."}
     </div>

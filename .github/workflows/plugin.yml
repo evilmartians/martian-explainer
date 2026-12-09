@@ -43,7 +43,7 @@ jobs:
           standalone="$out/standalone/mex"
           mkdir -p "$standalone/skills/mex"
           cp -R standalone/mex/. dist LICENSE "$standalone/"
-          cp skills/mex/aspects*.md "$standalone/skills/mex/"
+          cp skills/mex/aspects*.md skills/mex/guide.md "$standalone/skills/mex/"
           # Fails when a built-in prompt is missing from the standalone skill.
           (cd "$(mktemp -d)" && node "$standalone/dist/cli.js" customize)
           # The Claude Code marketplace is served from main, not from this branch.

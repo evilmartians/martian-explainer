@@ -40,7 +40,7 @@ const VARIANTS: Variant[] = [
     file: "skills/mex/SKILL.md",
     frontmatter: [
       "",
-      `argument-hint: "[what to review [full | fresh | diff-only] | rerun [aspect]]"`,
+      `argument-hint: "[what to review [full | fresh | diff-only | guide] | rerun [aspect] [guide]]"`,
       "disable-model-invocation: true",
       "allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/exe/mex *), Bash(git diff *), Bash(git status *), Bash(git rev-parse *), Bash(git log *), Bash(git fetch *), Bash(gh pr *), Read(.mex/reviews/**), Edit(.mex/reviews/**)",
     ].join("\n"),
