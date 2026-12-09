@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import type { RequestedChange, Thread } from "./types.ts";
+import type { Anchor, RequestedChange, Thread } from "./types.ts";
 import { anchorQuote, describeAnchor } from "./anchor.ts";
 
 export { describeAnchor };
@@ -90,6 +90,16 @@ export function parseThreadRef(text: string): { round: string; id: number } | nu
  * `previous.md` and `mex threads`. The note is the list of changes to make,
  * so the reader is told what a thread's requested change is worth without it.
  */
+/** How much of an anchor's `before` is printed: enough to find the place by eye. */
+const BEFORE_SHOWN = 80;
+
+/** For a quote that is not the first of its words in the text: the line that tells which of them is meant. */
+function whichOccurrence(anchor: Anchor): string {
+  if ((anchor.kind !== "text" && anchor.kind !== "decision") || !anchor.before) return "";
+  const before = anchor.before.slice(-BEFORE_SHOWN).trim();
+  return `\n_These words come more than once in the text; the ones meant follow "…${before}"._\n`;
+}
+
 export function formatThreads(round: string, threads: Thread[], note?: string): string {
   const ask = "tell the reviewer which ones those are and make none of them unless they confirm";
   const rule = !threads.some((t) => t.changes?.length)
@@ -103,7 +113,7 @@ export function formatThreads(round: string, threads: Thread[], note?: string): 
     .map((t) => {
       const head = `### Thread ${round}/${t.id} · ${describeAnchor(t.anchor)}`;
       const quoted = anchorQuote(t.anchor);
-      const quote = quoted ? `\n> ${quoted.replace(/\n/g, "\n> ")}\n` : "";
+      const quote = quoted ? `\n> ${quoted.replace(/\n/g, "\n> ")}\n${whichOccurrence(t.anchor)}` : "";
       const messages = t.messages.map((m) => `**${m.author === "user" ? "reviewer" : "agent"}:** ${m.text}`).join("\n\n");
       const open = t.messages.at(-1)?.author === "user" ? "\n\n_(not answered)_" : "";
       const changes = (t.changes ?? []).map((c) => `\n\n**requested change:** ${c.text}`).join("");

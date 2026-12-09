@@ -120,7 +120,7 @@ function clipTo(range: Range, el: HTMLElement): Range | null {
   return clipped.collapsed ? null : clipped;
 }
 
-/** Parts of the text that are never quoted (an aspect's heading on the main page, a decision's badge and its button, a diagram): labels and drawings, not what was written. */
+/** Parts of the text that are never quoted (an aspect's heading and footer on the main page, a decision's badge, button and field labels, a diagram): labels and drawings, not what was written. */
 const UNQUOTED = "[data-unquoted]";
 
 /**

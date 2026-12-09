@@ -47,7 +47,7 @@ export function MainPage() {
                   <Show when={aspect.problems} fallback={<div class="prose" innerHTML={aspect.summaryHtml} />}>
                     {(problems) => <AspectProblems problems={problems()} />}
                   </Show>
-                  <div class="aspect-card-footer">
+                  <div class="aspect-card-footer" data-unquoted>
                     <A class="more" href={review.link(`/aspects/${aspect.id}`)}>
                       Details
                       <ArrowRightIcon />
