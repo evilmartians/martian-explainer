@@ -1,11 +1,8 @@
 # Explain data changes
 
-| Field | Was | Now | Existing data |
-|---|---|---|---|
-| `orders.status` | absent | text, not null, default `'pending'`, indexed | every order becomes `pending`, also the ones already paid |
-| `status` in the `listOrders` payload | absent | always present | nothing stored |
+Orders get a stored status: a new column `orders.status` (text, not null, default `'pending'`, indexed), which `listOrders` now returns for every order.
 
-No backfill is needed for the migration to run, but orders that were paid in reality show up as `pending` until something sets their status.
+Every order that already exists becomes `pending`, also the ones already paid, and stays so until something sets its status. The migration needs no backfill to run.
 
 ---
 
