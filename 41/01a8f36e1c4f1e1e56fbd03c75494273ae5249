@@ -1,0 +1,103 @@
+src/server/answerer.ts
+  s_204885aec22800::t_d113fe6d757457 20-33,45-46,81,85,122,179,183,285-286
+src/ui/styles.css
+  s_204885aec22800::t_2e1bb64f2a045e 3341
+  s_204885aec22800::t_732c2b279c3a91 3204-3340,3342,3353-3414
+  s_204885aec22800::t_7a4e73832f517b 3343-3352
+docs/ARCHITECTURE.md
+  s_204885aec22800::t_cf0af73738e567 65-68,70-76
+  s_204885aec22800::t_57093e9e8caafb 69
+src/core/grill.ts
+  s_204885aec22800::t_03a5ab7f584da5 1-65
+src/core/threads.test.ts
+  s_204885aec22800::t_7221455076bb3b 1-50
+src/ui/components/GrillFinishDialog.tsx
+  s_204885aec22800::t_732c2b279c3a91 1-124
+src/ui/pages/AspectPage.tsx
+  s_204885aec22800::t_e3081fda77c365 131
+src/ui/threadFocus.ts
+  s_204885aec22800::t_e3081fda77c365 46,65
+src/core/question.ts
+  s_204885aec22800::t_1803db69ad7571 1-33
+src/ui/pages/GrillPage.tsx
+  s_204885aec22800::t_732c2b279c3a91 1-28,33-58,67-73,85-220
+  s_204885aec22800::t_7a4e73832f517b 29-32,59-66,74-84
+src/ui/comments.tsx
+  s_204885aec22800::t_7a4e73832f517b 45-46,144-147
+  s_204885aec22800::t_e3081fda77c365 41-44,47-48,138-143,148-151
+src/ui/App.tsx
+  s_204885aec22800::t_732c2b279c3a91 10-11,36-39,50-60,102,106-109,122,131-132,143,145-146,184,187,206-210
+  s_204885aec22800::t_356ee638bdfe66 211-212
+e2e/grill.spec.ts
+  s_204885aec22800::t_7a4e73832f517b 92-111
+  s_204885aec22800::t_f3b8fc663c8f79 38
+  s_204885aec22800::t_9e0d7e16fe85c6 1-37,39-91
+fixtures/grill/01/idea.md
+  s_204885aec22800::t_9e0d7e16fe85c6 1-6
+src/ui/components/ThreadList.tsx
+  s_204885aec22800::t_e3081fda77c365 51-52,73
+src/ui/components/CommentThread.tsx
+  s_204885aec22800::t_e3081fda77c365 32-33,37,110,112
+  s_204885aec22800::t_2e1bb64f2a045e 113,138-139,214
+src/server/grillBrief.ts
+  s_204885aec22800::t_d113fe6d757457 1-50
+src/core/types.ts
+  s_204885aec22800::t_dead4884d090f1 227
+  s_204885aec22800::t_7a4e73832f517b 259-264,308-309,348,350-351
+  s_204885aec22800::t_01b92cab47c9d3 19-20,48-53,155,202-210,231-257,331-347,349
+  s_204885aec22800::t_25b881e441be91 211,258
+README.md
+  s_204885aec22800::t_cf0af73738e567 125
+src/ui/main.tsx
+  s_204885aec22800::t_e0f60a40e1a808 2,15-22
+  s_204885aec22800::t_732c2b279c3a91 10-11,14,23,27
+skills/grill/SKILL.md
+  s_204885aec22800::t_14815bbface42d 19,22-78,80-88
+  s_204885aec22800::t_7a4e73832f517b 79
+  s_204885aec22800::t_9582bbdd6fad3e 1-18,20-21
+MVP.md
+  s_204885aec22800::t_cf0af73738e567 134
+fixtures/grill/01/threads.json
+  s_204885aec22800::t_9e0d7e16fe85c6 1-92
+src/core/review.ts
+  s_204885aec22800::t_03a5ab7f584da5 6,34-35,50-51,67,156,460
+src/core/anchor.ts
+  s_204885aec22800::t_01b92cab47c9d3 31,47,64-65
+src/server/comments.test.ts
+  s_204885aec22800::t_7a4e73832f517b 213-235
+  s_204885aec22800::t_d1983787484021 165-212
+src/server/comments.ts
+  s_204885aec22800::t_7a4e73832f517b 6,44-45,131,187-208,280-283,301-305,307,319,329,335-338
+  s_204885aec22800::t_9cbe32b58a13f6 3-5,25-28,168-186,209-237,240-242,247,254-258,268-270,272,275-278,284-289,339,355,391-395
+  s_204885aec22800::t_955f91d8947b97 340
+fixtures/grill/01/review.json
+  s_204885aec22800::t_9e0d7e16fe85c6 1-5
+src/server/index.ts
+  s_204885aec22800::t_7a4e73832f517b 220-224
+  s_204885aec22800::t_52e4d2f40730cf 217
+  s_204885aec22800::t_03a5ab7f584da5 7,20,89-91,100,151,203,212-216,218-219,243-245
+src/core/threads.ts
+  s_204885aec22800::t_1803db69ad7571 5,25-27,35-46,48-56,58,61-62,66,69-70,72-78,83-84,99-100,103,105,138-143
+  s_204885aec22800::t_dead4884d090f1 147-148
+  s_204885aec22800::t_e0f60a40e1a808 135
+src/cli/index.ts
+  s_204885aec22800::t_dc87168f99dd23 210
+  s_204885aec22800::t_52e4d2f40730cf 13-14,41-48,84-87,185-209,211-237
+  s_204885aec22800::t_05685e54f04fc5 238
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4101a8f36e1c4f1e1e56fbd03c75494273ae5249",
+  "prompts": {},
+  "sessions": {
+    "s_204885aec22800": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "95275e33-3b02-4e2b-b46f-6d1a7528d462",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
