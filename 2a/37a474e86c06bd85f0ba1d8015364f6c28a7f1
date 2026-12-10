@@ -1,0 +1,45 @@
+src/ui/components/TextComments.tsx
+  s_45cf42d5a45131::t_254a847ff8c3be 15,55-56,59-62,64,150-153,494-495,499-500,502,510-513,515,517-520,523-529
+  s_45cf42d5a45131::t_777ef10b9a88a0 521-522
+skills/mex/SKILL.md
+  s_45cf42d5a45131::t_254a847ff8c3be 106
+src/server/answerer.ts
+  s_45cf42d5a45131::t_254a847ff8c3be 198
+e2e/text-selection.spec.ts
+  s_45cf42d5a45131::t_6f2b840cc1bf9e 198-199
+  s_45cf42d5a45131::t_633e254ae65972 169,171,179-197,200-219
+  s_45cf42d5a45131::t_95e9dad5cce2dc 220
+src/ui/components/AspectProblems.tsx
+  s_45cf42d5a45131::t_254a847ff8c3be 9-10
+src/core/types.ts
+  s_45cf42d5a45131::t_254a847ff8c3be 174-179
+codex/skills/mex/SKILL.md
+  s_45cf42d5a45131::t_254a847ff8c3be 107
+MVP.md
+  s_45cf42d5a45131::t_254a847ff8c3be 92,104
+src/core/anchor.ts
+  s_45cf42d5a45131::t_254a847ff8c3be 49-87
+src/core/threads.test.ts
+  s_45cf42d5a45131::t_254a847ff8c3be 8,11,14
+src/core/anchor.test.ts
+  s_45cf42d5a45131::t_777ef10b9a88a0 72
+  s_45cf42d5a45131::t_254a847ff8c3be 3,65-71,73-96
+src/core/threads.ts
+  s_45cf42d5a45131::t_254a847ff8c3be 96,100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2a37a474e86c06bd85f0ba1d8015364f6c28a7f1",
+  "prompts": {},
+  "sessions": {
+    "s_45cf42d5a45131": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "de9fabbe-441b-486f-aae0-4bd201aad4fc",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
