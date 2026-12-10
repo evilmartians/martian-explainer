@@ -24,8 +24,8 @@
         }
       ],
       "question": {
-        "description": "The task says a filter \"belongs to the user\", but support leads asked for shared ones in ORD-98. Options: private only; private with an opt-in \"share with team\".\n\n**Recommended:** private only for now: `filters` gets a `user_id` and no ACL is needed.",
-        "descriptionHtml": "<p>The task says a filter &quot;belongs to the user&quot;, but support leads asked for shared ones in ORD-98. Options: private only; private with an opt-in &quot;share with team&quot;.</p>\n<p><strong>Recommended:</strong> private only for now: <code>filters</code> gets a <code>user_id</code> and no ACL is needed.</p>\n",
+        "description": "The task says a filter \"belongs to the user\", but support leads asked for shared ones in ORD-98.\n\n- private only\n- private, with an opt-in \"share with team\"\n\n**Recommended:** private only for now: `filters` gets a `user_id` and no ACL is needed.",
+        "descriptionHtml": "<p>The task says a filter &quot;belongs to the user&quot;, but support leads asked for shared ones in ORD-98.</p>\n<ul>\n<li>private only</li>\n<li>private, with an opt-in &quot;share with team&quot;</li>\n</ul>\n<p><strong>Recommended:</strong> private only for now: <code>filters</code> gets a <code>user_id</code> and no ACL is needed.</p>\n",
         "by": "agent",
         "answer": "Saved filters are private to the user who made them; no sharing in this task.",
         "answerHtml": "Saved filters are private to the user who made them; no sharing in this task."
@@ -39,8 +39,8 @@
       },
       "messages": [],
       "question": {
-        "description": "A filter may reference a customer id that no longer exists. Options: drop that condition silently; keep the filter and show it as broken; delete the filter.\n\n**Recommended:** keep it and show \"customer no longer exists\" in the dropdown.",
-        "descriptionHtml": "<p>A filter may reference a customer id that no longer exists. Options: drop that condition silently; keep the filter and show it as broken; delete the filter.</p>\n<p><strong>Recommended:</strong> keep it and show &quot;customer no longer exists&quot; in the dropdown.</p>\n",
+        "description": "A filter may reference a customer id that no longer exists.\n\n- drop that condition silently\n- keep the filter and show it as broken\n- delete the filter\n\n**Recommended:** keep it and show \"customer no longer exists\" in the dropdown.",
+        "descriptionHtml": "<p>A filter may reference a customer id that no longer exists.</p>\n<ul>\n<li>drop that condition silently</li>\n<li>keep the filter and show it as broken</li>\n<li>delete the filter</li>\n</ul>\n<p><strong>Recommended:</strong> keep it and show &quot;customer no longer exists&quot; in the dropdown.</p>\n",
         "by": "agent",
         "skipped": true
       }
@@ -72,8 +72,8 @@
       },
       "messages": [],
       "question": {
-        "description": "Private filters still raise it for the admin panel. Options: no; read-only. Recommended: no, until sharing exists.",
-        "descriptionHtml": "<p>Private filters still raise it for the admin panel. Options: no; read-only. Recommended: no, until sharing exists.</p>\n",
+        "description": "Private filters still raise it for the admin panel.\n\n- no\n- read-only\n\n**Recommended:** no, until sharing exists.",
+        "descriptionHtml": "<p>Private filters still raise it for the admin panel.</p>\n<ul>\n<li>no</li>\n<li>read-only</li>\n</ul>\n<p><strong>Recommended:</strong> no, until sharing exists.</p>\n",
         "by": "agent"
       }
     },

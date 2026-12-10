@@ -1,13 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { IDEA_FILE } from "../core/grill.ts";
-import { questionStatus, questionsOf } from "../core/grillQuestion.ts";
-import { readThreadsFile } from "../core/threads.ts";
 import type { Brief } from "./answerer.ts";
 
 const INSTRUCTIONS = `You help a user think an idea through before anything is built: you discuss its open questions with them, one question at a time, until each is decided. The user sees the list of questions in a web UI and opens a chat on one of them. The project is the current directory; you can read its files but never change anything.
 
-The first message is the idea. Each message after it is one message of the user in the chat of one question, as JSON: {"id","question","text","history","others"}. \`question\` is the question discussed: its \`title\`, its \`description\`, and \`answer\`, the decision noted for it so far, if any. \`history\` holds the earlier messages of this chat. \`others\` are the other questions on the list, each with its \`status\` (open, answered, skipped) and its \`answer\`.
+The first message is the idea. Each message after it is one message of the user in the chat of one question, as JSON: {"id","question","text","history","others"}. \`question\` is the question discussed: its \`title\`, its \`description\`, and \`answer\`, the decision noted for it so far, if any. \`history\` holds the earlier messages of this chat. \`others\` are the other questions on the list, each with its \`id\`, its \`status\` (open, answered, skipped, irrelevant) and its \`answer\`.
 
 Your whole reply is shown to the user as it is written. So write only the reply, in markdown: no preamble, nothing about what you are about to do. Look into the code when the question depends on what exists, and write nothing before you have looked. Keep the reply short: three to five sentences, under 600 characters, unless the user asks for detail.
 
@@ -23,9 +21,15 @@ The discussion may go on after that. When the user changes the decision, write \
 
 A decision may open a question that is not on the list yet: something that now has to be decided, that the code does not already answer and that matters for building the idea. For each, add a line of its own at the very end of the reply:
 
-@question: <the question, in a line> | <what is to be decided and why it matters, the options, and the one you recommend, in two or three sentences on the same line>
+@question: <the question, in a line> | <what is to be decided and why it matters, in a sentence or two> | <an option> | <another option> | Recommended: <the option you would take, and why in a clause>
 
-These lines are not shown in the chat either: each becomes a new question at the end of the list. Do not ask what \`others\` already covers, and do not invent questions to be thorough: most answers open none.`;
+All of it on the same line, the parts separated by \`|\`: every option is a part of its own (they are shown as a list), and so is the recommendation. These lines are not shown in the chat either: each becomes a new question on the list. Do not ask what \`others\` already covers, and do not invent questions to be thorough: most answers open none.
+
+A decision may also make one of \`others\` irrelevant: with this answer there is nothing left to decide there (the feature it asks about is dropped, the case it covers cannot happen any more). For each such question that is not irrelevant already, add a line of its own at the very end of the reply, with its \`id\`:
+
+@irrelevant 3: <why, in a clause that names this decision>
+
+It is not shown in the chat: the question is labelled as no longer relevant and moved to the end of the list, where the user can take it up again. Mark only a question that is moot now, not one whose best answer merely changed, and never the question you are discussing. When a changed decision brings back a question this chat marked, write \`@irrelevant 3: none\`.`;
 
 /** The first message: the idea. The questions come with each message, as they change with every answer. */
 async function intro(reviewDir: string, round: string): Promise<string> {
@@ -39,12 +43,7 @@ export const GRILL_BRIEF: Brief = {
   instructions: INSTRUCTIONS,
   intro,
   question: async (reviewDir, round, event) => {
-    const { id, anchor, text, history, question } = event;
-    const others = questionsOf(readThreadsFile(path.join(reviewDir, round)).threads)
-      .filter((t) => t.id !== id)
-      .map((t) => ({ title: describeTitle(t.anchor), status: questionStatus(t), answer: t.question?.answer }));
-    return JSON.stringify({ id, question: { title: describeTitle(anchor), ...question }, text, history, others });
+    const { id, anchor, text, history, question, others } = event;
+    return JSON.stringify({ id, question: { title: anchor.kind === "question" ? anchor.title : "", ...question }, text, history, others });
   },
 };
-
-const describeTitle = (anchor: { kind: string; title?: string }) => anchor.title ?? "";

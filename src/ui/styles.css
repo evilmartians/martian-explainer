@@ -3492,8 +3492,23 @@ body {
 .question.answered {
   border-color: color-mix(in srgb, var(--success-emphasis) 45%, var(--border));
 }
-.question.skipped > :not(.question-actions, .thread) {
+.question.skipped > :not(.question-actions, .question-chat),
+.question.irrelevant > :not(.question-actions, .question-chat, .question-moot) {
   opacity: 0.55;
+}
+.question.irrelevant {
+  border-style: dashed;
+}
+/* Why the question no longer matters: the one thing in the block that is not dimmed. */
+.question-moot {
+  margin: 8px 0 0 24px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.question-description ul,
+.question-description ol {
+  margin: 6px 0;
+  padding-left: 20px;
 }
 .question-head {
   display: flex;
@@ -3527,7 +3542,7 @@ body {
 .question-description,
 .question-answer,
 .question-actions,
-.question > .thread {
+.question-chat {
   margin-left: 24px;
 }
 .question-description {
@@ -3564,8 +3579,28 @@ body {
 .question-said {
   font-size: 13px;
 }
-.question > .thread {
+/* The chat of a question: a panel with its name and the cross that hides it, the thread inside without a frame of its own. */
+.question-chat {
   margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+/* With no button left in the row above, the row takes no room. */
+.question-actions:empty {
+  display: none;
+}
+.question-chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 6px 6px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+.question-chat > .thread {
+  border: 0;
   max-width: none;
 }
 /* "Add a question" and "Find more questions" side by side; the form "Add a question" opens takes the row. */

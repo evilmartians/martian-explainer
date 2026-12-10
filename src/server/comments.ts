@@ -2,8 +2,8 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { renderInline, renderMarkdown } from "../core/aspect.ts";
 import { applyChangeEdits, hideNotes, readThreadsFile, splitNotes, THREADS_FILE, type ThreadsFile } from "../core/threads.ts";
-import { questionStatus, questionsOf, type NewQuestion } from "../core/grillQuestion.ts";
-import type { AgentEvent, Anchor, CommentEvent, Draft, Message, QuestionState, QuestionSummary, Thread, ThreadsState } from "../core/types.ts";
+import { questionsOf, summarize, type NewQuestion } from "../core/grillQuestion.ts";
+import type { AgentEvent, Anchor, CommentEvent, Draft, Message, QuestionState, Thread, ThreadsState } from "../core/types.ts";
 
 /** How long after its last `mex wait` the agent still counts as connected. */
 const AGENT_CONNECTED_MS = 90_000;
@@ -58,7 +58,7 @@ export class Comments {
       const last = t.messages.at(-1);
       if (last?.author !== "user") continue;
       const history = t.messages.slice(0, -1).map((m) => ({ author: m.author, text: m.text }));
-      this.queue.push({ type: "comment", id: t.id, anchor: t.anchor, text: last.text, history, ...noted(t) });
+      this.queue.push({ type: "comment", id: t.id, anchor: t.anchor, text: last.text, history, ...this.noted(t) });
     }
   }
 
@@ -159,7 +159,7 @@ export class Comments {
     }
     const history = thread.messages.map((m) => ({ author: m.author, text: m.text }));
     thread.messages.push(this.message("user", text));
-    this.push({ type: "comment", id: thread.id, anchor: thread.anchor, text, history, ...noted(thread) });
+    this.push({ type: "comment", id: thread.id, anchor: thread.anchor, text, history, ...this.noted(thread) });
     this.save();
     this.changed();
     return thread;
@@ -193,24 +193,18 @@ export class Comments {
   findMore() {
     if (this.more) return;
     this.more = "asked";
-    this.queueForAgent({ type: "more", questions: this.summaries() });
+    this.queueForAgent({ type: "more", questions: questionsOf(this.threads).map(summarize) });
     this.changed();
   }
 
-  private summaries(): QuestionSummary[] {
-    return questionsOf(this.threads).map((t) => ({
-      id: t.id,
-      title: (t.anchor as { title: string }).title,
-      status: questionStatus(t),
-      ...(t.question?.answer ? { answer: t.question.answer } : {}),
-    }));
-  }
-
-  /** The user sets a question aside, or takes it up again. */
+  /** The user sets a question aside, or takes it up again: one that was skipped, or one another answer made irrelevant. */
   skip(threadId: number, skipped: boolean): Thread {
     const thread = this.questionThread(threadId);
     if (skipped) thread.question.skipped = true;
-    else delete thread.question.skipped;
+    else {
+      delete thread.question.skipped;
+      delete thread.question.irrelevant;
+    }
     this.save();
     this.changed();
     return thread;
@@ -222,13 +216,14 @@ export class Comments {
     return thread as Thread & { question: QuestionState };
   }
 
-  /** The decision on a question as it is now; an empty one takes it back. Answering a skipped question takes it up again. */
+  /** The decision on a question as it is now; an empty one takes it back. Answering a skipped or irrelevant question takes it up again. */
   private decide(question: QuestionState, answer: string | null) {
     const text = answer?.trim();
     if (text) {
       question.answer = text;
       question.answerHtml = renderInline(text);
       delete question.skipped;
+      delete question.irrelevant;
     } else {
       delete question.answer;
       delete question.answerHtml;
@@ -244,7 +239,7 @@ export class Comments {
   answer(threadId: number, reply: string): Thread {
     const thread = this.threads.find((t) => t.id === threadId);
     if (!thread) throw new HttpError(404, `no thread ${threadId}`);
-    const { text, edits, answer, questions } = splitNotes(reply);
+    const { text, edits, answer, questions, irrelevant } = splitNotes(reply);
     this.drafts.delete(threadId);
     this.unstreamed.delete(threadId);
     thread.messages.push(this.message("agent", text));
@@ -255,6 +250,13 @@ export class Comments {
       if (answer !== undefined) this.decide(thread.question, answer);
       // A question that is already on the list is not asked twice.
       for (const q of questions) if (!this.threads.some((t) => t.anchor.kind === "question" && t.anchor.title === q.title)) this.addQuestion(q, "agent");
+      // The questions this decision makes moot; never the one being decided.
+      for (const { id, reason } of irrelevant ?? []) {
+        const other = this.threads.find((t) => t.id === id && t !== thread)?.question;
+        if (!other) continue;
+        if (reason) other.irrelevant = { reason, by: thread.id };
+        else delete other.irrelevant;
+      }
     }
     this.save();
     this.changed();
@@ -277,7 +279,7 @@ export class Comments {
       if (question) this.decide(question, answer);
     }
     const changes = this.threads.flatMap((t) => (t.changes ?? []).map((c) => ({ thread: t.id, text: c.text })));
-    const questions = this.summaries();
+    const questions = questionsOf(this.threads).map(summarize);
     // Whoever was asked for more questions is told to finish instead.
     this.more = undefined;
     this.queue = this.queue.filter((e) => e.type !== "more");
@@ -338,6 +340,19 @@ export class Comments {
     return event;
   }
 
+  /** What a thread has noted so far, for the comment event: its changes; for a question its description and answer, and the other questions. */
+  private noted(thread: Thread) {
+    return {
+      ...(thread.changes ? { changes: thread.changes } : {}),
+      ...(thread.question
+        ? {
+            question: { description: thread.question.description, answer: thread.question.answer },
+            others: questionsOf(this.threads).filter((t) => t !== thread).map(summarize),
+          }
+        : {}),
+    };
+  }
+
   /** Records agent activity; notifies the UI only when `agentWaiting` flips. */
   private touchAgent() {
     const wasConnected = this.agentWaiting();
@@ -388,11 +403,7 @@ export class Comments {
   }
 }
 
-/** What a thread has noted so far, for the comment event: its changes, and for a question its description and answer. */
-const noted = (thread: Thread) => ({
-  ...(thread.changes ? { changes: thread.changes } : {}),
-  ...(thread.question ? { question: { description: thread.question.description, answer: thread.question.answer } } : {}),
-});
+
 
 export class HttpError extends Error {
   status: number;

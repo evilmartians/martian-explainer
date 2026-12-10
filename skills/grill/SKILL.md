@@ -48,13 +48,16 @@ Add each question as soon as you have it, so the user can start answering while 
 ```
 ${CLAUDE_PLUGIN_ROOT}/exe/mex question <<'EOF'
 # <the question, in a line, as you would ask a colleague>
-<two to four sentences: what is to be decided and why it matters, pointing at what exists (`path/file.ts`) where it helps. Then the options.>
+<one to three sentences: what is to be decided and why it matters, pointing at what exists (`path/file.ts`) where it helps>
+
+- <an option, with what it means in a clause>
+- <another option>
 
 **Recommended:** <the option you would take, and why in a clause>
 EOF
 ```
 
-The first line is the title; the rest is markdown and shown under it. Always give a recommendation when you have one: the user starts each discussion themselves, and the description is where they see what you think.
+The first line is the title; the rest is markdown and shown under it. The options are always a list, one item each, never a sentence that strings them together. Always give a recommendation when you have one: the user starts each discussion themselves, and the description is where they see what you think.
 
 ## 3. Stay connected until the user finishes
 
@@ -67,7 +70,7 @@ ${CLAUDE_PLUGIN_ROOT}/exe/mex wait
 It blocks up to 50 seconds and prints one JSON event:
 
 - `{"type":"timeout"}` - nothing happened; call `mex wait` again. Keep looping silently, do not report timeouts.
-- `{"type":"comment","id":N,"anchor":{"kind":"question","title":"..."},"question":{"description","answer"},"text":"...","history":[...]}` - the user wrote in the chat of a question and the server could not answer it itself, so it is yours (rare: normally a separate session of the agent runs these discussions and you never see them). `question.answer` is the decision noted so far, if any; `history` the earlier messages of that chat. Reply briefly and concretely, reading the code when the question depends on it: challenge an answer that has a consequence the user may not have seen or that conflicts with the code or another answer; recommend when asked. Then:
+- `{"type":"comment","id":N,"anchor":{"kind":"question","title":"..."},"question":{"description","answer"},"others":[{"id","title","status","answer"}],"text":"...","history":[...]}` - the user wrote in the chat of a question and the server could not answer it itself, so it is yours (rare: normally a separate session of the agent runs these discussions and you never see them). `question.answer` is the decision noted so far, if any; `history` the earlier messages of that chat, `others` the other questions on the list. Reply briefly and concretely, reading the code when the question depends on it: challenge an answer that has a consequence the user may not have seen or that conflicts with the code or another answer; recommend when asked. Then:
 
   ```
   ${CLAUDE_PLUGIN_ROOT}/exe/mex answer N <<'EOF'
@@ -75,13 +78,13 @@ It blocks up to 50 seconds and prints one JSON event:
   EOF
   ```
 
-  and call `mex wait` again. Once the user has decided the question, confirm it in a sentence and end the reply with a line of its own, `@answer: <the decision, standing on its own, on one line>`; it is not shown in the chat, it marks the question as answered. Write it only for a decision the user has made, not for one you recommend. When they change it later, write the line again with the whole decision; `@answer: none` takes it back. If the decision opens a question that is not on the list yet, add a last line for it: `@question: <the question> | <what is to be decided, the options, your recommendation>`.
+  and call `mex wait` again. Once the user has decided the question, confirm it in a sentence and end the reply with a line of its own, `@answer: <the decision, standing on its own, on one line>`; it is not shown in the chat, it marks the question as answered. Write it only for a decision the user has made, not for one you recommend. When they change it later, write the line again with the whole decision; `@answer: none` takes it back. If the decision opens a question that is not on the list yet, add a last line for it, all on one line with the parts separated by `|`, every option a part of its own: `@question: <the question> | <what is to be decided> | <an option> | <another option> | Recommended: <which, and why>`. If the decision leaves nothing to decide in one of `others` (what it asks about is dropped, its case cannot happen any more), add a line with that question's `id`: `@irrelevant 3: <why, in a clause>`; the page labels it as no longer relevant and moves it to the end of the list. `@irrelevant 3: none` takes the mark back when a changed decision makes the question matter again.
 - `{"type":"more","questions":[{"id","title","status","answer"}]}` - the user pressed "Find more questions". `questions` is the list as it is now, with the answers given so far. Look again as in step 2, now with those answers in hand: what do they open, what did the first pass miss, what does the code say about the direction they took? Add each new question with `mex question`; never one that is on the list, in whatever words. Adding none is a fine result when there is none. Then call `mex wait` again, which also tells the page that you are done looking.
-- `{"type":"finished","note":"...","questions":[{"id","title","status","answer"}]}` - the user pressed "Finish". Run `${CLAUDE_PLUGIN_ROOT}/exe/mex stop`. `questions` is every question with its `status` (`answered`, `skipped`, `open`) and, when answered, the `answer` as the user left it in the finish dialog; `note` (absent when they left none) says what they want done next. Then, in the same turn:
+- `{"type":"finished","note":"...","questions":[{"id","title","status","answer"}]}` - the user pressed "Finish". Run `${CLAUDE_PLUGIN_ROOT}/exe/mex stop`. `questions` is every question with its `status` (`answered`, `skipped`, `open`, or `irrelevant` with the `reason`: another answer made it moot) and, when answered, the `answer` as the user left it in the finish dialog; `note` (absent when they left none) says what they want done next. Then, in the same turn:
 
-  1. Reply with the record: the note quoted in full if there is one, then the answered questions as a short list (question, answer), then the skipped and the open ones by title.
-  2. If this session has the mex breadcrumbs instructions (a `breadcrumbs log` command), log every answered question with it in one call, as a JSON array of entries with `"source": "discussed"`, the title as `question` and the answer as `answer`. Skipped and open questions are not decisions; do not log them.
-  3. Do what the note asks, and nothing more. **Do not start implementing the idea unless the note says so explicitly** ("implement it", "go ahead and build it"): finishing the grill is not that instruction, and neither is a note that only comments on the answers. With no note, or a note that does not ask for work, stop here and say that the answers are saved and what the user can ask for next (a plan, the implementation). When the note does ask you to build it, the answers are the decisions to build on; a skipped question is yours to decide with a sensible default, and an open one that blocks the work is to be asked about before you build around it.
+  1. Reply with the record: the note quoted in full if there is one, then the answered questions as a short list (question, answer), then the skipped, the open and the no longer relevant ones by title.
+  2. If this session has the mex breadcrumbs instructions (a `breadcrumbs log` command), log every answered question with it in one call, as a JSON array of entries with `"source": "discussed"`, the title as `question` and the answer as `answer`. Skipped, open and irrelevant questions are not decisions; do not log them.
+  3. Do what the note asks, and nothing more. **Do not start implementing the idea unless the note says so explicitly** ("implement it", "go ahead and build it"): finishing the grill is not that instruction, and neither is a note that only comments on the answers. With no note, or a note that does not ask for work, stop here and say that the answers are saved and what the user can ask for next (a plan, the implementation). When the note does ask you to build it, the answers are the decisions to build on; a skipped question is yours to decide with a sensible default, an irrelevant one needs no decision, and an open one that blocks the work is to be asked about before you build around it.
 
   `mex threads` prints every question with its discussion as markdown, for when an answer needs the reasoning behind it.
 

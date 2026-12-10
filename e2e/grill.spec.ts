@@ -109,3 +109,23 @@ test("\"Find more questions\" asks the agent to look again, and the page shows i
   await expect(more).toBeEnabled();
   await expect(page.getByRole("status")).toHaveCount(0);
 });
+
+test("an answer can make another question irrelevant: it is labelled, says why and moves to the end", async ({ page, grill }) => {
+  await page.goto(grill.url);
+  const threads = await saved(grill.dir);
+  const id = (title: string) => threads.find((t) => t.anchor.kind === "question" && t.anchor.title.startsWith(title))!.id;
+  // The options of a question are a list.
+  await expect(page.locator(".question").first().locator(".question-description li")).toHaveText(["private only", 'private, with an opt-in "share with team"']);
+
+  await post(`${grill.url}api/threads/${id("Do we migrate")}/answer`, { text: `No migration.\n\n@answer: No\n@irrelevant ${id("Is there a limit")}: nothing is migrated, so the lists stay short.` });
+  const moot = page.locator(".question").last();
+  await expect(moot.locator("h2")).toHaveText("Is there a limit on saved filters per user?");
+  await expect(moot.locator(".question-number")).toHaveText("3");
+  await expect(moot.locator(".question-status")).toHaveText("no longer relevant");
+  await expect(moot.locator(".question-moot")).toHaveText("nothing is migrated, so the lists stay short. After the answer to “Do we migrate the filters people keep in bookmarks?”.");
+  await expect(page.getByRole("link", { name: /^Questions/ })).toContainText("4/5");
+
+  await moot.getByRole("button", { name: "Take up again" }).click();
+  await expect(page.locator(".question").nth(2).locator("h2")).toHaveText("Is there a limit on saved filters per user?");
+  await expect(page.locator(".question-moot")).toHaveCount(0);
+});

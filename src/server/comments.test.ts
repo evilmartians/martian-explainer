@@ -174,12 +174,16 @@ test("a grill's question is a thread from the start; an answer notes the decisio
   comments.comment("Private.", { threadId: asked.id });
   const event = await comments.wait(1_000);
   assert.deepEqual((event as { question?: unknown }).question, { description: "**Recommended:** private", answer: undefined });
-  comments.answer(asked.id, "Private it is.\n\n@answer: Filters are `private`.\n@question: Do admins see them? | Options: no; read-only.\n@question: Private or shared?");
+  assert.deepEqual((event as { others?: unknown }).others, []);
+  comments.answer(asked.id, "Private it is.\n\n@answer: Filters are `private`.\n@question: Do admins see them? | It matters for the admin panel. | no | read-only | Recommended: no, until sharing exists\n@question: Private or shared?");
   const [first, second, ...rest] = comments.state().threads;
   assert.equal(first.messages.at(-1)!.text, "Private it is.");
   assert.equal(first.question!.answer, "Filters are `private`.");
   assert.equal(first.question!.answerHtml, "Filters are <code>private</code>.");
-  assert.deepEqual([second.anchor, second.question!.description, second.question!.by], [{ kind: "question", title: "Do admins see them?" }, "Options: no; read-only.", "agent"]);
+  assert.deepEqual(second.anchor, { kind: "question", title: "Do admins see them?" });
+  assert.equal(second.question!.description, "It matters for the admin panel.\n\n- no\n- read-only\n\n**Recommended:** no, until sharing exists");
+  assert.match(second.question!.descriptionHtml!, /<ul>\s*<li>no<\/li>\s*<li>read-only<\/li>\s*<\/ul>/);
+  assert.equal(second.question!.by, "agent");
   assert.equal(rest.length, 0, "a question that is on the list is not asked again");
 
   // The decision is changed or taken back by a later answer; an answer without the line leaves it.
@@ -232,4 +236,30 @@ test("\"Find more questions\" reaches the agent with the list so far, and is ove
   comments.finish();
   assert.equal((await comments.wait(1_000)).type, "finished");
   assert.equal(comments.state().findingMore, undefined);
+});
+
+test("an answer may make other questions irrelevant; taking one up again or answering it brings it back", async () => {
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const [a, b, c] = ["Share filters?", "Who may share?", "Share by link?"].map((title) => comments.ask({ title }, "agent"));
+  comments.answer(b.id, "Ok.\n\n@answer: Owners");
+  comments.comment("No sharing.", { threadId: a.id });
+  const event = (await comments.wait(1_000)) as { others?: unknown };
+  assert.deepEqual(event.others, [
+    { id: b.id, title: "Who may share?", status: "answered", answer: "Owners" },
+    { id: c.id, title: "Share by link?", status: "open" },
+  ]);
+  comments.answer(a.id, `No sharing.\n\n@answer: No sharing\n@irrelevant ${b.id}: nothing is shared\n@irrelevant ${c.id}: nothing is shared\n@irrelevant ${a.id}: itself\n@irrelevant 99: gone`);
+  const state = () => comments.state().threads.map((t) => t.question!.irrelevant);
+  assert.deepEqual(state(), [undefined, { reason: "nothing is shared", by: a.id }, { reason: "nothing is shared", by: a.id }]);
+
+  comments.skip(b.id, false); // "Take up again"
+  comments.answer(c.id, "Ok.\n\n@answer: Yes, by link");
+  assert.deepEqual(state(), [undefined, undefined, undefined]);
+  comments.answer(a.id, `Marked again.\n\n@irrelevant ${c.id}: nothing is shared`);
+  comments.answer(a.id, `Back.\n\n@irrelevant ${c.id}: none`);
+  assert.deepEqual(state(), [undefined, undefined, undefined]);
+
+  comments.answer(a.id, `Again.\n\n@irrelevant ${b.id}: nothing is shared`);
+  comments.finish();
+  assert.deepEqual(((await comments.wait(1_000)) as { questions: unknown[] }).questions[1], { id: b.id, title: "Who may share?", status: "irrelevant", reason: "nothing is shared" });
 });

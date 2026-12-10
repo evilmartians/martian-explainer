@@ -4,21 +4,29 @@ import { questionStatus, questionsOf } from "../../core/grillQuestion.ts";
 import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
 import { CommentThread } from "../components/CommentThread.tsx";
-import { CheckIcon, ChevronRightIcon, PlusIcon } from "../icons.tsx";
+import { CheckIcon, ChevronRightIcon, PlusIcon, XmarkIcon } from "../icons.tsx";
 
 /**
  * A grill (`/mex:grill`): the open questions about an idea, one block each -
  * the question, what is to be decided, and "Answer", which opens the chat of
- * that question under it. The user and the agent discuss it there until the
+ * that question under it (the cross in the chat's corner hides it again). The user and the agent discuss it there until the
  * user has decided; the agent then notes the answer, which shows in the
  * block, and may add the questions the answer opens to the end of the list.
  * The chat stays, so an answer can be changed by saying so. A question can
- * also be skipped, and the user can add questions of their own.
+ * also be skipped, and the user can add questions of their own. An answer
+ * may make other questions irrelevant: those are labelled, say why, and move
+ * to the end of the list, where "Take up again" brings one back.
  */
 export function GrillPage() {
   const review = useReview();
   const comments = useComments();
   const questions = () => questionsOf(comments.state()?.threads ?? []);
+  /** As listed: the questions another answer made irrelevant go after the rest. Each keeps the number it was asked under. */
+  const listed = () => [...questions().filter((t) => !t.question?.irrelevant), ...questions().filter((t) => t.question?.irrelevant)];
+  const titleOf = (id: number) => {
+    const anchor = questions().find((t) => t.id === id)?.anchor;
+    return anchor?.kind === "question" ? anchor.title : undefined;
+  };
   /** The questions whose chat is open. */
   const [open, setOpen] = createSignal<ReadonlySet<number>>(new Set());
   const toggle = (id: number) => {
@@ -50,7 +58,10 @@ export function GrillPage() {
             </Show>
           </header>
           <div class="questions">
-            <For each={questions()}>{(t, i) => <Question thread={t} number={i() + 1} open={open().has(t.id)} onToggle={() => toggle(t.id)} />}</For>
+            {/* Keyed by the thread, so a question that moves keeps its block, with the chat open in it. */}
+            <For each={listed()}>
+              {(t) => <Question thread={t} number={questions().indexOf(t) + 1} open={open().has(t.id)} onToggle={() => toggle(t.id)} titleOf={titleOf} />}
+            </For>
           </div>
           <Show when={looking()}>
             <div class="in-progress" role="status">
@@ -89,9 +100,9 @@ export function GrillPage() {
   );
 }
 
-const STATUS_LABEL = { open: "", answered: "answered", skipped: "skipped" } as const;
+const STATUS_LABEL = { open: "", answered: "answered", skipped: "skipped", irrelevant: "no longer relevant" } as const;
 
-function Question(props: { thread: Thread; number: number; open: boolean; onToggle: () => void }) {
+function Question(props: { thread: Thread; number: number; open: boolean; onToggle: () => void; /** The title of another question, by its id. */ titleOf: (id: number) => string | undefined }) {
   const comments = useComments();
   const t = () => props.thread;
   const status = () => questionStatus(t());
@@ -107,7 +118,15 @@ function Question(props: { thread: Thread; number: number; open: boolean; onTogg
         <Show when={STATUS_LABEL[status()]}>{(label) => <span class="badge question-status">{label()}</span>}</Show>
       </header>
       <Show when={t().question?.descriptionHtml}>{(html) => <div class="prose question-description" innerHTML={html()} />}</Show>
-      <Show when={t().question?.answerHtml}>
+      <Show when={t().question?.irrelevant}>
+        {(moot) => (
+          <p class="question-moot">
+            {moot().reason}
+            <Show when={props.titleOf(moot().by)}>{(title) => <span class="muted"> After the answer to “{title()}”.</span>}</Show>
+          </p>
+        )}
+      </Show>
+      <Show when={status() !== "irrelevant" && t().question?.answerHtml}>
         {(html) => (
           <div class="question-answer">
             <div class="question-answer-label">
@@ -122,22 +141,25 @@ function Question(props: { thread: Thread; number: number; open: boolean; onTogg
         <Show
           when={!comments.readOnly()}
           fallback={
-            <Show when={said() > 0}>
-              <button class="button" onClick={props.onToggle} aria-expanded={props.open}>
-                {props.open ? "Hide the discussion" : "Read the discussion"}
+            <Show when={said() > 0 && !props.open}>
+              <button class="button" onClick={props.onToggle}>
+                Read the discussion
               </button>
             </Show>
           }
         >
-          <button class="button" classList={{ primary: status() === "open" && !props.open }} onClick={props.onToggle} aria-expanded={props.open}>
-            {props.open ? "Close" : status() === "answered" ? "Discuss or change" : "Answer"}
-          </button>
+          {/* The chat is closed where it is: by the cross in its own corner. */}
+          <Show when={!props.open}>
+            <button class="button" classList={{ primary: status() === "open" }} onClick={props.onToggle}>
+              {status() === "answered" ? "Discuss or change" : status() === "irrelevant" ? "Discuss" : "Answer"}
+            </button>
+          </Show>
           <Show when={status() === "open"}>
             <button class="button" title="Not relevant, or the agent may decide" onClick={() => void comments.skip(t().id, true)}>
               Skip
             </button>
           </Show>
-          <Show when={status() === "skipped"}>
+          <Show when={status() === "skipped" || status() === "irrelevant"}>
             <button class="button" onClick={() => void comments.skip(t().id, false)}>
               Take up again
             </button>
@@ -148,7 +170,15 @@ function Question(props: { thread: Thread; number: number; open: boolean; onTogg
         </Show>
       </div>
       <Show when={props.open}>
-        <CommentThread thread={t()} invite="Your answer, or what you want to discuss first…" />
+        <div class="question-chat">
+          <div class="question-chat-head">
+            Discussion
+            <button class="icon-button" onClick={props.onToggle} title="Hide the chat; the discussion is kept" aria-label="Hide the chat">
+              <XmarkIcon />
+            </button>
+          </div>
+          <CommentThread thread={t()} invite="Your answer, or what you want to discuss first…" />
+        </div>
       </Show>
     </article>
   );

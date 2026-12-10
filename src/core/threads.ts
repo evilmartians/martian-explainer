@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { RequestedChange, Thread } from "./types.ts";
 import { anchorQuote, describeAnchor } from "./anchor.ts";
-import { questionStatus, type NewQuestion } from "./grillQuestion.ts";
+import { composeQuestion, questionStatus, type NewQuestion } from "./grillQuestion.ts";
 
 export { describeAnchor };
 
@@ -22,9 +22,9 @@ export function readThreadsFile(roundDir: string): ThreadsFile {
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
-/** A line that notes something at the end of an answer: `@change: …`, `@change 2: …`, `@answer: …`, `@question: …`. */
-const NOTE_LINE = /^@(change|answer|question)(?:\s+(\d+))?\s*:(.*)$/i;
-const NOTE_WORDS = ["@change", "@answer", "@question"];
+/** A line that notes something at the end of an answer: `@change: …`, `@change 2: …`, `@answer: …`, `@question: …`, `@irrelevant 3: …`. */
+const NOTE_LINE = /^@(change|answer|question|irrelevant)(?:\s+(\d+))?\s*:(.*)$/i;
+const NOTE_WORDS = ["@change", "@answer", "@question", "@irrelevant"];
 
 /** What an answer does to the changes its thread has noted: adds one (no `id`), rewords one, or takes one back (`text` is null). */
 export interface ChangeEdit {
@@ -42,6 +42,8 @@ export interface Notes {
   answer?: string | null;
   /** A grill: the questions this answer opens. */
   questions: NewQuestion[];
+  /** A grill: the questions, by id, that this answer makes moot, with why; a null reason takes the mark back. */
+  irrelevant?: Array<{ id: number; reason: string | null }>;
 }
 
 /**
@@ -52,13 +54,17 @@ export interface Notes {
  *   `@change: <what to change>` notes a new one, `@change 2: <what to change>`
  *   rewords the thread's change 2 and `@change 2: none` takes it back;
  * - in a grill, `@answer: <the decision>` once the user has decided the
- *   thread's question (`@answer: none` takes the decision back), and
- *   `@question: <title> | <description>` for each new question it opens.
+ *   thread's question (`@answer: none` takes the decision back),
+ *   `@question: <title> | <description> | <option> | <option> | Recommended: <which>`
+ *   for each new question it opens (see `composeQuestion`), and
+ *   `@irrelevant 3: <why>` for each question the decision makes moot
+ *   (`@irrelevant 3: none` when it matters again).
  */
 export function splitNotes(answer: string): Notes {
   const lines = answer.trimEnd().split("\n");
   const edits: ChangeEdit[] = [];
   const questions: NewQuestion[] = [];
+  const irrelevant: NonNullable<Notes["irrelevant"]> = [];
   let decided: string | null | undefined;
   let end = lines.length;
   for (; end > 0; end--) {
@@ -72,16 +78,17 @@ export function splitNotes(answer: string): Notes {
     if (kind === "answer") {
       decided ??= none ? null : text;
     } else if (kind === "question") {
-      const [title, ...rest] = text.split("|");
-      const description = rest.join("|").trim();
-      if (!none && title.trim()) questions.unshift(description ? { title: title.trim(), description } : { title: title.trim() });
+      const question = none ? null : composeQuestion(text.split("|"));
+      if (question) questions.unshift(question);
+    } else if (kind === "irrelevant") {
+      if (m[2]) irrelevant.unshift({ id: Number(m[2]), reason: none ? null : text });
     } else if (m[2]) edits.unshift({ id: Number(m[2]), text: none ? null : text });
     else if (!none) edits.unshift({ text });
   }
   const text = lines.slice(0, end).join("\n").trimEnd();
   // An answer that is nothing but such lines is shown as it is: there is nothing else to show.
   if (!text) return { text: answer, edits: [], questions: [] };
-  return { text, edits, questions, ...(decided === undefined ? {} : { answer: decided }) };
+  return { text, edits, questions, ...(decided === undefined ? {} : { answer: decided }), ...(irrelevant.length > 0 ? { irrelevant } : {}) };
 }
 
 /** The changes of a thread after `edits`. A new one gets the next number; an edit of a change that is not there adds it. */
@@ -137,7 +144,14 @@ export function formatThreads(round: string, threads: Thread[], note?: string): 
       const changes = (t.changes ?? []).map((c) => `\n\n**requested change:** ${c.text}`).join("");
       if (t.question) {
         const status = questionStatus(t);
-        const outcome = status === "answered" ? `**answer:** ${t.question.answer}` : status === "skipped" ? "_(skipped by the user)_" : "_(left open)_";
+        const outcome =
+          status === "answered"
+            ? `**answer:** ${t.question.answer}`
+            : status === "irrelevant"
+              ? `_(no longer relevant: ${t.question.irrelevant!.reason})_`
+              : status === "skipped"
+                ? "_(skipped by the user)_"
+                : "_(left open)_";
         const described = t.question.description ? `\n${t.question.description}\n` : "";
         return `${head}\n${described}${messages ? `\n${messages}\n` : ""}\n${outcome}\n`;
       }

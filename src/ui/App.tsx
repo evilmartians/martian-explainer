@@ -96,7 +96,7 @@ function Layout(props: { children?: JSX.Element }) {
             fallback={
               <A href="/" end activeClass="active">
                 Questions
-                <span class="count" title="Answered or skipped, of all questions">
+                <span class="count" title="Answered, skipped or no longer relevant, of all questions">
                   {grillQuestions().filter((t) => questionStatus(t) !== "open").length}/{grillQuestions().length}
                 </span>
               </A>

@@ -1,5 +1,5 @@
 import { For, Show, createSignal } from "solid-js";
-import type { QuestionAnchor } from "../../core/types.ts";
+import type { QuestionAnchor, Thread } from "../../core/types.ts";
 import { questionStatus, questionsOf } from "../../core/grillQuestion.ts";
 import { useComments } from "../comments.tsx";
 import { XmarkIcon } from "../icons.tsx";
@@ -26,9 +26,18 @@ export function GrillFinishDialog() {
   const comments = useComments();
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string>();
-  const questions = () => questionsOf(comments.state()?.threads ?? []);
-  const answerOf = (id: number, noted: string | undefined) => edits()[id] ?? noted ?? "";
-  const count = (status: string) => questions().filter((t) => (answerOf(t.id, t.question?.answer).trim() ? "answered" : questionStatus(t) === "skipped" ? "skipped" : "open") === status).length;
+  /** As on the page: the questions another answer made irrelevant come last. */
+  const questions = () => {
+    const all = questionsOf(comments.state()?.threads ?? []);
+    return [...all.filter((t) => !t.question?.irrelevant), ...all.filter((t) => t.question?.irrelevant)];
+  };
+  /** The answer a question has: none for an irrelevant one, whatever was decided on it before. */
+  const noted = (t: Thread) => (questionStatus(t) === "irrelevant" ? "" : (t.question?.answer ?? ""));
+  /** The answer in a question's box: what was written here, else the noted one. */
+  const answerOf = (t: Thread) => edits()[t.id] ?? noted(t);
+  /** Where a question ends up if finished now: an answer written here decides it. */
+  const outcome = (t: Thread) => (edits()[t.id]?.trim() ? "answered" : questionStatus(t) === "answered" && t.id in edits() ? "open" : questionStatus(t));
+  const count = (status: string) => questions().filter((t) => outcome(t) === status).length;
   const close = () => {
     if (!busy()) setOpen(false);
   };
@@ -38,7 +47,7 @@ export function GrillFinishDialog() {
     setError(undefined);
     try {
       // Only what was changed here: the rest is as the server has it.
-      const changed = Object.fromEntries(questions().flatMap((t) => (t.id in edits() && edits()[t.id].trim() !== (t.question?.answer ?? "") ? [[t.id, edits()[t.id]]] : [])));
+      const changed = Object.fromEntries(questions().flatMap((t) => (t.id in edits() && edits()[t.id].trim() !== noted(t) ? [[t.id, edits()[t.id]]] : [])));
       await comments.finish(note(), changed);
       setNote("");
       setEdits({});
@@ -74,6 +83,7 @@ export function GrillFinishDialog() {
           <p class="muted finish-summary">
             {questions().length === 1 ? "1 question" : `${questions().length} questions`}: {count("answered")} answered
             {count("skipped") > 0 ? `, ${count("skipped")} skipped` : ""}
+            {count("irrelevant") > 0 ? `, ${count("irrelevant")} no longer relevant` : ""}
             {count("open") > 0 ? `, ${count("open")} open` : ""}. The agent gets the answers as you leave them here.
           </p>
           <ol class="grill-answers">
@@ -84,8 +94,14 @@ export function GrillFinishDialog() {
                   <textarea
                     id={`grill-answer-${t.id}`}
                     rows={2}
-                    placeholder={questionStatus(t) === "skipped" ? "Skipped. Write an answer to decide it after all." : "No answer yet. Write one, or leave it open."}
-                    value={answerOf(t.id, t.question?.answer)}
+                    placeholder={
+                      questionStatus(t) === "irrelevant"
+                        ? `No longer relevant: ${t.question!.irrelevant!.reason} Write an answer to decide it after all.`
+                        : questionStatus(t) === "skipped"
+                          ? "Skipped. Write an answer to decide it after all."
+                          : "No answer yet. Write one, or leave it open."
+                    }
+                    value={answerOf(t)}
                     onInput={(e) => setEdits({ ...edits(), [t.id]: e.currentTarget.value })}
                   />
                 </li>

@@ -273,8 +273,9 @@ export interface Thread {
 }
 
 /**
- * An open question about a grilled idea, beyond its title. It is `answered`
- * once it has an `answer`, `skipped` when the user set it aside, `open` otherwise
+ * An open question about a grilled idea, beyond its title. It is `irrelevant`
+ * when another answer made it moot, `answered` once it has an `answer`,
+ * `skipped` when the user set it aside, `open` otherwise
  * (see `questionStatus`). Whoever answers the thread notes the answer when the
  * user has decided (`@answer:`, see `splitNotes`); the user can also write it in
  * the "Finish" dialog.
@@ -292,9 +293,16 @@ export interface QuestionState {
   answerHtml?: string;
   /** Set aside by the user: not relevant, or left to the agent. */
   skipped?: boolean;
+  /**
+   * The answer to another question made this one moot: why, and the id of
+   * that question. Whoever answers that thread notes it (`@irrelevant`, see
+   * `splitNotes`); the page labels the question and lists it after the rest.
+   * The user takes it up again, or an answer to it does.
+   */
+  irrelevant?: { reason: string; by: number };
 }
 
-export type QuestionStatus = "open" | "answered" | "skipped";
+export type QuestionStatus = "open" | "answered" | "skipped" | "irrelevant";
 
 /** A question as the agent is told of it: where it stands, and the answer when it has one. */
 export interface QuestionSummary {
@@ -302,6 +310,8 @@ export interface QuestionSummary {
   title: string;
   status: QuestionStatus;
   answer?: string;
+  /** For an `irrelevant` one: why. */
+  reason?: string;
 }
 
 /** One change a thread asks for, as an instruction to the agent that makes it. */
@@ -378,6 +388,8 @@ export type AgentEvent =
       changes?: RequestedChange[];
       /** A grill's question: its description and the answer noted so far. */
       question?: Pick<QuestionState, "description" | "answer">;
+      /** A grill: the other questions on the list; their `id` is how an answer marks one as irrelevant. */
+      others?: QuestionSummary[];
     }
   | {
       type: "finished";
