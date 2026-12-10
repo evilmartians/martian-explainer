@@ -15,7 +15,8 @@ import { CheckIcon, ChevronRightIcon, PlusIcon, XmarkIcon } from "../icons.tsx";
  * The chat stays, so an answer can be changed by saying so. A question can
  * also be skipped, and the user can add questions of their own. An answer
  * may make other questions irrelevant: those are labelled, say why, and move
- * to the end of the list, where "Take up again" brings one back.
+ * to the end of the list, where "Take up again" brings one back. An answer
+ * may also leave a note on a question it bears on: what it means for it.
  */
 export function GrillPage() {
   const review = useReview();
@@ -118,6 +119,18 @@ function Question(props: { thread: Thread; number: number; open: boolean; onTogg
         <Show when={STATUS_LABEL[status()]}>{(label) => <span class="badge question-status">{label()}</span>}</Show>
       </header>
       <Show when={t().question?.descriptionHtml}>{(html) => <div class="prose question-description" innerHTML={html()} />}</Show>
+      <Show when={status() !== "irrelevant" && t().question?.context?.length}>
+        <ul class="question-context">
+          <For each={t().question!.context}>
+            {(note) => (
+              <li>
+                <span innerHTML={note.html} />
+                <Show when={props.titleOf(note.by)}>{(title) => <span class="muted"> From the answer to “{title()}”.</span>}</Show>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
       <Show when={t().question?.irrelevant}>
         {(moot) => (
           <p class="question-moot">

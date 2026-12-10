@@ -125,6 +125,12 @@ test("an answer can make another question irrelevant: it is labelled, says why a
   await expect(moot.locator(".question-moot")).toHaveText("nothing is migrated, so the lists stay short. After the answer to “Do we migrate the filters people keep in bookmarks?”.");
   await expect(page.getByRole("link", { name: /^Questions/ })).toContainText("4/5");
 
+  // The same answer left a note on a question it bears on.
+  await post(`${grill.url}api/threads/${id("Do we migrate")}/answer`, { text: `Also.\n\n@note ${id("Do admins")}: Admins need no view of \`bookmarked\` filters.` });
+  const noted = page.locator(".question", { hasText: "Do admins see other users' filters?" }).locator(".question-context li");
+  await expect(noted).toHaveText("Admins need no view of bookmarked filters. From the answer to “Do we migrate the filters people keep in bookmarks?”.");
+  await expect(noted.locator("code")).toHaveText("bookmarked");
+
   await moot.getByRole("button", { name: "Take up again" }).click();
   await expect(page.locator(".question").nth(2).locator("h2")).toHaveText("Is there a limit on saved filters per user?");
   await expect(page.locator(".question-moot")).toHaveCount(0);

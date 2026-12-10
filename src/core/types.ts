@@ -300,6 +300,21 @@ export interface QuestionState {
    * The user takes it up again, or an answer to it does.
    */
   irrelevant?: { reason: string; by: number };
+  /**
+   * What the answers to other questions mean for this one: it is partly
+   * answered there, an option is ruled out, it depends on that decision.
+   * At most one note per answered question (`by`); whoever answers that
+   * thread writes it (`@note`, see `splitNotes`).
+   */
+  context?: ContextNote[];
+}
+
+/** A note on a question that the answer to another one (`by`, its id) left there. */
+export interface ContextNote {
+  text: string;
+  /** `text` rendered as inline markdown; filled in by the server. */
+  html: string;
+  by: number;
 }
 
 export type QuestionStatus = "open" | "answered" | "skipped" | "irrelevant";
@@ -312,6 +327,8 @@ export interface QuestionSummary {
   answer?: string;
   /** For an `irrelevant` one: why. */
   reason?: string;
+  /** The notes other answers left on it (`QuestionState.context`). */
+  context?: string[];
 }
 
 /** One change a thread asks for, as an instruction to the agent that makes it. */
@@ -386,8 +403,8 @@ export type AgentEvent =
       history: Array<{ author: Message["author"]; text: string }>;
       /** `Thread.changes` as noted so far. */
       changes?: RequestedChange[];
-      /** A grill's question: its description and the answer noted so far. */
-      question?: Pick<QuestionState, "description" | "answer">;
+      /** A grill's question: its description, the answer noted so far, and the notes other answers left on it. */
+      question?: Pick<QuestionState, "description" | "answer"> & { context?: string[] };
       /** A grill: the other questions on the list; their `id` is how an answer marks one as irrelevant. */
       others?: QuestionSummary[];
     }

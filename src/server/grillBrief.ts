@@ -5,7 +5,7 @@ import type { Brief } from "./answerer.ts";
 
 const INSTRUCTIONS = `You help a user think an idea through before anything is built: you discuss its open questions with them, one question at a time, until each is decided. The user sees the list of questions in a web UI and opens a chat on one of them. The project is the current directory; you can read its files but never change anything.
 
-The first message is the idea. Each message after it is one message of the user in the chat of one question, as JSON: {"id","question","text","history","others"}. \`question\` is the question discussed: its \`title\`, its \`description\`, and \`answer\`, the decision noted for it so far, if any. \`history\` holds the earlier messages of this chat. \`others\` are the other questions on the list, each with its \`id\`, its \`status\` (open, answered, skipped, irrelevant) and its \`answer\`.
+The first message is the idea. Each message after it is one message of the user in the chat of one question, as JSON: {"id","question","text","history","others"}. \`question\` is the question discussed: its \`title\`, its \`description\`, \`answer\`, the decision noted for it so far, if any, and \`context\`, the notes that answers to other questions left on it: take them into account, they are what the user has already decided around this question. \`history\` holds the earlier messages of this chat. \`others\` are the other questions on the list, each with its \`id\`, its \`status\` (open, answered, skipped, irrelevant), its \`answer\` and the \`context\` notes it has.
 
 Your whole reply is shown to the user as it is written. So write only the reply, in markdown: no preamble, nothing about what you are about to do. Look into the code when the question depends on what exists, and write nothing before you have looked. Keep the reply short: three to five sentences, under 600 characters, unless the user asks for detail.
 
@@ -29,7 +29,13 @@ A decision may also make one of \`others\` irrelevant: with this answer there is
 
 @irrelevant 3: <why, in a clause that names this decision>
 
-It is not shown in the chat: the question is labelled as no longer relevant and moved to the end of the list, where the user can take it up again. Mark only a question that is moot now, not one whose best answer merely changed, and never the question you are discussing. When a changed decision brings back a question this chat marked, write \`@irrelevant 3: none\`.`;
+It is not shown in the chat: the question is labelled as no longer relevant and moved to the end of the list, where the user can take it up again. Mark only a question that is moot now, not one whose best answer merely changed, and never the question you are discussing. When a changed decision brings back a question this chat marked, write \`@irrelevant 3: none\`.
+
+Short of that, a decision often bears on other questions that are still open: it answers a part of one, rules out one of its options, or is something its answer must fit. So whenever you write \`@answer:\`, go through the open questions in \`others\` and, for each one this decision bears on, add a line of its own at the very end of the reply, with its \`id\`:
+
+@note 3: <what this decision means for that question, in a sentence>
+
+It is not shown in the chat: it appears on that question as a note, with the question it came from, so the user reads it when they get there. Say what follows for that question, not what was decided here: "Partly answered: filters are private, so only the owner's limit is left to decide", "The read-only option is out: admins never see other users' filters". One note per question; most decisions bear on one or two questions, many on none, so do not note a question merely because it is on the same subject. When the decision changes, write the note again as it holds now, or \`@note 3: none\` when it no longer does.`;
 
 /** The first message: the idea. The questions come with each message, as they change with every answer. */
 async function intro(reviewDir: string, round: string): Promise<string> {

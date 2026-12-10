@@ -263,3 +263,26 @@ test("an answer may make other questions irrelevant; taking one up again or answ
   comments.finish();
   assert.deepEqual(((await comments.wait(1_000)) as { questions: unknown[] }).questions[1], { id: b.id, title: "Who may share?", status: "irrelevant", reason: "nothing is shared" });
 });
+
+test("an answer leaves notes on the questions it bears on; they go with the decision when it is taken back", async () => {
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const [a, b, c] = ["Private?", "Limit?", "Admins?"].map((title) => comments.ask({ title }, "agent"));
+  comments.answer(a.id, `Ok.\n\n@answer: Private\n@note ${b.id}: Partly answered: only a per-owner limit is left\n@note ${c.id}: The \`read-only\` option is out\n@irrelevant ${c.id}: no admin view\n@note ${a.id}: itself`);
+  comments.answer(b.id, `Ok.\n\n@answer: 50\n@note ${c.id}: Admins have the same limit`);
+  const context = () => comments.state().threads.map((t) => t.question!.context?.map((n) => [n.text, n.by]));
+  assert.deepEqual(context(), [undefined, [["Partly answered: only a per-owner limit is left", a.id]], [["The `read-only` option is out", a.id], ["Admins have the same limit", b.id]]]);
+  assert.equal(comments.state().threads[2].question!.context![0].html, "The <code>read-only</code> option is out");
+
+  // The agent that discusses a question is told its notes, and those of the others.
+  comments.comment("And admins?", { threadId: c.id });
+  const event = (await comments.wait(1_000)) as { question?: { context?: string[] }; others?: Array<{ context?: string[] }> };
+  assert.deepEqual(event.question!.context, ["The `read-only` option is out", "Admins have the same limit"]);
+  assert.deepEqual(event.others!.map((o) => o.context), [undefined, ["Partly answered: only a per-owner limit is left"]]);
+
+  // A later note of the same question replaces its earlier one; `none` takes it back.
+  comments.answer(a.id, `Changed.\n\n@answer: Shared\n@note ${b.id}: The limit is per team now\n@note ${c.id}: none`);
+  assert.deepEqual(context(), [undefined, [["The limit is per team now", a.id]], [["Admins have the same limit", b.id]]]);
+  comments.answer(a.id, "Open again.\n\n@answer: none");
+  assert.deepEqual(context(), [undefined, undefined, [["Admins have the same limit", b.id]]]);
+  assert.equal(comments.state().threads[2].question!.irrelevant, undefined, "what it made irrelevant is back too");
+});

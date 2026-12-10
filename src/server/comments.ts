@@ -216,8 +216,13 @@ export class Comments {
     return thread as Thread & { question: QuestionState };
   }
 
-  /** The decision on a question as it is now; an empty one takes it back. Answering a skipped or irrelevant question takes it up again. */
-  private decide(question: QuestionState, answer: string | null) {
+  /**
+   * The decision on a question as it is now; an empty one takes it back, and
+   * with it what it meant for the others: the questions it (`id`) made
+   * irrelevant and the notes it left. Answering a skipped or irrelevant
+   * question takes it up again.
+   */
+  private decide(question: QuestionState, answer: string | null, id: number) {
     const text = answer?.trim();
     if (text) {
       question.answer = text;
@@ -227,6 +232,12 @@ export class Comments {
     } else {
       delete question.answer;
       delete question.answerHtml;
+      for (const { question: other } of this.threads) {
+        if (!other) continue;
+        if (other.irrelevant?.by === id) delete other.irrelevant;
+        if (other.context) other.context = other.context.filter((c) => c.by !== id);
+        if (other.context?.length === 0) delete other.context;
+      }
     }
   }
 
@@ -239,7 +250,7 @@ export class Comments {
   answer(threadId: number, reply: string): Thread {
     const thread = this.threads.find((t) => t.id === threadId);
     if (!thread) throw new HttpError(404, `no thread ${threadId}`);
-    const { text, edits, answer, questions, irrelevant } = splitNotes(reply);
+    const { text, edits, answer, questions, irrelevant, context } = splitNotes(reply);
     this.drafts.delete(threadId);
     this.unstreamed.delete(threadId);
     thread.messages.push(this.message("agent", text));
@@ -247,7 +258,7 @@ export class Comments {
     if (changes.length > 0) thread.changes = changes;
     else delete thread.changes;
     if (thread.question) {
-      if (answer !== undefined) this.decide(thread.question, answer);
+      if (answer !== undefined) this.decide(thread.question, answer, thread.id);
       // A question that is already on the list is not asked twice.
       for (const q of questions) if (!this.threads.some((t) => t.anchor.kind === "question" && t.anchor.title === q.title)) this.addQuestion(q, "agent");
       // The questions this decision makes moot; never the one being decided.
@@ -256,6 +267,14 @@ export class Comments {
         if (!other) continue;
         if (reason) other.irrelevant = { reason, by: thread.id };
         else delete other.irrelevant;
+      }
+      // What this decision means for other questions: one note from this question on each, the latest.
+      for (const { id, text } of context ?? []) {
+        const other = this.threads.find((t) => t.id === id && t !== thread)?.question;
+        if (!other) continue;
+        const rest = (other.context ?? []).filter((c) => c.by !== thread.id);
+        other.context = text ? [...rest, { text, html: renderInline(text), by: thread.id }] : rest;
+        if (other.context.length === 0) delete other.context;
       }
     }
     this.save();
@@ -276,7 +295,7 @@ export class Comments {
     this.note = note?.trim() || undefined;
     for (const [id, answer] of Object.entries(answers)) {
       const question = this.threads.find((t) => t.id === Number(id))?.question;
-      if (question) this.decide(question, answer);
+      if (question) this.decide(question, answer, Number(id));
     }
     const changes = this.threads.flatMap((t) => (t.changes ?? []).map((c) => ({ thread: t.id, text: c.text })));
     const questions = questionsOf(this.threads).map(summarize);
@@ -346,7 +365,11 @@ export class Comments {
       ...(thread.changes ? { changes: thread.changes } : {}),
       ...(thread.question
         ? {
-            question: { description: thread.question.description, answer: thread.question.answer },
+            question: {
+              description: thread.question.description,
+              answer: thread.question.answer,
+              ...(thread.question.context ? { context: thread.question.context.map((c) => c.text) } : {}),
+            },
             others: questionsOf(this.threads).filter((t) => t !== thread).map(summarize),
           }
         : {}),

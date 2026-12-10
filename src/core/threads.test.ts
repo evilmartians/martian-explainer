@@ -18,6 +18,7 @@ test("splitNotes takes the lines of notes off the end of an answer", () => {
   });
   assert.equal(splitNotes("Open again.\n@answer: none").answer, null);
   assert.deepEqual(splitNotes("Dropped.\n@irrelevant 3: sharing is dropped\n@irrelevant 4: none\n@irrelevant: no id").irrelevant, [{ id: 3, reason: "sharing is dropped" }, { id: 4, reason: null }]);
+  assert.deepEqual(splitNotes("Decided.\n@note 3: partly answered here\n@note 4: none\n@note: no id").context, [{ id: 3, text: "partly answered here" }, { id: 4, text: null }]);
   assert.equal("answer" in splitNotes("No decision here.\n@answer is not a note"), false);
   // An answer that is nothing but notes is shown as it is.
   assert.deepEqual(splitNotes("@answer: Yes"), { text: "@answer: Yes", edits: [], questions: [] });

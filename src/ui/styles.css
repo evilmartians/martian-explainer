@@ -3505,6 +3505,18 @@ body {
   font-size: 14px;
   line-height: 20px;
 }
+/* What other answers mean for this question: notes set off by a bar, read before answering. */
+.question-context {
+  list-style: none;
+  margin: 10px 0 0 24px;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--mark);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 20px;
+}
 .question-description ul,
 .question-description ol {
   margin: 6px 0;

@@ -22,9 +22,9 @@ export function readThreadsFile(roundDir: string): ThreadsFile {
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
-/** A line that notes something at the end of an answer: `@change: …`, `@change 2: …`, `@answer: …`, `@question: …`, `@irrelevant 3: …`. */
-const NOTE_LINE = /^@(change|answer|question|irrelevant)(?:\s+(\d+))?\s*:(.*)$/i;
-const NOTE_WORDS = ["@change", "@answer", "@question", "@irrelevant"];
+/** A line that notes something at the end of an answer: `@change: …`, `@change 2: …`, `@answer: …`, `@question: …`, `@irrelevant 3: …`, `@note 3: …`. */
+const NOTE_LINE = /^@(change|answer|question|irrelevant|note)(?:\s+(\d+))?\s*:(.*)$/i;
+const NOTE_WORDS = ["@change", "@answer", "@question", "@irrelevant", "@note"];
 
 /** What an answer does to the changes its thread has noted: adds one (no `id`), rewords one, or takes one back (`text` is null). */
 export interface ChangeEdit {
@@ -44,6 +44,8 @@ export interface Notes {
   questions: NewQuestion[];
   /** A grill: the questions, by id, that this answer makes moot, with why; a null reason takes the mark back. */
   irrelevant?: Array<{ id: number; reason: string | null }>;
+  /** A grill: what this answer means for other questions, by their id; a null text takes the note back. */
+  context?: Array<{ id: number; text: string | null }>;
 }
 
 /**
@@ -58,13 +60,16 @@ export interface Notes {
  *   `@question: <title> | <description> | <option> | <option> | Recommended: <which>`
  *   for each new question it opens (see `composeQuestion`), and
  *   `@irrelevant 3: <why>` for each question the decision makes moot
- *   (`@irrelevant 3: none` when it matters again).
+ *   (`@irrelevant 3: none` when it matters again), and `@note 3: <what the
+ *   decision means for question 3>` for each question it bears on
+ *   (`@note 3: none` takes the note back).
  */
 export function splitNotes(answer: string): Notes {
   const lines = answer.trimEnd().split("\n");
   const edits: ChangeEdit[] = [];
   const questions: NewQuestion[] = [];
   const irrelevant: NonNullable<Notes["irrelevant"]> = [];
+  const context: NonNullable<Notes["context"]> = [];
   let decided: string | null | undefined;
   let end = lines.length;
   for (; end > 0; end--) {
@@ -82,13 +87,15 @@ export function splitNotes(answer: string): Notes {
       if (question) questions.unshift(question);
     } else if (kind === "irrelevant") {
       if (m[2]) irrelevant.unshift({ id: Number(m[2]), reason: none ? null : text });
+    } else if (kind === "note") {
+      if (m[2]) context.unshift({ id: Number(m[2]), text: none ? null : text });
     } else if (m[2]) edits.unshift({ id: Number(m[2]), text: none ? null : text });
     else if (!none) edits.unshift({ text });
   }
   const text = lines.slice(0, end).join("\n").trimEnd();
   // An answer that is nothing but such lines is shown as it is: there is nothing else to show.
   if (!text) return { text: answer, edits: [], questions: [] };
-  return { text, edits, questions, ...(decided === undefined ? {} : { answer: decided }), ...(irrelevant.length > 0 ? { irrelevant } : {}) };
+  return { text, edits, questions, ...(decided === undefined ? {} : { answer: decided }), ...(irrelevant.length > 0 ? { irrelevant } : {}), ...(context.length > 0 ? { context } : {}) };
 }
 
 /** The changes of a thread after `edits`. A new one gets the next number; an edit of a change that is not there adds it. */
@@ -152,7 +159,8 @@ export function formatThreads(round: string, threads: Thread[], note?: string): 
               : status === "skipped"
                 ? "_(skipped by the user)_"
                 : "_(left open)_";
-        const described = t.question.description ? `\n${t.question.description}\n` : "";
+        const notes = (t.question.context ?? []).map((c) => `\n_(note: ${c.text})_\n`).join("");
+        const described = (t.question.description ? `\n${t.question.description}\n` : "") + notes;
         return `${head}\n${described}${messages ? `\n${messages}\n` : ""}\n${outcome}\n`;
       }
       return `${head}\n${quote}\n${messages}${open}${changes}\n`;

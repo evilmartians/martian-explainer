@@ -28,6 +28,7 @@ export function summarize(thread: Thread): QuestionSummary {
     status,
     ...(thread.question?.answer && status === "answered" ? { answer: thread.question.answer } : {}),
     ...(thread.question?.irrelevant ? { reason: thread.question.irrelevant.reason } : {}),
+    ...(thread.question?.context?.length ? { context: thread.question.context.map((c) => c.text) } : {}),
   };
 }
 
