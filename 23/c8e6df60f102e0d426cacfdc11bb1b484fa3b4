@@ -1,0 +1,23 @@
+e2e/grill.spec.ts
+  s_204885aec22800::t_64c3c5ff0d14ed 134-135
+  s_204885aec22800::t_c924ab644d24d4 140-141
+  s_204885aec22800::t_59fb90efda048d 132-133,136-139,142-144
+src/ui/components/CommentThread.tsx
+  s_204885aec22800::t_9ca509c3a17481 114,141-146,212
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "23c8e6df60f102e0d426cacfdc11bb1b484fa3b4",
+  "prompts": {},
+  "sessions": {
+    "s_204885aec22800": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "95275e33-3b02-4e2b-b46f-6d1a7528d462",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
