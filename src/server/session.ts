@@ -34,6 +34,9 @@ export interface SessionOptions {
 
 export type OpenSession = (opts: SessionOptions) => AgentSession;
 
+/** How long the exit of a child is held back for the rest of its stderr to reach the log. */
+const LAST_WORDS_MS = 1000;
+
 /**
  * A child process that reads and writes one JSON value per line. `onGone` is
  * called once, when it could not be started or has exited.
@@ -46,9 +49,12 @@ export function jsonLines(command: string, args: string[], opts: { cwd: string; 
   // All three are pipes, as asked for above.
   const stdin = child.stdin!;
   const stdout = child.stdout!;
+  const stderr = child.stderr!;
   const log = createWriteStream(opts.log, { flags: "a" });
-  log.on("error", () => {}); // the log is for looking into a failure, not a reason for one
-  child.stderr!.pipe(log);
+  // The log is for looking into a failure, not a reason for one. A failed stream is unpiped, which leaves the
+  // stderr unread, and a child blocks once the pipe is full: from here on its stderr is thrown away.
+  log.on("error", () => void stderr.resume());
+  stderr.pipe(log);
   let gone = false;
   const leave = (err: Error) => {
     if (gone) return;
@@ -56,7 +62,17 @@ export function jsonLines(command: string, args: string[], opts: { cwd: string; 
     onGone(err);
   };
   child.on("error", (err) => leave(new Error(`could not start ${command}: ${err.message}`)));
-  child.on("exit", (code, signal) => leave(new Error(`${command} exited (${signal ?? `code ${code}`})`)));
+  child.on("exit", (code, signal) => {
+    const report = () => leave(new Error(`${command} exited (${signal ?? `code ${code}`})`));
+    // The child's last words are still in the pipe, and they belong in the log before anything that whoever
+    // learns of the exit writes there. Not waited for long: a process the child left behind may keep the pipe open.
+    if (log.closed) return report();
+    const timer = setTimeout(report, LAST_WORDS_MS);
+    log.once("close", () => {
+      clearTimeout(timer);
+      report();
+    });
+  });
   // Writing to a child that has just exited: the `exit` handler reports it.
   stdin.on("error", () => {});
   let buffer = "";
