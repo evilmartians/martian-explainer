@@ -1,0 +1,25 @@
+src/skills/mex.md
+  s_a47b97a80376a3::t_523d1bd83f9050 81
+codex/skills/mex/SKILL.md
+  s_a47b97a80376a3::t_523d1bd83f9050 87
+standalone/mex/SKILL.md
+  s_a47b97a80376a3::t_523d1bd83f9050 89
+skills/mex/SKILL.md
+  s_a47b97a80376a3::t_523d1bd83f9050 86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1ee52b8826246719498b17838f6ba8c61a709c4f",
+  "prompts": {},
+  "sessions": {
+    "s_a47b97a80376a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d4dcb16c-707d-4d7f-8126-e78101b088ff",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
