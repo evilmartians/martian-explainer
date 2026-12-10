@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 
 /** Runs git in `cwd` and returns its stdout. */
 export async function git(cwd: string, args: string[], env?: NodeJS.ProcessEnv): Promise<string> {
-  const { stdout } = await promisify(execFile)("git", args, { cwd, maxBuffer: 256 * 1024 * 1024, env: env && { ...process.env, ...env } });
+  const { stdout } = await promisify(execFile)("git", args, { cwd, maxBuffer: 256 * 1024 * 1024, env: env && { ...process.env, ...env }, windowsHide: true });
   return stdout;
 }
 
