@@ -40,13 +40,14 @@ export function MainPage() {
             <For each={r().aspects}>
               {(aspect) => (
                 <article class="aspect-card" data-aspect={aspect.id}>
-                  <h2>
+                  {/* Not text to comment on: the aspect page has its text without the heading, and a quote is found the same on both. */}
+                  <h2 data-unquoted>
                     <A href={review.link(`/aspects/${aspect.id}`)}>{aspect.question}</A>
                   </h2>
                   <Show when={aspect.problems} fallback={<div class="prose" innerHTML={aspect.summaryHtml} />}>
                     {(problems) => <AspectProblems problems={problems()} />}
                   </Show>
-                  <div class="aspect-card-footer">
+                  <div class="aspect-card-footer" data-unquoted>
                     <A class="more" href={review.link(`/aspects/${aspect.id}`)}>
                       Details
                       <ArrowRightIcon />

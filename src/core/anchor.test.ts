@@ -1,11 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describeAnchor, lineLabel, parseAnchor, sameAnchor } from "./anchor.ts";
+import { describeAnchor, findQuote, lineLabel, parseAnchor, quoteBefore, quoteStarts, sameAnchor } from "./anchor.ts";
 
 test("parseAnchor keeps known fields of each kind", () => {
   assert.deepEqual(parseAnchor({ kind: "line", file: "a.ts", side: "new", line: 3, extra: 1 }), { kind: "line", file: "a.ts", side: "new", line: 3 });
   assert.deepEqual(parseAnchor({ kind: "file", file: "a.ts" }), { kind: "file", file: "a.ts" });
   assert.deepEqual(parseAnchor({ kind: "text", aspect: "01-x", quote: "q" }), { kind: "text", aspect: "01-x", quote: "q" });
+  assert.deepEqual(parseAnchor({ kind: "text", aspect: "01-x", quote: "q", before: "the second " }), { kind: "text", aspect: "01-x", quote: "q", before: "the second " });
+  assert.deepEqual(parseAnchor({ kind: "decision", decision: "a1", question: "Retry?", before: "no quote " }), { kind: "decision", decision: "a1", question: "Retry?" });
   assert.deepEqual(parseAnchor({ kind: "decision", decision: "a1", question: "Retry?", extra: 1 }), { kind: "decision", decision: "a1", question: "Retry?" });
   assert.deepEqual(parseAnchor({ kind: "decision", decision: "a1", question: "Retry?", quote: "q" }), { kind: "decision", decision: "a1", question: "Retry?", quote: "q" });
 });
@@ -57,4 +59,38 @@ test("lineLabel and sameAnchor see the range start", () => {
   const decision = { kind: "decision", decision: "a1", question: "Retry?" } as const;
   assert.equal(sameAnchor(decision, { ...decision, question: "Retry at all?" }), true);
   assert.equal(sameAnchor(decision, { ...decision, quote: "q" }), false);
+  const text = { kind: "text", aspect: "01-x", quote: "q" } as const;
+  assert.equal(sameAnchor(text, { ...text, before: "the second " }), false);
+});
+
+test("quoteBefore holds enough text to come back to the quoted words with findQuote", () => {
+  const text = "The first comment asked for a rule. The second comment asked for less. The third comment asked for a dialog.";
+  const starts = quoteStarts(text, "asked");
+  assert.equal(starts.length, 3);
+  for (const at of starts) {
+    const before = quoteBefore(text, "asked", at);
+    assert.equal(before.length, Math.min(at, 32));
+    assert.equal(findQuote(text, "asked", before), at);
+  }
+  // Without `before` (an anchor saved when there was none): the first place.
+  assert.equal(findQuote(text, " asked\n"), starts[0]);
+  assert.equal(findQuote(text, "asked", "no such text before it "), -1);
+  assert.equal(findQuote(text, "absent"), -1);
+  assert.equal(findQuote(text, " "), -1);
+});
+
+test("quoteBefore is the whole text before a quote near the start, and grows where the text repeats", () => {
+  assert.equal(quoteBefore("Asked twice, asked again.", "Asked", 0), "");
+  assert.equal(quoteBefore("It asked twice.", "asked", 3), "It ");
+  assert.equal(findQuote("It asked twice.", "asked", "It "), 3);
+
+  const row = "the row that is the same every time: asked. ";
+  const text = `Start. ${row}${row}${row}`;
+  const last = quoteStarts(text, "asked").at(-1)!;
+  const before = quoteBefore(text, "asked", last);
+  assert.ok(before.length > 32);
+  assert.equal(findQuote(text, "asked", before), last);
+  // Overlapping places are told apart too.
+  assert.deepEqual(quoteStarts("aaa", "aa"), [0, 1]);
+  assert.equal(findQuote("aaa", "aa", quoteBefore("aaa", "aa", 1)), 1);
 });

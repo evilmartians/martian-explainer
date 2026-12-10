@@ -41,9 +41,48 @@ export function sameAnchor(a: Anchor, b: Anchor): boolean {
     return a.file === b.file && a.side === b.side && a.line === b.line && sa.side === sb.side && sa.line === sb.line;
   }
   if (a.kind === "file" && b.kind === "file") return a.file === b.file;
-  if (a.kind === "text" && b.kind === "text") return a.aspect === b.aspect && a.quote === b.quote;
-  if (a.kind === "decision" && b.kind === "decision") return a.decision === b.decision && a.quote === b.quote;
+  if (a.kind === "text" && b.kind === "text") return a.aspect === b.aspect && a.quote === b.quote && a.before === b.before;
+  if (a.kind === "decision" && b.kind === "decision") return a.decision === b.decision && a.quote === b.quote && a.before === b.before;
   return false;
+}
+
+/** A quote, or a text it is looked up in, as the two are compared: whitespace runs as one space, none at the ends. */
+export function squash(s: string): string {
+  return s.replace(/\s+/g, " ").trim();
+}
+
+/** Where `quote` starts in `text` (its whitespace runs already one space each), every time it is there. */
+export function quoteStarts(text: string, quote: string): number[] {
+  const needle = squash(quote);
+  const found: number[] = [];
+  if (!needle) return found;
+  for (let at = text.indexOf(needle); at >= 0; at = text.indexOf(needle, at + 1)) found.push(at);
+  return found;
+}
+
+/**
+ * Where the quote of an anchor starts in `text`, or -1: the first place it comes right after `before`. An
+ * anchor without `before` is one at the very start of its text, or one saved when anchors had none: the
+ * first place the quote is at.
+ */
+export function findQuote(text: string, quote: string, before?: string): number {
+  return quoteStarts(text, quote).find((at) => !before || text.slice(0, at).endsWith(before)) ?? -1;
+}
+
+/** How much of the text before a quote an anchor holds, unless the same text comes before the same words earlier. */
+const BEFORE_LENGTH = 32;
+
+/**
+ * The `before` of an anchor on the `quote` that starts at `at` in `text`: the text right before it, as much
+ * of it as none of the same words earlier in the text follows, so that `findQuote` comes back to `at`.
+ * Empty at the very start of the text.
+ */
+export function quoteBefore(text: string, quote: string, at: number): string {
+  const earlier = quoteStarts(text, quote).filter((start) => start < at);
+  for (let length = BEFORE_LENGTH; ; length *= 2) {
+    const before = text.slice(Math.max(0, at - length), at);
+    if (length >= at || earlier.every((start) => !text.slice(0, start).endsWith(before))) return before;
+  }
 }
 
 /** The passage an anchor quotes, if it is on one. */
@@ -75,11 +114,12 @@ export function parseAnchor(value: unknown): Anchor {
     if (!Number.isInteger(v[k]) || (v[k] as number) < 1) throw new Error(`anchor.${k} must be a positive integer`);
     return v[k] as number;
   };
+  const before = () => (v.before === undefined ? {} : { before: str("before") });
   switch (v.kind) {
     case "text":
-      return { kind: "text", aspect: str("aspect"), quote: str("quote") };
+      return { kind: "text", aspect: str("aspect"), quote: str("quote"), ...before() };
     case "decision":
-      return { kind: "decision", decision: str("decision"), question: str("question"), ...(v.quote === undefined ? {} : { quote: str("quote") }) };
+      return { kind: "decision", decision: str("decision"), question: str("question"), ...(v.quote === undefined ? {} : { quote: str("quote"), ...before() }) };
     case "file":
       return { kind: "file", file: str("file") };
     case "line": {
