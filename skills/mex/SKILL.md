@@ -86,6 +86,7 @@ EOF
 `NN` is the aspect's number. The command checks that the text follows the aspect file format and saves it only then; otherwise it saves nothing and prints what is wrong. Fix it and run the command again; do not move on to the next aspect until it is saved. To change a saved aspect, save it again the same way. For `rerun <aspect>` write only the matching aspect (match by its number or by words of its question); for plain `rerun` write all of them.
 
 Format reminders (the full rules are in `aspects.md`):
+- Write the aspect question and all subheadings in the same language as the review text, including on reruns. If an older round prompt asks for the question verbatim, translate it when needed to preserve its meaning in the review language.
 - `# <question>` first, then the summary, then a line with `---` (with an empty line before it), then the details. The `---` line is required in every aspect that has text, whatever its own instructions say about the summary and the details; it is the only way the page tells them apart.
 - An aspect with nothing to show for this change is the `# <question>` line alone; the UI hides it. Still save it, or the page keeps waiting for it.
 - `![caption](media/name.png)` on its own line embeds a screenshot or video saved into `media/` of the round directory. Capture them only for the UI aspect, only when the project gives you a way to, and before saving that aspect so it never references a missing image.
