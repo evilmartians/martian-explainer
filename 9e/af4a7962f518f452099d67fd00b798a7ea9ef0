@@ -1,0 +1,23 @@
+.github/workflows/plugin.yml
+  s_a47b97a80376a3::t_9a4f3649f957d9 9-10,46-48,51-54
+standalone/mex/SKILL.md
+  s_a47b97a80376a3::t_9a4f3649f957d9 24,26,44,48
+README.md
+  s_a47b97a80376a3::t_9a4f3649f957d9 38,74,77,80,82,85,88-90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9eaf4a7962f518f452099d67fd00b798a7ea9ef0",
+  "prompts": {},
+  "sessions": {
+    "s_a47b97a80376a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d4dcb16c-707d-4d7f-8126-e78101b088ff",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
