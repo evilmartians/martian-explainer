@@ -1,6 +1,6 @@
 ---
 name: mex
-description: {{description}}{{frontmatter}}
+description: Martian Explainer - explain a code change by aspects in a local web UI. Use when the user asks to review changes with mex (uncommitted changes, this branch, a PR, last N commits) or to rerun a review.{{frontmatter}}
 ---
 
 Explain the change {{change}} from several aspects and show the result in the mex web UI. The UI is the output of this skill; keep your chat messages to one or two lines.
@@ -11,7 +11,7 @@ Explain the change {{change}} from several aspects and show the result in the me
 
 One command starts the round and opens the UI: `mex start` with `--serve --agent {{agent}}`. Make it your first command, alone, whenever the request is one of the table below: do not look at the repository first (no `git status`, no `git log`, no listing of earlier reviews), the reviewer is waiting for the browser to open.
 
-If {{request}} starts with `rerun`, go to step 2 after one of:
+If the request starts with `rerun`, go to step 2 after one of:
 
 ```
 {{mex}} start --reuse --clear --serve --agent {{agent}}   # rerun: all aspects will be rewritten
@@ -44,9 +44,9 @@ Anything else that is a valid `git diff` argument (staged changes: `--cached`) i
 git diff --cached | {{mex}} start "staged changes" --serve --agent {{agent}}
 ```
 
-If {{request}} ends with `full` (or asks for the whole change, a full review), add `--full`; with `fresh` (start over, forget earlier reviews), add `--fresh`.
+If the request ends with `full` (or asks for the whole change, a full review), add `--full`; with `fresh` (start over, forget earlier reviews), add `--fresh`.
 
-If {{request}} contains the word `diff-only`, add `--diff-only`; the rest of the request says what to review. The round then has no aspects: the reviewer gets the code diff alone and asks questions on it. Nothing else turns this on: the word `diff` by itself is a part of the description (`review the main vs current branch diff` is a normal review of this branch).
+If the request contains the word `diff-only`, add `--diff-only`; the rest of the request says what to review. The round then has no aspects: the reviewer gets the code diff alone and asks questions on it. Nothing else turns this on: the word `diff` by itself is a part of the description (`review the main vs current branch diff` is a normal review of this branch).
 
 `mex start` prints the round directory (e.g. `.mex/reviews/branch-iterate/02`), what kind of round it is, the prompt file it copied there, the exact list of aspects to write, and last, as `Review UI: <url>`, where the review is open. Rounds of the same target build on each other:
 
@@ -78,7 +78,7 @@ Write the aspects in the order `mex start` printed them, one at a time, and save
 EOF
 ```
 
-`NN` is the aspect's number. The command checks that the text follows the aspect file format and saves it only then; otherwise it saves nothing and prints what is wrong. Fix it and run the command again; do not move on to the next aspect until it is saved. To change a saved aspect, save it again the same way. For `rerun <aspect>` write only the matching aspect (match by its number or by words of its question); for plain `rerun` write all of them.{{aspects-only}}
+`NN` is the aspect's number. The command checks that the text follows the aspect file format and saves it only then; otherwise it saves nothing and prints what is wrong. Fix it and run the command again; do not move on to the next aspect until it is saved. To change a saved aspect, save it again the same way. For `rerun <aspect>` write only the matching aspect (match by its number or by words of its question); for plain `rerun` write all of them. These are review notes, not code: do not modify any other file of the project.
 
 Format reminders (the full rules are in `aspects.md`):
 - `# <question>` first, then the summary, then a line with `---` (with an empty line before it), then the details. The `---` line is required in every aspect that has text, whatever its own instructions say about the summary and the details; it is the only way the page tells them apart.
@@ -89,13 +89,13 @@ Format reminders (the full rules are in `aspects.md`):
 
 ## 3. Stay connected until the review is finished
 
-Tell the user in one line that the review is open at the `Review UI` URL and that you are waiting for comments. Then loop{{keep-turn}}:
+Tell the user in one line that the review is open at the `Review UI` URL and that you are waiting for comments. Then loop, without ending your turn:
 
 ```
 {{mex}} wait
 ```
 
-It blocks up to 50 seconds and prints one JSON event{{wait-timeout}}
+It blocks up to 50 seconds and prints one JSON event. Give the command a timeout of at least 60 seconds; if your shell tool returns while it is still running, keep reading its output until the event arrives.
 
 - `{"type":"timeout"}` - nothing happened; call `mex wait` again. Keep looping silently, do not report timeouts.
 - `{"type":"comment","id":N,"anchor":{...},"text":"...","history":[...]}` - the user asked something and the server could not answer it itself, so it is yours to answer (rare: normally you never see comments). `anchor` is one of: lines of the diff (`{"kind":"line","file","side","line"}`; `side` is `old` for deleted lines, `new` otherwise; a range of lines also has `startSide` and `startLine` and runs from there to `side`/`line` in the order of the unified diff, so it may start in deleted lines and end in added ones - read the whole range), a file as a whole (`{"kind":"file","file"}`), a passage of an aspect (`{"kind":"text","aspect","quote"}`), or a decision of the Decisions page (`{"kind":"decision","decision","question"}`: the logged decision with that id and question as a whole, or with `quote` that passage of it; the log is the branch's `.jsonl` file in `.mex/breadcrumbs/`). `history` holds the earlier messages of the same thread, and `changes`, when there are any, the changes to the code the thread has noted so far, each with its `id`. Answer it from the code (read whatever you need), briefly and concretely, in markdown, then:
