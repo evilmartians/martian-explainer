@@ -5,11 +5,42 @@ export interface AcpAgent {
   command: string;
   args: string[];
   /**
-   * A session mode of the agent to switch to when it offers one by this name:
-   * its own read-only mode, for an agent that does not ask before it writes.
+   * The session mode of the agent that keeps it from writing. The session is
+   * switched to it, and fails when the agent does not offer it: without the
+   * mode nothing holds back an agent that writes without asking.
    */
   mode?: string;
+  /** Variables the agent is started with, on top of the server's own. */
+  env?: () => Record<string, string>;
 }
+
+/** The mode of OpenCode the answering session runs in: an agent of ours, defined in `opencodeEnv`. */
+const OPENCODE_MODE = "mex-answer";
+
+/**
+ * Starts OpenCode with one more agent, which may read and search and nothing
+ * else. Its built-in `plan` agent is not enough: that one is denied the edit
+ * tools only, so a shell command still writes, and the user's configuration
+ * may change or remove it. The agent is added to the configuration the user
+ * passes the same way, if there is one.
+ */
+export function opencodeEnv(current: string | undefined = process.env.OPENCODE_CONFIG_CONTENT): Record<string, string> {
+  let config: { agent?: Record<string, unknown> } = {};
+  try {
+    const parsed: unknown = JSON.parse(current ?? "{}");
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) config = parsed;
+  } catch {
+    // Not JSON: OpenCode would not have read it either.
+  }
+  const agent = {
+    mode: "primary",
+    description: "Answers the comments of a mex review. Reads the project and changes nothing.",
+    permission: { "*": "deny", read: "allow", grep: "allow", glob: "allow", list: "allow" },
+  };
+  return { OPENCODE_CONFIG_CONTENT: JSON.stringify({ ...config, agent: { ...config.agent, [OPENCODE_MODE]: agent } }) };
+}
+
+export const OPENCODE: AcpAgent = { command: "opencode", args: ["acp"], mode: OPENCODE_MODE, env: opencodeEnv };
 
 /** The JSON-RPC 2.0 messages of the protocol this reads (https://agentclientprotocol.com). */
 interface Incoming {
@@ -19,7 +50,7 @@ interface Incoming {
     protocolVersion?: number;
     sessionId?: string;
     modes?: { currentModeId?: string; availableModes?: Array<{ id?: string }> };
-    configOptions?: Array<{ id?: string; category?: string; currentValue?: unknown; options?: Array<{ value?: string }> }>;
+    configOptions?: Array<{ id?: string; category?: string; currentValue?: unknown; options?: ModeOption[] }>;
     stopReason?: string;
   };
   error?: { message?: string };
@@ -28,6 +59,12 @@ interface Incoming {
     toolCall?: ToolCall;
     options?: Array<{ optionId?: string; kind?: string }>;
   };
+}
+
+/** A value of a configuration option, or a group of them. */
+interface ModeOption {
+  value?: string;
+  options?: ModeOption[];
 }
 
 interface ToolCall {
@@ -77,8 +114,9 @@ interface Turn {
  * has no read-only sandbox, so the session is kept from writing by what it
  * does have: the client offers neither its file system nor a terminal, a
  * permission is given only to a tool call that reads, and the agent is put
- * into `agent.mode` when it has that mode. An agent that writes without
- * asking and has no such mode is not held back by any of this.
+ * into `agent.mode`. The first two hold back only an agent that asks before
+ * it writes, so for one that does not the mode is what counts: the session
+ * fails when the agent does not offer it.
  *
  * The protocol has no system prompt either: the instructions go in front of
  * the first message.
@@ -111,7 +149,7 @@ export const openAcp =
     const proc = jsonLines(
       agent.command,
       agent.args,
-      { cwd, log },
+      { cwd, log, env: agent.env?.() },
       (message) => {
         const m = message as Incoming;
         if (m.id !== undefined && m.method === "session/request_permission") {
@@ -168,11 +206,16 @@ export const openAcp =
       const sessionId = started.sessionId;
       if (!sessionId) throw new Error(`${name} failed: session/new returned no session`);
       // An agent offers its modes as such or as a configuration option (OpenCode does the latter).
-      const option = started.configOptions?.find((o) => o.category === "mode" && o.options?.some((mode) => mode.value === agent.mode));
-      if (agent.mode && started.modes?.availableModes?.some((mode) => mode.id === agent.mode)) {
+      const offers = (options: ModeOption[] = []): boolean => options.some((o) => o.value === agent.mode || offers(o.options));
+      const option = started.configOptions?.find((o) => o.category === "mode" && offers(o.options));
+      if (!agent.mode) {
+        // An agent with no mode to be put into.
+      } else if (started.modes?.availableModes?.some((mode) => mode.id === agent.mode)) {
         if (started.modes.currentModeId !== agent.mode) await call("session/set_mode", { sessionId, modeId: agent.mode });
-      } else if (agent.mode && option?.id) {
+      } else if (option?.id) {
         if (option.currentValue !== agent.mode) await call("session/set_config_option", { sessionId, configId: option.id, value: agent.mode });
+      } else {
+        throw new Error(`${name} failed: it has no mode "${agent.mode}", so the session could not be kept from changing the project`);
       }
       if (model) await call("session/set_config_option", { sessionId, configId: "model", value: model });
       return sessionId;

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { openAcp } from "./acpSession.ts";
+import { openAcp, opencodeEnv } from "./acpSession.ts";
 
 /**
  * An agent of the protocol, as a script for `node -e`. On a prompt it writes
@@ -29,8 +29,12 @@ process.stdin.on("data", async (chunk) => {
     buffer = buffer.slice(i + 1);
     console.error(JSON.stringify(m));
     if (m.method === "initialize") out({ id: m.id, result: { protocolVersion: Number(process.env.FAKE_VERSION ?? 1), agentCapabilities: {} } });
+    else if (m.method === "session/new" && process.env.FAKE_OPTIONS) out({ id: m.id, result: { sessionId: "s1", configOptions: [
+      { id: "model", category: "model", currentValue: "m1", options: [{ value: "m1" }] },
+      { id: "agent", category: "mode", currentValue: "build", options: [{ value: "build" }, { options: [{ value: "plan" }] }] },
+    ] } });
     else if (m.method === "session/new") out({ id: m.id, result: { sessionId: "s1", modes: { currentModeId: "build", availableModes: [{ id: "build" }, { id: "plan" }] } } });
-    else if (m.method === "session/set_mode") out({ id: m.id, result: {} });
+    else if (m.method === "session/set_mode" || m.method === "session/set_config_option") out({ id: m.id, result: {} });
     else if (m.method === "session/prompt") {
       const text = m.params.prompt[0].text;
       if (text.endsWith("refuse")) { out({ id: m.id, result: { stopReason: "refusal" } }); continue; }
@@ -53,11 +57,11 @@ process.stdin.on("data", async (chunk) => {
 });
 `;
 
-async function open(t: TestContext, mode?: string) {
+async function open(t: TestContext, mode?: string, env?: Record<string, string>) {
   // The agent reports paths under its real working directory.
   const cwd = await realpath(await mkdtemp(path.join(tmpdir(), "mex-acp-")));
   const log = path.join(cwd, "log");
-  const session = openAcp({ command: process.execPath, args: ["-e", AGENT], mode })({ cwd, instructions: "INSTRUCTIONS", log });
+  const session = openAcp({ command: process.execPath, args: ["-e", AGENT], mode, env: env && (() => env) })({ cwd, instructions: "INSTRUCTIONS", log });
   // Left running, the agent would keep the test process alive.
   t.after(() => session.stop());
   const received = async () => (await readFile(log, "utf8")).trim().split("\n").map((line) => JSON.parse(line));
@@ -81,10 +85,27 @@ test("the reply is streamed, reading is allowed and writing is refused", async (
   assert.deepEqual(messages.find((m) => m.method === "session/set_mode")?.params, { sessionId: "s1", modeId: "plan" });
 });
 
-test("a mode the agent does not have is not asked for", async (t) => {
-  const { session, received } = await open(t, "readonly");
+test("a mode the agent offers as a configuration option is set as one, also from a group", async (t) => {
+  const { session, received } = await open(t, "plan", { FAKE_OPTIONS: "1" });
   await session.ask("first");
-  assert.equal((await received()).some((m) => m.method === "session/set_mode"), false);
+  const messages = await received();
+  assert.deepEqual(messages.find((m) => m.method === "session/set_config_option")?.params, { sessionId: "s1", configId: "agent", value: "plan" });
+  assert.equal(messages.some((m) => m.method === "session/set_mode"), false);
+});
+
+test("without its mode the session fails: nothing else keeps the agent from writing", async (t) => {
+  const { session, received } = await open(t, "readonly");
+  await assert.rejects(session.ask("first"), /it has no mode "readonly"/);
+  assert.equal((await received()).some((m) => m.method === "session/prompt"), false);
+});
+
+test("OpenCode is started with an agent that only reads, next to the user's own configuration", () => {
+  const config = JSON.parse(opencodeEnv('{"model":"a/b","agent":{"mine":{"mode":"primary"}}}').OPENCODE_CONFIG_CONTENT);
+  assert.equal(config.model, "a/b");
+  assert.deepEqual(Object.keys(config.agent), ["mine", "mex-answer"]);
+  assert.deepEqual(config.agent["mex-answer"].permission, { "*": "deny", read: "allow", grep: "allow", glob: "allow", list: "allow" });
+  // What is not a configuration is not passed on.
+  assert.deepEqual(Object.keys(JSON.parse(opencodeEnv("not json").OPENCODE_CONFIG_CONTENT)), ["agent"]);
 });
 
 test("a turn that does not end with an answer fails", async (t) => {

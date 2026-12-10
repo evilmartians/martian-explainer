@@ -38,8 +38,8 @@ export type OpenSession = (opts: SessionOptions) => AgentSession;
  * A child process that reads and writes one JSON value per line. `onGone` is
  * called once, when it could not be started or has exited.
  */
-export function jsonLines(command: string, args: string[], opts: { cwd: string; log: string }, onMessage: (message: unknown) => void, onGone: (err: Error) => void) {
-  const child = spawn(command, args, { cwd: opts.cwd, stdio: ["pipe", "pipe", openSync(opts.log, "a")] });
+export function jsonLines(command: string, args: string[], opts: { cwd: string; log: string; env?: Record<string, string> }, onMessage: (message: unknown) => void, onGone: (err: Error) => void) {
+  const child = spawn(command, args, { cwd: opts.cwd, env: { ...process.env, ...opts.env }, stdio: ["pipe", "pipe", openSync(opts.log, "a")] });
   // Both are pipes, as asked for above.
   const stdin = child.stdin!;
   const stdout = child.stdout!;
