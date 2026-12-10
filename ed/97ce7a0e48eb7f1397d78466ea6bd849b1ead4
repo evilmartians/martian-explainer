@@ -1,0 +1,22 @@
+MVP.md
+  s_a47b97a80376a3::t_535f0374bd9c7d 122
+  s_a47b97a80376a3::t_face326825a8a1 101,106,125,131
+docs/ARCHITECTURE.md
+  s_a47b97a80376a3::t_face326825a8a1 72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "ed97ce7a0e48eb7f1397d78466ea6bd849b1ead4",
+  "prompts": {},
+  "sessions": {
+    "s_a47b97a80376a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d4dcb16c-707d-4d7f-8126-e78101b088ff",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
