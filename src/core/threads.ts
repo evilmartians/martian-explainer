@@ -90,13 +90,14 @@ export function parseThreadRef(text: string): { round: string; id: number } | nu
  * `previous.md` and `mex threads`. The note is the list of changes to make,
  * so the reader is told what a thread's requested change is worth without it.
  */
-/** How much of an anchor's `before` is printed: enough to find the place by eye. */
-const BEFORE_SHOWN = 80;
-
-/** The line that tells where in the text a quote is: its words may come there more than once. */
+/**
+ * The line that tells where in the text a quote is: its words may come there more than once. The whole
+ * `before` is printed: it is as long as it takes to tell the place from the earlier ones (`quoteBefore`),
+ * so a part of it may fit several.
+ */
 function whichOccurrence(anchor: Anchor): string {
   if ((anchor.kind !== "text" && anchor.kind !== "decision") || !anchor.before) return "";
-  const before = anchor.before.slice(-BEFORE_SHOWN).trim();
+  const before = anchor.before.trim();
   return `\n_In the text the quoted words follow "…${before}"._\n`;
 }
 

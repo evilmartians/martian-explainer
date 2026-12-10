@@ -14,5 +14,6 @@ test("formatThreads tells what a quote follows in the text", () => {
   assert.match(later, /\n> asked\n\n_In the text the quoted words follow "…The third comment"\._\n\n\*\*reviewer:\*\*/);
 
   const decision = formatThreads("01", [thread(3, { kind: "decision", decision: "a1", question: "Retry?", quote: "retry", before: `${"x".repeat(200)} then ` })]);
-  assert.match(decision, new RegExp(`follow "…x{74} then"`));
+  // Whole, however long: it is as long as it takes to tell the place from the earlier ones.
+  assert.match(decision, new RegExp(`follow "…x{200} then"`));
 });
