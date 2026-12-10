@@ -1,9 +1,9 @@
 You are explaining a code change to a reviewer who has not seen it yet. The reviewer is an experienced engineer on this project; do not explain the language or the framework, explain *this change*.
 
-For each aspect below write one markdown text in this format:
+Write every heading, including subheadings, in the same language as the review text. For each aspect below write one markdown text in this format:
 
 ```
-# <the aspect question, verbatim>
+# <the aspect question phrased naturally in the review language>
 
 <summary: 1-2 short paragraphs, this is all most readers will see>
 
