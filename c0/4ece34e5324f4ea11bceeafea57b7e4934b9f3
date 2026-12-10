@@ -1,0 +1,54 @@
+src/core/question.ts
+  s_204885aec22800::t_b86b08f45923e3 4,6-10,12,22-47
+  s_204885aec22800::t_cd0778f841dc35 48
+docs/ARCHITECTURE.md
+  s_204885aec22800::t_7cdfd04d500776 69,75
+src/core/threads.test.ts
+  s_204885aec22800::t_7cdfd04d500776 13,16,20
+skills/grill/SKILL.md
+  s_204885aec22800::t_7cdfd04d500776 51-54,60,73,81,83,85-87
+src/ui/pages/GrillPage.tsx
+  s_204885aec22800::t_f728f57ba9ab32 16-18,24,26-29,61,63-64,103,105,121-129,154,162
+  s_204885aec22800::t_7cdfd04d500776 25,62
+  s_204885aec22800::t_d9a1d27f038ef6 7,12,144-146,151-153,155-156,173-181
+src/server/comments.ts
+  s_204885aec22800::t_b86b08f45923e3 5-6,61,162,196,200,204-207,219,226,242,253-259,282,343-353
+  s_204885aec22800::t_5bb37fe3655a77 354-355,406
+e2e/grill.spec.ts
+  s_204885aec22800::t_7cdfd04d500776 112-131
+src/server/comments.test.ts
+  s_204885aec22800::t_7cdfd04d500776 177-178,183-186,240-264
+  s_204885aec22800::t_ad6c3fa414d2f1 265
+src/core/types.ts
+  s_204885aec22800::t_b86b08f45923e3 236-238,256-262,265,273-274,351-352
+src/server/grillBrief.ts
+  s_204885aec22800::t_f728f57ba9ab32 8,24,26-32,46-47
+src/ui/App.tsx
+  s_204885aec22800::t_f728f57ba9ab32 55
+src/ui/components/GrillFinishDialog.tsx
+  s_204885aec22800::t_f728f57ba9ab32 2,29-33,38-40,86,97-104
+  s_204885aec22800::t_7cdfd04d500776 34-37,50
+fixtures/grill/01/threads.json
+  s_204885aec22800::t_7cdfd04d500776 27-28,42-43,75-76
+src/ui/styles.css
+  s_204885aec22800::t_f728f57ba9ab32 3267-3268,3271-3283
+  s_204885aec22800::t_d9a1d27f038ef6 3284,3317,3354-3355,3357-3375
+src/core/threads.ts
+  s_204885aec22800::t_b86b08f45923e3 5,25-27,45-46,57-61,67,81-84,91,147-154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c04ece34e5324f4ea11bceeafea57b7e4934b9f3",
+  "prompts": {},
+  "sessions": {
+    "s_204885aec22800": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "95275e33-3b02-4e2b-b46f-6d1a7528d462",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
