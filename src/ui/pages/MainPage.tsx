@@ -20,7 +20,7 @@ export function MainPage() {
   const comments = useComments();
   let root: HTMLDivElement | undefined;
   let list: HTMLDivElement | undefined;
-  const selection = useSelectionPopover(() => root);
+  const selection = useSelectionPopover(() => root, { sentences: true });
   const progress = useProgress();
 
   return (

@@ -4,6 +4,7 @@
 // appears, in a margin column beside the text at the height of its quote.
 // The main page leaves out threads on an aspect's details.
 // Selecting text inside a thread quotes it in a reply to that thread instead.
+// On aspect text the sentence under the pointer gets the same popover without selecting (sentenceHover.ts).
 //
 // The Decisions page uses the same for the text of a logged decision; there a
 // thread may also be on a decision as a whole, with no quote, and sits at the
@@ -16,6 +17,7 @@ import { useComments, type Conversation } from "../comments.tsx";
 import { CommentThread, quoteInReply } from "./CommentThread.tsx";
 import { ChevronDownIcon } from "../icons.tsx";
 import { createSlide } from "../slide.ts";
+import { trackSentences } from "../sentenceHover.ts";
 
 /** What a margin thread is on: a passage of an aspect or of a decision, or a decision as a whole. */
 export type Quoting = TextAnchor | DecisionAnchor;
@@ -39,17 +41,77 @@ const REPHRASE = "Say this again in different words: it is not clear what it mea
  * Listens for mouseup on the whole document, not just `root`: a drag that
  * selects text in `root` can end anywhere, e.g. left of the column or on the
  * heading above it when selecting from the end back to the start.
+ *
+ * With `sentences`, the sentence of aspect text under the pointer is tinted and the popover comes up by the line
+ * pointed at, without a selection; a selection takes over from it. The keys C, E and R then act on what the popover
+ * is on, the lit sentence or the selection.
  */
-export function useSelectionPopover(root: () => HTMLElement | undefined) {
+export function useSelectionPopover(root: () => HTMLElement | undefined, options: { sentences?: boolean } = {}) {
   const comments = useComments();
-  const [popover, setPopover] = createSignal<{ target: Target; quote: string; x: number; y: number } | null>(null);
+  const [popover, setPopover] = createSignal<{
+    target: Target;
+    quote: string;
+    x: number;
+    y: number;
+    /** On a lit sentence, not a selection. */
+    sentence?: boolean;
+    /** Under the line it is at, not above it. */
+    below?: boolean;
+  } | null>(null);
   const [quoting, setQuoting] = createSignal<Quoting | null>(null);
+  let popoverEl: HTMLDivElement | undefined;
+
+  // The popover's size is the same every time it comes up on a page: measured when it first does (it is placed before it is rendered).
+  let size = { width: options.sentences ? 305 : 236, height: 34, measured: false };
+  /**
+   * Puts the popover over the line from `line.top` to `line.bottom`, centred on `x` (all of the window), and kept
+   * clear of the window's edges and of `within`'s: near an edge it moves to the free side. Above the line, so what
+   * is still to be read stays clear; only where it would go under the top bar it goes below the line instead.
+   */
+  const put = (on: { target: Target; quote: string; sentence?: boolean }, x: number, line: { top: number; bottom: number }, within?: DOMRect) => {
+    const place = () => {
+      const half = size.width / 2, height = size.height + 8;
+      const bar = document.querySelector(".masthead")?.getBoundingClientRect().bottom ?? 0;
+      const below = line.top - height < bar && line.bottom + height <= window.innerHeight;
+      const page = document.documentElement.clientWidth;
+      const min = Math.max((within?.left ?? 0) + 1, EDGE) + half, max = Math.min((within?.right ?? page) - 1, page - EDGE) - half;
+      const left = min > max ? page / 2 : Math.max(min, Math.min(max, x));
+      setPopover({ ...on, below, x: left + window.scrollX, y: (below ? line.bottom : line.top) + window.scrollY });
+    };
+    place();
+    if (popoverEl && !size.measured) {
+      size = { width: Math.ceil(popoverEl.getBoundingClientRect().width), height: popoverEl.offsetHeight, measured: true };
+      place();
+    }
+  };
+
+  const hover = options.sentences
+    ? trackSentences({
+        root,
+        enabled: () => !comments.readOnly(),
+        accepts: (block) => !!closest(block, ".prose") && sentenceTarget(block) !== null,
+        actions: () => (popover()?.sentence ? popoverEl : undefined),
+        // By the line pointed at, at the pointer, inside the aspect.
+        show: (s, line, x) => {
+          const target = sentenceTarget(s.block);
+          const holder = closest(s.block, "[data-aspect]")?.getBoundingClientRect();
+          if (target && holder) put({ target, quote: s.quote, sentence: true }, x, line, holder);
+        },
+        hide: () => popover()?.sentence && setPopover(null),
+      })
+    : undefined;
+  onCleanup(() => hover?.dispose());
 
   const onMouseUp = () => {
     setTimeout(() => {
+      // No selection: its popover goes. A lit sentence's stays (a press outside it has put it away already).
+      const none = () => {
+        if (!popover()?.sentence) setPopover(null);
+      };
       const el = root();
       const sel = window.getSelection();
-      if (!el || !sel || sel.isCollapsed || sel.rangeCount === 0) return setPopover(null);
+      if (!el || !sel || sel.isCollapsed || sel.rangeCount === 0) return none();
+      hover?.clear();
       const range = clipTo(sel.getRangeAt(0), el);
       const text = range && quotedText(range).replace(/\s+/g, " ").trim();
       if (!range || !text) return setPopover(null);
@@ -58,12 +120,13 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
       const target = selectionTarget(...ends);
       if (!target || comments.readOnly()) return setPopover(null);
       const rect = range.getBoundingClientRect();
-      setPopover({ target, quote: text.slice(0, 500), x: rect.left + rect.width / 2 + window.scrollX, y: rect.top + window.scrollY });
+      put({ target, quote: text.slice(0, 500) }, rect.left + rect.width / 2, rect);
     });
   };
   document.addEventListener("mouseup", onMouseUp);
   onCleanup(() => document.removeEventListener("mouseup", onMouseUp));
   const close = () => {
+    hover?.clear();
     setPopover(null);
     window.getSelection()?.removeAllRanges();
   };
@@ -80,17 +143,50 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
     else void comments.reply(target.threadId, `> ${quote}\n\n${request}`);
   };
 
+
+  // C, E and R are the popover's three buttons. By the key's place, not its letter: they work in any keyboard layout.
+  const actions: Record<string, () => void> = { KeyC: comment, KeyE: () => ask(EXPLAIN), KeyR: () => ask(REPHRASE) };
+  if (options.sentences) {
+    const onKey = (e: KeyboardEvent) => {
+      if (!popover() || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      if (e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable]")) return;
+      if (e.key === "Escape" && popover()!.sentence) return close();
+      const action = actions[e.code];
+      if (!action) return;
+      e.preventDefault();
+      action();
+    };
+    document.addEventListener("keydown", onKey);
+    onCleanup(() => document.removeEventListener("keydown", onKey));
+  }
+  const Key = (props: { children: string }) => (
+    <Show when={options.sentences}>
+      <kbd>{props.children}</kbd>
+    </Show>
+  );
+
   const Popover = () => (
     <Show when={popover()}>
       {(p) => (
         <Portal>
-          <div class="selection-popover" style={{ left: `${p().x}px`, top: `${p().y}px` }} onMouseDown={(e) => e.preventDefault()}>
-            <button onClick={comment}>Comment</button>
+          <div
+            class="selection-popover"
+            classList={{ below: p().below }}
+            ref={popoverEl}
+            style={{ left: `${p().x}px`, top: `${p().y}px` }}
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            <button onClick={comment}>
+              Comment
+              <Key>C</Key>
+            </button>
             <button onClick={() => ask(EXPLAIN)} title="Ask the agent to explain the selected passage">
               Explain
+              <Key>E</Key>
             </button>
             <button onClick={() => ask(REPHRASE)} title="Ask the agent to say the selected passage in different words">
               Rephrase
+              <Key>R</Key>
             </button>
           </div>
         </Portal>
@@ -168,6 +264,15 @@ function selectionTarget(anchor: Node | null, focus: Node | null): Target | null
   if (decision) return question ? { kind: "new", subject: { kind: "decision", decision, question } } : null;
   return aspect ? { kind: "new", subject: { kind: "text", aspect } } : null;
 }
+
+/** What a sentence of aspect text in `block` is about; null for other text (a decision's, a thread's, a diff's). */
+function sentenceTarget(block: Element): Target | null {
+  const target = selectionTarget(block, block);
+  return target?.kind === "new" && target.subject.kind === "text" ? target : null;
+}
+
+/** The least room between the popover and an edge of the window. */
+const EDGE = 8;
 
 /** The element holding the text a thread is on. */
 const holderSelector = (a: Quoting) => (a.kind === "text" ? `[data-aspect="${CSS.escape(a.aspect)}"]` : `[data-decision="${CSS.escape(a.decision)}"]`);
@@ -262,7 +367,7 @@ export function MarginThreads(props: {
       const want = shown?.getBoundingClientRect().top;
       return { card, want: want === undefined ? Infinity : want - base };
     }).filter(({ card }) => !card.el.hidden);
-    setHighlights("mex-quote", [...ranges.values()]);
+    setHighlights("mex-quote", [...ranges.values()], 1);
     highlightHovered();
     if (getComputedStyle(column).position === "static") {
       column.style.minHeight = "";
@@ -281,7 +386,7 @@ export function MarginThreads(props: {
     const h = hovered();
     const subject = h ? subjects.get(h) : undefined;
     const range = h && !subject ? ranges.get(h) : undefined;
-    setHighlights("mex-quote-active", range ? [range] : []);
+    setHighlights("mex-quote-active", range ? [range] : [], 2);
     marked?.classList.remove("thread-subject-active");
     marked = subject;
     marked?.classList.add("thread-subject-active");
@@ -442,11 +547,13 @@ export function threadSummary(t: Thread): string {
 }
 
 /** Uses the CSS Custom Highlight API: no DOM changes, works across element boundaries; browsers without it show nothing. */
-function setHighlights(name: string, ranges: Range[]) {
+function setHighlights(name: string, ranges: Range[], priority = 0) {
   const css = (globalThis as any).CSS;
   if (!css?.highlights) return;
   if (ranges.length === 0) return css.highlights.delete(name);
-  css.highlights.set(name, new (globalThis as any).Highlight(...ranges));
+  const highlight = new (globalThis as any).Highlight(...ranges);
+  highlight.priority = priority; // over the tint of the sentence under the pointer (sentenceHover.ts)
+  css.highlights.set(name, highlight);
 }
 
 /** Finds `quote` in the text of `root`, ignoring whitespace differences, diff tables and threads. */

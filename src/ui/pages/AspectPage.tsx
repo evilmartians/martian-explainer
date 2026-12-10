@@ -41,7 +41,7 @@ export function AspectPage() {
   // Text selection inside the prose or a thread -> "Comment"/"Explain"/"Rephrase" popover -> a thread in the margin.
   let root: HTMLDivElement | undefined;
   let textRoot: HTMLDivElement | undefined;
-  const selection = useSelectionPopover(() => root);
+  const selection = useSelectionPopover(() => root, { sentences: true });
 
   return (
     <Show when={review()} fallback={<p class="muted">Loading…</p>}>
