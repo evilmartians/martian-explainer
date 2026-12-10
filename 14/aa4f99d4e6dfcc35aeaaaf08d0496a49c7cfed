@@ -1,0 +1,19 @@
+e2e/quote-markdown.spec.ts
+  s_de1222feb91cda::t_28b02371b2e8ca 1-187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "14aa4f99d4e6dfcc35aeaaaf08d0496a49c7cfed",
+  "prompts": {},
+  "sessions": {
+    "s_de1222feb91cda": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "658f97b2-04af-46dd-a38a-d403b323805a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
