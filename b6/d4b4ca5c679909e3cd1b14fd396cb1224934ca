@@ -1,0 +1,25 @@
+src/server/session.ts
+  s_a47b97a80376a3::t_3c1b779a48b20c 41-42
+src/server/index.ts
+  s_a47b97a80376a3::t_3c1b779a48b20c 20,30-31
+src/server/acpSession.ts
+  s_a47b97a80376a3::t_3c1b779a48b20c 8-10,13-14,17-44,53,64-69,117-119,152,209-213,215,217-218
+src/server/acpSession.test.ts
+  s_a47b97a80376a3::t_aaaffaa4d0ef64 6,32-35,37,60,64,88-89,91-108
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b6d4b4ca5c679909e3cd1b14fd396cb1224934ca",
+  "prompts": {},
+  "sessions": {
+    "s_a47b97a80376a3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d4dcb16c-707d-4d7f-8126-e78101b088ff",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
