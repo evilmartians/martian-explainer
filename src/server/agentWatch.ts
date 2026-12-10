@@ -73,9 +73,12 @@ const RUNTIMES = new Set(["node", "bun", "deno"]);
  * The process of the agent (`claude`, `codex`) that runs this command: the
  * nearest ancestor that is the agent's binary, or a JS runtime running it.
  * Undefined when there is none (run by hand, or on a platform without `ps`);
- * the agent's state is then told from its activity alone.
+ * the agent's state is then told from its activity alone. Windows is such a
+ * platform: the `ps` of Git Bash takes other arguments and does not see the
+ * processes outside MSYS.
  */
 export function findAgentPid(agent: string, from = process.ppid): number | undefined {
+  if (process.platform === "win32") return undefined;
   const ps = (pid: number, column: string) => execFileSync("ps", ["-o", `${column}=`, "-p", String(pid)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   try {
     for (let pid = from, depth = 0; pid > 1 && depth < 12; depth++) {

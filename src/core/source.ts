@@ -1,7 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import path from "node:path";
+import { git, gitBytes } from "./git.ts";
 import type { DiffFile } from "./types.ts";
 
 /**
@@ -27,10 +26,9 @@ export async function readSource(projectDir: string, file: DiffFile, head?: stri
   return null;
 }
 
-async function fromCommit(projectDir: string, commit: string, file: string): Promise<string> {
+function fromCommit(projectDir: string, commit: string, file: string): Promise<string> {
   // `<commit>:./path` is resolved relative to the cwd, which is the project root.
-  const { stdout } = await promisify(execFile)("git", ["show", `${commit}:./${file}`], { cwd: projectDir, maxBuffer: 64 * 1024 * 1024 });
-  return stdout;
+  return git(projectDir, ["show", `${commit}:./${file}`]);
 }
 
 /**
@@ -66,9 +64,8 @@ const BLOB_ID = /^[0-9a-f]{4,64}$/;
 const MAX_BLOB = 64 * 1024 * 1024;
 
 /** An abbreviated id (a diff that came on stdin) may fit a commit or a tree too: only blobs are looked at. */
-async function catFile(projectDir: string, what: "blob" | "-t" | "-s", id: string): Promise<Buffer> {
-  const { stdout } = await promisify(execFile)("git", ["-c", "core.disambiguate=blob", "cat-file", what, id], { cwd: projectDir, encoding: "buffer", maxBuffer: MAX_BLOB });
-  return stdout;
+function catFile(projectDir: string, what: "blob" | "-t" | "-s", id: string): Promise<Buffer> {
+  return gitBytes(projectDir, ["-c", "core.disambiguate=blob", "cat-file", what, id], MAX_BLOB);
 }
 
 export const BLOBS_DIR = "blobs";
