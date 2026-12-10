@@ -20,13 +20,13 @@ const USAGE = `Usage:
                                             since the previous round when there is one (--full: the whole change anyway);
                                             --diff-only: a round without aspects, only the diff to read and ask about;
                                             --base ${MAIN}: main, or master where there is no main
-  mex start ... --serve [--agent <claude|codex>] [--no-open]
+  mex start ... --serve [--agent <${Object.keys(AGENTS).join("|")}>] [--no-open]
                                             then open the review as \`mex serve\` does, in the same command
   git diff ... | mex start "<subject>"      start a round from a diff on stdin (always reviews the whole change)
   mex start --reuse [--clear]               keep the latest round's diff, refresh aspects.md; --clear also removes aspects/
   mex aspect <NN> < text                    save aspect NN of the latest round (its markdown on stdin); refused, with
                                             the reasons, when the text does not follow the aspect file format
-  mex serve [--review <dir>] [--host H] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>] [--agent <claude|codex>]
+  mex serve [--review <dir>] [--host H] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>] [--agent <${Object.keys(AGENTS).join("|")}>]
                                             --agent: comments are answered by a headless session of that agent and
                                             shown as they are written (model: $MEX_ANSWER_MODEL, default the agent's
                                             own); \`mex wait\` gets a comment only when that session fails

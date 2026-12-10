@@ -17,13 +17,19 @@ import { parseAnchor } from "../core/anchor.ts";
 import type { Anchor, Draft, InRound, Review, Source, Thread, ThreadsState } from "../core/types.ts";
 import { Comments, HttpError } from "./comments.ts";
 import { Answerer } from "./answerer.ts";
+import { OPENCODE, openAcp } from "./acpSession.ts";
 import { AgentWatch } from "./agentWatch.ts";
 import { openClaude } from "./claudeSession.ts";
 import { openCodex } from "./codexSession.ts";
 import type { OpenSession } from "./session.ts";
 
 /** The agents whose headless session can answer comments, by the name `mex serve --agent` takes. */
-export const AGENTS: Record<string, OpenSession> = { claude: openClaude, codex: openCodex };
+export const AGENTS: Record<string, OpenSession> = {
+  claude: openClaude,
+  codex: openCodex,
+  // Over the Agent Client Protocol.
+  opencode: openAcp(OPENCODE),
+};
 
 export interface ServerOptions {
   /** Target directory: the rounds of one review (`.mex/reviews/<target>`). */
