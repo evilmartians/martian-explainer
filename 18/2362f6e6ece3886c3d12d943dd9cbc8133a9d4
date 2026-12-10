@@ -1,0 +1,49 @@
+src/skills/mex.md
+  s_19e1520678a55d::t_d6194bc716ec95 1-97,99-109,111
+  s_19e1520678a55d::t_f6e8483ba5de44 98
+src/skills/build.test.ts
+  s_19e1520678a55d::t_6670775f29a5f1 1-8
+standalone/mex/SKILL.md
+  s_19e1520678a55d::t_6670775f29a5f1 12-13,20,25-26,42,52,73,76,109
+src/server/acpSession.test.ts
+  s_19e1520678a55d::t_2baaef15fd3ff1 1,3,56-58,61-62,67-68,84-85,90-91
+  s_19e1520678a55d::t_e764d970a02964 2,4-40,44-55,59-60,63-66,69-75,77-83,86-89,92-99
+  s_19e1520678a55d::t_d4c39e35676c34 41-43,76
+README.md
+  s_19e1520678a55d::t_59c4c0c5e87fab 126-133
+  s_19e1520678a55d::t_3549b23b721a24 7,33-34,38
+src/server/answerer.ts
+  s_19e1520678a55d::t_8f6a586ef5d0d6 21
+src/server/session.ts
+  s_19e1520678a55d::t_8f6a586ef5d0d6 8-9
+.github/workflows/plugin.yml
+  s_19e1520678a55d::t_3549b23b721a24 1-2,4
+src/server/acpSession.ts
+  s_19e1520678a55d::t_d4c39e35676c34 37,39-40,48-52,54-62
+  s_19e1520678a55d::t_8202f366f28e20 1-7,9-21,23-36,38,41-47,53,63-169,177-201
+  s_19e1520678a55d::t_86765a31eb5dee 8,22,170-176
+package.json
+  s_19e1520678a55d::t_6670775f29a5f1 16-17
+src/cli/index.ts
+  s_19e1520678a55d::t_8f6a586ef5d0d6 23,29
+src/server/index.ts
+  s_19e1520678a55d::t_8f6a586ef5d0d6 20,27-32
+src/skills/build.ts
+  s_19e1520678a55d::t_a109aec208ab7d 1-38,42-43,44-58,60-62,64,66-69,72-78,80-87,90-111,114-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "182362f6e6ece3886c3d12d943dd9cbc8133a9d4",
+  "prompts": {},
+  "sessions": {
+    "s_19e1520678a55d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e1203fd0-8da5-43b7-ad3b-106f1c17a007",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
