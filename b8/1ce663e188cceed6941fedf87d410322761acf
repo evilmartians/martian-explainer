@@ -1,0 +1,21 @@
+src/core/threads.ts
+  s_de1222feb91cda::t_f62f2ea5f5b994 93-97,100
+src/core/threads.test.ts
+  s_de1222feb91cda::t_f62f2ea5f5b994 17-18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b81ce663e188cceed6941fedf87d410322761acf",
+  "prompts": {},
+  "sessions": {
+    "s_de1222feb91cda": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "658f97b2-04af-46dd-a38a-d403b323805a",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
