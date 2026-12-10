@@ -1,0 +1,220 @@
+import { For, Show, createSignal } from "solid-js";
+import type { QuestionAnchor, Thread } from "../../core/types.ts";
+import { questionStatus, questionsOf } from "../../core/grillQuestion.ts";
+import { useReview } from "../review.tsx";
+import { useComments } from "../comments.tsx";
+import { CommentThread } from "../components/CommentThread.tsx";
+import { CheckIcon, ChevronRightIcon, PlusIcon } from "../icons.tsx";
+
+/**
+ * A grill (`/mex:grill`): the open questions about an idea, one block each -
+ * the question, what is to be decided, and "Answer", which opens the chat of
+ * that question under it. The user and the agent discuss it there until the
+ * user has decided; the agent then notes the answer, which shows in the
+ * block, and may add the questions the answer opens to the end of the list.
+ * The chat stays, so an answer can be changed by saying so. A question can
+ * also be skipped, and the user can add questions of their own.
+ */
+export function GrillPage() {
+  const review = useReview();
+  const comments = useComments();
+  const questions = () => questionsOf(comments.state()?.threads ?? []);
+  /** The questions whose chat is open. */
+  const [open, setOpen] = createSignal<ReadonlySet<number>>(new Set());
+  const toggle = (id: number) => {
+    const next = new Set(open());
+    next.has(id) ? next.delete(id) : next.add(id);
+    setOpen(next);
+  };
+  const finding = () => !!comments.state()?.findingMore;
+  const looking = () => (comments.state()?.agent === "working" || finding()) && !comments.state()?.finished;
+  /** Asked for more, and the agent that would look is not there to hear it. */
+  const unheard = () => finding() && (comments.state()?.agent === "gone" || comments.state()?.agent === "silent");
+
+  return (
+    <Show when={review()} fallback={<p class="muted">Loading…</p>}>
+      {(r) => (
+        <div class="grill">
+          <header class="grill-header">
+            <h1>{r().subject}</h1>
+            <Show when={r().ideaHtml}>
+              {(html) => (
+                <details class="grill-idea">
+                  <summary>
+                    <ChevronRightIcon class="chevron" />
+                    The idea as the agent understood it
+                  </summary>
+                  <div class="prose" innerHTML={html()} />
+                </details>
+              )}
+            </Show>
+          </header>
+          <div class="questions">
+            <For each={questions()}>{(t, i) => <Question thread={t} number={i() + 1} open={open().has(t.id)} onToggle={() => toggle(t.id)} />}</For>
+          </div>
+          <Show when={looking()}>
+            <div class="in-progress" role="status">
+              <span class="spinner" aria-hidden="true" />
+              <div>
+                <strong>{finding() ? "The agent is looking for more questions." : "The agent is looking for open questions."}</strong>{" "}
+                <span class="muted">
+                  {unheard()
+                    ? "It is not listening right now: it starts when it is back in the terminal, or run /mex:grill again."
+                    : questions().length === 0
+                      ? "They appear here one by one."
+                      : "More may appear below; you can go on answering."}
+                </span>
+              </div>
+            </div>
+          </Show>
+          <Show when={!looking() && questions().length === 0 && comments.state()}>
+            <p class="muted">No questions yet.</p>
+          </Show>
+          <Show when={!comments.readOnly() && comments.state()}>
+            <div class="grill-more">
+              <AddQuestion />
+              <button
+                class="button"
+                disabled={looking()}
+                title="The agent reads the idea, the code and your answers so far again, and adds the questions it finds"
+                onClick={() => void comments.findMore()}
+              >
+                Find more questions
+              </button>
+            </div>
+          </Show>
+        </div>
+      )}
+    </Show>
+  );
+}
+
+const STATUS_LABEL = { open: "", answered: "answered", skipped: "skipped" } as const;
+
+function Question(props: { thread: Thread; number: number; open: boolean; onToggle: () => void }) {
+  const comments = useComments();
+  const t = () => props.thread;
+  const status = () => questionStatus(t());
+  const said = () => t().messages.length;
+  return (
+    <article class="question" classList={{ [status()]: true }} data-question={t().id}>
+      <header class="question-head">
+        <span class="question-number">{props.number}</span>
+        <h2>{(t().anchor as QuestionAnchor).title}</h2>
+        <Show when={t().question?.by === "user"}>
+          <span class="badge">yours</span>
+        </Show>
+        <Show when={STATUS_LABEL[status()]}>{(label) => <span class="badge question-status">{label()}</span>}</Show>
+      </header>
+      <Show when={t().question?.descriptionHtml}>{(html) => <div class="prose question-description" innerHTML={html()} />}</Show>
+      <Show when={t().question?.answerHtml}>
+        {(html) => (
+          <div class="question-answer">
+            <div class="question-answer-label">
+              <CheckIcon />
+              Answer
+            </div>
+            <div innerHTML={html()} />
+          </div>
+        )}
+      </Show>
+      <div class="question-actions">
+        <Show
+          when={!comments.readOnly()}
+          fallback={
+            <Show when={said() > 0}>
+              <button class="button" onClick={props.onToggle} aria-expanded={props.open}>
+                {props.open ? "Hide the discussion" : "Read the discussion"}
+              </button>
+            </Show>
+          }
+        >
+          <button class="button" classList={{ primary: status() === "open" && !props.open }} onClick={props.onToggle} aria-expanded={props.open}>
+            {props.open ? "Close" : status() === "answered" ? "Discuss or change" : "Answer"}
+          </button>
+          <Show when={status() === "open"}>
+            <button class="button" title="Not relevant, or the agent may decide" onClick={() => void comments.skip(t().id, true)}>
+              Skip
+            </button>
+          </Show>
+          <Show when={status() === "skipped"}>
+            <button class="button" onClick={() => void comments.skip(t().id, false)}>
+              Take up again
+            </button>
+          </Show>
+        </Show>
+        <Show when={said() > 0 && !props.open}>
+          <span class="muted question-said">{said() === 1 ? "1 message" : `${said()} messages`}</span>
+        </Show>
+      </div>
+      <Show when={props.open}>
+        <CommentThread thread={t()} invite="Your answer, or what you want to discuss first…" />
+      </Show>
+    </article>
+  );
+}
+
+/** "Add a question", which opens a small form: the question in a line, and optionally more about it. */
+function AddQuestion() {
+  const comments = useComments();
+  const [adding, setAdding] = createSignal(false);
+  const [title, setTitle] = createSignal("");
+  const [description, setDescription] = createSignal("");
+  const [busy, setBusy] = createSignal(false);
+  const [error, setError] = createSignal<string>();
+  const close = () => {
+    setAdding(false);
+    setTitle("");
+    setDescription("");
+    setError(undefined);
+  };
+  const add = async () => {
+    if (!title().trim() || busy()) return;
+    setBusy(true);
+    try {
+      await comments.ask(title().trim(), description().trim());
+      close();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Show
+      when={adding()}
+      fallback={
+        <button class="button add-question-button" onClick={() => setAdding(true)}>
+          <PlusIcon />
+          Add a question
+        </button>
+      }
+    >
+      <form
+        class="add-question"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void add();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") close();
+          if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void add();
+        }}
+      >
+        <input ref={(el) => setTimeout(() => el.focus())} type="text" placeholder="Your question" aria-label="Your question" value={title()} onInput={(e) => setTitle(e.currentTarget.value)} />
+        <textarea placeholder="More about it (optional)" aria-label="More about it" rows={2} value={description()} onInput={(e) => setDescription(e.currentTarget.value)} />
+        <Show when={error()}>
+          <p class="error">Could not add it: {error()}</p>
+        </Show>
+        <div class="composer-actions">
+          <button type="button" class="button" onClick={close}>
+            Cancel
+          </button>
+          <button type="submit" class="button primary" disabled={busy() || !title().trim()}>
+            Add
+          </button>
+        </div>
+      </form>
+    </Show>
+  );
+}

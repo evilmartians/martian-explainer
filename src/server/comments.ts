@@ -1,8 +1,9 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { renderMarkdown } from "../core/aspect.ts";
-import { applyChangeEdits, hideChanges, readThreadsFile, splitChanges, THREADS_FILE, type ThreadsFile } from "../core/threads.ts";
-import type { AgentEvent, Anchor, CommentEvent, Draft, Message, Thread, ThreadsState } from "../core/types.ts";
+import { renderInline, renderMarkdown } from "../core/aspect.ts";
+import { applyChangeEdits, hideNotes, readThreadsFile, splitNotes, THREADS_FILE, type ThreadsFile } from "../core/threads.ts";
+import { questionStatus, questionsOf, type NewQuestion } from "../core/grillQuestion.ts";
+import type { AgentEvent, Anchor, CommentEvent, Draft, Message, QuestionState, QuestionSummary, Thread, ThreadsState } from "../core/types.ts";
 
 /** How long after its last `mex wait` the agent still counts as connected. */
 const AGENT_CONNECTED_MS = 90_000;
@@ -21,6 +22,10 @@ const DRAFT_INTERVAL_MS = 80;
  * the queue, and what it has written so far reaches the UI through `draft`.
  * The agent still gets `finished`, the comments the answerer hands back, and
  * all of them once the answerer has given up (`stopAnswering`).
+ *
+ * In a grill the threads are its open questions (`ask`): a question is a
+ * thread from the start, discussed like any other, and the answer to a
+ * comment may note the user's decision and open further questions.
  */
 export class Comments {
   private threads: Thread[];
@@ -36,6 +41,8 @@ export class Comments {
   /** Why the answerer handed back the last comment of a thread, by thread id; until it is answered. */
   private unstreamed = new Map<number, string>();
   private streamingOff: string | undefined;
+  /** "Find more questions": `asked` until a `mex wait` takes the event, `taken` until the agent's next `mex wait`, which means it is done looking. */
+  private more: "asked" | "taken" | undefined;
   /** Answers in progress, by thread: what is written, or what the answerer is doing before it writes. */
   private drafts = new Map<number, { text: string; activity?: string }>();
   /** The threads whose draft the UI has not been told the latest of. */
@@ -121,6 +128,7 @@ export class Comments {
       readOnly: false,
       ...(this.unstreamed.size > 0 ? { unstreamed: Object.fromEntries(this.unstreamed) } : {}),
       ...(this.streamingOff ? { streamingOff: this.streamingOff } : {}),
+      ...(this.more ? { findingMore: true } : {}),
     };
   }
 
@@ -157,21 +165,97 @@ export class Comments {
     return thread;
   }
 
+  /** A new open question of a grill: a thread nobody has said anything in yet. */
+  ask(question: NewQuestion, by: QuestionState["by"]): Thread {
+    const thread = this.addQuestion(question, by);
+    this.save();
+    this.changed();
+    return thread;
+  }
+
+  private addQuestion({ title, description }: NewQuestion, by: QuestionState["by"]): Thread {
+    const thread: Thread = {
+      id: this.nextId++,
+      anchor: { kind: "question", title },
+      messages: [],
+      question: { ...(description ? { description, descriptionHtml: renderMarkdown(description) } : {}), by },
+    };
+    this.threads.push(thread);
+    return thread;
+  }
+
+  /**
+   * "Find more questions": the agent that runs the grill (not the answerer,
+   * which only discusses) is asked to look again, knowing the answers so far.
+   * It adds what it finds with `mex question` and goes back to `mex wait`,
+   * which is how the page learns that it is done. Asked once at a time.
+   */
+  findMore() {
+    if (this.more) return;
+    this.more = "asked";
+    this.queueForAgent({ type: "more", questions: this.summaries() });
+    this.changed();
+  }
+
+  private summaries(): QuestionSummary[] {
+    return questionsOf(this.threads).map((t) => ({
+      id: t.id,
+      title: (t.anchor as { title: string }).title,
+      status: questionStatus(t),
+      ...(t.question?.answer ? { answer: t.question.answer } : {}),
+    }));
+  }
+
+  /** The user sets a question aside, or takes it up again. */
+  skip(threadId: number, skipped: boolean): Thread {
+    const thread = this.questionThread(threadId);
+    if (skipped) thread.question.skipped = true;
+    else delete thread.question.skipped;
+    this.save();
+    this.changed();
+    return thread;
+  }
+
+  private questionThread(threadId: number): Thread & { question: QuestionState } {
+    const thread = this.threads.find((t) => t.id === threadId);
+    if (!thread?.question) throw new HttpError(404, `no question ${threadId}`);
+    return thread as Thread & { question: QuestionState };
+  }
+
+  /** The decision on a question as it is now; an empty one takes it back. Answering a skipped question takes it up again. */
+  private decide(question: QuestionState, answer: string | null) {
+    const text = answer?.trim();
+    if (text) {
+      question.answer = text;
+      question.answerHtml = renderInline(text);
+      delete question.skipped;
+    } else {
+      delete question.answer;
+      delete question.answerHtml;
+    }
+  }
+
   /**
    * The reply to a thread: the agent's (`mex answer`) or the answerer's. The
-   * `@change` lines it ends with are not part of the answer: they note the
-   * changes the thread asks for (see `splitChanges`).
+   * lines of notes it ends with are not part of the answer (see `splitNotes`):
+   * they note the changes the thread asks for and, on a grill's question, the
+   * user's decision and the questions it opens.
    */
   answer(threadId: number, reply: string): Thread {
     const thread = this.threads.find((t) => t.id === threadId);
     if (!thread) throw new HttpError(404, `no thread ${threadId}`);
-    const { text, edits } = splitChanges(reply);
+    const { text, edits, answer, questions } = splitNotes(reply);
     this.drafts.delete(threadId);
     this.unstreamed.delete(threadId);
     thread.messages.push(this.message("agent", text));
     const changes = applyChangeEdits(thread.changes ?? [], edits);
     if (changes.length > 0) thread.changes = changes;
     else delete thread.changes;
+    if (thread.question) {
+      if (answer !== undefined) this.decide(thread.question, answer);
+      // A question that is already on the list is not asked twice.
+      for (const q of questions) if (!this.threads.some((t) => t.anchor.kind === "question" && t.anchor.title === q.title)) this.addQuestion(q, "agent");
+    }
     this.save();
     this.changed();
     return thread;
@@ -181,12 +265,28 @@ export class Comments {
    * "Finish review", with the reviewer's final note (saved with the threads).
    * The note is the list of changes to make; the agent also gets what the
    * threads ask for, to warn about the changes the reviewer took out of it.
+   * A grill is finished with `answers`, the answers the user wrote or edited
+   * in the dialog, by question id (an empty one takes the answer back); the
+   * agent gets every question with its answer.
    */
-  finish(note?: string) {
+  finish(note?: string, answers: Record<string, string> = {}) {
     this.finished = true;
     this.note = note?.trim() || undefined;
+    for (const [id, answer] of Object.entries(answers)) {
+      const question = this.threads.find((t) => t.id === Number(id))?.question;
+      if (question) this.decide(question, answer);
+    }
     const changes = this.threads.flatMap((t) => (t.changes ?? []).map((c) => ({ thread: t.id, text: c.text })));
-    this.push({ type: "finished", ...(this.note ? { note: this.note } : {}), ...(changes.length > 0 ? { changes } : {}) });
+    const questions = this.summaries();
+    // Whoever was asked for more questions is told to finish instead.
+    this.more = undefined;
+    this.queue = this.queue.filter((e) => e.type !== "more");
+    this.push({
+      type: "finished",
+      ...(this.note ? { note: this.note } : {}),
+      ...(changes.length > 0 ? { changes } : {}),
+      ...(questions.length > 0 ? { questions } : {}),
+    });
     this.save();
     this.changed();
   }
@@ -198,8 +298,13 @@ export class Comments {
    */
   wait(timeoutMs: number, signal?: AbortSignal): Promise<AgentEvent> {
     this.touchAgent();
+    // The agent is back from looking for more questions.
+    if (this.more === "taken") {
+      this.more = undefined;
+      this.changed();
+    }
     const next = this.queue.shift();
-    if (next) return Promise.resolve(next);
+    if (next) return Promise.resolve(this.taken(next));
     return new Promise((resolve) => {
       const giveUp = () => {
         clearTimeout(timer);
@@ -211,7 +316,7 @@ export class Comments {
       const waiter = (e: AgentEvent) => {
         clearTimeout(timer);
         signal?.removeEventListener("abort", giveUp);
-        resolve(e);
+        resolve(this.taken(e));
       };
       signal?.addEventListener("abort", giveUp);
       this.waiters.push(waiter);
@@ -221,9 +326,16 @@ export class Comments {
   /** Puts back an event `wait` returned but could not deliver; it is handed out first. */
   undeliver(event: AgentEvent) {
     if (event.type === "timeout") return;
+    if (event.type === "more") this.more = "asked";
     const waiter = this.waiters.shift();
     if (waiter) waiter(event);
     else this.queue.unshift(event);
+  }
+
+  /** An event on its way to a `mex wait`. */
+  private taken(event: AgentEvent): AgentEvent {
+    if (event.type === "more" && this.more) this.more = "taken";
+    return event;
   }
 
   /** Records agent activity; notifies the UI only when `agentWaiting` flips. */
@@ -240,7 +352,7 @@ export class Comments {
     const state = this.drafts.get(threadId);
     const question = this.threads.find((t) => t.id === threadId)?.messages.at(-1);
     if (!state || question?.author !== "user") return; // answered meanwhile
-    const text = hideChanges(state.text);
+    const text = hideNotes(state.text);
     const written = text.trim() !== "";
     const draft: Draft = {
       thread: threadId,
@@ -276,8 +388,11 @@ export class Comments {
   }
 }
 
-/** The changes a thread has noted so far, for the comment event. */
-const noted = (thread: Thread) => (thread.changes ? { changes: thread.changes } : {});
+/** What a thread has noted so far, for the comment event: its changes, and for a question its description and answer. */
+const noted = (thread: Thread) => ({
+  ...(thread.changes ? { changes: thread.changes } : {}),
+  ...(thread.question ? { question: { description: thread.question.description, answer: thread.question.answer } } : {}),
+});
 
 export class HttpError extends Error {
   status: number;

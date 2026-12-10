@@ -1,0 +1,124 @@
+import { For, Show, createSignal } from "solid-js";
+import type { QuestionAnchor } from "../../core/types.ts";
+import { questionStatus, questionsOf } from "../../core/grillQuestion.ts";
+import { useComments } from "../comments.tsx";
+import { XmarkIcon } from "../icons.tsx";
+
+// Module-level, as in FinishDialog.tsx: the header's button opens the one dialog, and what was written survives closing it.
+const [open, setOpen] = createSignal(false);
+const [note, setNote] = createSignal("");
+/** The answers as the user rewrote them here, by question id; the rest are shown as noted. */
+const [edits, setEdits] = createSignal<Record<number, string>>({});
+
+/** Opens the dialog that finishes a grill. */
+export function openGrillFinishDialog() {
+  setOpen(true);
+}
+
+/**
+ * Finishing a grill: every question with its answer in a box of its own, to
+ * read through and correct, or to answer on the spot the ones still open; an
+ * emptied box takes the answer back. Below them, a note for the agent on
+ * what to do with the answers. The agent gets both and does not start
+ * building unless the note tells it to. Cmd/Ctrl+Enter finishes, Esc closes.
+ */
+export function GrillFinishDialog() {
+  const comments = useComments();
+  const [busy, setBusy] = createSignal(false);
+  const [error, setError] = createSignal<string>();
+  const questions = () => questionsOf(comments.state()?.threads ?? []);
+  const answerOf = (id: number, noted: string | undefined) => edits()[id] ?? noted ?? "";
+  const count = (status: string) => questions().filter((t) => (answerOf(t.id, t.question?.answer).trim() ? "answered" : questionStatus(t) === "skipped" ? "skipped" : "open") === status).length;
+  const close = () => {
+    if (!busy()) setOpen(false);
+  };
+  const finish = async () => {
+    if (busy()) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      // Only what was changed here: the rest is as the server has it.
+      const changed = Object.fromEntries(questions().flatMap((t) => (t.id in edits() && edits()[t.id].trim() !== (t.question?.answer ?? "") ? [[t.id, edits()[t.id]]] : [])));
+      await comments.finish(note(), changed);
+      setNote("");
+      setEdits({});
+      setOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Show when={open()}>
+      <div class="modal-backdrop" onClick={close}>
+        <div
+          class="modal finish-modal grill-finish"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="grill-finish-title"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Escape") close();
+            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void finish();
+          }}
+        >
+          <div class="modal-title" id="grill-finish-title">
+            Finish
+            <button class="icon-button" onClick={close} title="Close (Esc)" aria-label="Close">
+              <XmarkIcon />
+            </button>
+          </div>
+          <p class="muted finish-summary">
+            {questions().length === 1 ? "1 question" : `${questions().length} questions`}: {count("answered")} answered
+            {count("skipped") > 0 ? `, ${count("skipped")} skipped` : ""}
+            {count("open") > 0 ? `, ${count("open")} open` : ""}. The agent gets the answers as you leave them here.
+          </p>
+          <ol class="grill-answers">
+            <For each={questions()}>
+              {(t) => (
+                <li>
+                  <label for={`grill-answer-${t.id}`}>{(t.anchor as QuestionAnchor).title}</label>
+                  <textarea
+                    id={`grill-answer-${t.id}`}
+                    rows={2}
+                    placeholder={questionStatus(t) === "skipped" ? "Skipped. Write an answer to decide it after all." : "No answer yet. Write one, or leave it open."}
+                    value={answerOf(t.id, t.question?.answer)}
+                    onInput={(e) => setEdits({ ...edits(), [t.id]: e.currentTarget.value })}
+                  />
+                </li>
+              )}
+            </For>
+          </ol>
+          <label class="grill-note-label" for="grill-note">
+            What next?
+          </label>
+          <textarea
+            id="grill-note"
+            ref={(el) => setTimeout(() => el.focus({ preventScroll: true }))}
+            class="finish-note grill-note"
+            placeholder="A note for the agent (optional). It will not start building unless you say so here: “implement it”, “write a plan first”…"
+            value={note()}
+            onInput={(e) => setNote(e.currentTarget.value)}
+          />
+          <Show when={error()}>
+            <p class="error">Could not finish: {error()}</p>
+          </Show>
+          <div class="finish-actions">
+            <span class="muted finish-hint">
+              <kbd>⌘/Ctrl</kbd> <kbd>Enter</kbd> to finish
+            </span>
+            <button class="button" onClick={close} disabled={busy()}>
+              Cancel
+            </button>
+            <button class="button primary" onClick={() => void finish()} disabled={busy()}>
+              Finish
+            </button>
+          </div>
+        </div>
+      </div>
+    </Show>
+  );
+}

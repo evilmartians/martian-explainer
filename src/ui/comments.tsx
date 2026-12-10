@@ -38,8 +38,14 @@ export interface CommentsApi {
   /** Starts a thread. `as` is the conversation the comment was written in: it becomes that thread. */
   start: (anchor: Anchor, text: string, as?: Conversation) => Promise<void>;
   reply: (threadId: number, text: string) => Promise<void>;
-  /** "Finish review" with the final review note. */
-  finish: (note: string) => Promise<void>;
+  /** "Finish review" with the final review note; a grill also sends the answers written or edited in the dialog, by question id. */
+  finish: (note: string, answers?: Record<number, string>) => Promise<void>;
+  /** A grill: the user adds a question of their own. */
+  ask: (title: string, description: string) => Promise<void>;
+  /** A grill: asks the agent to look for more questions, with the answers so far in hand. */
+  findMore: () => Promise<void>;
+  /** A grill: sets a question aside, or takes it up again. */
+  skip: (threadId: number, skipped: boolean) => Promise<void>;
 }
 
 const CommentsContext = createContext<CommentsApi>();
@@ -129,8 +135,20 @@ export function CommentsProvider(props: { children: JSX.Element }) {
       await postJson(`/api/threads/${threadId}/messages`, { text });
       await refetch();
     },
-    finish: async (note) => {
-      await postJson("/api/finish", { note });
+    finish: async (note, answers) => {
+      await postJson("/api/finish", { note, answers });
+      await refetch();
+    },
+    ask: async (title, description) => {
+      await postJson("/api/grill/questions", { title, description });
+      await refetch();
+    },
+    findMore: async () => {
+      await postJson("/api/grill/questions/more", {});
+      await refetch();
+    },
+    skip: async (threadId, skipped) => {
+      await postJson(`/api/threads/${threadId}/skip`, { skipped });
       await refetch();
     },
   };

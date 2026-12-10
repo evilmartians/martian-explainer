@@ -126,6 +126,7 @@ Running `/mex` again on something that was reviewed before starts a new round: o
 - `/mex rerun [aspect]` regenerates all aspects (or one) for the same diff with the current `aspects.md`, without collecting the diff again.
 - `/mex [what] full` reviews the whole change; `/mex [what] fresh` forgets the earlier rounds.
 - `/mex [what] diff-only` skips the explanation, if you just want our diff tool.
+- `/mex:grill <idea>` (experimental, Claude Code only) grills an idea before it is built: `<idea>` is the idea itself or where to read it (`/mex:grill XXX-123`, a link, a file). The agent finds the questions the idea leaves open and you answer them in the web UI. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#grill-the-open-questions-of-an-idea).
 
 ### Other agents
 

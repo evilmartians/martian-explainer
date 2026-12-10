@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseDiff } from "./diff.ts";
 import { highlightDiff } from "./highlight.ts";
-import { MEDIA_DIR, MEDIA_URL, aspectParts, isSkipped, parseAspect } from "./aspect.ts";
+import { MEDIA_DIR, MEDIA_URL, aspectParts, isSkipped, parseAspect, renderMarkdown } from "./aspect.ts";
 import { readSource } from "./source.ts";
 import * as git from "./git.ts";
 import { formatThreads, readThreadsFile } from "./threads.ts";
@@ -32,6 +32,8 @@ import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts"
  */
 
 export const REVIEWS_DIR = git.REVIEWS_DIR;
+/** `idea.md` of a grill's round (see grill.ts, which cannot be imported here: it imports this). */
+const IDEA_FILE = "idea.md";
 const CURRENT_FILE = "current";
 
 export interface ReviewMeta {
@@ -46,6 +48,8 @@ export interface ReviewMeta {
   /** Rounds from before `rebased` only. */
   baseMoved?: boolean;
   diffOnly?: RoundInfo["diffOnly"];
+  /** A grill of an idea, not a review of a change (see grill.ts). */
+  grill?: RoundInfo["grill"];
   /** The branch the change was made on, whose decision log goes with the round (null: none; absent: a round from before). */
   branch?: string | null;
 }
@@ -61,7 +65,7 @@ export function listRounds(targetDir: string): string[] {
 
 export function roundInfo(targetDir: string, id: string): RoundInfo {
   const meta = readMetaSync(path.join(targetDir, id));
-  return { id, kind: meta.kind ?? "full", since: meta.since, subject: meta.subject, createdAt: meta.createdAt, rebased: meta.rebased, baseMoved: meta.baseMoved, diffOnly: meta.diffOnly };
+  return { id, kind: meta.kind ?? "full", since: meta.since, subject: meta.subject, createdAt: meta.createdAt, rebased: meta.rebased, baseMoved: meta.baseMoved, diffOnly: meta.diffOnly, grill: meta.grill };
 }
 
 /** The target directory `mex start` last worked on, or null. */
@@ -150,6 +154,7 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
     declared: specs.length,
     diff,
     fullDiff,
+    ...(meta.grill ? { ideaHtml: renderMarkdown(await readOptional(path.join(dir, IDEA_FILE))) } : {}),
   };
   return { review, newVersions };
 }
@@ -454,7 +459,7 @@ async function previousRound(targetDir: string, id: string): Promise<string> {
   ].join("\n");
 }
 
-async function writeCurrent(projectDir: string, name: string): Promise<void> {
+export async function writeCurrent(projectDir: string, name: string): Promise<void> {
   await mkdir(path.join(projectDir, REVIEWS_DIR), { recursive: true });
   await writeFile(path.join(projectDir, REVIEWS_DIR, CURRENT_FILE), name + "\n");
 }

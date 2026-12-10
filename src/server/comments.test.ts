@@ -162,3 +162,74 @@ test("finishing tells the agent what the threads asked for, to compare with the 
   comments.finish("Rename it.");
   assert.deepEqual(await comments.wait(1_000), { type: "finished", note: "Rename it.", changes: [{ thread: id, text: "Rename it." }, { thread: id, text: "Add a test." }] });
 });
+
+test("a grill's question is a thread from the start; an answer notes the decision and the questions it opens", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const comments = new Comments(dir);
+  const asked = comments.ask({ title: "Private or shared?", description: "**Recommended:** private" }, "agent");
+  assert.deepEqual(asked.anchor, { kind: "question", title: "Private or shared?" });
+  assert.match(asked.question!.descriptionHtml!, /<strong>Recommended:<\/strong>/);
+  assert.deepEqual(await comments.wait(10), { type: "timeout" }, "a question waits for the user, not for the agent");
+
+  comments.comment("Private.", { threadId: asked.id });
+  const event = await comments.wait(1_000);
+  assert.deepEqual((event as { question?: unknown }).question, { description: "**Recommended:** private", answer: undefined });
+  comments.answer(asked.id, "Private it is.\n\n@answer: Filters are `private`.\n@question: Do admins see them? | Options: no; read-only.\n@question: Private or shared?");
+  const [first, second, ...rest] = comments.state().threads;
+  assert.equal(first.messages.at(-1)!.text, "Private it is.");
+  assert.equal(first.question!.answer, "Filters are `private`.");
+  assert.equal(first.question!.answerHtml, "Filters are <code>private</code>.");
+  assert.deepEqual([second.anchor, second.question!.description, second.question!.by], [{ kind: "question", title: "Do admins see them?" }, "Options: no; read-only.", "agent"]);
+  assert.equal(rest.length, 0, "a question that is on the list is not asked again");
+
+  // The decision is changed or taken back by a later answer; an answer without the line leaves it.
+  comments.answer(asked.id, "Still private.");
+  assert.equal(comments.state().threads[0].question!.answer, "Filters are `private`.");
+  comments.answer(asked.id, "Open again.\n\n@answer: none");
+  assert.equal(comments.state().threads[0].question!.answer, undefined);
+  assert.equal(new Comments(dir).state().threads.length, 2, "saved with the threads");
+});
+
+test("a skipped question is taken up again by answering it, and finishing reports every question", async () => {
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const [a, b, c] = ["A?", "B?", "C?"].map((title) => comments.ask({ title }, "user"));
+  comments.skip(a.id, true);
+  comments.skip(b.id, true);
+  comments.answer(b.id, "Done.\n\n@answer: Yes");
+  assert.equal(comments.state().threads[1].question!.skipped, undefined);
+  assert.throws(() => comments.skip(99, true), /no question 99/);
+  // The finish dialog's edits: C is answered there, B's answer is emptied.
+  comments.finish("Plan it.", { [c.id]: " No ", [b.id]: "  " });
+  assert.deepEqual(await comments.wait(1_000), {
+    type: "finished",
+    note: "Plan it.",
+    questions: [
+      { id: a.id, title: "A?", status: "skipped" },
+      { id: b.id, title: "B?", status: "open" },
+      { id: c.id, title: "C?", status: "answered", answer: "No" },
+    ],
+  });
+});
+
+test("\"Find more questions\" reaches the agent with the list so far, and is over when the agent waits again", async () => {
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const a = comments.ask({ title: "A?" }, "agent");
+  comments.answer(a.id, "Ok.\n\n@answer: Yes");
+  comments.answerWith(() => assert.fail("it is not the answerer's to take"));
+  comments.findMore();
+  comments.findMore(); // asked once at a time
+  assert.equal(comments.state().findingMore, true);
+  const event = await comments.wait(1_000);
+  assert.deepEqual(event, { type: "more", questions: [{ id: a.id, title: "A?", status: "answered", answer: "Yes" }] });
+  assert.equal(comments.state().findingMore, true, "the agent is looking");
+  comments.undeliver(event);
+  assert.deepEqual(await comments.wait(1_000), event, "an event that was not delivered is handed out again");
+  assert.deepEqual(await comments.wait(10), { type: "timeout" });
+  assert.equal(comments.state().findingMore, undefined, "the agent is back");
+
+  // Finishing takes a request nobody has picked up off the queue.
+  comments.findMore();
+  comments.finish();
+  assert.equal((await comments.wait(1_000)).type, "finished");
+  assert.equal(comments.state().findingMore, undefined);
+});

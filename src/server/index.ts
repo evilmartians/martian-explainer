@@ -4,7 +4,7 @@ import { watch, existsSync, createReadStream, statSync } from "node:fs";
 import { readFile, writeFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { listRounds, loadRound, projectDirOf, roundSource, type LoadedRound } from "../core/review.ts";
+import { listRounds, loadRound, projectDirOf, roundInfo, roundSource, type LoadedRound } from "../core/review.ts";
 import { QUESTIONS_DIR, replyParts } from "../core/question.ts";
 import { QuestionRenderer, type ParsedPage } from "../core/questionPages.ts";
 import { ProjectFiles } from "../core/projectFiles.ts";
@@ -22,6 +22,7 @@ import { Comments, HttpError } from "./comments.ts";
 import { Answerer } from "./answerer.ts";
 import { Explainer } from "./explainer.ts";
 import { OPENCODE, openAcp } from "./acpSession.ts";
+import { GRILL_BRIEF } from "./grillBrief.ts";
 import { AgentWatch } from "./agentWatch.ts";
 import { openClaude } from "./claudeSession.ts";
 import { openCodex } from "./codexSession.ts";
@@ -100,6 +101,9 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
     return id;
   };
   const projectDir = projectDirOf(opts.reviewDir);
+  // A target is a review or a grill for good, so its latest round tells which.
+  const firstRound = listRounds(opts.reviewDir).at(-1);
+  const grill = !!firstRound && !!roundInfo(opts.reviewDir, firstRound).grill;
   const answerer =
     opts.agent && AGENTS[opts.agent] && projectDir
       ? new Answerer({
@@ -108,6 +112,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
           projectDir,
           model: process.env.MEX_ANSWER_MODEL || undefined,
           log: path.join(tmpdir(), `mex-answerer-${process.pid}.log`),
+          brief: grill ? GRILL_BRIEF : undefined,
         })
       : null;
   // The pages that answer the reviewer's questions: the written ones are files of the round, the rest the explainer's.
@@ -211,14 +216,13 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
   watchDecisions(opts.reviewDir, () => sse.broadcast("decisions", {}));
   // The reviewer may comment on the code while the aspects are still being
   // written, so the answerer gets ready at once and not at the first comment.
-  const firstRound = listRounds(opts.reviewDir).at(-1);
   if (firstRound) answerer?.warm(firstRound);
 
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
       const route = `${req.method} ${url.pathname}`;
-      const threadMatch = url.pathname.match(/^\/api\/threads\/(\d+)\/(messages|answer)$/);
+      const threadMatch = url.pathname.match(/^\/api\/threads\/(\d+)\/(messages|answer|skip)$/);
       const retryMatch = url.pathname.match(/^\/api\/questions\/([^/]+)\/retry$/);
       const full = url.searchParams.get("full") === "1";
 
@@ -290,6 +294,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       }
       if (req.method === "POST" && threadMatch) {
         const id = Number(threadMatch[1]);
+        if (threadMatch[2] === "skip") return json(res, live().skip(id, (await readJson<{ skipped?: unknown }>(req)).skipped !== false));
         const body = await readJson<{ text: string }>(req);
         if (threadMatch[2] === "answer") agent.work();
         const thread =
@@ -297,6 +302,19 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
             ? live().comment(requireText(body.text), { threadId: id })
             : live().answer(id, requireText(body.text));
         return json(res, thread);
+      }
+      if (route === "POST /api/grill/questions") {
+        // A grill's question: the agent's (`mex question`) or one the user adds on the page.
+        const body = await readJson<{ title?: unknown; description?: unknown; by?: unknown }>(req);
+        const description = typeof body.description === "string" ? body.description.trim() : "";
+        const by = body.by === "agent" ? "agent" : "user";
+        if (!roundInfo(opts.reviewDir, latest()).grill) throw new HttpError(400, "not a grill: questions are asked with `mex grill`");
+        if (by === "agent") agent.work();
+        return json(res, live().ask({ title: requireText(body.title), ...(description ? { description } : {}) }, by));
+      }
+      if (route === "POST /api/grill/questions/more") {
+        live().findMore();
+        return json(res, { ok: true });
       }
       if (route === "GET /api/viewed") return json(res, readViewed(path.join(opts.reviewDir, roundParam(url))));
       if (route === "POST /api/viewed") {
@@ -316,8 +334,9 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         return json(res, viewed);
       }
       if (route === "POST /api/finish") {
-        const body = await readJson<{ note?: unknown }>(req);
-        live().finish(typeof body.note === "string" ? body.note : undefined);
+        const body = await readJson<{ note?: unknown; answers?: unknown }>(req);
+        const answers = Object.entries(body.answers && typeof body.answers === "object" ? body.answers : {}).filter((e): e is [string, string] => typeof e[1] === "string");
+        live().finish(typeof body.note === "string" ? body.note : undefined, Object.fromEntries(answers));
         answerer?.stop();
         explainer?.stop();
         sse.broadcast("questions", {});

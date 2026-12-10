@@ -15,6 +15,20 @@ const MAX_FAILURES = 3;
 /** A failure's reason is shown to the reviewer: one line of at most this many characters. */
 const MAX_REASON = 200;
 
+/**
+ * What the session is told: who it is, what it answers about, and each
+ * comment. The default is a review of a change; a grill has its own
+ * (grillBrief.ts).
+ */
+export interface Brief {
+  /** The session's system prompt. */
+  instructions: string;
+  /** The first message: what the comments are about. The session is opened anew when it changes. */
+  intro: (reviewDir: string, round: string) => Promise<string>;
+  /** A comment as the session gets it. */
+  question: (reviewDir: string, round: string, event: CommentEvent) => Promise<string>;
+}
+
 export interface AnswererOptions {
   /** Opens the headless session: one of `AGENTS`. */
   open: OpenSession;
@@ -26,6 +40,8 @@ export interface AnswererOptions {
   /** The session's stderr and the reason of a failure go here. */
   log: string;
   silenceTimeoutMs?: number;
+  /** Default: the brief of a review. */
+  brief?: Brief;
 }
 
 interface Job {
@@ -60,9 +76,11 @@ export class Answerer {
   private attached = new Set<Comments>();
   /** The running session and the review it was given. */
   private session: { agent: AgentSession; review: string } | null = null;
+  private brief: Brief;
 
   constructor(opts: AnswererOptions) {
     this.opts = opts;
+    this.brief = opts.brief ?? REVIEW_BRIEF;
   }
 
   /** The comments of `round` are answered here from now on. */
@@ -99,7 +117,7 @@ export class Answerer {
           const agent = await this.sessionFor(job.round);
           const text = await this.turn(
             agent,
-            await question(this.opts.reviewDir, job.round, job.event),
+            await this.brief.question(this.opts.reviewDir, job.round, job.event),
             (soFar) => job.comments.draft(job.event.id, soFar),
             (activity) => job.comments.activity(job.event.id, activity),
           );
@@ -156,11 +174,11 @@ export class Answerer {
 
   /** The session that knows `round` as it is now; a new one when the round was written further or is another one. */
   private async sessionFor(round: string): Promise<AgentSession> {
-    const review = await reviewMessage(this.opts.reviewDir, round);
+    const review = await this.brief.intro(this.opts.reviewDir, round);
     if (this.stopped) throw new Error("stopped");
     if (this.session?.review === review) return this.session.agent;
     this.session?.agent.stop();
-    const agent = this.opts.open({ cwd: this.opts.projectDir, instructions: INSTRUCTIONS, model: this.opts.model, log: this.opts.log });
+    const agent = this.opts.open({ cwd: this.opts.projectDir, instructions: this.brief.instructions, model: this.opts.model, log: this.opts.log });
     this.session = { agent, review };
     await this.turn(agent, review);
     return agent;
@@ -260,3 +278,5 @@ async function loggedDecision(reviewDir: string, round: string, id: string) {
     return undefined; // not a git project, or no log
   }
 }
+
+const REVIEW_BRIEF: Brief = { instructions: INSTRUCTIONS, intro: reviewMessage, question };

@@ -10,6 +10,8 @@ import { fileURLToPath } from "node:url";
 import { REVIEWS_DIR, aspectSpecs, currentTarget, listRounds, roundInfo, startReview, type StartResult } from "../core/review.ts";
 import { checkAspect } from "../core/aspect.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
+import { IDEA_FILE, startGrill } from "../core/grill.ts";
+import { parseQuestion, questionStatus, type NewQuestion } from "../core/grillQuestion.ts";
 import { MAIN, WORKTREE } from "../core/git.ts";
 import { startServer, defaultUiDir, AGENTS, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
 import { findAgentPid } from "../server/agentWatch.ts";
@@ -37,6 +39,14 @@ const USAGE = `Usage:
   mex threads [--round NN]                  print the comments of a round (default: the latest) as markdown
   mex stop  [--review <dir>]
   mex customize                             copy the built-in prompts to .mex/ for editing
+
+Grill (experimental): the open questions about an idea, answered before it is built
+  mex grill "<subject>" [--name <name>] [--fresh] [--serve [--agent <claude|codex>] [--no-open]] < idea
+                                            start the grill of an idea (its text, markdown, on stdin), or open the
+                                            saved one of that name with its questions and answers (--fresh: start over);
+                                            --name: what it is kept under, e.g. a task id (default: the subject)
+  mex question < text                       add an open question to the grill: \`# <the question>\` on the first
+                                            line, then what is to be decided, the options and a recommendation
 
 Options:
   --aspects <file>   prompt for full rounds (default: .mex/aspects.md in the project, else the built-in one)
@@ -73,6 +83,10 @@ async function main(argv: string[]) {
       return threads(rest);
     case "customize":
       return customize();
+    case "grill":
+      return grill(rest);
+    case "question":
+      return question(rest);
 
     default:
       process.stderr.write(USAGE);
@@ -168,6 +182,60 @@ function describeStart(result: StartResult) {
   console.log(`Prompt file: ${result.aspectsFile}`);
   console.log("Aspects to write, each saved with `mex aspect NN`:");
   for (const a of result.aspects) console.log(`  ${a.file}  # ${a.question}`);
+}
+
+/** Starts or reopens a grill (see core/grill.ts) and, with `--serve`, opens its page. */
+async function grill(args: string[]) {
+  const { values, positionals } = parseArgs({
+    args,
+    allowNegative: true, // --no-open
+    options: {
+      name: { type: "string" },
+      fresh: { type: "boolean", default: false },
+      serve: { type: "boolean", default: false },
+      agent: { type: "string" },
+      open: { type: "boolean", default: true },
+    },
+    allowPositionals: true,
+  });
+  const subject = positionals.join(" ").trim();
+  if (!subject) fail("mex grill: the subject (the idea in a line) is required");
+  if (values.agent && !AGENTS[values.agent]) fail(`mex grill: --agent is one of ${Object.keys(AGENTS).join(", ")}`);
+  if (!values.serve && (values.agent || !values.open)) fail("mex grill: --agent and --no-open go with --serve");
+  const result = await startGrill({ projectDir: process.cwd(), subject, name: values.name, idea: await readStdin(), fresh: values.fresh }).catch((err) =>
+    fail(`mex grill: ${err.message}`),
+  );
+  console.log(`Grill directory: ${result.dir}`);
+  if (result.reopened) {
+    console.log(`Reopened: this idea was grilled before. Its saved idea (${path.join(result.dir, IDEA_FILE)}) and questions are kept; the idea on stdin was not used.`);
+    console.log(result.questions.length > 0 ? "Its questions, which are not to be asked again:" : "It has no questions yet.");
+    for (const t of result.questions) console.log(`  ${t.id}. [${questionStatus(t)}] ${t.anchor.kind === "question" ? t.anchor.title : ""}${t.question?.answer ? ` -> ${t.question.answer}` : ""}`);
+  } else {
+    console.log("New: no questions yet. Add each with `mex question`.");
+  }
+  if (!values.serve) return;
+  // The URL comes last, so it is the line the agent reports to the user.
+  process.stdout.write("Grill UI: ");
+  await serve(["--review", result.targetDir, ...(values.agent ? ["--agent", values.agent] : []), ...(values.open ? [] : ["--no-open"])]);
+}
+
+/** Adds an open question to the running grill, from stdin (see `parseQuestion`). */
+async function question(args: string[]) {
+  const { values } = parseArgs({ args, options: { review: { type: "string" } } });
+  let parsed: NewQuestion;
+  try {
+    parsed = parseQuestion(await readStdin());
+  } catch (err) {
+    fail(`mex question: not added, ${(err as Error).message}`);
+  }
+  const info = await requireServer(values.review);
+  const res = await fetch(`${info.url}api/grill/questions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...parsed, by: "agent" }),
+  });
+  if (!res.ok) fail(`mex question: ${(await res.json()).error ?? res.status}`);
+  console.log(`mex: added question ${(await res.json()).id}`);
 }
 
 function defaultPrompt(projectDir: string, name: string): string {

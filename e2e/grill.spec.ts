@@ -1,0 +1,111 @@
+import { test as base, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import type { AgentEvent, Thread } from "../src/core/types.ts";
+import { ROOT, serveFixture, type Served } from "./serve.ts";
+
+// A grill (`/mex:grill`): the page is the list of open questions of fixtures/grill,
+// which is a saved grill with one answered question, one skipped and three open.
+// No answerer runs here: the test answers as the agent's `mex answer` would.
+
+const test = base.extend<{ grill: Served }>({
+  grill: async ({}, use) => {
+    const served = await serveFixture(path.join(ROOT, "fixtures/grill"), { keepThreads: true });
+    await use(served);
+    await served.stop();
+  },
+});
+
+const post = (url: string, body: unknown) => fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const saved = async (dir: string): Promise<Thread[]> => JSON.parse(await readFile(path.join(dir, "01", "threads.json"), "utf8")).threads;
+
+test("a question is discussed in its chat until the agent notes the answer, which may open another question", async ({ page, grill }) => {
+  await page.goto(grill.url);
+  await expect(page.getByRole("link", { name: /^Questions/ })).toContainText("2/5");
+  await expect(page.getByRole("link", { name: "Code" })).toHaveCount(0);
+  await expect(page.locator(".question")).toHaveCount(5);
+
+  const question = page.locator(".question", { hasText: "Do admins see other users' filters?" });
+  await question.getByRole("button", { name: "Answer" }).click();
+  await question.getByPlaceholder("Your answer, or what you want to discuss first…").fill("No, never.");
+  await question.getByRole("button", { name: "Send" }).click();
+  await expect(question.locator(".message.user")).toContainText("No, never.");
+
+  const id = (await saved(grill.dir)).find((t) => t.anchor.kind === "question" && t.anchor.title.startsWith("Do admins"))!.id;
+  await post(`${grill.url}api/threads/${id}/answer`, {
+    text: "Noted: admins do not see them.\n\n@answer: Admins never see other users' filters.\n@question: Should support be able to impersonate a user? | It is how they would see a user's filters now.",
+  });
+  await expect(question.locator(".message.agent")).toHaveText(/Noted: admins do not see them\.\s*$/);
+  await expect(question.locator(".question-answer")).toContainText("Admins never see other users' filters.");
+  await expect(question.locator(".question-status")).toHaveText("answered");
+  await expect(page.locator(".question")).toHaveCount(6);
+  await expect(page.locator(".question").last()).toContainText("Should support be able to impersonate a user?");
+  await expect(page.getByRole("link", { name: /^Questions/ })).toContainText("3/6");
+
+  // The answer is changed by going on with the chat.
+  await question.getByPlaceholder("Reply…").fill("Actually, read-only for admins.");
+  await question.getByRole("button", { name: "Send" }).click();
+  await post(`${grill.url}api/threads/${id}/answer`, { text: "Changed.\n\n@answer: Admins see other users' filters read-only." });
+  await expect(question.locator(".question-answer")).toContainText("Admins see other users' filters read-only.");
+});
+
+test("a question can be skipped and taken up again, and the user can add their own", async ({ page, grill }) => {
+  await page.goto(grill.url);
+  const limit = page.locator(".question", { hasText: "Is there a limit on saved filters per user?" });
+  await limit.getByRole("button", { name: "Skip" }).click();
+  await expect(limit.locator(".question-status")).toHaveText("skipped");
+  await limit.getByRole("button", { name: "Take up again" }).click();
+  await expect(limit.locator(".question-status")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Add a question" }).click();
+  await page.getByLabel("Your question").fill("Who can rename a filter?");
+  await page.getByLabel("More about it").fill("Only its **owner**?");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  const mine = page.locator(".question").last();
+  await expect(mine.locator("h2")).toHaveText("Who can rename a filter?");
+  await expect(mine.locator(".question-description strong")).toHaveText("owner");
+  await expect(mine.locator(".badge")).toHaveText("yours");
+});
+
+test("finishing shows every question with its answer to edit, and the agent gets them with the note", async ({ page, grill }) => {
+  await page.goto(grill.url);
+  await page.getByRole("button", { name: "Finish" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".grill-answers li")).toHaveCount(5);
+  await expect(dialog.getByLabel("Are saved filters private or shared with the team?")).toHaveValue(/private to the user/);
+  await dialog.getByLabel("Are saved filters private or shared with the team?").fill("Private, with sharing as a follow-up task.");
+  await dialog.getByLabel("Is there a limit on saved filters per user?").fill("50 per user.");
+  await dialog.getByLabel("What next?").fill("Write a plan first.");
+  await dialog.getByRole("button", { name: "Finish" }).click();
+  await expect(page.locator(".banner.finished")).toContainText("Grill finished");
+
+  // The fixture has a message of the user without an answer, which is handed out first.
+  let event: AgentEvent;
+  do event = await (await fetch(`${grill.url}api/wait?timeout=2000`)).json();
+  while (event.type === "comment");
+  expect(event).toMatchObject({ type: "finished", note: "Write a plan first." });
+  const questions = (event as Extract<AgentEvent, { type: "finished" }>).questions!;
+  expect(questions.map((q) => q.status)).toEqual(["answered", "skipped", "answered", "open", "open"]);
+  expect(questions[0].answer).toBe("Private, with sharing as a follow-up task.");
+  expect(questions[2].answer).toBe("50 per user.");
+});
+
+test("\"Find more questions\" asks the agent to look again, and the page shows it until the agent is back", async ({ page, grill }) => {
+  await page.goto(grill.url);
+  // The fixture's unanswered message is handed out first.
+  await fetch(`${grill.url}api/wait?timeout=2000`);
+  const more = page.getByRole("button", { name: "Find more questions" });
+  await more.click();
+  await expect(page.getByRole("status")).toContainText("The agent is looking for more questions.");
+  await expect(more).toBeDisabled();
+
+  const event: AgentEvent = await (await fetch(`${grill.url}api/wait?timeout=2000`)).json();
+  expect(event.type).toBe("more");
+  expect((event as Extract<AgentEvent, { type: "more" }>).questions).toHaveLength(5);
+  await post(`${grill.url}api/grill/questions`, { title: "What about filters on archived orders?", by: "agent" });
+  await expect(page.locator(".question")).toHaveCount(6);
+  // The agent's next `mex wait` says it is done looking.
+  await fetch(`${grill.url}api/wait?timeout=100`);
+  await expect(more).toBeEnabled();
+  await expect(page.getByRole("status")).toHaveCount(0);
+});

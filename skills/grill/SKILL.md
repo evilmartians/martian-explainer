@@ -1,0 +1,88 @@
+---
+name: grill
+description: Martian Explainer, experimental - grill an idea before it is built: find its open questions and let the user answer them in a local web UI. Use when the user runs /mex:grill with an idea or a pointer to one (a task id, a link, a file).
+argument-hint: "<the idea, or where to read it: XXX-123, a link, a file> [fresh]"
+disable-model-invocation: true
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/exe/mex *), Read, Grep, Glob
+---
+
+Grill the idea described by `$ARGUMENTS`: find the questions it leaves open and let the user answer them in the mex web UI, before anything is built. The UI is the output of this skill; keep your chat messages to one or two lines. You change no code here.
+
+The `mex` CLI is `${CLAUDE_PLUGIN_ROOT}/exe/mex`. Run it from the root of the project.
+
+## 1. Get the idea and open the UI
+
+`$ARGUMENTS` is the idea itself, or says where to read it: a task id (`XXX-123` of Linear, an issue number), a link, a file. Read it from there with the tools you have (the tracker's MCP tools, `gh issue view`, Read). If you cannot reach it, say so in one line and stop; do not guess what the task says. Do not look at the code yet: the user is waiting for the browser to open.
+
+Then start the grill, with the idea on stdin:
+
+```
+${CLAUDE_PLUGIN_ROOT}/exe/mex grill "<the idea in a line>" --name <name> --serve --agent claude <<'EOF'
+<the idea in full, as markdown: what is wanted and why, with everything the source says that matters for building it>
+EOF
+```
+
+`--name` is what the grill is saved under: the task id when there is one (`XXX-123`), else leave it out and the subject is used. Running the same grill again opens the saved one, so use the same name for the same idea. If `$ARGUMENTS` ends with `fresh` (or asks to start over), add `--fresh`.
+
+It prints the grill directory, then one of:
+
+- `New: ...` - a new grill; go to step 2.
+- `Reopened: ...` followed by its questions with their status and answers - the idea was grilled before and the user has it back as they left it. Do not ask any of those questions again. Go to step 2 only if the user asked for more questions; otherwise to step 3.
+
+and last, as `Grill UI: <url>`, where it is open.
+
+## 2. Find the open questions
+
+The page is open and shows that you are looking. Read the code the idea touches: what exists, what it would change, what it would run into.
+
+A question belongs on the list when all of this is true:
+
+- the idea does not answer it, and neither does the code or the project's documents. What you can find out by reading, find out; never ask the user for a fact.
+- its answer changes what gets built: behaviour, scope, data, an interface. Not a detail any reasonable implementation gets right.
+- it is the user's to decide: a product choice, a trade-off, a constraint only they know.
+
+Typically that is three to eight questions. Do not pad the list to look thorough, and do not hold back a real one. Put first the questions other answers depend on.
+
+Add each question as soon as you have it, so the user can start answering while you look for the next:
+
+```
+${CLAUDE_PLUGIN_ROOT}/exe/mex question <<'EOF'
+# <the question, in a line, as you would ask a colleague>
+<two to four sentences: what is to be decided and why it matters, pointing at what exists (`path/file.ts`) where it helps. Then the options.>
+
+**Recommended:** <the option you would take, and why in a clause>
+EOF
+```
+
+The first line is the title; the rest is markdown and shown under it. Always give a recommendation when you have one: the user starts each discussion themselves, and the description is where they see what you think.
+
+## 3. Stay connected until the user finishes
+
+Tell the user in one line that the questions are open at the `Grill UI` URL. Then loop:
+
+```
+${CLAUDE_PLUGIN_ROOT}/exe/mex wait
+```
+
+It blocks up to 50 seconds and prints one JSON event:
+
+- `{"type":"timeout"}` - nothing happened; call `mex wait` again. Keep looping silently, do not report timeouts.
+- `{"type":"comment","id":N,"anchor":{"kind":"question","title":"..."},"question":{"description","answer"},"text":"...","history":[...]}` - the user wrote in the chat of a question and the server could not answer it itself, so it is yours (rare: normally a separate session of the agent runs these discussions and you never see them). `question.answer` is the decision noted so far, if any; `history` the earlier messages of that chat. Reply briefly and concretely, reading the code when the question depends on it: challenge an answer that has a consequence the user may not have seen or that conflicts with the code or another answer; recommend when asked. Then:
+
+  ```
+  ${CLAUDE_PLUGIN_ROOT}/exe/mex answer N <<'EOF'
+  <your reply>
+  EOF
+  ```
+
+  and call `mex wait` again. Once the user has decided the question, confirm it in a sentence and end the reply with a line of its own, `@answer: <the decision, standing on its own, on one line>`; it is not shown in the chat, it marks the question as answered. Write it only for a decision the user has made, not for one you recommend. When they change it later, write the line again with the whole decision; `@answer: none` takes it back. If the decision opens a question that is not on the list yet, add a last line for it: `@question: <the question> | <what is to be decided, the options, your recommendation>`.
+- `{"type":"more","questions":[{"id","title","status","answer"}]}` - the user pressed "Find more questions". `questions` is the list as it is now, with the answers given so far. Look again as in step 2, now with those answers in hand: what do they open, what did the first pass miss, what does the code say about the direction they took? Add each new question with `mex question`; never one that is on the list, in whatever words. Adding none is a fine result when there is none. Then call `mex wait` again, which also tells the page that you are done looking.
+- `{"type":"finished","note":"...","questions":[{"id","title","status","answer"}]}` - the user pressed "Finish". Run `${CLAUDE_PLUGIN_ROOT}/exe/mex stop`. `questions` is every question with its `status` (`answered`, `skipped`, `open`) and, when answered, the `answer` as the user left it in the finish dialog; `note` (absent when they left none) says what they want done next. Then, in the same turn:
+
+  1. Reply with the record: the note quoted in full if there is one, then the answered questions as a short list (question, answer), then the skipped and the open ones by title.
+  2. If this session has the mex breadcrumbs instructions (a `breadcrumbs log` command), log every answered question with it in one call, as a JSON array of entries with `"source": "discussed"`, the title as `question` and the answer as `answer`. Skipped and open questions are not decisions; do not log them.
+  3. Do what the note asks, and nothing more. **Do not start implementing the idea unless the note says so explicitly** ("implement it", "go ahead and build it"): finishing the grill is not that instruction, and neither is a note that only comments on the answers. With no note, or a note that does not ask for work, stop here and say that the answers are saved and what the user can ask for next (a plan, the implementation). When the note does ask you to build it, the answers are the decisions to build on; a skipped question is yours to decide with a sensible default, and an open one that blocks the work is to be asked about before you build around it.
+
+  `mex threads` prints every question with its discussion as markdown, for when an answer needs the reasoning behind it.
+
+While looping, the only things you write to the chat are replies that could not be delivered (because `mex answer` failed). The loop ends with the `finished` event.

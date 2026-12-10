@@ -29,10 +29,12 @@ export interface FirstComment {
  * Without a `thread` it is a comment being written: the box alone, which
  * starts the thread with `first` and stays, with its focus, as the reply box
  * of that thread once `thread` is set.
+ * A grill's question is a thread from the start, with nothing said yet: opened
+ * with `invite`, its reply box asks for the first message.
  * `readOnly` (a thread of an earlier round, embedded with `@thread`) or a
  * past round shown: no reply box.
  */
-export function CommentThread(props: { thread: Thread | undefined; first?: FirstComment; readOnly?: boolean }) {
+export function CommentThread(props: { thread: Thread | undefined; first?: FirstComment; readOnly?: boolean; /** The reply box of a thread opened to be written in (a grill's question): its placeholder, and it takes the focus. */ invite?: string }) {
   const comments = useComments();
   const readOnly = () => props.readOnly || comments.readOnly();
   const waiting = () => props.thread?.messages.at(-1)?.author === "user";
@@ -105,9 +107,10 @@ export function CommentThread(props: { thread: Thread | undefined; first?: First
       <Show when={!readOnly()}>
         {/* The next message can be typed while the agent answers, but is sent only after the answer. With no agent listening nothing is being answered, so more can be added. */}
         <CommentComposer
-          placeholder={props.thread ? "Reply…" : props.first?.placeholder}
+          placeholder={props.thread ? (props.invite && props.thread.messages.length === 0 ? props.invite : "Reply…") : props.first?.placeholder}
           reply={!!props.thread}
-          autofocus={!props.thread}
+          autofocus={!props.thread || !!props.invite}
+          submitLabel={props.invite ? "Send" : undefined}
           disabled={waiting() && !!comments.state()?.agentConnected}
           insert={insert()}
           initialText={props.first?.initialText}
@@ -132,6 +135,8 @@ export function CommentThread(props: { thread: Thread | undefined; first?: First
  */
 function CommentComposer(props: {
   placeholder?: string;
+  /** Default: "Comment". */
+  submitLabel?: string;
   reply?: boolean;
   disabled?: boolean;
   autofocus?: boolean;
@@ -206,7 +211,7 @@ function CommentComposer(props: {
           </button>
         </Show>
         <button type="submit" class="button primary" disabled={busy() || props.disabled || !text().trim()}>
-          Comment
+          {props.submitLabel ?? "Comment"}
         </button>
       </div>
     </form>

@@ -1,0 +1,92 @@
+{
+  "nextId": 9,
+  "threads": [
+    {
+      "id": 1,
+      "anchor": {
+        "kind": "question",
+        "title": "Are saved filters private or shared with the team?"
+      },
+      "messages": [
+        {
+          "id": 4,
+          "author": "user",
+          "text": "Private only. Sharing can come later.",
+          "html": "<p>Private only. Sharing can come later.</p>\n",
+          "createdAt": "2026-12-10T06:48:32.739Z"
+        },
+        {
+          "id": 5,
+          "author": "agent",
+          "text": "Private only, then: `filters` gets a `user_id` column and the dropdown lists only the current user's filters. Sharing stays out of this task.",
+          "html": "<p>Private only, then: <code>filters</code> gets a <code>user_id</code> column and the dropdown lists only the current user&#39;s filters. Sharing stays out of this task.</p>\n",
+          "createdAt": "2026-12-10T06:48:32.935Z"
+        }
+      ],
+      "question": {
+        "description": "The task says a filter \"belongs to the user\", but support leads asked for shared ones in ORD-98. Options: private only; private with an opt-in \"share with team\".\n\n**Recommended:** private only for now: `filters` gets a `user_id` and no ACL is needed.",
+        "descriptionHtml": "<p>The task says a filter &quot;belongs to the user&quot;, but support leads asked for shared ones in ORD-98. Options: private only; private with an opt-in &quot;share with team&quot;.</p>\n<p><strong>Recommended:</strong> private only for now: <code>filters</code> gets a <code>user_id</code> and no ACL is needed.</p>\n",
+        "by": "agent",
+        "answer": "Saved filters are private to the user who made them; no sharing in this task.",
+        "answerHtml": "Saved filters are private to the user who made them; no sharing in this task."
+      }
+    },
+    {
+      "id": 2,
+      "anchor": {
+        "kind": "question",
+        "title": "What happens to a saved filter when its customer is deleted?"
+      },
+      "messages": [],
+      "question": {
+        "description": "A filter may reference a customer id that no longer exists. Options: drop that condition silently; keep the filter and show it as broken; delete the filter.\n\n**Recommended:** keep it and show \"customer no longer exists\" in the dropdown.",
+        "descriptionHtml": "<p>A filter may reference a customer id that no longer exists. Options: drop that condition silently; keep the filter and show it as broken; delete the filter.</p>\n<p><strong>Recommended:</strong> keep it and show &quot;customer no longer exists&quot; in the dropdown.</p>\n",
+        "by": "agent",
+        "skipped": true
+      }
+    },
+    {
+      "id": 3,
+      "anchor": {
+        "kind": "question",
+        "title": "Is there a limit on saved filters per user?"
+      },
+      "messages": [
+        {
+          "id": 8,
+          "author": "user",
+          "text": "What do similar lists in the app do?",
+          "html": "<p>What do similar lists in the app do?</p>\n",
+          "createdAt": "2026-12-10T06:48:32.968Z"
+        }
+      ],
+      "question": {
+        "by": "agent"
+      }
+    },
+    {
+      "id": 6,
+      "anchor": {
+        "kind": "question",
+        "title": "Do admins see other users' filters?"
+      },
+      "messages": [],
+      "question": {
+        "description": "Private filters still raise it for the admin panel. Options: no; read-only. Recommended: no, until sharing exists.",
+        "descriptionHtml": "<p>Private filters still raise it for the admin panel. Options: no; read-only. Recommended: no, until sharing exists.</p>\n",
+        "by": "agent"
+      }
+    },
+    {
+      "id": 7,
+      "anchor": {
+        "kind": "question",
+        "title": "Do we migrate the filters people keep in bookmarks?"
+      },
+      "messages": [],
+      "question": {
+        "by": "user"
+      }
+    }
+  ]
+}

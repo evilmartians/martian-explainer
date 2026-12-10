@@ -143,7 +143,7 @@ Distribution (see README.md, "Install"):
 - each build stamps the version in both `plugin.json` files as `<version>-<commit>`, because installed copies are refreshed only when the version changes
 
 Dev loop without an agent:
-- `fixtures/<name>/` - saved target directories (rounds with a real `diff.patch` plus the generated aspects); `fixtures/sample` has a full round with comments and an incremental round that answers them, `fixtures/images` a diff of images (`mex serve --review fixtures/images`)
+- `fixtures/<name>/` - saved target directories (rounds with a real `diff.patch` plus the generated aspects); `fixtures/sample` has a full round with comments and an incremental round that answers them, `fixtures/images` a diff of images (`mex serve --review fixtures/images`), `fixtures/grill` a grill (`/mex:grill`) with answered, skipped and open questions
 - `pnpm run dev` - serves `fixtures/sample` with the Vite dev server (hot reload) on top of a `mex serve` process on port 3719
 - `mex serve --review <dir> --no-open` serves any target directory with the built UI
 - `pnpm test` - unit tests for the diff parser, `@diff` resolution and the aspect file format
