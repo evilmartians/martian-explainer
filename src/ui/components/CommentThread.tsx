@@ -111,6 +111,7 @@ export function CommentThread(props: { thread: Thread | undefined; first?: First
           reply={!!props.thread}
           autofocus={!props.thread || !!props.invite}
           submitLabel={props.invite ? "Send" : undefined}
+          steady={!!props.invite}
           disabled={waiting() && !!comments.state()?.agentConnected}
           insert={insert()}
           initialText={props.first?.initialText}
@@ -137,6 +138,12 @@ function CommentComposer(props: {
   placeholder?: string;
   /** Default: "Comment". */
   submitLabel?: string;
+  /**
+   * The box keeps its height when it loses the focus. A reply box otherwise shrinks to a line, which moves
+   * everything under it: in a page of blocks with buttons (a grill), the press on a button below takes the
+   * focus, the button moves away from under the pointer, and the click is lost.
+   */
+  steady?: boolean;
   reply?: boolean;
   disabled?: boolean;
   autofocus?: boolean;
@@ -202,7 +209,7 @@ function CommentComposer(props: {
         }}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        rows={props.reply && !focused() && !text() ? 1 : 3}
+        rows={props.reply && !props.steady && !focused() && !text() ? 1 : 3}
       />
       <div class="composer-actions">
         <Show when={!props.reply}>

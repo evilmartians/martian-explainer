@@ -129,3 +129,16 @@ test("an answer can make another question irrelevant: it is labelled, says why a
   await expect(page.locator(".question").nth(2).locator("h2")).toHaveText("Is there a limit on saved filters per user?");
   await expect(page.locator(".question-moot")).toHaveCount(0);
 });
+
+test("with the reply box of one chat focused, one click opens the chat of a question below it", async ({ page, grill }) => {
+  // The whole list fits the window, so nothing scrolls to make up for a block that changes its height.
+  await page.setViewportSize({ width: 1400, height: 1700 });
+  await page.goto(grill.url);
+  await page.locator(".question").nth(3).getByRole("button", { name: "Answer" }).click();
+  await expect(page.locator(".question").nth(3).locator("textarea")).toBeFocused();
+  // A real click: the press takes the focus from the box above before the release.
+  const below = page.locator(".question").nth(4).getByRole("button", { name: "Answer" });
+  const box = (await below.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator(".question").nth(4).locator(".question-chat")).toBeVisible();
+});
