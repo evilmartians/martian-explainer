@@ -1,0 +1,66 @@
+.github/workflows/plugin.yml
+  s_84323b06155082::t_4a946f5a6a5f60 1-2,4,40-48
+standalone/mex/package.json
+  s_84323b06155082::t_4a946f5a6a5f60 1-3
+src/skills/build.test.ts
+  s_84323b06155082::t_4a946f5a6a5f60 1-8
+src/server/acpSession.test.ts
+  s_84323b06155082::t_4a946f5a6a5f60 1-120
+src/server/index.ts
+  s_84323b06155082::t_4a946f5a6a5f60 23,30-35
+  s_84323b06155082::t_8026f7281bfc64 214
+src/server/session.ts
+  s_84323b06155082::t_4a946f5a6a5f60 2,8-9,64-66,71-76,79-84,92-102
+src/core/source.ts
+  s_84323b06155082::t_4a946f5a6a5f60 3,29,31,67-68
+codex/skills/mex/SKILL.md
+  s_84323b06155082::t_4a946f5a6a5f60 3,6-7,87
+package.json
+  s_84323b06155082::t_4a946f5a6a5f60 16-17
+README.md
+  s_84323b06155082::t_4a946f5a6a5f60 126-133
+skills/mex/aspects.md
+  s_84323b06155082::t_4a946f5a6a5f60 76-78
+src/skills/build.ts
+  s_84323b06155082::t_4a946f5a6a5f60 1-113
+MVP.md
+  s_84323b06155082::t_4a946f5a6a5f60 112,117,133,136,142
+src/cli/index.ts
+  s_84323b06155082::t_4a946f5a6a5f60 23,29,301,392-399
+skills/mex/SKILL.md
+  s_84323b06155082::t_4a946f5a6a5f60 3,9-11,19,52,54,97,103
+src/server/agentWatch.ts
+  s_84323b06155082::t_4a946f5a6a5f60 76-78,81
+src/core/git.ts
+  s_84323b06155082::t_4a946f5a6a5f60 8-11,13-19
+src/server/answerer.ts
+  s_84323b06155082::t_4a946f5a6a5f60 19
+src/skills/mex.md
+  s_84323b06155082::t_4a946f5a6a5f60 1-118
+fixtures/sample/01/aspects/02-explain-data-changes.md
+  s_84323b06155082::t_4a946f5a6a5f60 3,5
+src/server/acpSession.ts
+  s_84323b06155082::t_4a946f5a6a5f60 1-244
+standalone/mex/customize/SKILL.md
+  s_84323b06155082::t_4a946f5a6a5f60 1-19
+standalone/mex/SKILL.md
+  s_84323b06155082::t_4a946f5a6a5f60 1-126
+docs/ARCHITECTURE.md
+  s_84323b06155082::t_4a946f5a6a5f60 74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "26ffa1c63921a00e8c6ca0c661cb3c8c0d20134f",
+  "prompts": {},
+  "sessions": {
+    "s_84323b06155082": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "76a8183e-323c-48bd-ba54-1bc752323e06",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
