@@ -20,13 +20,13 @@ const USAGE = `Usage:
                                             since the previous round when there is one (--full: the whole change anyway);
                                             --diff-only: a round without aspects, only the diff to read and ask about;
                                             --base ${MAIN}: main, or master where there is no main
-  mex start ... --serve [--agent <claude|codex>] [--no-open]
+  mex start ... --serve [--agent <${Object.keys(AGENTS).join("|")}>] [--no-open]
                                             then open the review as \`mex serve\` does, in the same command
   git diff ... | mex start "<subject>"      start a round from a diff on stdin (always reviews the whole change)
   mex start --reuse [--clear]               keep the latest round's diff, refresh aspects.md; --clear also removes aspects/
   mex aspect <NN> < text                    save aspect NN of the latest round (its markdown on stdin); refused, with
                                             the reasons, when the text does not follow the aspect file format
-  mex serve [--review <dir>] [--host H] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>] [--agent <claude|codex>]
+  mex serve [--review <dir>] [--host H] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>] [--agent <${Object.keys(AGENTS).join("|")}>]
                                             --agent: comments are answered by a headless session of that agent and
                                             shown as they are written (model: $MEX_ANSWER_MODEL, default the agent's
                                             own); \`mex wait\` gets a comment only when that session fails. A question
@@ -298,6 +298,7 @@ async function serve(args: string[]) {
   const child = spawn(process.execPath, [...process.execArgv, process.argv[1], ...childArgs], {
     detached: true,
     stdio: "ignore",
+    windowsHide: true,
   });
   child.unref();
   const info = await waitFor(() => readServerInfo(dir), 10_000);
@@ -388,9 +389,14 @@ async function waitFor<T>(probe: () => Promise<T | null>, timeoutMs: number): Pr
  * host (through the forwarded port), while `xdg-open` is usually not installed.
  */
 function openBrowser(url: string) {
-  const cmd = process.env.BROWSER
-    || (process.platform === "darwin" ? "open" : process.platform === "win32" ? "start" : "xdg-open");
-  const child = spawn(cmd, [url], { stdio: "ignore", detached: true, shell: process.platform === "win32" });
+  // On Windows the opener runs in a shell: `start` is a builtin of cmd, and `$BROWSER` may be a .cmd file, which
+  // cannot be started without one. The command is one string, since arguments next to `shell` are deprecated
+  // (DEP0190); the URL is our own and has nothing for cmd to interpret. The empty quotes are the window title
+  // `start` takes first. No `windowsHide`: a detached process has no console to show, and the flag would ask the
+  // browser to start hidden.
+  const child = process.platform === "win32"
+    ? spawn(`${process.env.BROWSER || 'start ""'} ${url}`, { stdio: "ignore", detached: true, shell: true })
+    : spawn(process.env.BROWSER || (process.platform === "darwin" ? "open" : "xdg-open"), [url], { stdio: "ignore", detached: true });
   child.on("error", () => {}); // no opener (e.g. a container without xdg-open): not an error of `mex serve`
   child.unref();
 }

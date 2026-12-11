@@ -5,9 +5,18 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
-/** Runs git in `cwd` and returns its stdout. */
+/**
+ * Runs git in `cwd` and returns its stdout. Every git process is started by this function or by `gitBytes`:
+ * the review server has no console on Windows, where a child started without `windowsHide` opens a window.
+ */
 export async function git(cwd: string, args: string[], env?: NodeJS.ProcessEnv): Promise<string> {
-  const { stdout } = await promisify(execFile)("git", args, { cwd, maxBuffer: 256 * 1024 * 1024, env: env && { ...process.env, ...env } });
+  const { stdout } = await promisify(execFile)("git", args, { cwd, maxBuffer: 256 * 1024 * 1024, env: env && { ...process.env, ...env }, windowsHide: true });
+  return stdout;
+}
+
+/** The same with the stdout as bytes (a blob need not be text); fails when it is longer than `maxBytes`. */
+export async function gitBytes(cwd: string, args: string[], maxBytes: number): Promise<Buffer> {
+  const { stdout } = await promisify(execFile)("git", args, { cwd, encoding: "buffer", maxBuffer: maxBytes, windowsHide: true });
   return stdout;
 }
 

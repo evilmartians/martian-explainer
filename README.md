@@ -123,6 +123,14 @@ Running `/mex` again on something that was reviewed before starts a new round: o
 - `/mex [what] full` reviews the whole change; `/mex [what] fresh` forgets the earlier rounds.
 - `/mex [what] diff-only` skips the explanation, if you just want our diff tool.
 
+### Other agents
+
+OpenCode can use mex as an [Agent Skill](https://agentskills.io/). It shows the installed skill as the same commands: `/mex [what]` to review changes and `/mex:customize` to copy the prompts into the project. Add `-g` to install it for all projects, or add the skill's directory to `.gitignore`.
+
+```sh
+npx skills add https://github.com/evilmartians/martian-explainer/tree/plugin/standalone/mex
+```
+
 ## License
 
 [MIT](LICENSE)

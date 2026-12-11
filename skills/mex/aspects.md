@@ -73,7 +73,9 @@ Data that outlives the process or leaves it: database schema and migrations, sto
 
 When the change touches how two or more tables or record types relate, show them in the details as an entity-relationship diagram, with only the fields that matter here.
 
-When stored fields or the fields of a payload change, the summary is a table with one row per field: the field, what it was, what it is now, and what happens to the data that already exists. A sentence after it says what the deploy needs, if anything.
+When two or more stored fields or payload fields that already exist change (their type, format, meaning, default), the summary is a table with one row per changed field: the field, what it was, what it is now, and what happens to the data that already exists. A sentence after it says what the deploy needs, if anything. Only what changed gets a row; never list what stayed the same.
+
+A change that only adds something (a new table, column, file, field) gets no table: a row that says "absent" before tells the reader nothing a sentence does not. Say in a sentence or two what is added and what it holds, then what happens to data written before it existed and what the deploy needs.
 
 In-memory state is not a data change: component or store state, in-process models and caches, variables. If that is all the change touches, this aspect has nothing to show.
 

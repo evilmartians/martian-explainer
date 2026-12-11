@@ -20,13 +20,19 @@ import type { Anchor, Draft, InRound, ProjectFile, QuestionPage, QuestionsState,
 import { Comments, HttpError } from "./comments.ts";
 import { Answerer } from "./answerer.ts";
 import { Explainer } from "./explainer.ts";
+import { OPENCODE, openAcp } from "./acpSession.ts";
 import { AgentWatch } from "./agentWatch.ts";
 import { openClaude } from "./claudeSession.ts";
 import { openCodex } from "./codexSession.ts";
 import type { OpenSession } from "./session.ts";
 
 /** The agents whose headless session can answer comments, by the name `mex serve --agent` takes. */
-export const AGENTS: Record<string, OpenSession> = { claude: openClaude, codex: openCodex };
+export const AGENTS: Record<string, OpenSession> = {
+  claude: openClaude,
+  codex: openCodex,
+  // Over the Agent Client Protocol.
+  opencode: openAcp(OPENCODE),
+};
 
 export interface ServerOptions {
   /** Target directory: the rounds of one review (`.mex/reviews/<target>`). */
@@ -205,7 +211,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       if (route === "GET /api/decisions") return json(res, await loadDecisions(opts.reviewDir, roundParam(url)));
       if (route === "GET /api/questions") return json(res, await questions(roundParam(url)));
       if (route === "POST /api/questions" || (req.method === "POST" && retryMatch)) {
-        if (!explainer) throw new HttpError(409, "questions need an agent to answer them: run `mex serve --agent <claude|codex>`");
+        if (!explainer) throw new HttpError(409, "questions need an agent to answer them: run `mex serve --agent <claude|codex|opencode>`");
         if (live().state().finished) throw new HttpError(409, "the review is finished");
         const job = retryMatch ? explainer.retry(latest(), decodeURIComponent(retryMatch[1])) : explainer.ask(latest(), requireText((await readJson<{ question: string }>(req)).question));
         if (!job) throw new HttpError(404, "no such question");

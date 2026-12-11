@@ -13,7 +13,8 @@
     "mex": "./exe/mex"
   },
   "scripts": {
-    "build": "pnpm run build:ui && pnpm run build:server && pnpm run build:breadcrumbs",
+    "build": "pnpm run build:skills && pnpm run build:ui && pnpm run build:server && pnpm run build:breadcrumbs",
+    "build:skills": "node --experimental-strip-types src/skills/build.ts",
     "build:ui": "vite build",
     "build:server": "esbuild src/cli/index.ts --bundle --platform=node --format=esm --outfile=dist/cli.js",
     "build:breadcrumbs": "esbuild src/cli/breadcrumbs.ts --bundle --platform=node --format=esm --outfile=plugins/breadcrumbs/dist/breadcrumbs.js",
