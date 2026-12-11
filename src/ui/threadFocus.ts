@@ -12,7 +12,8 @@
 
 import { createSignal } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
-import type { Decisions, Review, Thread } from "../core/types.ts";
+import type { Decisions, QuestionPage, Review, Thread } from "../core/types.ts";
+import { isQuestionId } from "../core/question.ts";
 import { anchorFile, describeAnchor } from "../core/anchor.ts";
 import { useReview } from "./review.tsx";
 import { filesTop, readingLine, scrollPageBy } from "./codeNav.ts";
@@ -30,19 +31,19 @@ const FLASH_MS = 1800;
 /** Room left between the sticky header and a thread scrolled to, off the Code page. */
 const MARGIN = 16;
 
-/** Where a thread is, for a list of threads: the aspect's question, `src/a.ts:12-15`, or `Decision: <its question>`. */
-export function threadPlace(thread: Thread, review: Review | undefined): string {
+/** Where a thread is, for a list of threads: the aspect's question (the title of a page that answers the reviewer's), `src/a.ts:12-15`, or `Decision: <its question>`. */
+export function threadPlace(thread: Thread, review: Review | undefined, questions: QuestionPage[]): string {
   const a = thread.anchor;
   if (a.kind === "decision") return `Decision: ${a.question}`;
   if (a.kind !== "text") return describeAnchor(a);
-  return review?.aspects.find((x) => x.id === a.aspect)?.question ?? describeAnchor(a);
+  return review?.aspects.find((x) => x.id === a.aspect)?.question ?? questions.find((x) => x.id === a.aspect)?.title ?? describeAnchor(a);
 }
 
 /** The thread's aspect, file or decision is part of the shown round, so there is a place to take the reader to. */
-export function canLocate(thread: Thread, review: Review | undefined, decisions: Decisions | undefined): boolean {
+export function canLocate(thread: Thread, review: Review | undefined, decisions: Decisions | undefined, questions: QuestionPage[]): boolean {
   const a = thread.anchor;
   if (a.kind === "decision") return !!decisions?.entries.some((e) => e.id === a.decision);
-  if (a.kind === "text") return !!review?.aspects.some((x) => x.id === a.aspect);
+  if (a.kind === "text") return !!review?.aspects.some((x) => x.id === a.aspect) || questions.some((x) => x.id === a.aspect);
   return !!review?.diff.some((f) => f.path === a.file);
 }
 
@@ -61,7 +62,7 @@ export function useThreadFocus(): (thread: Thread) => void {
       setRequest(null);
       return reveal(here, ++run);
     }
-    const path = thread.anchor.kind === "text" ? `/aspects/${thread.anchor.aspect}` : thread.anchor.kind === "decision" ? "/decisions" : "/code";
+    const path = thread.anchor.kind === "text" ? `${isQuestionId(thread.anchor.aspect) ? "/questions" : "/aspects"}/${thread.anchor.aspect}` : thread.anchor.kind === "decision" ? "/decisions" : "/code";
     if (location.pathname !== path) navigate(review.link(path));
     setRequest(thread);
     waitFor(thread, ++run);

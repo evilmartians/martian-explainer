@@ -1,0 +1,36 @@
+#!/usr/bin/env node
+// Stands in for `claude -p --input-format stream-json --output-format stream-json` in the tests of the
+// question pages (questions.spec.ts): reads one user message per line and replies the way Claude Code
+// does, slowly enough for the page to be seen while it is written. A question with "fail" in it fails.
+import { createInterface } from "node:readline";
+
+const send = (line) => process.stdout.write(JSON.stringify(line) + "\n");
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const write = (text) => send({ type: "stream_event", event: { type: "content_block_delta", delta: { type: "text_delta", text } } });
+
+const PAGE = [
+  "# Cancelling orders\n\nAn order is cancelled by `cancelOrder` in `src/api/orders.ts:28-30`, not by `src/api/gone.ts`, see [the rest](#the-row).\n\n",
+  "@diff src/api/orders.ts\n\n## The row\n\nThe row is drawn in `OrderRow.tsx`:\n\n@code src/ui/OrderRow.tsx:1-18\n\n",
+  "```mermaid\nflowchart LR\n  Row --> Api\n```\n\nThat is all.\n",
+];
+
+for await (const line of createInterface({ input: process.stdin })) {
+  const text = JSON.parse(line).message?.content ?? "";
+  const question = text.match(/<question>\n([^]*)\n<\/question>/)?.[1];
+  if (question === undefined) {
+    send({ type: "result", result: "ready" });
+    continue;
+  }
+  if (question.includes("fail")) {
+    send({ type: "result", is_error: true, result: "out of tokens" });
+    continue;
+  }
+  send({ type: "assistant", message: { content: [{ type: "tool_use", name: "Read", input: { file_path: "src/api/orders.ts" } }] } });
+  await pause(700);
+  send({ type: "stream_event", event: { type: "message_start" } });
+  for (const part of PAGE) {
+    write(part);
+    await pause(700);
+  }
+  send({ type: "result", result: PAGE.join("") });
+}

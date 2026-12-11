@@ -1,25 +1,29 @@
-import { For, Show, createEffect, type JSX } from "solid-js";
+import { For, Show, createEffect, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
 import { A, useLocation, useNavigate } from "@solidjs/router";
 import { ReviewProvider, useReview } from "./review.tsx";
 import { CommentsProvider, useComments } from "./comments.tsx";
 import { DecisionsProvider, useDecisions } from "./decisions.tsx";
+import { QuestionsProvider, useQuestions } from "./questions.tsx";
 import { ViewedProvider } from "./viewed.tsx";
 import { serverConnected } from "./events.ts";
 import { useProgress } from "./progress.ts";
 import { FinishDialog, openFinishDialog } from "./components/FinishDialog.tsx";
+import { AskDialog, openAskDialog } from "./components/AskDialog.tsx";
 import { ThreadsMenu } from "./components/ThreadList.tsx";
 import { ThemePicker } from "./components/ThemePicker.tsx";
 import type { AgentState, RoundInfo } from "../core/types.ts";
-import { ArrowRightIcon, CircleCheckFillIcon } from "./icons.tsx";
+import { ArrowRightIcon, CircleCheckFillIcon, PlusIcon } from "./icons.tsx";
 
 export function App(props: { children?: JSX.Element }) {
   return (
     <ReviewProvider>
       <CommentsProvider>
         <DecisionsProvider>
-          <ViewedProvider>
-            <Layout>{props.children}</Layout>
-          </ViewedProvider>
+          <QuestionsProvider>
+            <ViewedProvider>
+              <Layout>{props.children}</Layout>
+            </ViewedProvider>
+          </QuestionsProvider>
         </DecisionsProvider>
       </CommentsProvider>
     </ReviewProvider>
@@ -30,17 +34,55 @@ function Layout(props: { children?: JSX.Element }) {
   const review = useReview();
   const comments = useComments();
   const decisions = useDecisions();
+  const questions = useQuestions();
   const progress = useProgress();
   // The tab tells how far the review is, so it can be left in the background while it is written.
   createEffect(() => {
     const p = progress();
     document.title = p ? `[${p.done}/${p.total}${p.stopped ? " stopped" : ""}] ${TITLE}` : TITLE;
   });
+  // The tabs of the question pages become one list when the bar has no room for them all.
+  // Their width is only known while they are shown, so a change in them shows them again to be measured.
+  const location = useLocation();
+  const navigate = useNavigate();
+  let nav: HTMLElement | undefined;
+  let tabsWidth = 0;
+  const [listed, setListed] = createSignal(false);
+  const fit = () => {
+    if (!nav) return;
+    const bar = nav.parentElement!;
+    const width = (els: Element[]) => els.reduce((sum, el) => sum + el.getBoundingClientRect().width + NAV_GAP, 0);
+    const items = [...nav.children];
+    const tabs = items.filter((el) => el.matches(".nav-question"));
+    if (!listed()) tabsWidth = width(tabs);
+    const rest = width(items.filter((el) => !el.matches(".nav-question, .nav-questions, .spinner")));
+    // Its column of the bar; where the bar wraps (a narrow window), a whole row of it.
+    const style = getComputedStyle(bar);
+    const room = style.display === "grid" ? nav.clientWidth : bar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    setListed(questions.pages().length > 0 && rest + tabsWidth > room + 1);
+  };
+  createEffect(
+    on(
+      () => questions.pages().map((p) => `${p.id}\n${p.title}\n${p.status}`).join("\n") + `\n${decisions()?.entries.length}\n${review()?.diff.length}`,
+      () => {
+        setListed(false);
+        // once the tabs are back in the page
+        queueMicrotask(fit);
+      },
+    ),
+  );
+  onMount(() => {
+    const observer = new ResizeObserver(fit);
+    observer.observe(nav!.parentElement!);
+    onCleanup(() => observer.disconnect());
+    void document.fonts?.ready.then(fit);
+  });
+  const currentQuestion = () => questions.pages().find((p) => location.pathname.endsWith(`/questions/${p.id}`))?.id ?? "";
   return (
     <>
       <div class="masthead" classList={{ finished: comments.state()?.finished }}>
         <header class="topbar">
-          <nav class="topbar-nav">
+          <nav class="topbar-nav" ref={nav}>
             {/* A diff-only round has no review to read: the tab stays in its place, so the bar does not jump, but leads nowhere. */}
             <Show
               when={!review()?.round.diffOnly}
@@ -81,6 +123,49 @@ function Layout(props: { children?: JSX.Element }) {
                   <span class="count">{n()}</span>
                 </A>
               )}
+            </Show>
+            {/* The reviewer's own questions: a tab for each page that answers one, and "+" to ask another. */}
+            <Show when={listed()}>
+              <select
+                class="round-picker nav-questions"
+                classList={{ active: !!currentQuestion() }}
+                value={currentQuestion()}
+                onChange={(e) => e.currentTarget.value && navigate(review.link(`/questions/${e.currentTarget.value}`))}
+                title="The pages that answer your questions"
+                aria-label="Question pages"
+              >
+                <option value="" disabled hidden>
+                  Questions · {questions.pages().length}
+                </option>
+                <For each={questions.pages()}>
+                  {(p) => (
+                    <option value={p.id} title={p.question}>
+                      {p.status === "writing" ? "Writing: " : p.status === "failed" ? "Failed: " : ""}
+                      {p.title}
+                    </option>
+                  )}
+                </For>
+              </select>
+              <Show when={questions.pages().some((p) => p.status === "writing")}>
+                <span class="spinner" aria-hidden="true" title="The agent is writing a page" />
+              </Show>
+            </Show>
+            <For each={listed() ? [] : questions.pages()}>
+              {(p) => (
+                <A class="nav-question" href={review.link(`/questions/${p.id}`)} activeClass="active" title={p.question}>
+                  <Show when={p.status === "writing"}>
+                    <span class="spinner" aria-hidden="true" />
+                  </Show>
+                  <span class="nav-question-title" classList={{ failed: p.status === "failed" }}>
+                    {p.title}
+                  </span>
+                </A>
+              )}
+            </For>
+            <Show when={questions()?.canAsk}>
+              <button class="icon-button nav-ask" title="Ask a question: the agent answers it with a page of its own" aria-label="Ask a question" onClick={openAskDialog}>
+                <PlusIcon />
+              </button>
             </Show>
           </nav>
           {/* In the true middle of the page, whatever the sides hold (the bar is a grid of two equal sides around it). */}
@@ -164,6 +249,7 @@ function Layout(props: { children?: JSX.Element }) {
         <div class="banner warning">Lost the connection to the mex server. It was closed or timed out; run /mex again to start a new review.</div>
       </Show>
       <FinishDialog />
+      <AskDialog />
       <main class="page">
         <Show when={!review.error()} fallback={<p class="error">Could not load the review: {review.error()}</p>}>
           {props.children}
@@ -174,6 +260,8 @@ function Layout(props: { children?: JSX.Element }) {
 }
 
 const TITLE = "martian explainer";
+/** The gap between the tabs of the top bar (styles.css). */
+const NAV_GAP = 2;
 
 const AGENT_STATUS: Record<AgentState, { label: string; title: string }> = {
   working: { label: "agent working", title: "The agent is writing the review." },

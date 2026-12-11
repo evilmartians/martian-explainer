@@ -5,11 +5,12 @@
 // (see threadFocus.ts), which may take the reader to another page.
 
 import { For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
-import type { Decisions, Review, Thread } from "../../core/types.ts";
+import type { Decisions, QuestionPage, Review, Thread } from "../../core/types.ts";
 import { anchorQuote, describeAnchor, lineLabel } from "../../core/anchor.ts";
 import { useComments } from "../comments.tsx";
 import { useReview } from "../review.tsx";
 import { useDecisions } from "../decisions.tsx";
+import { useQuestions } from "../questions.tsx";
 import { canLocate, threadPlace, useThreadFocus } from "../threadFocus.ts";
 import { CommentThread } from "./CommentThread.tsx";
 import { messageSummary } from "./TextComments.tsx";
@@ -36,12 +37,15 @@ const GONE_RANK = 3e6;
  * threads by line with those on the whole file first, then the decisions as
  * logged; the threads on an aspect or a decision stay in the order they were left.
  */
-function groupThreads(threads: Thread[], review: Review | undefined, decisions: Decisions | undefined): Group[] {
+function groupThreads(threads: Thread[], review: Review | undefined, decisions: Decisions | undefined, questions: QuestionPage[]): Group[] {
   const groups = new Map<string, Group & { rank: number }>();
   /** The group of a thread: its key and title, and its place among those of its kind (-1: gone). */
   const describe = (a: Thread["anchor"]): Omit<Group, "threads"> & { base: number; index: number } => {
     if (a.kind === "text") {
       const index = review?.aspects.findIndex((x) => x.id === a.aspect) ?? -1;
+      // The pages that answer the reviewer's questions come last, as their tabs do.
+      const page = questions.findIndex((x) => x.id === a.aspect);
+      if (index < 0 && page >= 0) return { key: `aspect:${a.aspect}`, title: questions[page].title, code: false, base: 2.5e6, index: page };
       return { key: `aspect:${a.aspect}`, title: review?.aspects[index]?.question ?? describeAnchor(a), code: false, base: 0, index };
     }
     if (a.kind === "decision") {
@@ -76,11 +80,12 @@ export function ThreadsMenu() {
   const comments = useComments();
   const review = useReview();
   const decisions = useDecisions();
+  const questions = useQuestions();
   const focus = useThreadFocus();
   const [open, setOpen] = createSignal(false);
   const threads = () => comments.state()?.threads ?? [];
   const waitingCount = () => threads().filter(waiting).length;
-  const groups = createMemo(() => groupThreads(threads(), review(), decisions()));
+  const groups = createMemo(() => groupThreads(threads(), review(), decisions(), questions.pages()));
   let root: HTMLDivElement | undefined;
 
   createEffect(() => {
@@ -130,8 +135,8 @@ export function ThreadsMenu() {
                       <button
                         class="threads-item"
                         role="menuitem"
-                        disabled={!canLocate(t, review(), decisions())}
-                        title={canLocate(t, review(), decisions()) ? undefined : GONE}
+                        disabled={!canLocate(t, review(), decisions(), questions.pages())}
+                        title={canLocate(t, review(), decisions(), questions.pages()) ? undefined : GONE}
                         onClick={() => {
                           setOpen(false);
                           focus(t);
@@ -167,6 +172,7 @@ export function ThreadsMenu() {
 export function ThreadsInFull(props: { threads: Thread[]; onShow?: () => void }) {
   const review = useReview();
   const decisions = useDecisions();
+  const questions = useQuestions();
   const focus = useThreadFocus();
   return (
     <div class="threads-full">
@@ -175,10 +181,10 @@ export function ThreadsInFull(props: { threads: Thread[]; onShow?: () => void })
           <section class="threads-full-item" data-thread-summary={t.id}>
             <div class="threads-item-head">
               <span class="threads-place" classList={{ code: t.anchor.kind === "line" || t.anchor.kind === "file" }}>
-                {threadPlace(t, review())}
+                {threadPlace(t, review(), questions.pages())}
               </span>
               <Show when={props.onShow}>
-                <Show when={canLocate(t, review(), decisions())} fallback={<span class="threads-meta" title={GONE}>not in the review any more</span>}>
+                <Show when={canLocate(t, review(), decisions(), questions.pages())} fallback={<span class="threads-meta" title={GONE}>not in the review any more</span>}>
                   <button
                     class="link-button threads-show"
                     onClick={() => {
