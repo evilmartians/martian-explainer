@@ -6,6 +6,7 @@ import { reviewContext } from "./answerer.ts";
 import { SILENCE_TIMEOUT_MS, askOrHang, type AgentSession, type OpenSession } from "./session.ts";
 
 /** A failure's reason is shown to the reviewer: one line of at most this many characters. */
+const STOPPED = "The review was finished before the page was written.";
 const MAX_REASON = 200;
 
 export interface ExplainerOptions {
@@ -83,6 +84,11 @@ export class Explainer {
     this.stopped = true;
     for (const session of this.sessions.values()) session.stop();
     this.sessions.clear();
+    // What was being written will not be: its page says so instead of waiting for ever.
+    for (const job of this.jobs.values()) {
+      if (job.status === "writing") Object.assign(job, { status: "failed", activity: undefined, error: STOPPED });
+    }
+    this.opts.onChange();
   }
 
   private saved(round: string): string[] {
@@ -91,10 +97,11 @@ export class Explainer {
   }
 
   private async write(job: QuestionJob) {
-    if (this.stopped) return;
-    const session = this.opts.open({ cwd: this.opts.cwd(job.round), instructions: INSTRUCTIONS, model: this.opts.model, log: this.opts.log });
-    this.sessions.set(key(job), session);
+    if (this.stopped) return this.fail(job, STOPPED);
+    let session: AgentSession | undefined;
     try {
+      session = this.opts.open({ cwd: this.opts.cwd(job.round), instructions: INSTRUCTIONS, model: this.opts.model, log: this.opts.log });
+      this.sessions.set(key(job), session);
       const reply = await askOrHang(
         session,
         await this.message(job),
@@ -121,15 +128,17 @@ export class Explainer {
       this.opts.onSaved?.();
     } catch (err) {
       if (this.stopped) return;
-      job.status = "failed";
-      job.activity = undefined;
-      job.error = (err as Error).message.trim().split("\n")[0].slice(0, MAX_REASON);
+      this.fail(job, (err as Error).message.trim().split("\n")[0].slice(0, MAX_REASON));
       this.log(`mex: writing the page for a question failed: ${(err as Error).message}`);
     } finally {
-      session.stop();
+      session?.stop();
       this.sessions.delete(key(job));
       this.opts.onChange();
     }
+  }
+
+  private fail(job: QuestionJob, error: string) {
+    Object.assign(job, { status: "failed", activity: undefined, error });
   }
 
   private async message(job: QuestionJob): Promise<string> {

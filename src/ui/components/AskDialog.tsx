@@ -58,7 +58,8 @@ export function AskDialog() {
           onKeyDown={(e) => {
             e.stopPropagation();
             if (e.key === "Escape") close();
-            if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+            // Enter in the question asks it; on a button it presses that button.
+            if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.target instanceof HTMLTextAreaElement) {
               e.preventDefault();
               void ask();
             }

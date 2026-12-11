@@ -189,6 +189,10 @@ test("commenting on the text closes the open file, so the comment is in sight", 
   await page.getByRole("button", { name: "Comment", exact: true }).click();
   await expect(page.locator(".file-pane")).toHaveCount(0);
   await expect(page.locator(".margin-card textarea")).toBeVisible();
+  // A file opened while the comment is being written stays open.
+  await page.locator(".prose a.file-link", { hasText: "orders.ts" }).click();
+  await expect(page.locator(".file-pane .diff-header")).toContainText("src/api/orders.ts");
+  await page.locator(".file-pane").getByRole("button", { name: "Close the file" }).click();
   await page.locator(".margin-card textarea").fill("Is it?");
   await page.locator(".margin-card textarea").press("ControlOrMeta+Enter");
   await expect(page.locator(".margin-card")).toContainText("Is it?");

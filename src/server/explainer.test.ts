@@ -76,3 +76,14 @@ test("an empty reply and a session gone silent are failures", async () => {
   await settled();
   assert.deepEqual(explainer.pending("01").map((j) => j.error), ["the page is empty", "the session went silent"]);
 });
+
+test("a page being written when the review is finished says so instead of waiting", async () => {
+  const { roundDir, explainer } = await setup(() => new Promise(() => {}));
+  explainer.ask("01", "How does it restart?");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  explainer.stop();
+  const [job] = explainer.pending("01");
+  assert.equal(job.status, "failed");
+  assert.match(job.error ?? "", /review was finished/);
+  assert.equal(existsSync(path.join(roundDir, "questions")), false);
+});

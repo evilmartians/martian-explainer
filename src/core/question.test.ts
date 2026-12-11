@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { formatQuestionFile, isQuestionId, parseQuestionFile, questionId, questionNumber, replyParts } from "./question.ts";
@@ -61,4 +61,31 @@ test("a page shows the change with @diff and the code as it is with @code", asyn
   assert.match(heading.type === "html" ? heading.html : "", /id="more"/);
   assert.equal(noLines.type === "code" && noLines.lines, null);
   assert.equal(outside.type === "code" && outside.lines, null);
+});
+
+test("a question without a word for its id is still a page, and a long first word does not make a long id", async () => {
+  assert.equal(questionId(1, "Почему так?"), "q01");
+  assert.equal(questionId(2, "x".repeat(300) + " is what?"), `q02-${"x".repeat(40)}`);
+  const projectDir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const targetDir = path.join(projectDir, ".mex", "reviews", "t");
+  const dir = path.join(targetDir, "01", "questions");
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, "q01.md"), "# Why\n\n> Почему так?\n\nBecause.\n");
+  assert.deepEqual((await new QuestionRenderer(targetDir, "01", []).saved()).map((p) => p.id), ["q01"]);
+});
+
+test("a link that leads out of the project is not a file of it", async () => {
+  const outside = await mkdtemp(path.join(tmpdir(), "mex-out-"));
+  await writeFile(path.join(outside, "secret.txt"), "secret\n");
+  const projectDir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const targetDir = path.join(projectDir, ".mex", "reviews", "t");
+  await mkdir(path.join(targetDir, "01"), { recursive: true });
+  await mkdir(path.join(projectDir, "src"));
+  await writeFile(path.join(projectDir, "src", "a.txt"), "one\n");
+  await symlink(outside, path.join(projectDir, "out"));
+  await symlink(path.join(projectDir, "src"), path.join(projectDir, "inside"));
+  const renderer = new QuestionRenderer(targetDir, "01", []);
+  assert.equal(await renderer.source("out/secret.txt"), null);
+  assert.deepEqual(await renderer.source("inside/a.txt"), ["one"]);
+  assert.deepEqual(await renderer.source("src/a.txt"), ["one"]);
 });

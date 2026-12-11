@@ -23,7 +23,8 @@ export function questionId(n: number, question: string): string {
   let slug = "";
   for (const w of words) {
     if (slug && slug.length + 1 + w.length > 40) break;
-    slug += (slug ? "-" : "") + w;
+    // a first word longer than that is cut: the id is a file name
+    slug += (slug ? "-" : "") + w.slice(0, 40);
   }
   return `q${String(n).padStart(2, "0")}${slug ? `-${slug}` : ""}`;
 }

@@ -1,4 +1,4 @@
-import { readFile, readdir, stat } from "node:fs/promises";
+import { readFile, readdir, realpath, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { MEDIA_URL, renderPageBody } from "./aspect.ts";
@@ -35,7 +35,7 @@ export class QuestionRenderer {
   /** The written pages of the round, by number. */
   async saved(): Promise<QuestionPage[]> {
     const dir = path.join(this.targetDir, this.round, QUESTIONS_DIR);
-    const names = existsSync(dir) ? (await readdir(dir)).filter((n) => n.endsWith(".md") && isQuestionId(n)).sort() : [];
+    const names = existsSync(dir) ? (await readdir(dir)).filter((n) => n.endsWith(".md") && isQuestionId(n.slice(0, -3))).sort() : [];
     return Promise.all(
       names.map(async (name) => {
         const id = name.replace(/\.md$/, "");
@@ -84,16 +84,19 @@ export class QuestionRenderer {
   }
 
   private async exists(file: string): Promise<boolean> {
-    const full = this.resolve(file);
+    const full = await this.resolve(file);
     return !!full && !!(await stat(full).catch(() => null))?.isFile();
   }
 
-  /** `file` in the reviewed project (the round's `source/` for a fixture); null outside it. */
-  private resolve(file: string): string | null {
+  /**
+   * `file` in the reviewed project (the round's `source/` for a fixture); null when there is none
+   * or it is outside the project, a link that leads out of it included.
+   */
+  private async resolve(file: string): Promise<string | null> {
     const source = roundSource(this.targetDir, this.round);
     if (!source) return null;
-    const full = path.resolve(source.dir, file);
-    return full.startsWith(source.dir + path.sep) ? full : null;
+    const [root, full] = await Promise.all([realpath(source.dir), realpath(path.resolve(source.dir, file))].map((p) => p.catch(() => null)));
+    return root && full?.startsWith(root + path.sep) ? full : null;
   }
 
   /** A file of the project as it is now, highlighted, a line each; null when there is none. */
@@ -118,7 +121,7 @@ export class QuestionRenderer {
   }
 
   private async read(file: string): Promise<string[] | null> {
-    const full = this.resolve(file);
+    const full = await this.resolve(file);
     if (!full) return null;
     const text = await readFile(full, "utf8").catch(() => null);
     if (text === null || text.includes("\0")) return null;

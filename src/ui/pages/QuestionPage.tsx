@@ -70,10 +70,13 @@ export function QuestionPage() {
   const selection = useSelectionPopover(() => root);
   // The file sits where the comments are: a comment being started on the text, and a thread
   // asked for from the list of conversations, take the half back so that they are on show.
-  createEffect(() => {
-    const focused = focusRequest()?.anchor;
-    if (search.file && (selection.quoting() || (focused?.kind === "text" && focused.aspect === params.id))) openFile(undefined);
-  });
+  // Only at the moment either begins: a file opened while the comment is written stays open.
+  createEffect(
+    on([selection.quoting, focusRequest], ([quoting, request]) => {
+      const focused = request?.anchor;
+      if (search.file && (quoting || (focused?.kind === "text" && focused.aspect === params.id))) openFile(undefined);
+    }),
+  );
 
   return (
     <Show when={questions() && review()} fallback={<p class="muted">Loading…</p>}>
