@@ -58,3 +58,9 @@ test("lineLabel and sameAnchor see the range start", () => {
   assert.equal(sameAnchor(decision, { ...decision, question: "Retry at all?" }), true);
   assert.equal(sameAnchor(decision, { ...decision, quote: "q" }), false);
 });
+
+test("a comment on a question page names the page's file, not an aspect", async () => {
+  const { describeAnchor } = await import("./anchor.ts");
+  assert.equal(describeAnchor({ kind: "text", aspect: "q01-how-it-restarts", quote: "x" }), "text of the page questions/q01-how-it-restarts.md");
+  assert.equal(describeAnchor({ kind: "text", aspect: "01-what", quote: "x" }), "text of aspect 01-what");
+});

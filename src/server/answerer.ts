@@ -1,15 +1,13 @@
-import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { loadDecisions } from "../core/decisions.ts";
 import type { CommentEvent } from "../core/types.ts";
 import type { Comments } from "./comments.ts";
-import type { AgentSession, OpenSession } from "./session.ts";
+import { QUESTIONS_DIR } from "../core/question.ts";
+import { SILENCE_TIMEOUT_MS, askOrHang, type AgentSession, type OpenSession } from "./session.ts";
 
 /** Above this many characters the review is not put into the first message; the agent reads the files itself. */
 const MAX_INLINE = 300_000;
-
-/** A turn that writes nothing for this long has hung. */
-const SILENCE_TIMEOUT_MS = 5 * 60_000;
 
 /** After this many failures in a row the answerer gives up. */
 const MAX_FAILURES = 3;
@@ -168,28 +166,8 @@ export class Answerer {
     return agent;
   }
 
-  /** One message to the session. Fails when it has neither written nor done anything for `SILENCE_TIMEOUT_MS`: an answer that is still coming is never cut off. */
-  private turn(agent: AgentSession, text: string, onText: (soFar: string) => void = () => {}, onActivity: (activity: string) => void = () => {}): Promise<string> {
-    let timer: NodeJS.Timeout;
-    let hung: (err: Error) => void;
-    const silence = new Promise<never>((_, reject) => (hung = reject));
-    const listen = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => hung(new Error("the session went silent")), this.opts.silenceTimeoutMs ?? SILENCE_TIMEOUT_MS);
-    };
-    listen();
-    const reply = agent.ask(
-      text,
-      (soFar) => {
-        listen();
-        onText(soFar);
-      },
-      (activity) => {
-        listen();
-        onActivity(activity);
-      },
-    );
-    return Promise.race([reply, silence]).finally(() => clearTimeout(timer));
+  private turn(agent: AgentSession, text: string, onText?: (soFar: string) => void, onActivity?: (activity: string) => void): Promise<string> {
+    return askOrHang(agent, text, this.opts.silenceTimeoutMs ?? SILENCE_TIMEOUT_MS, onText, onActivity);
   }
 }
 
@@ -209,29 +187,47 @@ A comment's \`changes\` are already noted: do not write them again. When the rev
 
 /** The first message: the round itself, so that most answers need no file reads. */
 async function reviewMessage(reviewDir: string, round: string): Promise<string> {
+  return `${await reviewContext(reviewDir, round)}\n\nReply with the single word: ready`;
+}
+
+/**
+ * A round for a headless session: the change, its explanation, the pages that
+ * answer the reviewer's questions, the previous round, the logged decisions.
+ * A round too large for one message is named instead, for the session to read.
+ */
+export async function reviewContext(reviewDir: string, round: string): Promise<string> {
   const roundDir = path.join(reviewDir, round);
-  const read = (file: string) => (existsSync(file) ? readFileSync(file, "utf8") : "");
+  // A file that is not there or cannot be read is left out: one such page must not take the rest away.
+  const read = (file: string) => {
+    try {
+      return readFileSync(file, "utf8");
+    } catch {
+      return "";
+    }
+  };
   const diff = read(path.join(roundDir, "diff.patch"));
-  const aspectsDir = path.join(roundDir, "aspects");
-  const aspects = existsSync(aspectsDir)
-    ? readdirSync(aspectsDir)
-        .filter((f) => f.endsWith(".md"))
-        .sort()
-        .map((f) => `<aspect id="${f.replace(/\.md$/, "")}">\n${read(path.join(aspectsDir, f))}\n</aspect>`)
-        .join("\n")
-    : "";
+  const files = (dir: string, tag: string) =>
+    existsSync(path.join(roundDir, dir))
+      ? readdirSync(path.join(roundDir, dir))
+          // only what can be read: a directory of such a name is not a page
+          .filter((f) => f.endsWith(".md") && statSync(path.join(roundDir, dir, f), { throwIfNoEntry: false })?.isFile())
+          .sort()
+          .map((f) => `<${tag} id="${f.replace(/\.md$/, "")}">\n${read(path.join(roundDir, dir, f))}\n</${tag}>`)
+          .join("\n")
+      : "";
+  const aspects = files("aspects", "aspect");
+  const questions = files(QUESTIONS_DIR, "page");
   const previous = read(path.join(roundDir, "previous.md"));
   const decisions = await decisionLog(reviewDir, round);
-  const ready = "Reply with the single word: ready";
-  if (diff.length + aspects.length + previous.length + decisions.length > MAX_INLINE) {
-    return `The review is in ${roundDir}: read \`diff.patch\` (the change) and every file in \`aspects/\` (the explanation the reviewer reads) now${previous ? ", and `previous.md` (the previous round of this review)" : ""}. ${ready}`;
+  if (diff.length + aspects.length + questions.length + previous.length + decisions.length > MAX_INLINE) {
+    return `The review is in ${roundDir}: read \`diff.patch\` (the change) and every file in \`aspects/\` (the explanation the reviewer reads) now${questions ? `, and those in \`${QUESTIONS_DIR}/\` (pages that answer the reviewer's questions)` : ""}${previous ? ", and `previous.md` (the previous round of this review)" : ""}.`;
   }
   return [
     `The change under review:\n\n<diff>\n${diff}\n</diff>`,
     `The explanation of it that the reviewer reads:\n\n${aspects}`,
+    questions && `Pages written to answer the reviewer's questions; a comment on the text of one has the page's id as its \`aspect\`:\n\n${questions}`,
     previous && `The previous round of this review, which this one follows up on:\n\n<previous>\n${previous}\n</previous>`,
     decisions && `Decisions logged while the change was made:\n\n<decisions>\n${decisions}\n</decisions>`,
-    ready,
   ]
     .filter(Boolean)
     .join("\n\n");

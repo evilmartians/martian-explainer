@@ -1,7 +1,8 @@
 // One SSE connection per tab. The server sends `reload` when the review
 // directory changes, `threads` when comment threads change, `viewed` when
-// files are marked as viewed, `decisions` when the decision log changes and
-// `draft` (with the text so far) while an answer is being written.
+// files are marked as viewed, `decisions` when the decision log changes,
+// `draft` (with the text so far) while an answer is being written and
+// `questions` when a page that answers a question is written further.
 
 import { createEffect, createSignal, onCleanup } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
@@ -12,7 +13,7 @@ const [connected, setConnected] = createSignal(true);
 source.addEventListener("hello", () => setConnected(true));
 source.addEventListener("error", () => setConnected(false));
 
-export type ServerEvent = "reload" | "threads" | "viewed" | "decisions" | "draft";
+export type ServerEvent = "reload" | "threads" | "viewed" | "decisions" | "draft" | "questions";
 
 /** False once the server has gone away (review finished or idle shutdown). */
 export const serverConnected = connected;

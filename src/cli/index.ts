@@ -29,7 +29,9 @@ const USAGE = `Usage:
   mex serve [--review <dir>] [--host H] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>] [--agent <${Object.keys(AGENTS).join("|")}>]
                                             --agent: comments are answered by a headless session of that agent and
                                             shown as they are written (model: $MEX_ANSWER_MODEL, default the agent's
-                                            own); \`mex wait\` gets a comment only when that session fails
+                                            own); \`mex wait\` gets a comment only when that session fails. A question
+                                            asked with "+" in the header gets a page written by another such session
+                                            (model: $MEX_EXPLAIN_MODEL, default the agent's own)
   mex wait  [--timeout <seconds>]           print the next UI event as JSON (or {"type":"timeout"})
   mex answer <thread-id> [text]             reply to a comment thread (text from the argument or stdin)
   mex threads [--round NN]                  print the comments of a round (default: the latest) as markdown

@@ -60,7 +60,47 @@ export interface Aspect {
 export type DetailsBlock =
   | { type: "html"; html: string }
   | { type: "diff"; ref: DiffRef; file: DiffFile | null }
-  | { type: "thread"; ref: ThreadRef; thread: Thread | null };
+  | { type: "thread"; ref: ThreadRef; thread: Thread | null }
+  | { type: "code"; ref: DiffRef; lines: CodeLine[] | null };
+
+/** A line of a file as it is now, for `@code` (question pages only): its number and highlighted HTML. */
+export interface CodeLine {
+  number: number;
+  html: string;
+}
+
+/**
+ * A page that answers a question the reviewer asked with the header's "+"
+ * (see core/question.ts): written by a headless session of the agent, shown
+ * while it is being written, saved as `questions/<id>.md` of the round.
+ */
+export interface QuestionPage {
+  /** `q01-<slug of the question>`; also what a comment on the page's text has as its `aspect`. */
+  id: string;
+  /** A few words for the tab; the question itself until the agent has written a title. */
+  title: string;
+  question: string;
+  /** `writing`: the agent is at it, `details` is what it has written so far. `failed`: it gave up, see `error`. */
+  status: "writing" | "done" | "failed";
+  /** What the agent is doing before it writes: `Reading src/a.ts`. */
+  activity?: string;
+  error?: string;
+  details: DetailsBlock[];
+}
+
+/** `GET /api/file?path=`: a file of the reviewed project as it is now, highlighted, a line each. */
+export interface ProjectFile {
+  path: string;
+  lines: string[];
+}
+
+/** `GET /api/questions` */
+export interface QuestionsState {
+  round: string;
+  /** Questions can be asked: the server has an agent to write the pages, and the round is the live one. */
+  canAsk: boolean;
+  pages: QuestionPage[];
+}
 
 /** `@thread 01/3`: thread 3 of round 01. */
 export interface ThreadRef {
@@ -170,7 +210,7 @@ export interface FileAnchor {
   file: string;
 }
 
-/** A piece of an aspect's text, identified by the quoted text itself. */
+/** A piece of an aspect's text (or of a question page's: `aspect` is then the page's id), identified by the quoted text itself. */
 export interface TextAnchor {
   kind: "text";
   aspect: string;

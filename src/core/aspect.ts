@@ -37,7 +37,7 @@ function media(mediaUrl: string): MarkedExtension {
  * point at the aspect page (with `query`, e.g. `?round=01` on a past round),
  * so a summary can link into the details from the main page too.
  */
-function aspectMarked(aspectId: string, mediaUrl: string, query: string, part: { summary: boolean }): Marked {
+function aspectMarked(aspectId: string, mediaUrl: string, query: string, part: { summary: boolean }, linkBase = "/aspects/"): Marked {
   const seen = new Map<string, number>();
   /** The links into this aspect's own sections, written `#section`; `walkTokens` rewrites their address. */
   const sections = new WeakSet<Token>();
@@ -85,7 +85,7 @@ function aspectMarked(aspectId: string, mediaUrl: string, query: string, part: {
     walkTokens(token) {
       if (token.type !== "link" || !token.href.startsWith("#")) return;
       sections.add(token);
-      token.href = `/aspects/${aspectId}${query}${token.href}`;
+      token.href = `${linkBase}${aspectId}${query}${token.href}`;
     },
   });
 }
@@ -232,7 +232,23 @@ function splitSummary(body: string): { summary: string; details: string; separat
   return { summary: body, details: "", separator: false, underline };
 }
 
-function renderDetails(md: Marked, details: string, diff: DiffFile[], thread: (ref: ThreadRef) => Thread | null): DetailsBlock[] {
+/**
+ * The text of a question page (see core/question.ts): the details of an aspect
+ * without its summary, under `/questions/<id>`. It also takes `@code
+ * path[:from-to]` lines, code as it is now; their `lines` are left for the
+ * caller to read.
+ */
+export function renderPageBody(
+  id: string,
+  body: string,
+  diff: DiffFile[],
+  opts: { thread?: (ref: ThreadRef) => Thread | null; mediaUrl?: string; linkQuery?: string } = {},
+): DetailsBlock[] {
+  const md = aspectMarked(id, opts.mediaUrl ?? MEDIA_URL, opts.linkQuery ?? "", { summary: false }, "/questions/");
+  return renderDetails(md, body, diff, opts.thread ?? (() => null), true);
+}
+
+function renderDetails(md: Marked, details: string, diff: DiffFile[], thread: (ref: ThreadRef) => Thread | null, code = false): DetailsBlock[] {
   const blocks: DetailsBlock[] = [];
   let prose: string[] = [];
   let inFence = false;
@@ -251,6 +267,13 @@ function renderDetails(md: Marked, details: string, diff: DiffFile[], thread: (r
         blocks.push({ type: "diff", ref, file: resolveDiffRef(diff, ref) });
         continue;
       }
+    }
+    const c = code && !inFence && line.match(/^@code\s+(.+?)\s*$/);
+    const cref = c && parseDiffRef(c[1]);
+    if (cref) {
+      flush();
+      blocks.push({ type: "code", ref: cref, lines: null });
+      continue;
     }
     const t = !inFence && line.match(/^@thread\s+(.+?)\s*$/);
     const tref = t && parseThreadRef(t[1]);

@@ -93,6 +93,21 @@ names what the thread is on (the quoted passage, or "Lines 23–27") with a summ
 reply box sit 4px in at 8px corners. Clicking the head folds the card to the head, where the first
 message (or the summary) then shows.
 
+## Side panel
+
+A page with a comment margin has two columns: the text, and a side panel that holds the comment cards.
+On a question page a file opened from the text takes the panel in place of the cards
+(`FilePane` in `src/ui/components/FilePane.tsx`); the text keeps its width whatever the panel holds.
+At 1180px and narrower the panel goes under the text. A file there is stacked with the text as an
+accordion: one of the two is folded to a bar (`.panel-bar`) that unfolds it, the text's at the top and
+the file's header stuck to the bottom of the window.
+
+## Question tabs
+
+Each question page has a tab after the fixed ones, with a spinner while it is written. When the tabs
+do not fit the bar they all become one select, "Questions · N", styled as the round picker and filled
+like an active tab when one of the pages is open.
+
 ## Summary lists, tables and diagrams
 
 An item of a summary list (a compromise, a change with a wide blast radius) has its title on a line of its

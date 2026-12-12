@@ -81,6 +81,10 @@ Subagents started with the Agent tool log their decisions too, into the checkout
 
 <img src="docs/decisions.jpg" alt="Martian Explainer review UI: decisions">
 
+### Ask your own question (experimental)
+
+The "+" after the last tab of the review asks a question of your own, about the change or the code around it. The agent answers with a new page in its own tab: the answer first, then the explanation with the code, diagrams and tables. A file name on the page opens that file beside the text. `MEX_EXPLAIN_MODEL` sets the model that writes these pages; by default it is the agent's own.
+
 ### Dev Containers
 
 Dev Containers in VS Code just work. Other IDEs may need:

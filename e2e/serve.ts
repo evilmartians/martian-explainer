@@ -21,9 +21,11 @@ export interface Served {
  * the server writes lands in the repository. Files a running server leaves in
  * a fixture (`server.json` would make `serve` think it is already running,
  * `viewed.json`) are not copied. Earlier rounds always keep their comments;
- * the live round keeps them only with `keepThreads`.
+ * the live round keeps them only with `keepThreads`. With `agent` the server
+ * has an agent to write the pages that answer questions: `fake-agent/claude`,
+ * found first on its PATH.
  */
-export async function serveFixture(fixture: string, opts: { keepThreads?: boolean } = {}): Promise<Served> {
+export async function serveFixture(fixture: string, opts: { keepThreads?: boolean; agent?: boolean } = {}): Promise<Served> {
   const dir = await mkdtemp(path.join(tmpdir(), "mex-fixture-"));
   await cp(fixture, dir, { recursive: true, filter: (src) => !/(^|\/)(server|viewed)\.json$/.test(src) });
   if (!opts.keepThreads) {
@@ -31,8 +33,9 @@ export async function serveFixture(fixture: string, opts: { keepThreads?: boolea
     await rm(path.join(dir, rounds.at(-1)!, "threads.json"), { force: true });
   }
 
-  const server = spawn(process.execPath, [CLI, "serve", "--foreground", "--no-open", "--review", dir, "--port", "0"], {
+  const server = spawn(process.execPath, [CLI, "serve", "--foreground", "--no-open", "--review", dir, "--port", "0", ...(opts.agent ? ["--agent", "claude"] : [])], {
     stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, PATH: `${path.join(ROOT, "e2e/fake-agent")}${path.delimiter}${process.env.PATH}` },
   });
   const stop = async () => {
     server.kill();

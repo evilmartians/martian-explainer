@@ -34,13 +34,14 @@ const REPHRASE = "Say this again in different words: it is not clear what it mea
  * which aspect a selection belongs to, ones carrying `data-decision` (the id,
  * with the question in `data-question`) which decision; `.thread[data-thread]`
  * marks a thread a selection can be quoted into. Returns the popover element to render and
- * the passage the user chose to comment on.
+ * the passage the user chose to comment on. `onStart` is called when a thread on the text is
+ * begun: a comment box opened, or the agent asked about a passage.
  *
  * Listens for mouseup on the whole document, not just `root`: a drag that
  * selects text in `root` can end anywhere, e.g. left of the column or on the
  * heading above it when selecting from the end back to the start.
  */
-export function useSelectionPopover(root: () => HTMLElement | undefined) {
+export function useSelectionPopover(root: () => HTMLElement | undefined, opts: { onStart?: () => void } = {}) {
   const comments = useComments();
   const [popover, setPopover] = createSignal<{ target: Target; quote: string; x: number; y: number } | null>(null);
   const [quoting, setQuoting] = createSignal<Quoting | null>(null);
@@ -69,15 +70,19 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
   };
   const comment = () => {
     const { target, quote } = popover()!;
-    if (target.kind === "new") setQuoting({ ...target.subject, quote });
-    else quoteInReply(target.threadId, quote);
+    if (target.kind === "new") {
+      setQuoting({ ...target.subject, quote });
+      opts.onStart?.();
+    } else quoteInReply(target.threadId, quote);
     close();
   };
   const ask = (request: string) => {
     const { target, quote } = popover()!;
     close();
-    if (target.kind === "new") void comments.start({ ...target.subject, quote }, request);
-    else void comments.reply(target.threadId, `> ${quote}\n\n${request}`);
+    if (target.kind === "new") {
+      opts.onStart?.();
+      void comments.start({ ...target.subject, quote }, request);
+    } else void comments.reply(target.threadId, `> ${quote}\n\n${request}`);
   };
 
   const Popover = () => (
