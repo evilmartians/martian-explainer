@@ -138,7 +138,7 @@ export function QuestionPage() {
                   </div>
                 </Show>
               </div>
-              <Show when={search.file}>{(file) => <FilePane file={file()} lines={search.lines} folded={shown() !== "file"} onUnfold={() => show("file")} onClose={() => openFile(undefined)} />}</Show>
+              <Show when={search.file}>{(file) => <FilePane file={file()} lines={search.lines} folded={stacked() && shown() !== "file"} onUnfold={() => show("file")} onClose={() => openFile(undefined)} />}</Show>
               <MarginThreads
                 text={() => textRoot}
                 aspects={[p().id]}

@@ -1,6 +1,7 @@
 // The pages that answer the reviewer's own questions (the header's "+"), from
-// `/api/questions`: refetched while one is being written and when the review
-// changes (their snippets are of its diff). Shared by the nav (a tab per
+// `/api/questions`: refetched while one is being written, when the review
+// changes (their snippets are of its diff) and when the window gets the focus
+// back (their code is the project's as it is now). Shared by the nav (a tab per
 // page), the page itself and whatever tells where a comment was left.
 
 import { createContext, onCleanup, useContext, type JSX } from "solid-js";

@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { loadDecisions } from "../core/decisions.ts";
 import type { CommentEvent } from "../core/types.ts";
@@ -202,7 +202,8 @@ export async function reviewContext(reviewDir: string, round: string): Promise<s
   const files = (dir: string, tag: string) =>
     existsSync(path.join(roundDir, dir))
       ? readdirSync(path.join(roundDir, dir))
-          .filter((f) => f.endsWith(".md"))
+          // only what can be read: a directory of such a name is not a page
+          .filter((f) => f.endsWith(".md") && statSync(path.join(roundDir, dir, f), { throwIfNoEntry: false })?.isFile())
           .sort()
           .map((f) => `<${tag} id="${f.replace(/\.md$/, "")}">\n${read(path.join(roundDir, dir, f))}\n</${tag}>`)
           .join("\n")

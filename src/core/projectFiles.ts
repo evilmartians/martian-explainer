@@ -1,4 +1,5 @@
 import { readFile, realpath, stat } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { git } from "./git.ts";
 import { highlightFile } from "./highlight.ts";
@@ -10,6 +11,8 @@ const MAX_HIGHLIGHT_LINES = 20_000;
 const MAX_BYTES = 2 * 1024 * 1024;
 /** How long git's answer about a file is kept: the ignore rules may change during a review. */
 const IGNORED_FOR_MS = 30_000;
+/** How many git processes ask about files at once. */
+const GIT_PROCESSES = 8;
 
 /**
  * The files of the reviewed project as they are now, for what shows code the
@@ -29,6 +32,8 @@ export class ProjectFiles {
   private targetDir: string;
   private files = new Map<string, { stamp: string; lines: Promise<string[] | null> }>();
   private ignored = new Map<string, { at: number; answer: Promise<boolean> }>();
+  private repositories = new Map<string, Promise<boolean>>();
+  private gits = new Limiter(GIT_PROCESSES);
 
   constructor(targetDir: string) {
     this.targetDir = targetDir;
@@ -44,7 +49,12 @@ export class ProjectFiles {
     const found = await this.find(round, file);
     if (!found) return null;
     let entry = this.files.get(found.full);
-    if (entry?.stamp !== found.stamp) this.files.set(found.full, (entry = { stamp: found.stamp, lines: read(found.full, file) }));
+    if (entry?.stamp !== found.stamp) {
+      const mine = (entry = { stamp: found.stamp, lines: read(found.full, file) });
+      this.files.set(found.full, mine);
+      // A file that could not be read is tried again the next time: it may be readable by then.
+      void mine.lines.then((lines) => lines === null && this.files.get(found.full) === mine && this.files.delete(found.full));
+    }
     return entry.lines;
   }
 
@@ -60,22 +70,72 @@ export class ProjectFiles {
     return { full, stamp: `${stats.mtimeMs}:${stats.size}` };
   }
 
-  /** Whether git ignores the file, or could not say: only its "no" shows a file. */
+  /**
+   * Whether git ignores the file, or could not say: only its "no" shows a file. Asked in the repository
+   * the file is in, which for a file of a submodule is the submodule (the project's own would not answer).
+   */
   private isIgnored(root: string, full: string): Promise<boolean> {
     const kept = this.ignored.get(full);
     if (kept && Date.now() - kept.at < IGNORED_FOR_MS) return kept.answer;
-    const answer = git(root, ["check-ignore", "-q", "--", full]).then(
-      () => true,
-      (err: { code?: unknown; stderr?: string }) => {
-        // 1: not ignored. A project that is not a repository has no ignore rules.
-        if (err.code === 1 || /not a git repository/i.test(err.stderr ?? "")) return false;
-        // Anything else (git could not be started, a path it will not look at) may pass in a moment: not kept.
+    const answer = this.gits.run(async () => {
+      const repo = repositoryOf(root, full);
+      // No repository around the file: is the project in one at all? Without one there are no ignore rules.
+      if (!repo && !(await this.inRepository(root))) return false;
+      try {
+        await git(repo ?? root, ["check-ignore", "-q", "--", full]);
+        return true;
+      } catch (err) {
+        // 1: not ignored. Anything else (git could not be started) may pass in a moment: not kept.
+        if ((err as { code?: unknown }).code === 1) return false;
         this.ignored.delete(full);
         return true;
-      },
-    );
+      }
+    });
     this.ignored.set(full, { at: Date.now(), answer });
     return answer;
+  }
+
+  private inRepository(root: string): Promise<boolean> {
+    let answer = this.repositories.get(root);
+    if (!answer) {
+      answer = git(root, ["rev-parse", "--is-inside-work-tree"]).then(
+        (out) => out.trim() === "true",
+        () => false,
+      );
+      this.repositories.set(root, answer);
+    }
+    return answer;
+  }
+}
+
+/** The nearest directory from the file's up to `root` that is a repository's working tree (has a `.git`). */
+function repositoryOf(root: string, full: string): string | null {
+  for (let dir = path.dirname(full); dir.startsWith(root); dir = path.dirname(dir)) {
+    if (existsSync(path.join(dir, ".git"))) return dir;
+    if (dir === root) break;
+  }
+  return null;
+}
+
+/** Runs at most `limit` tasks at a time: a page names many files, and each is a git process. */
+class Limiter {
+  private limit: number;
+  private running = 0;
+  private waiting: Array<() => void> = [];
+
+  constructor(limit: number) {
+    this.limit = limit;
+  }
+
+  async run<T>(task: () => Promise<T>): Promise<T> {
+    if (this.running >= this.limit) await new Promise<void>((go) => this.waiting.push(go));
+    this.running++;
+    try {
+      return await task();
+    } finally {
+      this.running--;
+      this.waiting.shift()?.();
+    }
   }
 }
 

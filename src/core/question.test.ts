@@ -111,4 +111,14 @@ test("what git ignores and git's own files are not shown; a file is read again w
   assert.deepEqual(await files.lines("01", "a.txt"), ["one"]);
   await writeFile(path.join(projectDir, "a.txt"), "one\ntwo\n");
   assert.deepEqual(await files.lines("01", "a.txt"), ["one", "two"]);
+  // A repository inside the project (a submodule) answers for its own files, by its own rules.
+  const inner = path.join(projectDir, "vendor", "lib");
+  await mkdir(inner, { recursive: true });
+  await git(inner, ["init", "-q"]);
+  await writeFile(path.join(inner, ".gitignore"), "secret.txt\n");
+  await writeFile(path.join(inner, "x.txt"), "x\n");
+  await writeFile(path.join(inner, "secret.txt"), "s\n");
+  assert.deepEqual(await files.lines("01", "vendor/lib/x.txt"), ["x"]);
+  assert.equal(await files.lines("01", "vendor/lib/secret.txt"), null);
+  assert.equal(await files.lines("01", "vendor/lib/.git/config"), null);
 });

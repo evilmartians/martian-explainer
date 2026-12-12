@@ -19,13 +19,17 @@ export function FilePane(props: { file: string; lines?: string; folded?: boolean
   // edited meanwhile), and what is shown stays as it is unless the file has changed.
   const [source, setSource] = createSignal<ProjectFile | null | undefined>(undefined, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
   const wanted = () => ({ file: props.file, round: review()?.round.id });
+  let loads = 0;
   const load = async () => {
+    const mine = ++loads;
     const { file, round } = wanted();
-    // A server that is gone answers nothing: the file is then not to be had, like one that is not there.
-    const found: ProjectFile | null = await fetch(`/api/file?${new URLSearchParams({ path: file, ...(round ? { round } : {}) })}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .catch(() => null);
-    if (wanted().file === file && wanted().round === round) setSource(found);
+    const answer = await fetch(`/api/file?${new URLSearchParams({ path: file, ...(round ? { round } : {}) })}`)
+      .then(async (res) => (res.ok ? ((await res.json()) as ProjectFile) : res.status === 404 ? null : undefined))
+      .catch(() => undefined);
+    // Only the answer to the last request counts: an earlier one that comes later holds an older file.
+    if (mine !== loads) return;
+    // No answer (the server is gone, or failed): the file that is shown stays; with none shown there is none to show.
+    if (answer !== undefined || source() === undefined) setSource(answer ?? null);
   };
   createEffect(
     on(createMemo(() => `${props.file}\n${review()?.round.id}`), () => {
@@ -42,11 +46,13 @@ export function FilePane(props: { file: string; lines?: string; folded?: boolean
   };
   const diffFile = () => review()?.diff.find((f) => f.path === props.file);
   const added = createMemo(() => new Set(diffFile()?.hunks.flatMap((h) => h.lines.flatMap((l) => (l.kind === "add" && l.newNumber !== null ? [l.newNumber] : []))) ?? []));
+  const loaded = createMemo(() => !!source());
   let body: HTMLDivElement | undefined;
   // The lines asked for come into view, a little below the top; without any the file starts at its top.
   createEffect(() => {
     const r = range();
-    if (!source() || !body || props.folded) return;
+    // When the file comes, not when it is read again: the reader's place in it is theirs.
+    if (!loaded() || !body || props.folded) return;
     const row = r ? body.querySelector<HTMLElement>(`[data-line="${r.from}"]`) : null;
     body.scrollTop = row ? Math.max(0, row.offsetTop - 60) : 0;
   });
