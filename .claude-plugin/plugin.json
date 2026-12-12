@@ -1,0 +1,17 @@
+{
+  "name": "mex",
+  "description": "Martian Explainer: review code changes by aspects in a local web UI",
+  "version": "0.2.0-fe17f61",
+  "author": {
+    "name": "Ivan Buryak"
+  },
+  "homepage": "https://github.com/evilmartians/martian-explainer#readme",
+  "repository": "https://github.com/evilmartians/martian-explainer",
+  "license": "MIT",
+  "keywords": [
+    "code-review",
+    "pull-request",
+    "diff",
+    "explain"
+  ]
+}
