@@ -1,0 +1,21 @@
+src/ui/components/TextComments.tsx
+  s_84323b06155082::t_b1e24bbc854d43 36-38,44,73-76,82-85,106
+src/ui/pages/QuestionPage.tsx
+  s_84323b06155082::t_b1e24bbc854d43 83-84,86,88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "82261c0448bfc21c6449a63c3e8f1d66b4c4458f",
+  "prompts": {},
+  "sessions": {
+    "s_84323b06155082": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "76a8183e-323c-48bd-ba54-1bc752323e06",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
