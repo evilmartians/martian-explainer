@@ -1,0 +1,30 @@
+e2e/questions.spec.ts
+  s_84323b06155082::t_da2242768f1f18 208-214,216,221
+  s_84323b06155082::t_1fbac5f3ba1c0a 215
+src/server/answerer.ts
+  s_84323b06155082::t_da2242768f1f18 200-207
+src/server/index.ts
+  s_84323b06155082::t_da2242768f1f18 230-231,235
+src/ui/components/TextComments.tsx
+  s_84323b06155082::t_da2242768f1f18 36-37,47-48,81,104
+src/ui/pages/QuestionPage.tsx
+  s_84323b06155082::t_da2242768f1f18 81-83,85,87-88
+src/core/projectFiles.ts
+  s_84323b06155082::t_da2242768f1f18 56-58,85-86,100,104,106-111,155-156
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "af38614d0b68e831cccb4c15eef5d581cea03f3c",
+  "prompts": {},
+  "sessions": {
+    "s_84323b06155082": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "76a8183e-323c-48bd-ba54-1bc752323e06",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
