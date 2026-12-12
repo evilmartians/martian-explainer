@@ -1,3 +1,4 @@
+import { QUESTIONS_DIR } from "./question.ts";
 import { readFile, readdir, writeFile, mkdir, rm, copyFile } from "node:fs/promises";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -441,7 +442,8 @@ async function previousRound(targetDir: string, id: string): Promise<string> {
   return [
     `# Round ${id} (${kind}): ${info.subject}`,
     "",
-    `The diff of that round is \`../${id}/diff.patch\`, its aspects are in \`../${id}/aspects/\`.`,
+    `The diff of that round is \`../${id}/diff.patch\`, its aspects are in \`../${id}/aspects/\`.` +
+      (existsSync(path.join(dir, QUESTIONS_DIR)) ? ` The pages written for the reviewer's own questions are in \`../${id}/${QUESTIONS_DIR}/\`.` : ""),
     "",
     "## Discussion",
     "",

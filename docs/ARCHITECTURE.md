@@ -37,18 +37,18 @@ Line numbers refer to the new version of the file (the old one for deleted files
 
 # UI
 
-A navigation bar on top switches between three pages:
+A navigation bar on top switches between the pages:
 
 - Main - the list of aspects: the question followed by its summary. Each aspect is clickable and opens its details page.
 - Code - GitHub-like diff of all the changes, with a collapsible file tree on the left. Files can be marked as viewed (the tree shows how many are left), and the keyboard moves through it: `j`/`k` from change to change, `n`/`p` file to file, `v` marks the file viewed and goes on to the next one, `c` comments on the current change, `?` lists the rest. A changed image is shown before and after: side by side, with a swipe line, or as an onion skin. The server reads both versions from the project's git objects by the ids in the diff, so nothing is shown for a diff whose objects were never fetched.
 
 - Decisions (alpha, Claude Code only) - the technical decisions behind the change, logged on the reviewed branch (see "Breadcrumbs" below). The link shows up only once there are some, so projects that do not log decisions see no trace of it. Each is a collapsed block with the question on top; expanding it shows the decision, why, the options not taken, the files it shaped (linked to the Code page when they are in the diff) and details such as an approved plan. A filter narrows the list to one source: the agent's own calls, discussed, asked, approved plans. A decision can be discussed like the rest of the review: select any piece of it, or expand it and press "Discuss" for the decision as a whole. The page updates as the agent logs more.
 
-- Question pages (experimental) - "+" after the last tab asks a question of the reviewer's own: about the change, or about the code around it. The agent answers with a new page that gets a tab of its own: the answer first, then the explanation with the code it talks about, diagrams and tables. The page opens at once and fills in as it is written; its text and the diffs in it are commented on like the rest of the review. "+" is there only while the server has an agent to write the pages (`mex serve --agent`, what the skills run) and the review is not finished.
+- Question pages (experimental) - "+" after the last tab asks a question of the reviewer's own: about the change, or about the code around it. The agent answers with a new page that gets a tab of its own: the answer first, then the explanation with the code it talks about, diagrams and tables. The page opens at once and fills in as it is written; its text and the diffs in it are commented on like the rest of the review. A file name on the page opens that file in a panel beside the text. "+" is there only while the server has an agent to write the pages (`mex serve --agent`, what the skills run) and the review is not finished.
 
 Aspect details page - the details part of the aspect rendered as prose with the referenced diffs inline. Back link to Main.
 
-Comments - GitHub-like comment threads, available on any piece of text of an aspect (select text, comment), on any line of a diff (on the Code page and in embedded snippets) and on the logged decisions. A comment is answered by a separate read-only session of the agent that the server runs, so the answer appears in the thread as it is written, and the thread can continue. If that session cannot run, the agent in the terminal answers instead.
+Comments - GitHub-like comment threads, available on any piece of text of an aspect or of a question page (select text, comment), on any line of a diff (on the Code page and in embedded snippets) and on the logged decisions. A comment is answered by a separate read-only session of the agent that the server runs, so the answer appears in the thread as it is written, and the thread can continue. If that session cannot run, the agent in the terminal answers instead.
 
 # Breadcrumbs: the decisions behind a change
 

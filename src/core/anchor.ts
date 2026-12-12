@@ -1,6 +1,7 @@
 // Comment anchors: what a thread is attached to. Shared by the server, the CLI
 // and the UI, so nothing here may touch Node APIs.
 
+import { QUESTIONS_DIR, isQuestionId } from "./question.ts";
 import type { Anchor, LineAnchor } from "./types.ts";
 
 /** The first line of a line anchor: its `startSide`/`startLine`, or the line itself. */
@@ -26,7 +27,8 @@ export function lineLabel(a: LineAnchor): string {
 /** How the agent and the UI refer to an anchor: `src/a.ts:12-15`, `src/a.ts (whole file)`. */
 export function describeAnchor(anchor: Anchor): string {
   if (anchor.kind === "file") return `${anchor.file} (whole file)`;
-  if (anchor.kind === "text") return `text of aspect ${anchor.aspect}`;
+  // A page that answers a question of the reviewer's is a file too, next to the aspects.
+  if (anchor.kind === "text") return isQuestionId(anchor.aspect) ? `text of the page ${QUESTIONS_DIR}/${anchor.aspect}.md` : `text of aspect ${anchor.aspect}`;
   if (anchor.kind === "decision") return `decision "${anchor.question}"`;
   const s = rangeStart(anchor);
   if (!isRange(anchor)) return `${anchor.file}:${anchor.line}${anchor.side === "old" ? " (deleted line)" : ""}`;

@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { formatQuestionFile, isQuestionId, parseQuestionFile, questionId, questionNumber, replyParts } from "./question.ts";
 import { QuestionRenderer } from "./questionPages.ts";
+import { ProjectFiles } from "./projectFiles.ts";
+import { git } from "./git.ts";
 import { parseDiff } from "./diff.ts";
 
 test("a question's id tells it from an aspect's", () => {
@@ -84,8 +86,27 @@ test("a link that leads out of the project is not a file of it", async () => {
   await writeFile(path.join(projectDir, "src", "a.txt"), "one\n");
   await symlink(outside, path.join(projectDir, "out"));
   await symlink(path.join(projectDir, "src"), path.join(projectDir, "inside"));
-  const renderer = new QuestionRenderer(targetDir, "01", []);
-  assert.equal(await renderer.source("out/secret.txt"), null);
-  assert.deepEqual(await renderer.source("inside/a.txt"), ["one"]);
-  assert.deepEqual(await renderer.source("src/a.txt"), ["one"]);
+  const files = new ProjectFiles(targetDir);
+  assert.equal(await files.lines("01", "out/secret.txt"), null);
+  assert.deepEqual(await files.lines("01", "inside/a.txt"), ["one"]);
+  assert.deepEqual(await files.lines("01", "src/a.txt"), ["one"]);
+  assert.equal(await files.lines("01", "../x"), null);
+});
+
+test("what git ignores and git's own files are not shown; a file is read again when it has changed", async () => {
+  const projectDir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const targetDir = path.join(projectDir, ".mex", "reviews", "t");
+  await mkdir(path.join(targetDir, "01"), { recursive: true });
+  await git(projectDir, ["init", "-q"]);
+  await writeFile(path.join(projectDir, ".gitignore"), ".env\n");
+  await writeFile(path.join(projectDir, ".env"), "KEY=1\n");
+  await writeFile(path.join(projectDir, "a.txt"), "one\n");
+  const files = new ProjectFiles(targetDir);
+  assert.equal(await files.lines("01", ".env"), null);
+  assert.equal(await files.exists("01", ".env"), false);
+  assert.equal(await files.lines("01", ".git/config"), null);
+  assert.deepEqual(await files.lines("01", ".gitignore"), [".env"]);
+  assert.deepEqual(await files.lines("01", "a.txt"), ["one"]);
+  await writeFile(path.join(projectDir, "a.txt"), "one\ntwo\n");
+  assert.deepEqual(await files.lines("01", "a.txt"), ["one", "two"]);
 });

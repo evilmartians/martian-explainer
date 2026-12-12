@@ -6,7 +6,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { listRounds, loadRound, projectDirOf, roundSource, type LoadedRound } from "../core/review.ts";
 import { QUESTIONS_DIR, replyParts } from "../core/question.ts";
-import { QuestionRenderer } from "../core/questionPages.ts";
+import { QuestionRenderer, type ParsedPage } from "../core/questionPages.ts";
+import { ProjectFiles } from "../core/projectFiles.ts";
 import { BREADCRUMBS_DIR } from "../core/breadcrumbs.ts";
 import { loadDecisions } from "../core/decisions.ts";
 import { highlightFile } from "../core/highlight.ts";
@@ -129,23 +130,33 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
           },
         })
       : null;
-  /** The written pages by round, rendered; anew after any change of the review's files. */
-  const savedQuestions = new Map<string, Promise<QuestionPage[]>>();
+  /** The files of the project that the pages show: highlighted once, and again when they change. */
+  const projectFiles = new ProjectFiles(opts.reviewDir);
+  /**
+   * The written pages by round as their files have them; anew after any change of the review's files.
+   * What they show of the project (the lines of `@code`) is added on every request, so it is never stale.
+   */
+  const savedQuestions = new Map<string, Promise<ParsedPage[]>>();
   const questions = async (round: string): Promise<QuestionsState> => {
-    const renderer = new QuestionRenderer(opts.reviewDir, round, (await state.get(round, false)).diff);
-    let saved = savedQuestions.get(round);
-    if (!saved) {
-      savedQuestions.set(round, (saved = renderer.saved()));
-      saved.catch(() => savedQuestions.delete(round));
+    const renderer = new QuestionRenderer(opts.reviewDir, round, (await state.get(round, false)).diff, projectFiles);
+    // The jobs first: one that is saved and dropped while the files are read is then in neither list
+    // only if it is taken out of this one, which happens when the files have it.
+    const jobs = explainer?.pending(round) ?? [];
+    let parsed = savedQuestions.get(round);
+    if (!parsed) {
+      savedQuestions.set(round, (parsed = renderer.parsed()));
+      parsed.catch(() => savedQuestions.delete(round));
     }
+    const saved = await Promise.all((await parsed).map((page) => renderer.shown(page)));
     const pending = await Promise.all(
-      (explainer?.pending(round) ?? []).map(async (job): Promise<QuestionPage> => {
-        const { title, body } = replyParts(job.reply, true);
-        return { id: job.id, title: title || job.question, question: job.question, status: job.status, activity: job.activity, error: job.error, details: await renderer.body(job.id, body) };
-      }),
+      jobs
+        .filter((job) => !saved.some((p) => p.id === job.id))
+        .map(async (job): Promise<QuestionPage> => {
+          const { title, body } = replyParts(job.reply, true);
+          return { id: job.id, title: title || job.question, question: job.question, status: job.status, activity: job.activity, error: job.error, details: await renderer.body(job.id, body) };
+        }),
     );
-    // A page is saved a moment before its job is dropped.
-    const pages = [...(await saved), ...pending.filter((p) => !existsSync(path.join(opts.reviewDir, round, QUESTIONS_DIR, `${p.id}.md`)))];
+    const pages = [...saved, ...pending];
     return { round, canAsk: !!explainer && round === latest() && !live().state().finished, pages };
   };
   const commentsOf = (round: string) => {
@@ -219,10 +230,9 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         return json(res, { id: job.id });
       }
       if (route === "GET /api/file") {
-        // Any file of the project, for the pane beside a question page; `QuestionRenderer` keeps to the project.
-        const round = roundParam(url);
+        // A file of the project, for the pane beside a question page; `ProjectFiles` says which may be shown.
         const file = url.searchParams.get("path") ?? "";
-        const lines = await new QuestionRenderer(opts.reviewDir, round, []).source(file);
+        const lines = await projectFiles.lines(roundParam(url), file);
         if (!lines) return json(res, { error: "no such file in the project" }, 404);
         return json(res, { path: file, lines } satisfies ProjectFile);
       }
