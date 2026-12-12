@@ -78,13 +78,14 @@ export function QuestionPage() {
   let root: HTMLDivElement | undefined;
   let textRoot: HTMLDivElement | undefined;
   const selection = useSelectionPopover(() => root);
-  // The file sits where the comments are: a comment being started on the text, and a thread
-  // asked for from the list of conversations, take the half back so that they are on show.
-  // Only at the moment either begins: a file opened while the comment is written stays open.
+  // The file sits where the comments are: a comment being started on the text, a passage the agent
+  // is asked about, and a thread asked for from the list of conversations, take the half back so that
+  // they are on show. Only at the moment either begins: a file opened while the comment is written stays open.
   createEffect(
-    on([selection.quoting, focusRequest], ([quoting, request]) => {
+    on([selection.quoting, selection.asked, focusRequest], ([quoting, asked, request], was) => {
       const focused = request?.anchor;
-      if (search.file && (quoting || (focused?.kind === "text" && focused.aspect === params.id))) openFile(undefined);
+      const started = quoting || asked !== (was?.[1] ?? 0);
+      if (search.file && (started || (focused?.kind === "text" && focused.aspect === params.id))) openFile(undefined);
     }),
   );
 

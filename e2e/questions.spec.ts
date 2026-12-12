@@ -205,11 +205,20 @@ test("commenting on the text closes the open file, so the comment is in sight", 
   await page.locator(".margin-card textarea").press("ControlOrMeta+Enter");
   await expect(page.locator(".margin-card")).toContainText("Is it?");
 
+  // Asking the agent about a passage starts a thread with no box: the file gives way to it as well.
+  await page.goto(`${mex.url}questions/${ID}?file=src/api/orders.ts`);
+  await expect(page.locator(".file-pane")).toBeVisible();
+  await page.locator(".aspect-text p", { hasText: "That is all." }).selectText();
+  await page.mouse.up();
+  await page.getByRole("button", { name: "Explain", exact: true }).click();
+  await expect(page.locator(".file-pane")).toHaveCount(0);
+  await expect(page.locator(".margin-card", { hasText: "Explain this, or tell me more about it." })).toBeVisible();
+
   // A thread asked for from the list while a file is open is shown too.
   await page.goto(`${mex.url}questions/${ID}?file=src/api/orders.ts`);
   await expect(page.locator(".file-pane")).toBeVisible();
   await page.getByRole("button", { name: /^Conversations/ }).click();
-  await page.locator(".threads-popup .threads-item").click();
+  await page.locator(".threads-popup .threads-item").first().click();
   await expect(page.locator(".file-pane")).toHaveCount(0);
   await expect(page.locator('[data-thread-id="1"]')).toBeInViewport();
 });

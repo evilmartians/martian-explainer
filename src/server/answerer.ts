@@ -197,7 +197,14 @@ async function reviewMessage(reviewDir: string, round: string): Promise<string> 
  */
 export async function reviewContext(reviewDir: string, round: string): Promise<string> {
   const roundDir = path.join(reviewDir, round);
-  const read = (file: string) => (existsSync(file) ? readFileSync(file, "utf8") : "");
+  // A file that is not there or cannot be read is left out: one such page must not take the rest away.
+  const read = (file: string) => {
+    try {
+      return readFileSync(file, "utf8");
+    } catch {
+      return "";
+    }
+  };
   const diff = read(path.join(roundDir, "diff.patch"));
   const files = (dir: string, tag: string) =>
     existsSync(path.join(roundDir, dir))

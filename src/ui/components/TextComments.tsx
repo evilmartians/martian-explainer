@@ -33,8 +33,8 @@ const REPHRASE = "Say this again in different words: it is not clear what it mea
  * Watches text selection inside `root`. Elements carrying `data-aspect` tell
  * which aspect a selection belongs to, ones carrying `data-decision` (the id,
  * with the question in `data-question`) which decision; `.thread[data-thread]`
- * marks a thread a selection can be quoted into. Returns the popover element to render and
- * the passage the user chose to comment on.
+ * marks a thread a selection can be quoted into. Returns the popover element to render,
+ * the passage the user chose to comment on, and `asked`, which changes when the agent is asked about one.
  *
  * Listens for mouseup on the whole document, not just `root`: a drag that
  * selects text in `root` can end anywhere, e.g. left of the column or on the
@@ -44,6 +44,8 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
   const comments = useComments();
   const [popover, setPopover] = createSignal<{ target: Target; quote: string; x: number; y: number } | null>(null);
   const [quoting, setQuoting] = createSignal<Quoting | null>(null);
+  // How many times the agent was asked about a selection (Explain, Rephrase): a thread started with no box to write in.
+  const [asked, setAsked] = createSignal(0);
 
   const onMouseUp = () => {
     setTimeout(() => {
@@ -76,6 +78,7 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
   const ask = (request: string) => {
     const { target, quote } = popover()!;
     close();
+    setAsked((n) => n + 1);
     if (target.kind === "new") void comments.start({ ...target.subject, quote }, request);
     else void comments.reply(target.threadId, `> ${quote}\n\n${request}`);
   };
@@ -98,7 +101,7 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
     </Show>
   );
 
-  return { Popover, quoting, setQuoting };
+  return { Popover, quoting, setQuoting, asked };
 }
 
 /**

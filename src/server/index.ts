@@ -227,10 +227,12 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       if (route === "GET /api/decisions") return json(res, await loadDecisions(opts.reviewDir, roundParam(url)));
       if (route === "GET /api/questions") return json(res, await questions(roundParam(url)));
       if (route === "POST /api/questions" || (req.method === "POST" && retryMatch)) {
+        // The body first: the checks below then hold at the moment the page is started, with nothing awaited between.
+        const question = retryMatch ? "" : requireText((await readJson<{ question: string }>(req)).question);
         if (!explainer) throw new HttpError(409, "questions need an agent to answer them: run `mex serve --agent <claude|codex|opencode>`");
         if (live().state().finished) throw new HttpError(409, "the review is finished");
         if (!canAsk(latest())) throw new HttpError(409, "there is no project to answer the question from");
-        const job = retryMatch ? explainer.retry(latest(), decodeURIComponent(retryMatch[1])) : explainer.ask(latest(), requireText((await readJson<{ question: string }>(req)).question));
+        const job = retryMatch ? explainer.retry(latest(), decodeURIComponent(retryMatch[1])) : explainer.ask(latest(), question);
         if (!job) throw new HttpError(404, "no such question");
         sse.broadcast("questions", {});
         return json(res, { id: job.id });

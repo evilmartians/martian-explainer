@@ -53,7 +53,9 @@ export class ProjectFiles {
       const mine = (entry = { stamp: found.stamp, lines: read(found.full, file) });
       this.files.set(found.full, mine);
       // A file that could not be read is tried again the next time: it may be readable by then.
-      void mine.lines.then((lines) => lines === null && this.files.get(found.full) === mine && this.files.delete(found.full));
+      void mine.lines
+        .then((lines) => lines === null, () => true)
+        .then((failed) => failed && this.files.get(found.full) === mine && this.files.delete(found.full));
     }
     return entry.lines;
   }
@@ -79,9 +81,9 @@ export class ProjectFiles {
     if (kept && Date.now() - kept.at < IGNORED_FOR_MS) return kept.answer;
     const answer = this.gits.run(async () => {
       const repo = repositoryOf(root, full);
-      // No repository around the file: is the project in one at all? Without one there are no ignore rules.
-      if (!repo && !(await this.inRepository(root))) return false;
       try {
+        // No repository around the file: is the project in one at all? Without one there are no ignore rules.
+        if (!repo && !(await this.inRepository(root))) return false;
         await git(repo ?? root, ["check-ignore", "-q", "--", full]);
         return true;
       } catch (err) {
@@ -95,12 +97,18 @@ export class ProjectFiles {
     return answer;
   }
 
+  /** Whether the project is inside a repository. Fails when git could not say, and asks again the next time. */
   private inRepository(root: string): Promise<boolean> {
     let answer = this.repositories.get(root);
     if (!answer) {
-      answer = git(root, ["rev-parse", "--is-inside-work-tree"]).then(
+      answer = git(root, ["rev-parse", "--is-inside-work-tree"], { LC_ALL: "C" }).then(
         (out) => out.trim() === "true",
-        () => false,
+        (err) => {
+          // git's own "no": any other failure (git could not be started, a repository it refuses) is not one.
+          if (/not a git repository/i.test(String((err as { stderr?: unknown }).stderr))) return false;
+          this.repositories.delete(root);
+          throw err;
+        },
       );
       this.repositories.set(root, answer);
     }
@@ -144,5 +152,6 @@ async function read(full: string, name: string): Promise<string[] | null> {
   if (text === null || text.includes("\0")) return null;
   const lines = text.split("\n");
   if (lines.at(-1) === "") lines.pop();
-  return highlightFile(lines.length > MAX_HIGHLIGHT_LINES ? "" : name, lines);
+  // A file the highlighter fails on is still shown, without colours.
+  return highlightFile(lines.length > MAX_HIGHLIGHT_LINES ? "" : name, lines).catch(() => highlightFile("", lines));
 }
