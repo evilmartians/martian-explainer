@@ -1,0 +1,39 @@
+src/ui/pages/QuestionPage.tsx
+  s_84323b06155082::t_82e4f9f8e0694a 1,56-65,67-68,70-76
+src/ui/App.tsx
+  s_84323b06155082::t_82e4f9f8e0694a 66,77-78
+src/core/projectFiles.ts
+  s_84323b06155082::t_82e4f9f8e0694a 9-12,21-22,31,57,63,65-77
+e2e/questions.spec.ts
+  s_84323b06155082::t_e5ce252114974e 119,122-126
+  s_84323b06155082::t_411034c862626b 120-121
+src/ui/questions.tsx
+  s_84323b06155082::t_82e4f9f8e0694a 26,28-31
+MVP.md
+  s_84323b06155082::t_dbab1dd0d4595f 95
+src/ui/components/FilePane.tsx
+  s_84323b06155082::t_82e4f9f8e0694a 1,18-30,32-34,36-38,74
+  s_84323b06155082::t_e5ce252114974e 31
+src/core/questionPages.ts
+  s_84323b06155082::t_82e4f9f8e0694a 47-48,50-53,58
+src/core/question.test.ts
+  s_84323b06155082::t_e5ce252114974e 76-77
+src/server/index.ts
+  s_84323b06155082::t_82e4f9f8e0694a 3,139-141,147-148,150-153,155,165,232
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "95e3c1061d5d37f7fdf53f1dc8b69e388e9a9a5e",
+  "prompts": {},
+  "sessions": {
+    "s_84323b06155082": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "76a8183e-323c-48bd-ba54-1bc752323e06",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
