@@ -1,0 +1,47 @@
+src/core/projectFiles.ts
+  s_84323b06155082::t_0a84411f4daba6 1-79
+src/core/question.test.ts
+  s_84323b06155082::t_0a84411f4daba6 8-9,89-111
+src/skills/mex.md
+  s_84323b06155082::t_a1d9cf4a917b32 101
+codex/skills/mex/SKILL.md
+  s_84323b06155082::t_afe67c1649296c 107
+src/core/anchor.ts
+  s_84323b06155082::t_a1d9cf4a917b32 4,30-31
+src/core/anchor.test.ts
+  s_84323b06155082::t_8101f126739b08 61-66
+docs/ARCHITECTURE.md
+  s_84323b06155082::t_0ad2f294d6895d 40,47,51
+standalone/mex/SKILL.md
+  s_84323b06155082::t_afe67c1649296c 109
+DESIGN.md
+  s_84323b06155082::t_0ad2f294d6895d 96-110
+skills/mex/SKILL.md
+  s_84323b06155082::t_afe67c1649296c 106
+src/core/review.ts
+  s_84323b06155082::t_a1d9cf4a917b32 1,445-446
+src/core/questionPages.ts
+  s_84323b06155082::t_0a84411f4daba6 1,5,7,17-18,20-24,29,32,36,41-44,52,57-60,62-69,74-79,82-83,96,108,110
+MVP.md
+  s_84323b06155082::t_0ad2f294d6895d 95,100,117
+src/server/index.ts
+  s_84323b06155082::t_0a84411f4daba6 9-10,133-139,141-148,150,152-157,159,233,235
+README.md
+  s_84323b06155082::t_0ad2f294d6895d 84-87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c3fbb0f098e5f089fab0f3db0df4183e9ead2499",
+  "prompts": {},
+  "sessions": {
+    "s_84323b06155082": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "76a8183e-323c-48bd-ba54-1bc752323e06",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
