@@ -73,6 +73,8 @@ test("a question without a word for its id is still a page, and a long first wor
   const dir = path.join(targetDir, "01", "questions");
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, "q01.md"), "# Why\n\n> Почему так?\n\nBecause.\n");
+  // What is not a file that can be read is not a page, and does not take the others with it.
+  await mkdir(path.join(dir, "q02-a-directory.md"));
   assert.deepEqual((await new QuestionRenderer(targetDir, "01", []).saved()).map((p) => p.id), ["q01"]);
 });
 

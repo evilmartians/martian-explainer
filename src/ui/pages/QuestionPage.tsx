@@ -1,4 +1,4 @@
-import { Show, createEffect, createSignal, on } from "solid-js";
+import { Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { A, useParams, useSearchParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
 import { useQuestions } from "../questions.tsx";
@@ -53,17 +53,27 @@ export function QuestionPage() {
   };
 
   // Which of the two panels is unfolded when they are stacked; side by side both are.
-  const [shown, setShown] = createSignal<Panel>("file");
-  let textScroll = 0;
-  const show = (panel: Panel) => {
-    if (panel === shown()) return;
-    const stacked = window.matchMedia(STACKED).matches && !!search.file;
-    // The folded text leaves a short page: it comes back where it was left.
-    if (stacked && panel === "file") textScroll = window.scrollY;
-    setShown(panel);
-    if (stacked && panel === "text") window.scrollTo(0, textScroll);
-  };
+  const [shown, show] = createSignal<Panel>("file");
   createEffect(on(() => [search.file, search.lines], () => show("file"), { defer: true }));
+  const narrow = window.matchMedia(STACKED);
+  const [stacked, setStacked] = createSignal(narrow.matches);
+  const onNarrow = () => setStacked(narrow.matches);
+  narrow.addEventListener("change", onNarrow);
+  onCleanup(() => narrow.removeEventListener("change", onNarrow));
+  // The folded text leaves a short page: where it was read is kept while it is in sight, and it comes
+  // back there however it is unfolded (its bar, the file closed, a wider window).
+  const folded = createMemo(() => stacked() && !!search.file && shown() === "file");
+  let textScroll = 0;
+  const onScroll = () => {
+    if (!folded()) textScroll = window.scrollY;
+  };
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onCleanup(() => window.removeEventListener("scroll", onScroll));
+  createEffect(
+    on(folded, (now, was) => {
+      if (was && !now) window.scrollTo(0, textScroll);
+    }),
+  );
 
   let root: HTMLDivElement | undefined;
   let textRoot: HTMLDivElement | undefined;

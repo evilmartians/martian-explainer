@@ -1,4 +1,4 @@
-import { For, Show, createEffect, createMemo, createResource } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { A } from "@solidjs/router";
 import type { ProjectFile } from "../../core/types.ts";
 import { useReview } from "../review.tsx";
@@ -15,13 +15,27 @@ import { ChevronRightIcon, XmarkIcon } from "../icons.tsx";
  */
 export function FilePane(props: { file: string; lines?: string; folded?: boolean; onUnfold?: () => void; onClose: () => void }) {
   const review = useReview();
-  const [source] = createResource(
-    () => ({ file: props.file, round: review()?.round.id }),
-    async ({ file, round }): Promise<ProjectFile | null> => {
-      const res = await fetch(`/api/file?${new URLSearchParams({ path: file, ...(round ? { round } : {}) })}`);
-      return res.ok ? res.json() : null;
-    },
+  // Not a resource: the file is read again when the reviewer comes back to the window (it may have been
+  // edited meanwhile), and what is shown stays as it is unless the file has changed.
+  const [source, setSource] = createSignal<ProjectFile | null | undefined>(undefined, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
+  const wanted = () => ({ file: props.file, round: review()?.round.id });
+  const load = async () => {
+    const { file, round } = wanted();
+    // A server that is gone answers nothing: the file is then not to be had, like one that is not there.
+    const found: ProjectFile | null = await fetch(`/api/file?${new URLSearchParams({ path: file, ...(round ? { round } : {}) })}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null);
+    if (wanted().file === file && wanted().round === round) setSource(found);
+  };
+  createEffect(
+    on(createMemo(() => `${props.file}\n${review()?.round.id}`), () => {
+      setSource(undefined);
+      void load();
+    }),
   );
+  const onFocus = () => void load();
+  window.addEventListener("focus", onFocus);
+  onCleanup(() => window.removeEventListener("focus", onFocus));
   const range = () => {
     const m = props.lines?.match(/^(\d+)(?:-(\d+))?$/);
     return m ? { from: Number(m[1]), to: Number(m[2] ?? m[1]) } : null;
@@ -57,7 +71,7 @@ export function FilePane(props: { file: string; lines?: string; folded?: boolean
         </span>
       </header>
       <div class="file-pane-body" ref={body}>
-        <Show when={!source.loading} fallback={<p class="muted file-pane-note">Loading…</p>}>
+        <Show when={source() !== undefined} fallback={<p class="muted file-pane-note">Loading…</p>}>
           <Show when={source()} fallback={<p class="muted file-pane-note">This file is not in the project as it is now.</p>}>
             {(s) => (
               <table class="diff-table">

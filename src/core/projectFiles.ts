@@ -6,6 +6,10 @@ import { roundSource } from "./review.ts";
 
 /** The largest file highlighted as a whole; a longer one is shown without colours. */
 const MAX_HIGHLIGHT_LINES = 20_000;
+/** The largest file shown at all: a bundle or a dump of megabytes is not read as code. */
+const MAX_BYTES = 2 * 1024 * 1024;
+/** How long git's answer about a file is kept: the ignore rules may change during a review. */
+const IGNORED_FOR_MS = 30_000;
 
 /**
  * The files of the reviewed project as they are now, for what shows code the
@@ -14,7 +18,8 @@ const MAX_HIGHLIGHT_LINES = 20_000;
  *
  * Only the project's own files: nothing outside it, a link that leads out of
  * it included, nothing of `.git`, and nothing git ignores, which is where the
- * secrets and the build output of a project are. A fixture's round reads from
+ * secrets and the build output of a project are; when git cannot be asked, the
+ * file is not shown. Nor is a file of more than 2 MB. A fixture's round reads from
  * its `source/` snapshot, all of it.
  *
  * A file is highlighted once and again when it has changed, so the pages can
@@ -23,7 +28,7 @@ const MAX_HIGHLIGHT_LINES = 20_000;
 export class ProjectFiles {
   private targetDir: string;
   private files = new Map<string, { stamp: string; lines: Promise<string[] | null> }>();
-  private ignored = new Map<string, Promise<boolean>>();
+  private ignored = new Map<string, { at: number; answer: Promise<boolean> }>();
 
   constructor(targetDir: string) {
     this.targetDir = targetDir;
@@ -49,23 +54,27 @@ export class ProjectFiles {
     const [root, full] = await Promise.all([realpath(source.dir), realpath(path.resolve(source.dir, file))].map((p) => p.catch(() => null)));
     if (!root || !full?.startsWith(root + path.sep)) return null;
     const stats = await stat(full).catch(() => null);
-    if (!stats?.isFile()) return null;
+    if (!stats?.isFile() || stats.size > MAX_BYTES) return null;
     const snapshot = source.dir === path.resolve(this.targetDir, round, "source");
     if (!snapshot && (path.relative(root, full).split(path.sep).includes(".git") || (await this.isIgnored(root, full)))) return null;
     return { full, stamp: `${stats.mtimeMs}:${stats.size}` };
   }
 
-  /** Asked of git once a file: the answer changes only with the project's ignore rules. */
+  /** Whether git ignores the file, or could not say: only its "no" shows a file. */
   private isIgnored(root: string, full: string): Promise<boolean> {
-    let answer = this.ignored.get(full);
-    if (!answer) {
-      // Exits with 1 for a file that is not ignored, and with 128 where there is no repository.
-      answer = git(root, ["check-ignore", "-q", "--", full]).then(
-        () => true,
-        () => false,
-      );
-      this.ignored.set(full, answer);
-    }
+    const kept = this.ignored.get(full);
+    if (kept && Date.now() - kept.at < IGNORED_FOR_MS) return kept.answer;
+    const answer = git(root, ["check-ignore", "-q", "--", full]).then(
+      () => true,
+      (err: { code?: unknown; stderr?: string }) => {
+        // 1: not ignored. A project that is not a repository has no ignore rules.
+        if (err.code === 1 || /not a git repository/i.test(err.stderr ?? "")) return false;
+        // Anything else (git could not be started, a path it will not look at) may pass in a moment: not kept.
+        this.ignored.delete(full);
+        return true;
+      },
+    );
+    this.ignored.set(full, { at: Date.now(), answer });
     return answer;
   }
 }

@@ -1,6 +1,6 @@
 import http from "node:http";
 import { tmpdir } from "node:os";
-import { watch, existsSync, createReadStream } from "node:fs";
+import { watch, existsSync, createReadStream, statSync } from "node:fs";
 import { readFile, writeFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -136,18 +136,23 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
    * The written pages by round as their files have them; anew after any change of the review's files.
    * What they show of the project (the lines of `@code`) is added on every request, so it is never stale.
    */
-  const savedQuestions = new Map<string, Promise<ParsedPage[]>>();
+  const savedQuestions = new Map<string, { stamp: number; pages: Promise<ParsedPage[]> }>();
+  // Only of the round being reviewed, and only where there is a project to look into (or a fixture's snapshot of one).
+  const canAsk = (round: string) => !!explainer && round === latest() && !live().state().finished && !!roundSource(opts.reviewDir, round);
   const questions = async (round: string): Promise<QuestionsState> => {
     const renderer = new QuestionRenderer(opts.reviewDir, round, (await state.get(round, false)).diff, projectFiles);
     // The jobs first: one that is saved and dropped while the files are read is then in neither list
     // only if it is taken out of this one, which happens when the files have it.
     const jobs = explainer?.pending(round) ?? [];
+    // A page may show a conversation (`@thread`): the round's threads are part of what it was parsed from.
+    const stamp = statSync(path.join(opts.reviewDir, round, THREADS_FILE), { throwIfNoEntry: false })?.mtimeMs ?? 0;
     let parsed = savedQuestions.get(round);
-    if (!parsed) {
-      savedQuestions.set(round, (parsed = renderer.parsed()));
-      parsed.catch(() => savedQuestions.delete(round));
+    if (parsed?.stamp !== stamp) {
+      const pages = renderer.parsed();
+      savedQuestions.set(round, (parsed = { stamp, pages }));
+      pages.catch(() => savedQuestions.delete(round));
     }
-    const saved = await Promise.all((await parsed).map((page) => renderer.shown(page)));
+    const saved = await Promise.all((await parsed.pages).map((page) => renderer.shown(page)));
     const pending = await Promise.all(
       jobs
         .filter((job) => !saved.some((p) => p.id === job.id))
@@ -157,7 +162,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         }),
     );
     const pages = [...saved, ...pending];
-    return { round, canAsk: !!explainer && round === latest() && !live().state().finished, pages };
+    return { round, canAsk: canAsk(round), pages };
   };
   const commentsOf = (round: string) => {
     let c = comments.get(round);
@@ -224,6 +229,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       if (route === "POST /api/questions" || (req.method === "POST" && retryMatch)) {
         if (!explainer) throw new HttpError(409, "questions need an agent to answer them: run `mex serve --agent <claude|codex|opencode>`");
         if (live().state().finished) throw new HttpError(409, "the review is finished");
+        if (!canAsk(latest())) throw new HttpError(409, "there is no project to answer the question from");
         const job = retryMatch ? explainer.retry(latest(), decodeURIComponent(retryMatch[1])) : explainer.ask(latest(), requireText((await readJson<{ question: string }>(req)).question));
         if (!job) throw new HttpError(404, "no such question");
         sse.broadcast("questions", {});

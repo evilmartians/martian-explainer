@@ -44,14 +44,18 @@ export class QuestionRenderer {
   async parsed(): Promise<ParsedPage[]> {
     const dir = path.join(this.targetDir, this.round, QUESTIONS_DIR);
     const names = existsSync(dir) ? (await readdir(dir)).filter((n) => n.endsWith(".md") && isQuestionId(n.slice(0, -3))).sort() : [];
-    return Promise.all(
-      names.map(async (name) => {
+    const pages = await Promise.all(
+      names.map(async (name): Promise<ParsedPage | null> => {
         const id = name.replace(/\.md$/, "");
-        const file = parseQuestionFile(await readFile(path.join(dir, name), "utf8"));
+        // What cannot be read (removed meanwhile, a directory of that name) is not a page: the others still are.
+        const source = await readFile(path.join(dir, name), "utf8").catch(() => null);
+        if (source === null) return null;
+        const file = parseQuestionFile(source);
         const question = file.question || file.title || id;
         return { id, title: file.title || oneLine(question), question, details: this.parse(id, file.body) };
       }),
     );
+    return pages.filter((p) => p !== null);
   }
 
   async shown(page: ParsedPage): Promise<QuestionPage> {

@@ -116,6 +116,14 @@ test("in a narrow window the text and the file are stacked, one of them folded t
   await expect(textBar).toHaveCount(0);
 
   // A file opens over the text, which is folded to a bar with its title.
+  await page.locator(".prose a.file-link", { hasText: "OrderRow.tsx" }).scrollIntoViewIfNeeded();
+  const readAt = await page.evaluate(() => (window.scrollBy(0, 150), window.scrollY));
+  expect(readAt).toBeGreaterThan(100);
+  await page.locator(".prose a.file-link", { hasText: "OrderRow.tsx" }).click();
+  await expect(page.locator(".aspect-text")).toBeHidden();
+  // Unfolded, the text is where it was read.
+  await textBar.click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(readAt);
   await page.locator(".prose a.file-link", { hasText: "orders.ts" }).click();
   await expect(pane.locator('tr[data-line="28"]')).toBeInViewport();
   await expect(page.locator(".aspect-text")).toBeHidden();

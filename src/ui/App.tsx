@@ -63,7 +63,7 @@ function Layout(props: { children?: JSX.Element }) {
   };
   createEffect(
     on(
-      () => questions.pages().map((p) => `${p.id}\n${p.title}\n${p.status}`).join("\n") + `\n${decisions()?.entries.length}\n${review()?.diff.length}`,
+      () => questions.pages().map((p) => `${p.id}\n${p.title}\n${p.status}`).join("\n") + `\n${decisions()?.entries.length}\n${review()?.diff.length}\n${questions()?.canAsk}\n${!!progress()}`,
       () => {
         setListed(false);
         // once the tabs are back in the page
@@ -74,6 +74,8 @@ function Layout(props: { children?: JSX.Element }) {
   onMount(() => {
     const observer = new ResizeObserver(fit);
     observer.observe(nav!.parentElement!);
+    // Its column narrows when the middle of the bar grows, which leaves the bar as wide as it was.
+    observer.observe(nav!);
     onCleanup(() => observer.disconnect());
     void document.fonts?.ready.then(fit);
   });

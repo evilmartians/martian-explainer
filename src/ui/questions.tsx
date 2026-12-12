@@ -23,8 +23,12 @@ export function QuestionsProvider(props: { children: JSX.Element }) {
   const review = useReview();
   const store = createLiveStore<QuestionsState>(() => `/api/questions${review.round() ? `?round=${review.round()}` : ""}`, "questions", "id");
   onCleanup(onServerEvent("reload", () => void store.refetch()));
-  // "Finish review" closes the questions too.
+  // A page may show a conversation, and "Finish review" closes the questions too.
   onCleanup(onServerEvent("threads", () => void store.refetch()));
+  // The code on the pages is the project's as it is now: looked at again when the reviewer comes back from the editor.
+  const onFocus = () => void store.refetch();
+  window.addEventListener("focus", onFocus);
+  onCleanup(() => window.removeEventListener("focus", onFocus));
   const api: QuestionsApi = Object.assign(() => store.get(), {
     pages: () => store.get()?.pages ?? [],
     ask: async (question: string) => {
