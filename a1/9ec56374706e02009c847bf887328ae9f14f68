@@ -1,0 +1,34 @@
+src/server/answerer.ts
+  s_84323b06155082::t_f10c60712eaaf7 205-206
+  s_84323b06155082::t_81ea1db66dfdb7 1
+src/ui/pages/QuestionPage.tsx
+  s_84323b06155082::t_f10c60712eaaf7 141
+docs/ARCHITECTURE.md
+  s_84323b06155082::t_f10c60712eaaf7 47
+src/core/projectFiles.ts
+  s_84323b06155082::t_f10c60712eaaf7 2,14-15,35-36,52-57,73-76,80-89,92-93,97-139
+src/core/question.test.ts
+  s_84323b06155082::t_81ea1db66dfdb7 114-123
+src/ui/components/FilePane.tsx
+  s_84323b06155082::t_f10c60712eaaf7 22,24,26-32,49,54-55
+src/ui/questions.tsx
+  s_84323b06155082::t_f10c60712eaaf7 2-4
+MVP.md
+  s_84323b06155082::t_f10c60712eaaf7 38,95,97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a19ec56374706e02009c847bf887328ae9f14f68",
+  "prompts": {},
+  "sessions": {
+    "s_84323b06155082": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "76a8183e-323c-48bd-ba54-1bc752323e06",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
