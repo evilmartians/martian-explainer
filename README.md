@@ -140,6 +140,13 @@ npx skills add https://github.com/evilmartians/martian-explainer/tree/plugin/sta
 
 - **Pi:** `/skill:mex [what]` reviews changes. `/skill:mex customize` copies the prompts into the project. Use Pi 1.10.0 or a compatible release with RPC `agent_settled` support.
 - **OpenCode:** `/mex [what]` reviews changes. `/mex customize` copies the prompts into the project. Use a release that supports `opencode acp` and exposes the configured `mex-answer` mode.
+- **Oh My Pi (OMP):** `/mex [what]` reviews changes. `/mex customize` copies the prompts into the project. The server runs `omp` over ACP with only `read`, `grep`, and `glob` enabled for comments and slices. Install the built skill for all projects and start a new OMP session:
+
+  ```sh
+  git clone --depth 1 --branch plugin https://github.com/evilmartians/martian-explainer.git ~/.local/share/martian-explainer
+  mkdir -p ~/.omp/agent/skills
+  ln -s ~/.local/share/martian-explainer/standalone/mex ~/.omp/agent/skills/
+  ```
 
 Keep the harness CLI on PATH so mex can start its read-only sessions. Stop a running review server before reopening that review in a different harness.
 
