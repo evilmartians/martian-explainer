@@ -21,7 +21,7 @@ import type { Anchor, Draft, InRound, ProjectFile, QuestionPage, QuestionsState,
 import { Comments, HttpError } from "./comments.ts";
 import { Answerer } from "./answerer.ts";
 import { Explainer } from "./explainer.ts";
-import { OPENCODE, openAcp } from "./acpSession.ts";
+import { OMP, OPENCODE, openAcp } from "./acpSession.ts";
 import { AgentWatch } from "./agentWatch.ts";
 import { openClaude } from "./claudeSession.ts";
 import { openCodex } from "./codexSession.ts";
@@ -33,6 +33,7 @@ export const AGENTS: Record<string, OpenSession> = {
   codex: openCodex,
   // Over the Agent Client Protocol.
   opencode: openAcp(OPENCODE),
+  omp: openAcp(OMP),
 };
 
 export interface ServerOptions {
@@ -229,7 +230,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       if (route === "POST /api/questions" || (req.method === "POST" && retryMatch)) {
         // The body first: the checks below then hold at the moment the page is started, with nothing awaited between.
         const question = retryMatch ? "" : requireText((await readJson<{ question: string }>(req)).question);
-        if (!explainer) throw new HttpError(409, "questions need an agent to answer them: run `mex serve --agent <claude|codex|opencode>`");
+        if (!explainer) throw new HttpError(409, `questions need an agent to answer them: run \`mex serve --agent <${Object.keys(AGENTS).join("|")}>\``);
         if (live().state().finished) throw new HttpError(409, "the review is finished");
         if (!canAsk(latest())) throw new HttpError(409, "there is no project to answer the question from");
         const job = retryMatch ? explainer.retry(latest(), decodeURIComponent(retryMatch[1])) : explainer.ask(latest(), question);
