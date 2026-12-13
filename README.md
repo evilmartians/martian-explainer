@@ -117,6 +117,16 @@ If you use the breadcrumbs plugin, update it too:
 claude plugin update mex-breadcrumbs@mex --scope local
 ```
 
+Oh My Pi (OMP):
+
+```sh
+cd ~/.local/share/martian-explainer
+git fetch --depth 1 origin plugin
+git reset --keep FETCH_HEAD
+```
+
+Then start a new OMP session.
+
 ### Commands
 
 In Codex, replace `/` with `$`.
