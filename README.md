@@ -115,6 +115,16 @@ If you use the breadcrumbs plugin, update it too:
 claude plugin update mex-breadcrumbs@mex --scope local
 ```
 
+Oh My Pi (OMP):
+
+```sh
+cd ~/.local/share/martian-explainer
+git fetch --depth 1 origin plugin
+git reset --keep FETCH_HEAD
+```
+
+Then start a new OMP session.
+
 ### Commands
 
 In Codex, replace `/` with `$`.
@@ -129,10 +139,20 @@ Running `/mex` again on something that was reviewed before starts a new round: o
 
 ### Other agents
 
-OpenCode can use mex as an [Agent Skill](https://agentskills.io/). It shows the installed skill as the same commands: `/mex [what]` to review changes and `/mex:customize` to copy the prompts into the project. Add `-g` to install it for all projects, or add the skill's directory to `.gitignore`.
+OpenCode and Oh My Pi (OMP) can use mex as a standalone [Agent Skill](https://agentskills.io/). Both use `/mex [what]` to review changes.
+
+**OpenCode**: use `/mex:customize` to copy the prompts into the project. Add `-g` to install the skill for all projects, or add the skill's directory to `.gitignore`.
 
 ```sh
 npx skills add https://github.com/evilmartians/martian-explainer/tree/plugin/standalone/mex
+```
+
+**Oh My Pi**: install the built skill for all projects and start a new OMP session. Use `/mex customize` to copy the prompts into the project. The server runs `omp` over ACP with only `read`, `grep`, and `glob` enabled for comments and questions.
+
+```sh
+git clone --depth 1 --branch plugin https://github.com/evilmartians/martian-explainer.git ~/.local/share/martian-explainer
+mkdir -p ~/.omp/agent/skills
+ln -s ~/.local/share/martian-explainer/standalone/mex ~/.omp/agent/skills/
 ```
 
 ## License

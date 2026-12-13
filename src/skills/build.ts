@@ -68,13 +68,18 @@ const VARIANTS: Variant[] = [
     customize: "$mex:customize",
   },
   {
-    // The Agent Skill for the agents that have no plugin of their own. Of those the server has
-    // an answering session for OpenCode alone (`AGENTS` in src/server/index.ts).
     file: "standalone/mex/SKILL.md",
     frontmatter: "",
     change: 'the user asked for (what they asked to review, called "the request" below)',
     cli: "The `mex` CLI is `dist/cli.js` next to this SKILL.md, run with Node: `node \"<this skill's directory>/dist/cli.js\"`. Resolve the absolute path of the skill directory once and use that command, written as `mex` below.",
-    setup: `The reviewer's comments are answered by a separate read-only session of your agent, which the \`mex\` server starts itself so that an answer is shown while it is being written. It can start one for OpenCode: that is \`--agent opencode\` in the commands below. If you are another agent, do not start the review: tell the user that Martian Explainer cannot answer comments through this agent yet (Claude Code and Codex have plugins of their own, see its README) and stop.
+    setup: `The server starts a separate read-only session of your agent to answer comments and questions. Replace \`AGENT\` in every command below with the agent running this skill, not another agent installed on the machine:
+
+- OpenCode: use \`--agent opencode\`.
+- Oh My Pi (OMP): use \`--agent omp\`.
+
+For any other agent, do not start the review. Tell the user that Martian Explainer cannot answer comments through this agent yet (Claude Code and Codex have plugins of their own, see the README).
+
+If the request is \`customize\`, run \`mex customize\` and stop.
 
 ## Sandbox
 
@@ -82,9 +87,9 @@ const VARIANTS: Variant[] = [
 
 `,
     mex: "mex",
-    agent: "opencode",
+    agent: "AGENT",
     review: "/mex",
-    customize: "/mex:customize",
+    customize: "/mex customize",
   },
 ];
 

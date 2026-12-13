@@ -42,6 +42,11 @@ export function opencodeEnv(current: string | undefined = process.env.OPENCODE_C
 
 export const OPENCODE: AcpAgent = { command: "opencode", args: ["acp"], mode: OPENCODE_MODE, env: opencodeEnv };
 
+export const OMP: AcpAgent = {
+  command: "omp",
+  args: ["--mode=acp", "--no-session", "--no-tools", "--tools=read,grep,glob", "--no-skills", "--no-context-files", "--no-extensions"],
+};
+
 /** The JSON-RPC 2.0 messages of the protocol this reads (https://agentclientprotocol.com). */
 interface Incoming {
   id?: number | string;
