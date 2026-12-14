@@ -1,0 +1,47 @@
+src/core/grillQuestion.ts
+  s_204885aec22800::t_d9cc1e48ce9bee 50-58
+src/ui/comments.tsx
+  s_204885aec22800::t_d9cc1e48ce9bee 49-50,152-153
+docs/ARCHITECTURE.md
+  s_204885aec22800::t_d9cc1e48ce9bee 71
+skills/grill/SKILL.md
+  s_204885aec22800::t_d9cc1e48ce9bee 81,83,85-86
+src/core/threads.test.ts
+  s_204885aec22800::t_d9cc1e48ce9bee 49
+src/server/comments.ts
+  s_204885aec22800::t_d9cc1e48ce9bee 5,8-10,216-226
+src/ui/components/GrillFinishDialog.tsx
+  s_204885aec22800::t_d9cc1e48ce9bee 85,101
+src/ui/pages/GrillPage.tsx
+  s_204885aec22800::t_d9cc1e48ce9bee 3,16-18,106,173-179
+e2e/grill.spec.ts
+  s_204885aec22800::t_d9cc1e48ce9bee 55-56,70-82
+src/core/types.ts
+  s_204885aec22800::t_d9cc1e48ce9bee 278
+src/server/comments.test.ts
+  s_204885aec22800::t_d9cc1e48ce9bee 197-209
+src/server/index.ts
+  s_204885aec22800::t_d9cc1e48ce9bee 225,298
+src/server/grillBrief.ts
+  s_204885aec22800::t_d9cc1e48ce9bee 20-21
+src/ui/App.tsx
+  s_204885aec22800::t_d9cc1e48ce9bee 99
+src/core/threads.ts
+  s_204885aec22800::t_d9cc1e48ce9bee 160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "680c5a0f7f13c8d13b4742be56bd4c1a48feea9e",
+  "prompts": {},
+  "sessions": {
+    "s_204885aec22800": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "95275e33-3b02-4e2b-b46f-6d1a7528d462",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
