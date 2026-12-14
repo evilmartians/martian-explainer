@@ -3566,26 +3566,18 @@ body {
   box-shadow: inset 0 0 0 1px var(--ring);
 }
 
-/* Who started a thread: the agent (violet, as its name in a thread) or the reviewer. */
+/* Who started a thread: the agent (violet, as its name in a thread) or the reviewer, by their icon in that colour. */
 .avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  color: var(--bg);
-}
-.avatar .icon {
-  width: 12px;
-  height: 12px;
 }
 .avatar-agent {
-  background: var(--done);
+  color: var(--done);
 }
 .avatar-user {
-  background: var(--fg-muted);
+  color: var(--fg-muted);
 }
 .inline-card-head .avatar {
   align-self: center;
@@ -3615,9 +3607,16 @@ body {
   border: 0;
   border-radius: 50%;
   background: none;
-  box-shadow: 0 0 0 2px var(--bg);
   cursor: pointer;
   transition: transform 120ms var(--ease-out);
+}
+/* In the gutter the icon lies on a round plate of the page, told apart from the line by a translucent edge. */
+.thread-avatar .avatar {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--ring-strong);
 }
 .thread-avatar:hover {
   transform: scale(1.1);

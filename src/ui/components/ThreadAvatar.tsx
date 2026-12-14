@@ -1,7 +1,7 @@
 import { For, Show } from "solid-js";
 import type { Thread } from "../../core/types.ts";
 import { lineLabel, openedByAgent } from "../../core/anchor.ts";
-import { PersonIcon, SparkleIcon } from "../icons.tsx";
+import { PersonIcon, RobotIcon } from "../icons.tsx";
 import { unfoldThread } from "../hiddenThreads.ts";
 
 /** Who started a thread: the agent (a remark it left on the code) or the reviewer. */
@@ -10,7 +10,7 @@ export function ThreadAvatar(props: { thread: Thread }) {
   return (
     <span class="avatar" classList={{ "avatar-agent": agent(), "avatar-user": !agent() }} aria-hidden="true">
       <Show when={agent()} fallback={<PersonIcon />}>
-        <SparkleIcon />
+        <RobotIcon />
       </Show>
     </span>
   );

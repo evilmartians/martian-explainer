@@ -219,7 +219,10 @@ async function customize() {
     await copyFile(builtinPrompt(name), target);
     copied.push(target);
   }
-  if (copied.length === 0) fail(`mex customize: ${PROMPTS.map((n) => path.join(".mex", n)).join(" and ")} already exist`);
+  if (copied.length === 0) {
+    const names = PROMPTS.map((n) => path.join(".mex", n));
+    fail(`mex customize: ${names.slice(0, -1).join(", ")} and ${names.at(-1)} already exist`);
+  }
   for (const file of copied) console.log(`Prompt file: ${file}`);
 }
 
