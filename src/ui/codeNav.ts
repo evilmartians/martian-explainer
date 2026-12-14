@@ -23,6 +23,8 @@ const CHANGE = "tr.chg-start";
 const FILE = "section.diff";
 const COLLAPSED = `${FILE}.collapsed`;
 const THREAD = "tr.comment-row, .file-threads:not(.folded), .thread-avatars";
+/** The threads at a stop of THREAD: two can end on one line. A comment being started is not one yet. */
+const threadsAt = (el: HTMLElement) => el.querySelectorAll(".inline-card:not(.composing), .thread-avatar").length;
 
 /** What a file is told by: its `data-nav`, else its path. */
 const navId = (el: HTMLElement) => el.dataset.nav ?? el.dataset.path;
@@ -165,14 +167,17 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
 
   const fileOf = (path: string) => all(FILE).find((f) => navId(f) === path);
 
-  /** How many of the `selector` targets are behind the reader, and how many there are, as the next step sees them. */
-  const positionOf = (selector: string, count: Count): { index: number; total: number } => {
+  /**
+   * How many of the `selector` targets are behind the reader, and how many there are, as the next step sees them.
+   * `weight`: how many a target counts for (a collapsed file counts for what `count` says).
+   */
+  const positionOf = (selector: string, count: Count, weight: (el: HTMLElement) => number = () => 1): { index: number; total: number } => {
     const stops = stopsOf(selector, count);
     const { behind } = locate(stops, line());
     let index = 0;
     let total = 0;
     stops.forEach((el, i) => {
-      const n = el.matches(FILE) ? count(navId(el)!) : 1;
+      const n = el.matches(FILE) ? count(navId(el)!) : weight(el);
       total += n;
       if (i < behind) index += n;
     });
@@ -260,7 +265,7 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
      */
     position: (count: Count) => positionOf(CHANGE, count),
     /** The same for the comment threads: a row of them under a line, a file's threads, folded avatars; a collapsed file counts for all it holds. */
-    threadPosition: (count: Count) => positionOf(THREAD, count),
+    threadPosition: (count: Count) => positionOf(THREAD, count, threadsAt),
     clearFocus: () => mark(null),
     focusChange,
   };

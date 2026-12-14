@@ -290,3 +290,24 @@ test("the toolbar steps through the comments in the order of the page: the files
   await expect(counter).toHaveText(/1\s*of 2/);
   await expect(page.locator('section.diff[data-path="core/filter.ts"] tr.line[data-line-key="new:12"] .thread-avatar')).toBeInViewport();
 });
+
+test("two threads that end on one line count as two in the toolbar, open or folded to avatars", async ({ page, mex }) => {
+  cli(mex.dir, ["comment", "core/filter.ts:11-12"], "On the scope.");
+  const res = await fetch(`${mex.url}api/threads`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ anchor: { kind: "line", file: "core/filter.ts", side: "new", line: 12 }, text: "The reviewer's question." }),
+  });
+  expect(res.ok).toBe(true);
+  const counter = page.locator(".thread-nav .change-pos");
+
+  await page.goto(`${mex.url}code`);
+  await expect(page.locator('section.diff[data-path="core/filter.ts"] tr.comment-row .line-thread')).toHaveCount(2);
+  await expect(counter).toHaveText(/–\s*of 2/);
+  // One stop for the row, which holds both.
+  await page.getByRole("button", { name: "Next comment" }).click();
+  await expect(counter).toHaveText(/2\s*of 2/);
+  await page.keyboard.press("h");
+  await expect(page.locator('section.diff[data-path="core/filter.ts"] tr.line[data-line-key="new:12"] .thread-avatar')).toHaveCount(2);
+  await expect(counter).toHaveText(/of 2$/);
+});
