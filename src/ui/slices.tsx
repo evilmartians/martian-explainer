@@ -3,9 +3,9 @@
 // gets the focus back (their code is the project's as it is now). Shared by the ribbon (an item per
 // slice), the slice's two pages and whatever tells where a comment was left.
 
-import { createContext, createMemo, onCleanup, untrack, useContext, type JSX } from "solid-js";
+import { createContext, createMemo, onCleanup, useContext, type JSX } from "solid-js";
 import type { DiffFile, DiffRef, SlicePage, SlicesState } from "../core/types.ts";
-import { OTHER_ID, otherDiff, sliceDiff } from "../core/slice.ts";
+import { OTHER_ID, otherDiff, otherOf, sliceDiff } from "../core/slice.ts";
 import { createLiveStore, onServerEvent, postJson } from "./events.ts";
 import { useReview } from "./review.tsx";
 
@@ -47,24 +47,37 @@ export function SlicesProvider(props: { children: JSX.Element }) {
   window.addEventListener("focus", onFocus);
   onCleanup(() => window.removeEventListener("focus", onFocus));
   const pages = () => store.get()?.pages ?? [];
-  // The diffs are cut again only when what they are cut by has changed: a slice that is being written
-  // refetches the list several times a second, and the files of a diff on screen must stay the same objects.
-  const cuts = createMemo(() => JSON.stringify([store.get()?.otherReady, pages().map((p) => [p.id, p.proposed && p.status === "done", p.refs.map((r) => [r.path, r.from, r.to])])]));
+  // A slice's diff is cut again only when what it is cut by has changed (its own `@slice` lines, the round's diff):
+  // a slice that is being written refetches the list several times a second and names its part line by line, and
+  // the files of another slice's diff on screen must stay the same objects, or they are rendered anew.
+  const cut = new Map<string, { by: string; files: DiffFile[] }>();
+  const cached = (id: string, by: string, files: () => DiffFile[]) => {
+    let entry = cut.get(id);
+    if (entry?.by !== by) cut.set(id, (entry = { by, files: files() }));
+    return entry.files;
+  };
+  const refsOf = (p: SlicePage) => p.refs.map((r): DiffRef => ({ path: r.path, from: r.from, to: r.to }));
   const diffs = createMemo(() => {
-    cuts();
     const diff = review()?.diff ?? [];
-    // Read without tracking the pages themselves: `cuts` says when they matter.
-    const list = untrack(() => pages().map((p) => ({ id: p.id, named: p.proposed && p.status === "done", refs: p.refs.map((r): DiffRef => ({ ...r })) })));
-    const otherReady = untrack(() => store.get()?.otherReady);
-    const found = new Map(list.map((p) => [p.id, sliceDiff(diff, p.refs)]));
-    const other = otherReady ? otherDiff(diff, list.filter((p) => p.named).map((p) => p.refs)) : [];
+    const of = `${review()?.round.id}\n${diff.map((f) => f.key).join("\n")}`;
+    const found = new Map(pages().map((p) => [p.id, cached(p.id, `${of}\n${JSON.stringify(refsOf(p))}`, () => sliceDiff(diff, refsOf(p)))]));
+    const others = otherOf(pages())?.map(refsOf);
+    const other = others ? cached(OTHER_ID, `${of}\n${JSON.stringify(others)}`, () => otherDiff(diff, others)) : [];
     if (other.length > 0) found.set(OTHER_ID, other);
+    for (const id of cut.keys()) if (id !== OTHER_ID && !found.has(id)) cut.delete(id);
     return found;
   });
-  const items = createMemo((): SliceItem[] => [
-    ...pages().map((page) => ({ id: page.id, title: page.title, page, diff: diffs().get(page.id) ?? [] })),
-    ...(diffs().has(OTHER_ID) ? [{ id: OTHER_ID, title: OTHER_TITLE, diff: diffs().get(OTHER_ID)! }] : []),
-  ]);
+  // The items too stay the same objects while nothing of them has changed: the ribbon renders one link for each.
+  const items = createMemo<SliceItem[]>((prev) => {
+    const keep = (item: SliceItem) => {
+      const was = prev.find((i) => i.id === item.id);
+      return was && was.title === item.title && was.page === item.page && was.diff === item.diff ? was : item;
+    };
+    return [
+      ...pages().map((page) => keep({ id: page.id, title: page.title, page, diff: diffs().get(page.id) ?? [] })),
+      ...(diffs().has(OTHER_ID) ? [keep({ id: OTHER_ID, title: OTHER_TITLE, diff: diffs().get(OTHER_ID)! })] : []),
+    ];
+  }, []);
   const api: SlicesApi = Object.assign(() => store.get(), {
     pages,
     items,
@@ -87,6 +100,9 @@ export function useSlices(): SlicesApi {
   if (!ctx) throw new Error("useSlices outside SlicesProvider");
   return ctx;
 }
+
+/** The address of a slice's page, or of its part of the diff. */
+export const slicePath = (id: string, code = false) => `/slices/${encodeURIComponent(id)}${code ? "/code" : ""}`;
 
 /** The slice the address is in (`/slices/<id>`, `/slices/<id>/code`), if it is in one. */
 export const sliceOf = (pathname: string) => {

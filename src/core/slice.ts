@@ -203,7 +203,17 @@ function parts(diff: DiffFile[], refs: DiffRef[]): Map<string, Part> {
     const inRange = (l: DiffLine) => l[side] !== null && l[side]! >= ref.from! && l[side]! <= ref.to!;
     for (const hunk of file.hunks) {
       const first = hunk.lines.findIndex(inRange);
-      if (first < 0) continue;
+      if (first < 0) {
+        // A hunk of removed lines alone (a diff without context) has no line to be named by: it is between
+        // the lines `newStart` and `newStart + 1` of the new version, and in a range that holds either.
+        const removal = side === "newNumber" && hunk.lines.length > 0 && hunk.lines.every((l) => l.kind === "del");
+        if (removal && hunk.newStart >= ref.from - 1 && hunk.newStart <= ref.to) {
+          let keys = found.get(file.path) as Set<string> | undefined;
+          if (!keys) found.set(file.path, (keys = new Set()));
+          for (const line of hunk.lines) keys.add(changeKey(line));
+        }
+        continue;
+      }
       let last = hunk.lines.length - 1;
       while (!inRange(hunk.lines[last])) last--;
       for (const [start, end] of runs(hunk)) {
@@ -274,5 +284,12 @@ export function otherDiff(diff: DiffFile[], slices: DiffRef[][]): DiffFile[] {
   });
 }
 
-/** The number of changed lines of a diff: what a slice's progress is counted in. */
-export const changedLines = (diff: DiffFile[]) => diff.reduce((n, f) => n + f.additions + f.deletions, 0);
+/**
+ * The slices whose diffs "Other" is what is left of: the written ones of those the agent named, once
+ * none of them is still being written. A named slice that failed holds nothing, so its changes are in
+ * "Other" (all of the change, when every one failed). Null: there is no "Other" (yet).
+ */
+export function otherOf<T extends { proposed: boolean; status: "writing" | "done" | "failed" }>(slices: T[]): T[] | null {
+  const named = slices.filter((s) => s.proposed);
+  return named.length === 0 || named.some((s) => s.status === "writing") ? null : named.filter((s) => s.status === "done");
+}

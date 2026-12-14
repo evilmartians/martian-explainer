@@ -868,9 +868,9 @@ code {
   font-variant-numeric: tabular-nums;
 }
 
-/* A page that answers a question of the reviewer's (QuestionPage) */
+/* A page that answers a question of the reviewer's (SlicePage) */
 
-.question-asked {
+.slice-asked {
   margin: 0 0 24px;
   padding-left: 12px;
   border-left: 3px solid var(--border-strong);
@@ -879,14 +879,14 @@ code {
   line-height: 24px;
   white-space: pre-wrap;
 }
-.question-status {
+.slice-status {
   margin-top: 24px;
 }
-.question-status.stopped {
+.slice-status.stopped {
   align-items: center;
   justify-content: space-between;
 }
-.question-page .aspect-text:empty + .question-status {
+.slice-page .aspect-text:empty + .slice-status {
   margin-top: 0;
 }
 /* `@code`: lines of a file as it is now, in the box of a diff snippet. */
@@ -977,10 +977,10 @@ code {
 .prose a.file-link:hover code {
   text-decoration-color: currentColor;
 }
-.question-page .diff-header .diff-path {
+.slice-page .diff-header .diff-path {
   cursor: pointer;
 }
-.question-page .diff-header .diff-path:hover {
+.slice-page .diff-header .diff-path:hover {
   text-decoration: underline;
 }
 .ask-modal {

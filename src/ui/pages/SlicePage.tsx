@@ -1,7 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { A, useParams, useSearchParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
-import { OTHER_TITLE, useSlices, type SliceItem } from "../slices.tsx";
+import { OTHER_TITLE, slicePath, useSlices, type SliceItem } from "../slices.tsx";
 import { OTHER_ID } from "../../core/slice.ts";
 import { fileAnchor } from "../components/Diff.tsx";
 import { useComments } from "../comments.tsx";
@@ -113,11 +113,11 @@ export function SlicePage() {
         }
       >
         {(p) => (
-          <article class="aspect-page question-page">
+          <article class="aspect-page slice-page">
             <h1>{p().title}</h1>
             {/* The question as the reviewer asked it, unless it is all the title says. Not what the agent named a slice with: that is its brief to the writer. */}
             <Show when={!p().proposed && p().question !== p().title}>
-              <blockquote class="question-asked">{p().question}</blockquote>
+              <blockquote class="slice-asked">{p().question}</blockquote>
             </Show>
             <div class="with-margin" classList={{ "file-open": !!search.file, "file-shown": shown() === "file" }} ref={root}>
               <Show when={search.file}>
@@ -131,7 +131,7 @@ export function SlicePage() {
                   <Details blocks={p().details} />
                 </div>
                 <Show when={p().status === "writing"}>
-                  <div class="in-progress question-status" role="status">
+                  <div class="in-progress slice-status" role="status">
                     <span class="spinner" aria-hidden="true" />
                     <div>
                       <strong>{p().details.length > 0 ? "The agent is writing this page." : "The agent is looking into the code."}</strong>{" "}
@@ -140,7 +140,7 @@ export function SlicePage() {
                   </div>
                 </Show>
                 <Show when={p().status === "failed"}>
-                  <div class="in-progress stopped question-status" role="status">
+                  <div class="in-progress stopped slice-status" role="status">
                     <div>
                       <strong>The agent could not write this page.</strong> <span class="muted">{p().error}</span>
                     </div>
@@ -173,9 +173,9 @@ export function SlicePage() {
 /** The page of "Other": nobody wrote it, it says what the slice is and lists its files. */
 function OtherPage(props: { item: SliceItem }) {
   const review = useReview();
-  const code = (hash = "") => review.link(`/slices/${OTHER_ID}/code${hash}`);
+  const code = (hash = "") => review.link(`${slicePath(OTHER_ID, true)}${hash}`);
   return (
-    <article class="aspect-page question-page">
+    <article class="aspect-page slice-page">
       <h1>{OTHER_TITLE}</h1>
       <p>
         Changes not covered by the other slices. <A href={code()}>See them as a diff</A>

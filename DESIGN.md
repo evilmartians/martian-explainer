@@ -110,7 +110,6 @@ small green check once every file of its diff is viewed (nothing before that), a
 written; the active one is filled like an active tab. "+" ends the row. Slices that do not fit scroll
 sideways. Inside a slice the top bar's tabs are the slice's own Review and Code; Code is shown disabled
 for a slice without a part of the diff.
-like an active tab when one of the pages is open.
 
 ## Summary lists, tables and diagrams
 

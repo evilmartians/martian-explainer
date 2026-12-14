@@ -104,11 +104,6 @@ export interface SlicesState {
   /** A slice can be asked for: the server has an agent to write it, and the round is the live one. */
   canAsk: boolean;
   pages: SlicePage[];
-  /**
-   * The slices the agent named are all written (or failed): what they leave out of the change is known,
-   * and is the "Other" slice (see `otherDiff`).
-   */
-  otherReady: boolean;
 }
 
 /** `@thread 01/3`: thread 3 of round 01. */

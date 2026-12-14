@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { formatSliceFile, isSliceId, otherDiff, parseProposal, parseSliceFile, sliceDiff, sliceId, sliceNumber, replyParts } from "./slice.ts";
+import { formatSliceFile, isSliceId, otherDiff, otherOf, parseProposal, parseSliceFile, sliceDiff, sliceId, sliceNumber, replyParts } from "./slice.ts";
 import { SliceRenderer } from "./slicePages.ts";
 import { ProjectFiles } from "./projectFiles.ts";
 import { git } from "./git.ts";
@@ -84,6 +84,25 @@ test("what no slice holds is the diff of Other", () => {
   assert.deepEqual(changes(otherDiff(diff, [[{ path: "a.txt", from: 1, to: 3 }], [{ path: "b.txt" }, { path: "a.txt", from: 2, to: 2 }]])), ["a.txt: -seven +nine", "c.png: "]);
   assert.deepEqual(otherDiff(diff, [[{ path: "a.txt" }, { path: "b.txt", from: 2, to: 2 }], [{ path: "c.png" }]]), []);
   assert.deepEqual(otherDiff(diff, []), diff);
+});
+
+test("Other is what the written named slices leave out, once none is being written; a failed one holds nothing", () => {
+  const slice = (proposed: boolean, status: "writing" | "done" | "failed") => ({ proposed, status });
+  const [asked, done, failed, writing] = [slice(false, "done"), slice(true, "done"), slice(true, "failed"), slice(true, "writing")];
+  assert.equal(otherOf([asked]), null);
+  assert.equal(otherOf([done, writing]), null);
+  assert.deepEqual(otherOf([asked, done, failed]), [done]);
+  // Every named slice failed: all of the change is Other.
+  assert.deepEqual(otherOf([failed, failed]), []);
+  assert.deepEqual(otherDiff(parseDiff(PATCH), []).length, 3);
+});
+
+test("a hunk of removed lines alone is in a range that holds the line before it or after it", () => {
+  const diff = parseDiff("diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -10 +9,0 @@\n-ten\n");
+  assert.deepEqual(changes(sliceDiff(diff, [{ path: "a.txt", from: 9, to: 9 }])), ["a.txt: -ten"]);
+  assert.deepEqual(changes(sliceDiff(diff, [{ path: "a.txt", from: 10, to: 12 }])), ["a.txt: -ten"]);
+  assert.deepEqual(changes(sliceDiff(diff, [{ path: "a.txt", from: 11, to: 12 }])), []);
+  assert.deepEqual(changes(sliceDiff(diff, [{ path: "a.txt", from: 1, to: 8 }])), []);
 });
 
 test("mex slices takes a title and what to explain for each of at least two slices", () => {

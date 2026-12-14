@@ -152,8 +152,9 @@ export class Explainer {
       this.opts.onSaved?.();
     } catch (err) {
       if (this.stopped) return;
-      this.fail(job, (err as Error).message.trim().split("\n")[0].slice(0, MAX_REASON));
-      this.log(`mex: writing the page for a question failed: ${(err as Error).message}`);
+      const message = err instanceof Error ? err.message : String(err);
+      this.fail(job, message.trim().split("\n")[0].slice(0, MAX_REASON));
+      this.log(`mex: writing the slice ${job.id} failed: ${message}`);
     } finally {
       session?.stop();
       this.sessions.delete(key(job));
@@ -200,7 +201,7 @@ The message holds the review (the change, the explanation the reviewer has alrea
 
 Investigate before you write. Read whatever the answer depends on, beyond the diff too: the definitions, the callers, the tests, the configuration. Try hard to get the answer right and complete: follow the code until you know, do not guess from names. Write nothing while you investigate: only your last reply is kept, and the whole of it is the page.
 
-The reply is markdown. Its first line is \`# <title>\`, the subject of the question in at most five words (it names the page's tab). Right after it come the \`@slice\` lines, then the page.
+The reply is markdown. Its first line is \`# <title>\`, the subject of the question in at most five words (it names the page in the list of the review's pages). Right after it come the \`@slice\` lines, then the page.
 
 The \`@slice\` lines say which part of the change the page is about; the reviewer gets that part as a diff of its own next to the page, to review it apart from the rest. One line for each piece: \`@slice path/to/file.ts:12-40\` for the changes in those lines of a file (line numbers of the new version of the file, of the old one for a deleted file), \`@slice path/to/file.ts\` for everything the change does to the file. Name all of the change that the question is about, and only that: every file and every range that belongs to it, also the ones the page does not discuss (its tests, its configuration). When the question is not about a part of the change (how something works, where it is used), write no \`@slice\` line.
 

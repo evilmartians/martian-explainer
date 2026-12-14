@@ -41,14 +41,14 @@ test("a question asked with + gets a page, shown while it is written, with the c
   await expect(tab(page)).toHaveClass(/active/);
   await expect(tab(page).locator(".spinner")).toBeVisible();
   await expect(page.locator("h1")).toHaveText("How is an order cancelled?");
-  await expect(page.locator(".question-status")).toContainText("Reading src/api/orders.ts");
+  await expect(page.locator(".slice-status")).toContainText("Reading src/api/orders.ts");
   // It is read while it is written: the first paragraph is there before the rest.
   await expect(page.locator(".aspect-text")).toContainText("An order is cancelled by");
-  await expect(page.locator(".question-status")).toContainText("writing this page");
+  await expect(page.locator(".slice-status")).toContainText("writing this page");
 
   // Written: the agent's title, the question under it, the diff, the code as it is, a diagram.
   await expect(page.locator(".aspect-text")).toContainText("That is all.");
-  await expect(page.locator(".question-status")).toHaveCount(0);
+  await expect(page.locator(".slice-status")).toHaveCount(0);
   await expect(tab(page).locator(".slice-title")).toHaveText("Cancelling orders");
   await expect(tab(page).locator(".spinner")).toHaveCount(0);
   // The slice is the scope of the tabs: its page, and its part of the diff (one of the two files of the round).
@@ -59,7 +59,7 @@ test("a question asked with + gets a page, shown while it is written, with the c
   await expect(ribbon(page).locator(".slice-done")).toHaveCount(0);
   await expect(plus(page)).toBeVisible();
   await expect(page.locator("h1")).toHaveText("Cancelling orders");
-  await expect(page.locator(".question-asked")).toHaveText("How is an order cancelled?");
+  await expect(page.locator(".slice-asked")).toHaveText("How is an order cancelled?");
   await expect(page.locator(".aspect-text section.diff.embedded")).toHaveAttribute("data-path", "src/api/orders.ts");
   const snippet = page.locator(".aspect-text .snippet");
   await expect(snippet.locator(".diff-header")).toContainText("src/ui/OrderRow.tsx");
@@ -123,6 +123,12 @@ test("the slices the agent named are written, and what they leave out of the cha
   const row = page.locator('section.diff[data-path="src/ui/OrderRow.tsx"]');
   await expect(row.locator('tr.line[data-line-key="new:6"]')).toHaveClass(/\badd\b/);
   await expect(row.locator('tr.line[data-line-key="new:13"]')).toHaveCount(0);
+  // The whole file is the file as it is: the change the slice leaves out is a change there, not an unchanged line.
+  await page.keyboard.press("f");
+  await expect(row.locator('tr.line[data-line-key="new:13"]')).toHaveClass(/\badd\b/);
+  await expect(row.locator('tr.line[data-line-key="new:14"] td.num')).toHaveText(["13", "14"]);
+  await page.keyboard.press("f");
+  await expect(row.locator('tr.line[data-line-key="new:13"]')).toHaveCount(0);
   // "Viewed" on the file there marks what the slice shows of it: in the whole change the file is not viewed yet.
   const saved = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname.startsWith("/api/viewed"));
   await row.locator(".diff-actions").getByRole("checkbox", { name: "Viewed", exact: true }).check();
@@ -146,7 +152,7 @@ test("the slices the agent named are written, and what they leave out of the cha
   // A named slice has the title it was named with; what it was named with besides is for its writer, not shown.
   await tab(page).first().click();
   await expect(page.locator("h1")).toHaveText("The API");
-  await expect(page.locator(".question-asked")).toHaveCount(0);
+  await expect(page.locator(".slice-asked")).toHaveCount(0);
   await expect(page.locator(".aspect-text")).toHaveText("About this part.");
 });
 
@@ -303,11 +309,11 @@ test("a page the agent could not write says why and can be asked for again", asy
   await plus(page).click();
   await page.getByRole("dialog").getByRole("textbox").fill("Will this fail?");
   await page.getByRole("dialog").getByRole("button", { name: "Ask" }).click();
-  await expect(page.locator(".question-status")).toContainText("could not write this page");
-  await expect(page.locator(".question-status")).toContainText("out of tokens");
+  await expect(page.locator(".slice-status")).toContainText("could not write this page");
+  await expect(page.locator(".slice-status")).toContainText("out of tokens");
   await expect(tab(page).locator(".slice-title")).toHaveClass(/failed/);
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.locator(".question-status")).toContainText("out of tokens");
+  await expect(page.locator(".slice-status")).toContainText("out of tokens");
 });
 
 test("without an agent to write the pages, and once the review is finished, there is nothing to ask with", async ({ page }) => {

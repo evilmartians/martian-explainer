@@ -7,6 +7,7 @@
 
 import { createContext, createMemo, createSignal, useContext, type JSX } from "solid-js";
 import type { DiffFile, DiffLine, ViewedState } from "../core/types.ts";
+import { changeKey } from "../core/slice.ts";
 import { createLiveStore, postJson } from "./events.ts";
 import { useReview } from "./review.tsx";
 
@@ -52,8 +53,9 @@ export function ViewedProvider(props: { children: JSX.Element }) {
   };
 
   const isMarked = (key: string, mark: string) => pending().get(`${key} ${mark}`)?.value ?? !!lines().get(key)?.has(mark);
-  const setMarks = (key: string, marks: string[], viewed: boolean) =>
-    change(marks.map((m) => `${key} ${m}`), viewed, () => postJson(`/api/viewed/lines${query()}`, { file: key, lines: marks, viewed }));
+  // `round`: the round the marks are of, as it was when the change was asked for; a change made of several requests is all of one round.
+  const setMarks = (key: string, marks: string[], viewed: boolean, round = query()) =>
+    change(marks.map((m) => `${key} ${m}`), viewed, () => postJson(`/api/viewed/lines${round}`, { file: key, lines: marks, viewed }));
 
   const api: ViewedApi = {
     isViewed: (file) => {
@@ -81,15 +83,16 @@ export function ViewedProvider(props: { children: JSX.Element }) {
     },
     setPart: async (file, part, viewed) => {
       const marks = changeKeys(part);
-      if (viewed) return setMarks(file.key, marks, true);
+      const round = query();
+      if (viewed) return setMarks(file.key, marks, true, round);
       // A mark on the file as a whole becomes marks on the lines the part does not show.
       if (pending().get(file.key)?.value ?? files().has(file.key)) {
         const rest = changeKeys(file).filter((m) => !marks.includes(m));
-        if (rest.length > 0) await setMarks(file.key, rest, true);
-        await change([file.key], false, () => postJson(`/api/viewed${query()}`, { keys: [file.key], viewed: false }));
+        if (rest.length > 0) await setMarks(file.key, rest, true, round);
+        await change([file.key], false, () => postJson(`/api/viewed${round}`, { keys: [file.key], viewed: false }));
       }
       const marked = marks.filter((m) => isMarked(file.key, m));
-      if (marked.length > 0) await setMarks(file.key, marked, false);
+      if (marked.length > 0) await setMarks(file.key, marked, false, round);
     },
     isLineViewed: (file, line) => line.kind !== "context" && isMarked(file.key, changeKey(line)),
     setLines: (file, list, viewed) => {
@@ -105,11 +108,6 @@ export function useViewed(): ViewedApi {
   const ctx = useContext(ViewedContext);
   if (!ctx) throw new Error("useViewed outside ViewedProvider");
   return ctx;
-}
-
-/** A changed line within its file: `old:<n>` for a removed line, `new:<n>` for an added one. */
-function changeKey(line: DiffLine): string {
-  return line.kind === "del" ? `old:${line.oldNumber}` : `new:${line.newNumber}`;
 }
 
 // Nothing about a file is remembered here by its object: the review store reuses the objects for other files when

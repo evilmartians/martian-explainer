@@ -175,9 +175,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
     );
     // By number: the slices the agent named come first, as it named them.
     const pages = [...saved, ...pending].sort((a, b) => sliceNumber(a.id) - sliceNumber(b.id));
-    const named = pages.filter((p) => p.proposed);
-    const otherReady = named.some((p) => p.status === "done") && !named.some((p) => p.status === "writing");
-    return { round, canAsk: canAsk(round), pages, otherReady };
+    return { round, canAsk: canAsk(round), pages };
   };
   /** The slices the agent named for the live round are written from the moment they are named. */
   const writeProposed = () => {
@@ -438,7 +436,8 @@ class TargetState {
     // Recursive watch is supported on macOS and on Linux since Node 20.
     watch(dir, { recursive: true }, (_event, file) => {
       const name = file ? path.basename(file.toString()) : "";
-      if (name === SERVER_INFO_FILE || name === THREADS_FILE || name === VIEWED_FILE) return;
+      // `.slices.json.tmp`: `mex slices` renames it to the file, which is what is acted on.
+      if (name === SERVER_INFO_FILE || name === THREADS_FILE || name === VIEWED_FILE || name === `.${PROPOSAL_FILE}.tmp`) return;
       // The slices are not part of the `Review`: naming them or writing one loads nothing again.
       if (file?.toString().split(path.sep)[1] === SLICES_DIR || name === PROPOSAL_FILE) {
         if (this.slicesDebounce) clearTimeout(this.slicesDebounce);

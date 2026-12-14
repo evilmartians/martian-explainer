@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { REVIEWS_DIR, aspectSpecs, currentTarget, listRounds, roundInfo, startReview, type StartResult } from "../core/review.ts";
 import { checkAspect } from "../core/aspect.ts";
 import { PROPOSAL_FILE, SLICES_DIR, parseProposal, sliceNumber } from "../core/slice.ts";
+import type { SlicesState } from "../core/types.ts";
 import { readProposal } from "../core/slicePages.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { MAIN, WORKTREE } from "../core/git.ts";
@@ -243,11 +244,18 @@ async function slices(args: string[]) {
   if (roundInfo(dir, round).kind === "incremental") fail("mex slices: a follow-up round has no named slices; the reviewer asks for one with \"+\"");
   if (readProposal(roundDir).slices.length > 0) fail(`mex slices: the slices of round ${round} are named already`);
   const source = await readStdin();
-  // After the slices the reviewer has asked for meanwhile, so no two have a number.
+  // After the slices the reviewer has asked for meanwhile, so no two have a number: the written ones are
+  // files, the ones being written only the server knows.
   const written = existsSync(path.join(roundDir, SLICES_DIR)) ? readdirSync(path.join(roundDir, SLICES_DIR)).map(sliceNumber) : [];
+  const server = await readServerInfo(dir);
+  const listed: SlicesState | null = server
+    ? await fetch(`${server.url}api/slices`)
+        .then((res) => (res.ok ? (res.json() as Promise<SlicesState>) : null))
+        .catch(() => null)
+    : null;
   let proposal;
   try {
-    proposal = parseProposal(source, Math.max(0, ...written) + 1);
+    proposal = parseProposal(source, Math.max(0, ...written, ...(listed?.pages ?? []).map((p) => sliceNumber(p.id))) + 1);
   } catch (err) {
     fail(`mex slices: nothing was saved. ${(err as Error).message}`);
   }
@@ -255,9 +263,11 @@ async function slices(args: string[]) {
   const tmp = path.join(roundDir, `.${PROPOSAL_FILE}.tmp`);
   await writeFile(tmp, JSON.stringify(proposal, null, 2) + "\n");
   await rename(tmp, target);
-  console.log(`mex: named ${proposal.slices.length} slices of round ${round}; the server writes them:`);
+  console.log(`mex: named ${proposal.slices.length} slices of round ${round}:`);
   for (const s of proposal.slices) console.log(`  ${s.title}`);
-  if (!(await readServerInfo(dir))) console.log("No server is running for this review: they are written once `mex serve --agent <name>` runs.");
+  if (!server) console.log("No server is running for this review: they are written once `mex serve --agent <name>` runs.");
+  else if (listed && !listed.canAsk) console.log("The server of this review does not write slices (it runs without `--agent`, or the review is finished): they are not shown.");
+  else console.log("The server writes them.");
 }
 
 async function threads(args: string[]) {

@@ -3,7 +3,7 @@ import { A, useLocation, useNavigate } from "@solidjs/router";
 import { ReviewProvider, useReview } from "./review.tsx";
 import { CommentsProvider, useComments } from "./comments.tsx";
 import { DecisionsProvider, useDecisions } from "./decisions.tsx";
-import { SlicesProvider, sliceOf, useSlices } from "./slices.tsx";
+import { SlicesProvider, sliceOf, slicePath, useSlices } from "./slices.tsx";
 import { ViewedProvider, useViewed } from "./viewed.tsx";
 import { serverConnected } from "./events.ts";
 import { useProgress } from "./progress.ts";
@@ -221,9 +221,6 @@ function Layout(props: { children?: JSX.Element }) {
 
 const TITLE = "martian explainer";
 const ASK_TITLE = "Ask a question: the agent answers it with a slice of the review, a page of its own with the part of the change it is about";
-
-/** A slice's page, or its part of the diff. */
-const slicePath = (id: string, code = false) => `/slices/${encodeURIComponent(id)}${code ? "/code" : ""}`;
 
 /**
  * The ribbon under the top bar: the change in full and its slices, one of them being the scope of the

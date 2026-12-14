@@ -1,6 +1,6 @@
 import { Show, createSignal } from "solid-js";
 import { useNavigate } from "@solidjs/router";
-import { useSlices } from "../slices.tsx";
+import { slicePath, useSlices } from "../slices.tsx";
 import { useReview } from "../review.tsx";
 import { XmarkIcon } from "../icons.tsx";
 
@@ -37,7 +37,7 @@ export function AskDialog() {
       const id = await slices.ask(text);
       setQuestion("");
       setOpen(false);
-      navigate(review.link(`/slices/${id}`));
+      navigate(review.link(slicePath(id)));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {

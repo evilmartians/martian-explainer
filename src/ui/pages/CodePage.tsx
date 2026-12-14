@@ -4,7 +4,7 @@ import { A, useParams, useSearchParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
 import { useViewed } from "../viewed.tsx";
-import { useSlices } from "../slices.tsx";
+import { slicePath, useSlices } from "../slices.tsx";
 import { createCodeNav } from "../codeNav.ts";
 import { Diff, fileAnchor, settleChunksIn, type DiffMode } from "../components/Diff.tsx";
 import { settleSlides } from "../slide.ts";
@@ -581,7 +581,7 @@ export function CodePage() {
             </div>
             <Show when={inSlice() && allFiles().length === 0}>
               <p class="muted code-note">
-                This slice has no part of the diff. <A href={review.link(`/slices/${encodeURIComponent(route.id!)}`)}>Back to its page</A>
+                This slice has no part of the diff. <A href={review.link(slicePath(route.id!))}>Back to its page</A>
               </p>
             </Show>
             <Show when={whole()}>
