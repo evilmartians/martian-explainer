@@ -30,7 +30,7 @@ export function describeAnchor(anchor: Anchor): string {
   // A page that answers a question of the reviewer's is a file too, next to the aspects.
   if (anchor.kind === "text") return isQuestionId(anchor.aspect) ? `text of the page ${QUESTIONS_DIR}/${anchor.aspect}.md` : `text of aspect ${anchor.aspect}`;
   if (anchor.kind === "decision") return `decision "${anchor.question}"`;
-  if (anchor.kind === "question") return `question "${anchor.title}"`;
+  if (anchor.kind === "grill") return `question "${anchor.title}"`;
   const s = rangeStart(anchor);
   if (!isRange(anchor)) return `${anchor.file}:${anchor.line}${anchor.side === "old" ? " (deleted line)" : ""}`;
   if (s.side === anchor.side) return `${anchor.file}:${s.line}-${anchor.line}${anchor.side === "old" ? " (deleted lines)" : ""}`;
@@ -46,7 +46,6 @@ export function sameAnchor(a: Anchor, b: Anchor): boolean {
   if (a.kind === "file" && b.kind === "file") return a.file === b.file;
   if (a.kind === "text" && b.kind === "text") return a.aspect === b.aspect && a.quote === b.quote;
   if (a.kind === "decision" && b.kind === "decision") return a.decision === b.decision && a.quote === b.quote;
-  if (a.kind === "question" && b.kind === "question") return a.title === b.title;
   return false;
 }
 
@@ -63,8 +62,7 @@ export function anchorFile(a: Anchor): string | undefined {
 /**
  * Checks an anchor sent by the UI and keeps only its known fields; throws
  * with a message for the response otherwise. A one-line range is stored as a
- * plain line. A question is not among them: its thread is made when the
- * question is asked, not by a comment.
+ * plain line.
  */
 export function parseAnchor(value: unknown): Anchor {
   const v = (value ?? {}) as Record<string, unknown>;

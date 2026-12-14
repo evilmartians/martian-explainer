@@ -1,11 +1,11 @@
 import { existsSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import * as git from "./git.ts";
-import { questionsOf } from "./grillQuestion.ts";
-import { REVIEWS_DIR, readMetaSync, slugify, writeCurrent, type ReviewMeta } from "./review.ts";
-import { readThreadsFile } from "./threads.ts";
-import type { Thread } from "./types.ts";
+import * as git from "../git.ts";
+import { REVIEWS_DIR, readMetaSync, slugify, writeCurrent, type ReviewMeta } from "../review.ts";
+import { readThreadsFile } from "../threads.ts";
+import { grillQuestions } from "./questions.ts";
+import type { GrillThread } from "./types.ts";
 
 /**
  * A grill (`/mex:grill`, experimental): an idea is taken apart into its open
@@ -16,12 +16,12 @@ import type { Thread } from "./types.ts";
  *
  *   review.json   {subject, createdAt, grill: true}
  *   idea.md       the idea as the agent understood it; the page shows it
- *   threads.json  the questions: each is a thread (`Thread.question`) with its discussion and answer
+ *   threads.json  the questions: each is a thread (`Thread.grill`) with its discussion and answer
  *
  * There is no diff and there are no aspects. Running the same grill again
  * opens it with its questions and answers.
  */
-export const IDEA_FILE = "idea.md"; // also in review.ts, which shows it
+export const IDEA_FILE = "idea.md";
 const ROUND = "01";
 
 export interface GrillOptions {
@@ -43,7 +43,7 @@ export interface GrillStart {
   dir: string;
   /** The grill was there already: its questions are in `questions`. */
   reopened: boolean;
-  questions: Thread[];
+  questions: GrillThread[];
 }
 
 export async function startGrill(opts: GrillOptions): Promise<GrillStart> {
@@ -61,5 +61,5 @@ export async function startGrill(opts: GrillOptions): Promise<GrillStart> {
     await writeFile(path.join(dir, "review.json"), JSON.stringify(meta, null, 2) + "\n");
   }
   await writeCurrent(opts.projectDir, name);
-  return { targetDir, dir, reopened, questions: questionsOf(readThreadsFile(dir).threads) };
+  return { targetDir, dir, reopened, questions: grillQuestions(readThreadsFile(dir).threads) };
 }

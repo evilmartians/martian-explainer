@@ -74,7 +74,17 @@ The page is that list. Each question is a block: its title, a short description 
 
 A grill is saved in `.mex/reviews/grill-<name>/` (the name is the task id, or the idea in a few words), so running the same `/mex:grill` again opens it with its questions and answers; `/mex:grill <idea> fresh` starts over. With the breadcrumbs plugin on, the agent logs the answers as decisions, and a later `/mex` review of the work shows them on its Decisions page.
 
-How it is built: a grill is kept like a review with one round and no diff, and a question is a comment thread that exists before anything is said in it (`Thread.question` in `src/core/types.ts`). So the server, `mex wait` and `mex answer` work on it as they are. Whoever answers a thread ends the reply with `@answer: <the decision>` once the user has decided `@question: <title> | <description> | <option> | <option> | Recommended: <which>` for each question it opens (the options are shown as a list) `@irrelevant <id>: <why>` for each question the decision makes moot and `@note <id>: <what it means there>` for each question it bears on, the same mechanics as `@change:` in a review (`splitNotes` in `src/core/threads.ts`). The prompt of the session that runs the discussions is in `src/server/grillBrief.ts`, the one that finds the questions in `skills/grill/SKILL.md`. `fixtures/grill` is a saved grill to work on the UI with: `mex serve --review fixtures/grill`.
+How it is built: a grill is kept like a review with one round and no diff, and a question is a comment thread that exists before anything is said in it (`Thread.grill`). So the server, `mex wait` and `mex answer` work on it as they are. Whoever answers a thread ends the reply with `@answer: <the decision>` once the user has decided, `@question: <title> | <description> | <option> | <option> | Recommended: <which>` for each question it opens (the options are shown as a list), `@irrelevant <id>: <why>` for each question the decision makes moot and `@note <id>: <what it means there>` for each question it bears on, the same mechanics as `@change:` in a review.
+
+The feature lives in folders of its own, and the review's code only names it:
+
+- `src/core/grill/`: the types (`types.ts`), starting and reopening a grill (`start.ts`), the questions (`questions.ts`) and the lines of notes (`notes.ts`);
+- `src/server/grill/`: `GrillComments` (`comments.ts`), the review's `Comments` plus the questions; the routes under `/api/grill` (`routes.ts`); the prompt of the session that runs the discussions (`brief.ts`);
+- `src/cli/grill.ts`: `mex grill` and `mex question`;
+- `src/ui/grill/`: the page with its own layout, finish dialog and stylesheet;
+- `skills/grill/SKILL.md`: the prompt of the agent that finds the questions.
+
+What the review's code knows of it: `RoundInfo.grill` and the `grill` anchor and field of a thread (`src/core/types.ts`), three methods `Comments` leaves open to it (`noted`, `hide`, `finishedInfo`), the `Brief` of the answerer, and one switch each in `src/server/index.ts`, `src/cli/index.ts` and `src/ui/App.tsx`. `fixtures/grill` is a saved grill to work on the UI with: `mex serve --review fixtures/grill`.
 
 # Iterating on prompts and UI
 

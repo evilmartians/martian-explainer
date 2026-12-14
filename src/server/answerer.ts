@@ -18,7 +18,7 @@ const MAX_REASON = 200;
 /**
  * What the session is told: who it is, what it answers about, and each
  * comment. The default is a review of a change; a grill has its own
- * (grillBrief.ts).
+ * (grill/brief.ts).
  */
 export interface Brief {
   /** The session's system prompt. */

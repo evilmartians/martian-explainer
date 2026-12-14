@@ -1,10 +1,12 @@
 import { For, Show, createSignal } from "solid-js";
-import type { QuestionAnchor, Thread } from "../../core/types.ts";
-import { questionStatus, questionsOf, recommendationOf } from "../../core/grillQuestion.ts";
+import type { GrillThread } from "../../core/grill/types.ts";
+import { grillStatus, grillQuestions, recommendationOf } from "../../core/grill/questions.ts";
 import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
 import { CommentThread } from "../components/CommentThread.tsx";
 import { CheckIcon, ChevronRightIcon, PlusIcon, XmarkIcon } from "../icons.tsx";
+import { agree, askQuestion, findMoreQuestions, skip, useGrillInfo } from "./api.ts";
+import "./grill.css";
 
 /**
  * A grill (`/mex:grill`): the open questions about an idea, one block each -
@@ -23,13 +25,11 @@ import { CheckIcon, ChevronRightIcon, PlusIcon, XmarkIcon } from "../icons.tsx";
 export function GrillPage() {
   const review = useReview();
   const comments = useComments();
-  const questions = () => questionsOf(comments.state()?.threads ?? []);
+  const info = useGrillInfo();
+  const questions = () => grillQuestions(comments.state()?.threads ?? []);
   /** As listed: the questions another answer made irrelevant go after the rest. Each keeps the number it was asked under. */
-  const listed = () => [...questions().filter((t) => !t.question?.irrelevant), ...questions().filter((t) => t.question?.irrelevant)];
-  const titleOf = (id: number) => {
-    const anchor = questions().find((t) => t.id === id)?.anchor;
-    return anchor?.kind === "question" ? anchor.title : undefined;
-  };
+  const listed = () => [...questions().filter((t) => !t.grill.irrelevant), ...questions().filter((t) => t.grill.irrelevant)];
+  const titleOf = (id: number) => questions().find((t) => t.id === id)?.anchor.title;
   /** The questions whose chat is open. */
   const [open, setOpen] = createSignal<ReadonlySet<number>>(new Set());
   const toggle = (id: number) => {
@@ -48,7 +48,7 @@ export function GrillPage() {
         <div class="grill">
           <header class="grill-header">
             <h1>{r().subject}</h1>
-            <Show when={r().ideaHtml}>
+            <Show when={info()?.ideaHtml}>
               {(html) => (
                 <details class="grill-idea">
                   <summary>
@@ -60,7 +60,7 @@ export function GrillPage() {
               )}
             </Show>
           </header>
-          <div class="questions">
+          <div class="grill-questions">
             {/* Keyed by the thread, so a question that moves keeps its block, with the chat open in it. */}
             <For each={listed()}>
               {(t) => <Question thread={t} number={questions().indexOf(t) + 1} open={open().has(t.id)} onToggle={() => toggle(t.id)} titleOf={titleOf} />}
@@ -91,7 +91,7 @@ export function GrillPage() {
                 class="button"
                 disabled={looking()}
                 title="The agent reads the idea, the code and your answers so far again, and adds the questions it finds"
-                onClick={() => void comments.findMore()}
+                onClick={() => void findMoreQuestions()}
               >
                 Find more questions
               </button>
@@ -105,25 +105,25 @@ export function GrillPage() {
 
 const STATUS_LABEL = { open: "", answered: "answered", skipped: "no decision", irrelevant: "no longer relevant" } as const;
 
-function Question(props: { thread: Thread; number: number; open: boolean; onToggle: () => void; /** The title of another question, by its id. */ titleOf: (id: number) => string | undefined }) {
+function Question(props: { thread: GrillThread; number: number; open: boolean; onToggle: () => void; /** The title of another question, by its id. */ titleOf: (id: number) => string | undefined }) {
   const comments = useComments();
   const t = () => props.thread;
-  const status = () => questionStatus(t());
+  const status = () => grillStatus(t());
   const said = () => t().messages.length;
   return (
-    <article class="question" classList={{ [status()]: true }} data-question={t().id}>
-      <header class="question-head">
-        <span class="question-number">{props.number}</span>
-        <h2>{(t().anchor as QuestionAnchor).title}</h2>
-        <Show when={t().question?.by === "user"}>
+    <article class="grill-question" classList={{ [status()]: true }} data-question={t().id}>
+      <header class="grill-question-head">
+        <span class="grill-question-number">{props.number}</span>
+        <h2>{t().anchor.title}</h2>
+        <Show when={t().grill.by === "user"}>
           <span class="badge">yours</span>
         </Show>
-        <Show when={STATUS_LABEL[status()]}>{(label) => <span class="badge question-status">{label()}</span>}</Show>
+        <Show when={STATUS_LABEL[status()]}>{(label) => <span class="badge grill-question-status">{label()}</span>}</Show>
       </header>
-      <Show when={t().question?.descriptionHtml}>{(html) => <div class="prose question-description" innerHTML={html()} />}</Show>
-      <Show when={status() !== "irrelevant" && t().question?.context?.length}>
-        <ul class="question-context">
-          <For each={t().question!.context}>
+      <Show when={t().grill.descriptionHtml}>{(html) => <div class="prose grill-question-description" innerHTML={html()} />}</Show>
+      <Show when={status() !== "irrelevant" && t().grill.context?.length}>
+        <ul class="grill-question-context">
+          <For each={t().grill.context}>
             {(note) => (
               <li>
                 <span innerHTML={note.html} />
@@ -133,18 +133,18 @@ function Question(props: { thread: Thread; number: number; open: boolean; onTogg
           </For>
         </ul>
       </Show>
-      <Show when={t().question?.irrelevant}>
+      <Show when={t().grill.irrelevant}>
         {(moot) => (
-          <p class="question-moot">
+          <p class="grill-question-moot">
             {moot().reason}
             <Show when={props.titleOf(moot().by)}>{(title) => <span class="muted"> After the answer to “{title()}”.</span>}</Show>
           </p>
         )}
       </Show>
-      <Show when={status() !== "irrelevant" && t().question?.answerHtml}>
+      <Show when={status() !== "irrelevant" && t().grill.answerHtml}>
         {(html) => (
-          <div class="question-answer">
-            <div class="question-answer-label">
+          <div class="grill-question-answer">
+            <div class="grill-question-answer-label">
               <CheckIcon />
               Answer
             </div>
@@ -152,7 +152,7 @@ function Question(props: { thread: Thread; number: number; open: boolean; onTogg
           </div>
         )}
       </Show>
-      <div class="question-actions">
+      <div class="grill-question-actions">
         <Show
           when={!comments.readOnly()}
           fallback={
@@ -170,28 +170,28 @@ function Question(props: { thread: Thread; number: number; open: boolean; onTogg
             </button>
           </Show>
           <Show when={status() === "open"}>
-            <Show when={recommendationOf(t().question?.description)}>
-              <button class="button" title="Take the recommendation as the answer" onClick={() => void comments.agree(t().id)}>
+            <Show when={recommendationOf(t().grill.description)}>
+              <button class="button" title="Take the recommendation as the answer" onClick={() => void agree(t().id)}>
                 Agree
               </button>
             </Show>
-            <button class="button" title="Leave it undecided: it does not matter, or the agent may decide" onClick={() => void comments.skip(t().id, true)}>
+            <button class="button" title="Leave it undecided: it does not matter, or the agent may decide" onClick={() => void skip(t().id, true)}>
               No decision
             </button>
           </Show>
           <Show when={status() === "skipped" || status() === "irrelevant"}>
-            <button class="button" onClick={() => void comments.skip(t().id, false)}>
+            <button class="button" onClick={() => void skip(t().id, false)}>
               Take up again
             </button>
           </Show>
         </Show>
         <Show when={said() > 0 && !props.open}>
-          <span class="muted question-said">{said() === 1 ? "1 message" : `${said()} messages`}</span>
+          <span class="muted grill-question-said">{said() === 1 ? "1 message" : `${said()} messages`}</span>
         </Show>
       </div>
       <Show when={props.open}>
-        <div class="question-chat">
-          <div class="question-chat-head">
+        <div class="grill-question-chat">
+          <div class="grill-question-chat-head">
             Discussion
             <button class="icon-button" onClick={props.onToggle} title="Hide the chat; the discussion is kept" aria-label="Hide the chat">
               <XmarkIcon />
@@ -222,7 +222,7 @@ function AddQuestion() {
     if (!title().trim() || busy()) return;
     setBusy(true);
     try {
-      await comments.ask(title().trim(), description().trim());
+      await askQuestion(title().trim(), description().trim());
       close();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -234,14 +234,14 @@ function AddQuestion() {
     <Show
       when={adding()}
       fallback={
-        <button class="button add-question-button" onClick={() => setAdding(true)}>
+        <button class="button grill-add-question-button" onClick={() => setAdding(true)}>
           <PlusIcon />
           Add a question
         </button>
       }
     >
       <form
-        class="add-question"
+        class="grill-add-question"
         onSubmit={(e) => {
           e.preventDefault();
           void add();

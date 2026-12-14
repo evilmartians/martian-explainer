@@ -9,8 +9,7 @@ import { serverConnected } from "./events.ts";
 import { useProgress } from "./progress.ts";
 import { FinishDialog, openFinishDialog } from "./components/FinishDialog.tsx";
 import { AskDialog, openAskDialog } from "./components/AskDialog.tsx";
-import { GrillFinishDialog, openGrillFinishDialog } from "./components/GrillFinishDialog.tsx";
-import { questionStatus, questionsOf } from "../core/grillQuestion.ts";
+import { GrillLayout } from "./grill/GrillLayout.tsx";
 import { ThreadsMenu } from "./components/ThreadList.tsx";
 import { ThemePicker } from "./components/ThemePicker.tsx";
 import type { AgentState, RoundInfo } from "../core/types.ts";
@@ -23,12 +22,22 @@ export function App(props: { children?: JSX.Element }) {
         <DecisionsProvider>
           <QuestionsProvider>
             <ViewedProvider>
-              <Layout>{props.children}</Layout>
+              <Target>{props.children}</Target>
             </ViewedProvider>
           </QuestionsProvider>
         </DecisionsProvider>
       </CommentsProvider>
     </ReviewProvider>
+  );
+}
+
+/** What the target is decides the page around its pages: a grill of an idea (`/mex:grill`) has its own, with one page. */
+function Target(props: { children?: JSX.Element }) {
+  const review = useReview();
+  return (
+    <Show when={review()?.round.grill} fallback={<Layout>{props.children}</Layout>}>
+      <GrillLayout />
+    </Show>
   );
 }
 
@@ -38,10 +47,6 @@ function Layout(props: { children?: JSX.Element }) {
   const decisions = useDecisions();
   const questions = useQuestions();
   const progress = useProgress();
-  // A grill (`/mex:grill`) has one page, its questions: no code, no rounds, no list of conversations.
-  const grill = () => !!review()?.round.grill;
-  const grillQuestions = () => questionsOf(comments.state()?.threads ?? []);
-  const what = () => (grill() ? "Grill" : "Review");
   // The tab tells how far the review is, so it can be left in the background while it is written.
   createEffect(() => {
     const p = progress();
@@ -91,17 +96,6 @@ function Layout(props: { children?: JSX.Element }) {
       <div class="masthead" classList={{ finished: comments.state()?.finished }}>
         <header class="topbar">
           <nav class="topbar-nav" ref={nav}>
-           <Show
-            when={!grill()}
-            fallback={
-              <A href="/" end activeClass="active">
-                Questions
-                <span class="count" title="Answered, left with no decision or no longer relevant, of all questions">
-                  {grillQuestions().filter((t) => questionStatus(t) !== "open").length}/{grillQuestions().length}
-                </span>
-              </A>
-            }
-           >
             {/* A diff-only round has no review to read: the tab stays in its place, so the bar does not jump, but leads nowhere. */}
             <Show
               when={!review()?.round.diffOnly}
@@ -186,14 +180,11 @@ function Layout(props: { children?: JSX.Element }) {
                 <PlusIcon />
               </button>
             </Show>
-           </Show>
           </nav>
           {/* In the true middle of the page, whatever the sides hold (the bar is a grid of two equal sides around it). */}
           <div class="topbar-center">
-            <Show when={!grill()}>
-              <RoundPicker />
-              <ThreadsMenu />
-            </Show>
+            <RoundPicker />
+            <ThreadsMenu />
           </div>
           <div class="topbar-status">
             <Show when={review.isLatest() && !comments.state()?.finished && comments.state()}>
@@ -206,7 +197,7 @@ function Layout(props: { children?: JSX.Element }) {
                       </span>
                     )}
                   </Show>
-                  <span class="agent-status" classList={{ [s().agent]: true }} title={(grill() ? GRILL_AGENT_TITLE[s().agent] : AGENT_STATUS[s().agent].title) + (s().agent !== "waiting" && s().agentConnected ? " Your comments are still answered." : "")}>
+                  <span class="agent-status" classList={{ [s().agent]: true }} title={AGENT_STATUS[s().agent].title + (s().agent !== "waiting" && s().agentConnected ? " Your comments are still answered." : "")}>
                     {AGENT_STATUS[s().agent].label}
                   </span>
                 </>
@@ -215,8 +206,8 @@ function Layout(props: { children?: JSX.Element }) {
             <ThemePicker />
             {/* On a past round too: the review is finished as a whole, whatever round is being read. */}
             <Show when={comments.state() && !comments.state()?.finished}>
-              <button class="button finish-button" onClick={() => (grill() ? openGrillFinishDialog() : openFinishDialog())}>
-                {grill() ? "Finish" : "Finish review"}
+              <button class="button finish-button" onClick={openFinishDialog}>
+                Finish review
                 <ArrowRightIcon />
               </button>
             </Show>
@@ -227,10 +218,10 @@ function Layout(props: { children?: JSX.Element }) {
             <CircleCheckFillIcon class="finished-icon" />
             {/* Only what is known: whether the agent took the event, and whether the server still answers. */}
             {!serverConnected()
-              ? `${what()} finished and saved. The server is closed; this page will not update any more.`
+              ? "Review finished and saved. The server is closed; this page will not update any more."
               : comments.state()?.finishTaken
-                ? `${what()} finished. The agent is closing the server; this page will stop updating.`
-                : `${what()} finished and saved. The agent has not picked it up yet; if it does not, the server closes itself.`}
+                ? "Review finished. The agent is closing the server; this page will stop updating."
+                : "Review finished and saved. The agent has not picked it up yet; if it does not, the server closes itself."}
           </div>
         </Show>
       </div>
@@ -268,11 +259,10 @@ function Layout(props: { children?: JSX.Element }) {
         )}
       </Show>
       <Show when={!serverConnected() && !comments.state()?.finished}>
-        <div class="banner warning">Lost the connection to the mex server. It was closed or timed out; {grill() ? "run /mex:grill again to open it with its answers." : "run /mex again to start a new review."}</div>
+        <div class="banner warning">Lost the connection to the mex server. It was closed or timed out; run /mex again to start a new review.</div>
       </Show>
       <FinishDialog />
       <AskDialog />
-      <GrillFinishDialog />
       <main class="page">
         <Show when={!review.error()} fallback={<p class="error">Could not load the review: {review.error()}</p>}>
           {props.children}
@@ -291,13 +281,6 @@ const AGENT_STATUS: Record<AgentState, { label: string; title: string }> = {
   waiting: { label: "agent connected", title: "The agent is waiting for your comments." },
   gone: { label: "agent stopped", title: "The agent's session has ended. Run /mex again to continue the review." },
   silent: { label: "agent away", title: "The agent has not been heard of for a while: it is not writing and not running mex wait." },
-};
-
-const GRILL_AGENT_TITLE: Record<AgentState, string> = {
-  working: "The agent is looking for open questions.",
-  waiting: "The agent is waiting for you to finish.",
-  gone: "The agent's session has ended. Run /mex:grill again to continue.",
-  silent: AGENT_STATUS.silent.title,
 };
 
 function RoundPicker() {

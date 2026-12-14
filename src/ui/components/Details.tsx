@@ -112,7 +112,7 @@ function ThreadRefBlock(props: { at: ThreadRef; thread: Thread | null }) {
   const review = useReview();
   const where = (t: Thread) => {
     if (t.anchor.kind === "decision") return { label: `the ${describeAnchor(t.anchor)}`, href: review.link("/decisions", props.at.round) };
-    if (t.anchor.kind === "question") return { label: `the ${describeAnchor(t.anchor)}`, href: review.link("/", props.at.round) };
+    if (t.anchor.kind === "grill") return { label: `the ${describeAnchor(t.anchor)}`, href: review.link("/", props.at.round) };
     if (t.anchor.kind !== "text") {
       return { label: describeAnchor(t.anchor), href: review.link(`/code#${fileAnchor(t.anchor.file)}`, props.at.round) };
     }

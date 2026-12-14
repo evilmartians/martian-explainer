@@ -1,6 +1,8 @@
 // Data model shared by the server and the UI. Everything the UI needs for one
 // round of a review is one `Review` object fetched from `/api/review?round=`.
 
+import type { GrillAnchor, GrillCommentInfo, GrillFinishedInfo, GrillMoreEvent, GrillQuestion, GrillThreadsInfo } from "./grill/types.ts";
+
 export interface Review {
   subject: string;
   createdAt: string;
@@ -16,8 +18,6 @@ export interface Review {
   diff: DiffFile[];
   /** The whole change of an incremental round; sent only when asked for (`&full=1`). */
   fullDiff?: DiffFile[];
-  /** A grill (`RoundInfo.grill`): the idea being grilled (`idea.md`), rendered as markdown. */
-  ideaHtml?: string;
 }
 
 /**
@@ -45,11 +45,7 @@ export interface RoundInfo {
   baseMoved?: boolean;
   /** No aspects are written for this round: it is the diff alone, with its comments. */
   diffOnly?: boolean;
-  /**
-   * Not a review of a change but a grill of an idea (`/mex:grill`, see core/grill.ts):
-   * no diff and no aspects, the page is the list of open questions about the idea,
-   * each a thread with a `Thread.question`.
-   */
+  /** Not a review of a change but a grill of an idea (`/mex:grill`, see grill/start.ts): no diff, no aspects, its own page. */
   grill?: boolean;
 }
 
@@ -192,7 +188,7 @@ export interface DiffLine {
 
 // Comment threads. Saved per round in `threads.json`.
 
-export type Anchor = LineAnchor | FileAnchor | TextAnchor | DecisionAnchor | QuestionAnchor;
+export type Anchor = LineAnchor | FileAnchor | TextAnchor | DecisionAnchor | GrillAnchor;
 
 /**
  * A line of the diff, or a range of lines ending at it. Deleted lines are on
@@ -239,16 +235,6 @@ export interface DecisionAnchor {
   quote?: string;
 }
 
-/**
- * An open question of a grill. Its thread is the question itself: it exists
- * before anything is said in it, and holds the answer (`Thread.question`).
- */
-export interface QuestionAnchor {
-  kind: "question";
-  /** The question in a line. */
-  title: string;
-}
-
 export interface Message {
   id: number;
   author: "user" | "agent";
@@ -264,71 +250,12 @@ export interface Thread {
   messages: Message[];
   /**
    * The changes to the code the reviewer asked for in this thread: whoever
-   * answers the thread notes them (see `splitNotes`), and the "Finish
+   * answers the thread notes them (see `splitChanges`), and the "Finish
    * review" dialog drafts the final review note from these.
    */
   changes?: RequestedChange[];
-  /** A thread on a `QuestionAnchor`: the rest of the question and where it stands. */
-  question?: QuestionState;
-}
-
-/**
- * An open question about a grilled idea, beyond its title. It is `irrelevant`
- * when another answer made it moot, `answered` once it has an `answer`,
- * `skipped` when the user left it with "No decision", `open` otherwise
- * (see `questionStatus`). Whoever answers the thread notes the answer when the
- * user has decided (`@answer:`, see `splitNotes`); the user can also write it in
- * the "Finish" dialog.
- */
-export interface QuestionState {
-  /** What is to be decided and why it matters, with the options and a recommendation; markdown. */
-  description?: string;
-  /** `description` rendered; filled in by the server. */
-  descriptionHtml?: string;
-  /** Who asked: the agent (at the start, or as a follow-up of an answer) or the user. */
-  by: "agent" | "user";
-  /** The user's decision, as an instruction that stands on its own. */
-  answer?: string;
-  /** `answer` rendered as inline markdown; filled in by the server. */
-  answerHtml?: string;
-  /** Set aside by the user: not relevant, or left to the agent. */
-  skipped?: boolean;
-  /**
-   * The answer to another question made this one moot: why, and the id of
-   * that question. Whoever answers that thread notes it (`@irrelevant`, see
-   * `splitNotes`); the page labels the question and lists it after the rest.
-   * The user takes it up again, or an answer to it does.
-   */
-  irrelevant?: { reason: string; by: number };
-  /**
-   * What the answers to other questions mean for this one: it is partly
-   * answered there, an option is ruled out, it depends on that decision.
-   * At most one note per answered question (`by`); whoever answers that
-   * thread writes it (`@note`, see `splitNotes`).
-   */
-  context?: ContextNote[];
-}
-
-/** A note on a question that the answer to another one (`by`, its id) left there. */
-export interface ContextNote {
-  text: string;
-  /** `text` rendered as inline markdown; filled in by the server. */
-  html: string;
-  by: number;
-}
-
-export type QuestionStatus = "open" | "answered" | "skipped" | "irrelevant";
-
-/** A question as the agent is told of it: where it stands, and the answer when it has one. */
-export interface QuestionSummary {
-  id: number;
-  title: string;
-  status: QuestionStatus;
-  answer?: string;
-  /** For an `irrelevant` one: why. */
-  reason?: string;
-  /** The notes other answers left on it (`QuestionState.context`). */
-  context?: string[];
+  /** A question of a grill (the thread of a `GrillAnchor`): the rest of it, and where it stands. */
+  grill?: GrillQuestion;
 }
 
 /** One change a thread asks for, as an instruction to the agent that makes it. */
@@ -348,7 +275,7 @@ export interface RequestedChange {
 export type AgentState = "working" | "waiting" | "gone" | "silent";
 
 /** `GET /api/threads` */
-export interface ThreadsState {
+export interface ThreadsState extends GrillThreadsInfo {
   /** The round these threads are of. Thread and message ids are a round's own: every round counts them from 1. */
   round: string;
   threads: Thread[];
@@ -372,8 +299,6 @@ export interface ThreadsState {
   unstreamed?: Record<number, string>;
   /** The streaming answerer gave up after failing several times in a row: the last reason. */
   streamingOff?: string;
-  /** A grill: the user asked for more questions and the agent has not come back from looking for them. */
-  findingMore?: boolean;
 }
 
 /**
@@ -395,29 +320,9 @@ export type InRound<T> = T & { round: string };
 
 /** What `mex wait` prints, one JSON object per call. */
 export type AgentEvent =
-  | {
-      type: "comment";
-      id: number;
-      anchor: Anchor;
-      text: string;
-      history: Array<{ author: Message["author"]; text: string }>;
-      /** `Thread.changes` as noted so far. */
-      changes?: RequestedChange[];
-      /** A grill's question: its description, the answer noted so far, and the notes other answers left on it. */
-      question?: Pick<QuestionState, "description" | "answer"> & { context?: string[] };
-      /** A grill: the other questions on the list; their `id` is how an answer marks one as irrelevant. */
-      others?: QuestionSummary[];
-    }
-  | {
-      type: "finished";
-      note?: string;
-      /** Every change the threads ask for, to tell which ones the note leaves out. */
-      changes?: Array<{ thread: number; text: string }>;
-      /** A grill: every question with where it ended up. */
-      questions?: QuestionSummary[];
-    }
-  /** A grill: the user asked for more questions ("Find more questions"). `questions` are the ones on the list, with the answers so far. */
-  | { type: "more"; questions: QuestionSummary[] }
+  | ({ type: "comment"; id: number; anchor: Anchor; text: string; history: Array<{ author: Message["author"]; text: string }>; /** `Thread.changes` as noted so far. */ changes?: RequestedChange[] } & GrillCommentInfo)
+  | ({ type: "finished"; note?: string; /** Every change the threads ask for, to tell which ones the note leaves out. */ changes?: Array<{ thread: number; text: string }> } & GrillFinishedInfo)
+  | GrillMoreEvent
   | { type: "timeout" };
 
 export type CommentEvent = Extract<AgentEvent, { type: "comment" }>;

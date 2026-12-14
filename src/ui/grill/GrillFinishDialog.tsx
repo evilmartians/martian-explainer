@@ -1,8 +1,9 @@
 import { For, Show, createSignal } from "solid-js";
-import type { QuestionAnchor, Thread } from "../../core/types.ts";
-import { questionStatus, questionsOf } from "../../core/grillQuestion.ts";
+import type { GrillThread } from "../../core/grill/types.ts";
+import { grillStatus, grillQuestions } from "../../core/grill/questions.ts";
 import { useComments } from "../comments.tsx";
 import { XmarkIcon } from "../icons.tsx";
+import { setAnswers } from "./api.ts";
 
 // Module-level, as in FinishDialog.tsx: the header's button opens the one dialog, and what was written survives closing it.
 const [open, setOpen] = createSignal(false);
@@ -28,15 +29,15 @@ export function GrillFinishDialog() {
   const [error, setError] = createSignal<string>();
   /** As on the page: the questions another answer made irrelevant come last. */
   const questions = () => {
-    const all = questionsOf(comments.state()?.threads ?? []);
-    return [...all.filter((t) => !t.question?.irrelevant), ...all.filter((t) => t.question?.irrelevant)];
+    const all = grillQuestions(comments.state()?.threads ?? []);
+    return [...all.filter((t) => !t.grill.irrelevant), ...all.filter((t) => t.grill.irrelevant)];
   };
   /** The answer a question has: none for an irrelevant one, whatever was decided on it before. */
-  const noted = (t: Thread) => (questionStatus(t) === "irrelevant" ? "" : (t.question?.answer ?? ""));
+  const noted = (t: GrillThread) => (grillStatus(t) === "irrelevant" ? "" : (t.grill.answer ?? ""));
   /** The answer in a question's box: what was written here, else the noted one. */
-  const answerOf = (t: Thread) => edits()[t.id] ?? noted(t);
+  const answerOf = (t: GrillThread) => edits()[t.id] ?? noted(t);
   /** Where a question ends up if finished now: an answer written here decides it. */
-  const outcome = (t: Thread) => (edits()[t.id]?.trim() ? "answered" : questionStatus(t) === "answered" && t.id in edits() ? "open" : questionStatus(t));
+  const outcome = (t: GrillThread) => (edits()[t.id]?.trim() ? "answered" : grillStatus(t) === "answered" && t.id in edits() ? "open" : grillStatus(t));
   const count = (status: string) => questions().filter((t) => outcome(t) === status).length;
   const close = () => {
     if (!busy()) setOpen(false);
@@ -48,7 +49,8 @@ export function GrillFinishDialog() {
     try {
       // Only what was changed here: the rest is as the server has it.
       const changed = Object.fromEntries(questions().flatMap((t) => (t.id in edits() && edits()[t.id].trim() !== noted(t) ? [[t.id, edits()[t.id]]] : [])));
-      await comments.finish(note(), changed);
+      if (Object.keys(changed).length > 0) await setAnswers(changed);
+      await comments.finish(note());
       setNote("");
       setEdits({});
       setOpen(false);
@@ -90,14 +92,14 @@ export function GrillFinishDialog() {
             <For each={questions()}>
               {(t) => (
                 <li>
-                  <label for={`grill-answer-${t.id}`}>{(t.anchor as QuestionAnchor).title}</label>
+                  <label for={`grill-answer-${t.id}`}>{t.anchor.title}</label>
                   <textarea
                     id={`grill-answer-${t.id}`}
                     rows={2}
                     placeholder={
-                      questionStatus(t) === "irrelevant"
-                        ? `No longer relevant: ${t.question!.irrelevant!.reason} Write an answer to decide it after all.`
-                        : questionStatus(t) === "skipped"
+                      grillStatus(t) === "irrelevant"
+                        ? `No longer relevant: ${t.grill.irrelevant!.reason} Write an answer to decide it after all.`
+                        : grillStatus(t) === "skipped"
                           ? "No decision. Write an answer to decide it after all."
                           : "No answer yet. Write one, or leave it open."
                     }

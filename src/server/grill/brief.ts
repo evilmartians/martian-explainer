@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { IDEA_FILE } from "../core/grill.ts";
-import type { Brief } from "./answerer.ts";
+import { IDEA_FILE } from "../../core/grill/start.ts";
+import type { Brief } from "../answerer.ts";
 
 const INSTRUCTIONS = `You help a user think an idea through before anything is built: you discuss its open questions with them, one question at a time, until each is decided. The user sees the list of questions in a web UI and opens a chat on one of them. The project is the current directory; you can read its files but never change anything.
 
@@ -52,6 +52,6 @@ export const GRILL_BRIEF: Brief = {
   intro,
   question: async (reviewDir, round, event) => {
     const { id, anchor, text, history, question, others } = event;
-    return JSON.stringify({ id, question: { title: anchor.kind === "question" ? anchor.title : "", ...question }, text, history, others });
+    return JSON.stringify({ id, question: { title: anchor.kind === "grill" ? anchor.title : "", ...question }, text, history, others });
   },
 };

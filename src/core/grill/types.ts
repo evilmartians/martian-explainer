@@ -1,0 +1,107 @@
+// The types of a grill (`/mex:grill`, see start.ts): everything the feature
+// adds to the review's own types (../types.ts), which only names them.
+
+import type { Thread } from "../types.ts";
+
+/**
+ * The anchor of a grill's question. Its thread is the question itself: it
+ * exists before anything is said in it, and holds the answer (`Thread.grill`).
+ */
+export interface GrillAnchor {
+  kind: "grill";
+  /** The question in a line. */
+  title: string;
+}
+
+/** A thread that is a question of a grill. */
+export type GrillThread = Thread & { anchor: GrillAnchor; grill: GrillQuestion };
+
+/**
+ * An open question about a grilled idea, beyond its title. It is `irrelevant`
+ * when another answer made it moot, `answered` once it has an `answer`,
+ * `skipped` when the user left it with "No decision", `open` otherwise
+ * (see `grillStatus`). Whoever answers the thread notes the answer when the
+ * user has decided (`@answer:`, see notes.ts); the user can also write it in
+ * the "Finish" dialog.
+ */
+export interface GrillQuestion {
+  /** What is to be decided and why it matters, with the options and a recommendation; markdown. */
+  description?: string;
+  /** `description` rendered; filled in by the server. */
+  descriptionHtml?: string;
+  /** Who asked: the agent (at the start, or as a follow-up of an answer) or the user. */
+  by: "agent" | "user";
+  /** The user's decision, as an instruction that stands on its own. */
+  answer?: string;
+  /** `answer` rendered as inline markdown; filled in by the server. */
+  answerHtml?: string;
+  /** Left with "No decision": it does not matter, or the agent may decide. */
+  skipped?: boolean;
+  /**
+   * The answer to another question made this one moot: why, and the id of
+   * that question. Whoever answers that thread notes it (`@irrelevant`); the
+   * page labels the question and lists it after the rest. The user takes it
+   * up again, or an answer to it does.
+   */
+  irrelevant?: { reason: string; by: number };
+  /**
+   * What the answers to other questions mean for this one: it is partly
+   * answered there, an option is ruled out, it depends on that decision.
+   * At most one note per answered question (`by`); whoever answers that
+   * thread writes it (`@note`).
+   */
+  context?: GrillNote[];
+}
+
+/** A note on a question that the answer to another one (`by`, its id) left there. */
+export interface GrillNote {
+  text: string;
+  /** `text` rendered as inline markdown; filled in by the server. */
+  html: string;
+  by: number;
+}
+
+export type GrillStatus = "open" | "answered" | "skipped" | "irrelevant";
+
+/** A question as the agent is told of it: where it stands, and the answer when it has one. */
+export interface GrillSummary {
+  id: number;
+  title: string;
+  status: GrillStatus;
+  answer?: string;
+  /** For an `irrelevant` one: why. */
+  reason?: string;
+  /** The notes other answers left on it (`GrillQuestion.context`). */
+  context?: string[];
+}
+
+/** What a comment event (`mex wait`) carries more when its thread is a grill's question. */
+export interface GrillCommentInfo {
+  /** The question: its description, the answer noted so far, and the notes other answers left on it. */
+  question?: Pick<GrillQuestion, "description" | "answer"> & { context?: string[] };
+  /** The other questions on the list; their `id` is how an answer marks one as irrelevant or leaves a note on it. */
+  others?: GrillSummary[];
+}
+
+/** What the `finished` event carries more in a grill: every question with where it ended up. */
+export interface GrillFinishedInfo {
+  questions?: GrillSummary[];
+}
+
+/** The event of a grill alone: the user asked for more questions ("Find more questions"). `questions` are the ones on the list, with the answers so far. */
+export interface GrillMoreEvent {
+  type: "more";
+  questions: GrillSummary[];
+}
+
+/** What `/api/threads` tells more in a grill. */
+export interface GrillThreadsInfo {
+  /** The user asked for more questions and the agent has not come back from looking for them. */
+  findingMore?: boolean;
+}
+
+/** `GET /api/grill` */
+export interface GrillInfo {
+  /** The idea being grilled (`idea.md`), rendered as markdown. */
+  ideaHtml: string;
+}
