@@ -722,7 +722,7 @@ function ShortcutHelp(props: { onClose: () => void }) {
 
 /**
  * Shown once the last file gets marked as viewed. With files of the change left (`left`: the last file of a slice,
- * not of the review) it says so and leads to `next` instead of offering to finish.
+ * not of the review) it says the slice is viewed and leads to `next` instead of offering to finish.
  */
 function Celebration(props: {
   files: number;
@@ -751,14 +751,11 @@ function Celebration(props: {
       </Show>
       <div class="celebration-card">
         <div class="celebration-title">{more() ? "This slice is viewed" : `All ${props.files} files viewed`}</div>
-        <div class="muted">
-          <Show
-            when={more()}
-            fallback={props.threads === 0 ? "No comments left." : props.threads === 1 ? "1 comment thread." : `${props.threads} comment threads.`}
-          >
-            {props.left === 1 ? "1 file of the change is not viewed yet." : `${props.left} files of the change are not viewed yet.`}
-          </Show>
-        </div>
+        <Show when={!more()}>
+          <div class="muted">
+            {props.threads === 0 ? "No comments left." : props.threads === 1 ? "1 comment thread." : `${props.threads} comment threads.`}
+          </div>
+        </Show>
         <div class="celebration-actions">
           <button class="button" onClick={props.onClose}>
             Keep reading

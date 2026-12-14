@@ -136,7 +136,6 @@ test("the slices the agent named are written, and what they leave out of the cha
   // The slice is read, the review is not: what is offered is the next slice with something left, not "Finish review".
   const card = page.locator(".celebration-card");
   await expect(card.locator(".celebration-title")).toHaveText("This slice is viewed");
-  await expect(card).toContainText("2 files of the change are not viewed yet.");
   await expect(card.getByRole("button", { name: "Finish review" })).toHaveCount(0);
   await expect(card.getByRole("link", { name: "Go to Other" })).toHaveAttribute("href", /\/slices\/other\/code$/);
   await card.getByRole("button", { name: "Keep reading" }).click();
