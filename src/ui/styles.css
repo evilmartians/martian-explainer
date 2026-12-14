@@ -510,6 +510,9 @@ code {
 .button:hover {
   background: var(--button-hover-bg);
 }
+a.button:hover {
+  text-decoration: none;
+}
 /* A press the pointer made is felt; Enter and Space stay instant (:active is set by them too, but :focus-visible marks them). */
 .button:active:not(:disabled):not(:focus-visible) {
   transform: scale(0.97);

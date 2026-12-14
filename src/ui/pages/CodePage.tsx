@@ -97,6 +97,7 @@ export function CodePage() {
       () => route.id,
       () => {
         setOpenState(reconcile({}));
+        setCelebrate(false);
         setQuery("");
         setHideViewed(false);
       },
@@ -205,6 +206,15 @@ export function CodePage() {
   const [help, setHelp] = createSignal(false);
   const [toast, setToast] = createSignal<string>();
   const [celebrate, setCelebrate] = createSignal(false);
+  // The files of the round that are not viewed yet, whatever part of it is on screen. In a slice the last
+  // "Viewed" ends the slice, and the review only when nothing of the change is left.
+  const unviewed = () => (inSlice() ? (review()?.diff ?? []).filter((f) => !viewed.isViewed(f)).length : allFiles().length - viewedCount());
+  /** From a slice that is viewed: the next one with something left to read, the ribbon's order going round. */
+  const nextSlice = () => {
+    const list = slices.items();
+    const at = list.findIndex((i) => i.id === route.id);
+    return [...list.slice(at + 1), ...list.slice(0, Math.max(at, 0))].find((i) => i.diff.some((f) => !viewed.isViewed(f)));
+  };
 
   // Scroll spy: the file the reader is in, and how many changes are behind them.
   let frame = 0;
@@ -648,6 +658,8 @@ export function CodePage() {
           <Show when={celebrate()}>
             <Celebration
               files={allFiles().length}
+              left={unviewed()}
+              next={inSlice() ? (nextSlice() ? { title: nextSlice()!.title, href: review.link(slicePath(nextSlice()!.id, true)) } : { title: "the whole change", href: review.link("/code") }) : undefined}
               threads={(comments.state()?.threads ?? []).length}
               canFinish={!comments.state()?.finished}
               onFinish={() => {
@@ -708,34 +720,59 @@ function ShortcutHelp(props: { onClose: () => void }) {
   );
 }
 
-/** Shown once the last file gets marked as viewed. */
-function Celebration(props: { files: number; threads: number; canFinish: boolean; onFinish: () => void; onClose: () => void }) {
+/**
+ * Shown once the last file gets marked as viewed. With files of the change left (`left`: the last file of a slice,
+ * not of the review) it says the slice is viewed and leads to `next` instead of offering to finish.
+ */
+function Celebration(props: {
+  files: number;
+  left: number;
+  next?: { title: string; href: string };
+  threads: number;
+  canFinish: boolean;
+  onFinish: () => void;
+  onClose: () => void;
+}) {
   const pieces = Array.from({ length: 40 }, (_, i) => ({
     left: `${(i * 37) % 100}%`,
     delay: `${(i % 10) * 60}ms`,
     hue: (i * 47) % 360,
     drift: `${((i * 53) % 120) - 60}px`,
   }));
+  const more = () => props.left > 0;
   return (
     <div class="celebration" role="status">
-      <div class="confetti" aria-hidden="true">
-        <For each={pieces}>
-          {(p) => <i style={{ left: p.left, "animation-delay": p.delay, background: `hsl(${p.hue} 80% 55%)`, "--drift": p.drift }} />}
-        </For>
-      </div>
-      <div class="celebration-card">
-        <div class="celebration-title">All {props.files} files viewed</div>
-        <div class="muted">
-          {props.threads === 0 ? "No comments left." : props.threads === 1 ? "1 comment thread." : `${props.threads} comment threads.`}
+      <Show when={!more()}>
+        <div class="confetti" aria-hidden="true">
+          <For each={pieces}>
+            {(p) => <i style={{ left: p.left, "animation-delay": p.delay, background: `hsl(${p.hue} 80% 55%)`, "--drift": p.drift }} />}
+          </For>
         </div>
+      </Show>
+      <div class="celebration-card">
+        <div class="celebration-title">{more() ? "This slice is viewed" : `All ${props.files} files viewed`}</div>
+        <Show when={!more()}>
+          <div class="muted">
+            {props.threads === 0 ? "No comments left." : props.threads === 1 ? "1 comment thread." : `${props.threads} comment threads.`}
+          </div>
+        </Show>
         <div class="celebration-actions">
           <button class="button" onClick={props.onClose}>
             Keep reading
           </button>
-          <Show when={props.canFinish}>
-            <button class="button primary" onClick={props.onFinish}>
-              Finish review
-            </button>
+          <Show
+            when={more() && props.next}
+            fallback={
+              <Show when={props.canFinish && !more()}>
+                <button class="button primary" onClick={props.onFinish}>
+                  Finish review
+                </button>
+              </Show>
+            }
+          >
+            <A class="button primary" href={props.next!.href} onClick={props.onClose}>
+              Go to {props.next!.title}
+            </A>
           </Show>
         </div>
       </div>
