@@ -6,7 +6,7 @@ import { DecisionsProvider, useDecisions } from "./decisions.tsx";
 import { QuestionsProvider, useQuestions } from "./questions.tsx";
 import { ViewedProvider } from "./viewed.tsx";
 import { serverConnected } from "./events.ts";
-import { useProgress } from "./progress.ts";
+import { guideLabel, guideTitle, useGuideProgress, useProgress } from "./progress.ts";
 import { FinishDialog, openFinishDialog } from "./components/FinishDialog.tsx";
 import { AskDialog, openAskDialog } from "./components/AskDialog.tsx";
 import { ThreadsMenu } from "./components/ThreadList.tsx";
@@ -36,10 +36,18 @@ function Layout(props: { children?: JSX.Element }) {
   const decisions = useDecisions();
   const questions = useQuestions();
   const progress = useProgress();
+  const guide = useGuideProgress();
+  /** The guide while the agent is still on it: being written, or saved with the agent's remarks still coming. */
+  const guideBusy = () => {
+    const g = guide();
+    return g && (g.phase === "writing" || g.phase === "remarks") ? g : null;
+  };
   // The tab tells how far the review is, so it can be left in the background while it is written.
   createEffect(() => {
     const p = progress();
-    document.title = p ? `[${p.done}/${p.total}${p.stopped ? " stopped" : ""}] ${TITLE}` : TITLE;
+    const g = guideBusy();
+    const parts = [g && guideLabel(g), p && `${p.done}/${p.total}${p.stopped ? " stopped" : ""}`].filter(Boolean);
+    document.title = parts.length > 0 ? `[${parts.join(" · ")}] ${TITLE}` : TITLE;
   });
   // The tabs of the question pages become one list when the bar has no room for them all.
   // Their width is only known while they are shown, so a change in them shows them again to be measured.
@@ -116,6 +124,15 @@ function Layout(props: { children?: JSX.Element }) {
             <A href={review.link("/code")} activeClass="active">
               Code
               <Show when={review()}>{(r) => <span class="count">{r().diff.length}</span>}</Show>
+              {/* Shown on every page, so the reader of the aspects or of the files knows when the guide is there. */}
+              <Show when={guideBusy()}>
+                {(g) => (
+                  <span class="nav-progress guide-progress" title={guideTitle(g(), !!review()?.guide)}>
+                    <span class="spinner" aria-hidden="true" />
+                    {guideLabel(g())}
+                  </span>
+                )}
+              </Show>
             </A>
             {/* Only for projects that log decisions (the mex-breadcrumbs plugin): no extra UI for the rest. */}
             <Show when={decisions()?.entries.length}>

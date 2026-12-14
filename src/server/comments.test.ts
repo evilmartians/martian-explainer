@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Comments } from "./comments.ts";
@@ -161,4 +161,39 @@ test("finishing tells the agent what the threads asked for, to compare with the 
   comments.answer(id, "Noted.\n@change: Rename it.\n@change: Add a test.");
   comments.finish("Rename it.");
   assert.deepEqual(await comments.wait(1_000), { type: "finished", note: "Rename it.", changes: [{ thread: id, text: "Rename it." }, { thread: id, text: "Add a test." }] });
+});
+
+test("the agent opens a thread with a remark; the reviewer's reply reaches it with the remark in the history", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const comments = new Comments(dir);
+  const thread = comments.open(anchor, "The order of these two calls matters.");
+  assert.deepEqual(thread.messages.map((m) => [m.author, m.text]), [["agent", "The order of these two calls matters."]]);
+  assert.deepEqual(await comments.wait(50), { type: "timeout" }, "a remark asks nothing");
+  comments.comment("Why?", { threadId: thread.id });
+  assert.deepEqual(await comments.wait(1_000), {
+    type: "comment",
+    id: thread.id,
+    anchor,
+    text: "Why?",
+    history: [{ author: "agent", text: "The order of these two calls matters." }],
+  });
+  comments.answer(thread.id, "Because the second one reads what the first one writes.");
+  const saved = new Comments(dir).state().threads[0];
+  assert.deepEqual(saved.messages.map((m) => m.author), ["agent", "user", "agent"]);
+});
+
+test("threads are numbered 1, 2, 3 apart from their messages, also after a file where they shared one count", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const comments = new Comments(dir);
+  const first = comments.comment("One?", { anchor });
+  comments.answer(first.id, "One.");
+  const second = comments.open(anchor, "A remark.");
+  assert.deepEqual([first.id, second.id], [1, 2]);
+  assert.deepEqual([...first.messages, ...second.messages].map((m) => m.id), [1, 2, 3]);
+
+  const old = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const message = (id: number) => ({ id, author: "user", text: "?", html: "", createdAt: "" });
+  await writeFile(path.join(old, "threads.json"), JSON.stringify({ nextId: 6, threads: [{ id: 1, anchor, messages: [message(2)] }, { id: 3, anchor, messages: [message(4), message(5)] }] }));
+  const third = new Comments(old).open(anchor, "A remark.");
+  assert.deepEqual([third.id, third.messages[0].id], [4, 6]);
 });

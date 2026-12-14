@@ -495,3 +495,49 @@ test("--base MAIN is main, or master in a repository without main", async () => 
   await git(dir, ["branch", "-q", "-m", "master", "trunk"]);
   await assert.rejects(startReview(branch), /no main or master branch/);
 });
+
+test("a guide is asked for with the round, of a diff-only round too, and its steps come with the review", async () => {
+  const { dir, opts } = await project();
+  await writeFile(path.join(dir, "a.txt"), "one\nTWO\nthree\n");
+  const guided = { ...opts, guide: true, guideFile: path.join(dir, "guide-prompt.md") };
+
+  const r1 = await startReview({ ...guided, diffOnly: true });
+  assert.deepEqual([r1.round.diffOnly, r1.round.guide, r1.guidePrompt], [true, true, guided.guideFile]);
+  const target = path.dirname(r1.dir);
+  assert.equal((await loadReview(target, "01")).guide, undefined, "no guide until the agent saves one");
+  const asked = r1.round.guideAskedAt!;
+  assert.ok(asked, "when it was asked for");
+  await writeFile(path.join(r1.dir, "guide.md"), "## The `TWO`\nShouting, *on purpose*.\n@diff a.txt:2\n");
+  const { guide } = await loadReview(target, "01");
+  assert.deepEqual(guide?.steps, [{ title: "The `TWO`", titleHtml: "The <code>TWO</code>", html: "Shouting, <em>on purpose</em>.", refs: [{ path: "a.txt", from: 2, to: 2 }] }]);
+  assert.ok(guide!.savedAt >= asked, "saved after it was asked for");
+
+  const kept = await startReview({ ...guided, diffOnly: true });
+  assert.deepEqual([kept.guidePrompt, kept.round.guideAskedAt], [undefined, asked], "an unchanged round keeps the guide it has");
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const rerun = await startReview({ ...guided, reuse: true });
+  assert.equal(rerun.guidePrompt, guided.guideFile, "a rerun writes it again");
+  assert.ok(rerun.round.guideAskedAt! > guide!.savedAt, "and the guide there is the previous one until then");
+
+  await writeFile(path.join(dir, "a.txt"), "one\nTwo\nthree\n");
+  const r2 = await startReview(opts);
+  assert.deepEqual([r2.round.guide, r2.guidePrompt], [undefined, undefined], "only the round asked for one has a guide");
+  const thread = { id: 1, anchor: { kind: "line", file: "a.txt", side: "new", line: 2 }, messages: [{ id: 2, author: "agent", text: "Is this shouting needed?", html: "", createdAt: "" }] };
+  await writeFile(path.join(r2.dir, THREADS_FILE), JSON.stringify({ nextId: 3, threads: [thread] }));
+  const upgraded = await startReview(guided);
+  assert.deepEqual([upgraded.unchanged, upgraded.round.guide, upgraded.guidePrompt], [true, true, guided.guideFile], "an unchanged round without a guide gets one");
+  await writeFile(path.join(dir, "a.txt"), "one\nTwo\nthree\nfour\n");
+  const r3 = await startReview({ ...guided, diffOnly: true });
+  assert.deepEqual([r3.round.id, r3.guidePrompt], ["03", guided.guideFile]);
+  assert.match(await readFile(path.join(r3.dir, "previous.md"), "utf8"), /Thread 02\/1 · a\.txt:2 · opened by the agent/);
+});
+
+test("rerun guide writes only the guide again, whatever the round has", async () => {
+  const { dir, opts } = await project();
+  await writeFile(path.join(dir, "a.txt"), "one\nTWO\nthree\n");
+  const r1 = await startReview(opts);
+  await writeFile(path.join(r1.dir, "aspects", "01-one.md"), "# One\n\nSummary.\n\n---\n");
+  const again = await startReview({ ...opts, reuse: true, diffOnly: true, guide: true, guideFile: "guide.md" });
+  assert.deepEqual([again.guideOnly, again.aspects, again.guidePrompt, again.round.guide, again.round.diffOnly], [true, [], "guide.md", true, undefined]);
+  assert.equal(existsSync(path.join(r1.dir, "aspects", "01-one.md")), true, "the aspects stay");
+});

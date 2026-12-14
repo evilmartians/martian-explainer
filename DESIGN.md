@@ -93,6 +93,16 @@ names what the thread is on (the quoted passage, or "Lines 23–27") with a summ
 reply box sit 4px in at 8px corners. Clicking the head folds the card to the head, where the first
 message (or the summary) then shows.
 
+## Hidden comments
+
+"Hide all comments" (the toolbar's last button, pressed while they are hidden) folds every thread of a
+diff to an avatar of whoever started it: Gravity UI's `face-robot` in violet (`--done`, as the agent's name
+in a thread) for the agent, `person` in grey (`--fg-muted`) for the reviewer; the same icon starts the head
+of an open card. In the gutter of the thread's last line (the marker column of the unified view, the
+numbers of its side in the split one) the icon lies on an 18px round plate of the page with a translucent
+edge (`--ring-strong`), several on a line overlapping by 8px; a file's threads as a whole fold into a row
+under its header. Hover grows an avatar a little.
+
 ## Side panel
 
 A page with a comment margin has two columns: the text, and a side panel that holds the comment cards.
@@ -107,6 +117,19 @@ the file's header stuck to the bottom of the window.
 Each question page has a tab after the fixed ones, with a spinner while it is written. When the tabs
 do not fit the bar they all become one select, "Questions · N", styled as the round picker and filled
 like an active tab when one of the pages is open.
+
+## Guide
+
+When a guide was asked for, the Code page's toolbar starts with a segmented Files | Guide; Guide is
+disabled until the guide is saved, with a spinner while the agent writes it, and Changes | Whole file is
+disabled in the guide.
+
+A step on the page is "Step N" (12/16, secondary tone) and its title (16/24, 600) on one baseline, its
+sentence or two under them at 14/20 in the secondary tone, no wider than 760px; then its parts, each a
+file box whose header names its lines after the path ("lines 11–21", 12px, secondary tone). The parts the
+guide leaves out come last, under "Not in the guide" in the secondary tone. In the sidebar the steps are
+rows of the file tree: the number, the title cut with an ellipsis, the step's `+/−` in Geist Mono and its
+viewed parts ("2/5"); a viewed step is struck through as a viewed file is, the current one filled.
 
 ## Summary lists, tables and diagrams
 

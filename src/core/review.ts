@@ -1,10 +1,11 @@
 import { QUESTIONS_DIR } from "./question.ts";
-import { readFile, readdir, writeFile, mkdir, rm, copyFile } from "node:fs/promises";
+import { readFile, readdir, writeFile, mkdir, rm, copyFile, stat } from "node:fs/promises";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseDiff } from "./diff.ts";
 import { highlightDiff } from "./highlight.ts";
-import { MEDIA_DIR, MEDIA_URL, aspectParts, isSkipped, parseAspect } from "./aspect.ts";
+import { MEDIA_DIR, MEDIA_URL, aspectParts, isSkipped, parseAspect, renderInline } from "./aspect.ts";
+import { GUIDE_FILE, parseGuide } from "./guide.ts";
 import { readSource } from "./source.ts";
 import * as git from "./git.ts";
 import { formatThreads, readThreadsFile } from "./threads.ts";
@@ -21,6 +22,7 @@ import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts"
  *   <target>/NN/previous.md  incremental rounds: the previous round's discussion, for the agent
  *   <target>/NN/aspects.md   the prompt file used for this round (a diff-only round has none)
  *   <target>/NN/aspects/NN-slug.md
+ *   <target>/NN/guide.md     the reading guide, with `--guide` (see guide.ts)
  *   <target>/NN/media/       screenshots and videos the aspects reference
  *   <target>/NN/blobs/       optional: the diff's images by blob id, used instead of the
  *                            project's git objects (see `readBlob`)
@@ -46,6 +48,8 @@ export interface ReviewMeta {
   /** Rounds from before `rebased` only. */
   baseMoved?: boolean;
   diffOnly?: RoundInfo["diffOnly"];
+  guide?: RoundInfo["guide"];
+  guideAskedAt?: RoundInfo["guideAskedAt"];
   /** The branch the change was made on, whose decision log goes with the round (null: none; absent: a round from before). */
   branch?: string | null;
 }
@@ -61,7 +65,7 @@ export function listRounds(targetDir: string): string[] {
 
 export function roundInfo(targetDir: string, id: string): RoundInfo {
   const meta = readMetaSync(path.join(targetDir, id));
-  return { id, kind: meta.kind ?? "full", since: meta.since, subject: meta.subject, createdAt: meta.createdAt, rebased: meta.rebased, baseMoved: meta.baseMoved, diffOnly: meta.diffOnly };
+  return { id, kind: meta.kind ?? "full", since: meta.since, subject: meta.subject, createdAt: meta.createdAt, rebased: meta.rebased, baseMoved: meta.baseMoved, diffOnly: meta.diffOnly, guide: meta.guide, guideAskedAt: meta.guideAskedAt };
 }
 
 /** The target directory `mex start` last worked on, or null. */
@@ -151,6 +155,13 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
     diff,
     fullDiff,
   };
+  const guide = await readOptional(path.join(dir, GUIDE_FILE));
+  if (guide.trim()) {
+    review.guide = {
+      savedAt: (await stat(path.join(dir, GUIDE_FILE))).mtime.toISOString(),
+      steps: parseGuide(guide).steps.map(({ title, text, refs }) => ({ title, titleHtml: renderInline(title), html: renderInline(text), refs })),
+    };
+  }
   return { review, newVersions };
 }
 
@@ -228,6 +239,10 @@ export interface StartOptions {
   /** Prompt files to copy in: for full rounds and for incremental ones. */
   aspectsFile: string;
   followupFile: string;
+  /** The prompt for the reading guide, given to the agent when `guide` is asked for. */
+  guideFile?: string;
+  /** Ask for a reading guide of the round's diff (`guide.md`), in a round with aspects or without. */
+  guide?: boolean;
   /** A full round even when an earlier one could be built on. */
   full?: boolean;
   /** Forget the target's earlier rounds. */
@@ -255,6 +270,10 @@ export interface StartResult {
   aspects: AspectSpec[];
   /** Nothing changed since the latest round, which is returned as is. */
   unchanged?: boolean;
+  /** The agent is to write the round's reading guide, following this prompt file. */
+  guidePrompt?: string;
+  /** `reuse` with `diffOnly` and `guide`: only the guide is written again, nothing else of the round changes. */
+  guideOnly?: boolean;
   /**
    * The round is full only because the base moved since the previous round
    * and git could not carry that round's snapshot over to the new base.
@@ -304,14 +323,14 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   const unchanged = async (): Promise<StartResult> => {
     await writeCurrent(opts.projectDir, name);
     const prevDir = path.join(targetDir, prevId!);
-    if (!prev!.diffOnly || opts.diffOnly) return describeRound(targetDir, prevId!, opts, true);
+    if (!prev!.diffOnly || opts.diffOnly) return describeRound(targetDir, prevId!, opts, { unchanged: true });
     await dropDiffOnly(prevDir);
     await copyFile(promptFor(prev!, opts), path.join(prevDir, "aspects.md"));
-    return describeRound(targetDir, prevId!, opts);
+    return describeRound(targetDir, prevId!, opts, { keepGuide: true });
   };
   if (prevId && !opts.full && (await fullPatchOf(path.join(targetDir, prevId))) === fullPatch) return unchanged();
 
-  const meta: ReviewMeta = { subject: opts.subject, createdAt: new Date().toISOString(), kind: "full", base, head, diffOnly: opts.diffOnly || undefined, branch: await reviewedBranch(opts, head) };
+  const meta: ReviewMeta = { subject: opts.subject, createdAt: new Date().toISOString(), kind: "full", base, head, diffOnly: opts.diffOnly || undefined, guide: opts.guide || undefined, branch: await reviewedBranch(opts, head) };
   let patch = fullPatch;
   let baseNotCarriedOver = false;
   if (prevId && prev?.head && head && !opts.full) {
@@ -372,13 +391,18 @@ async function reviewedBranch(opts: StartOptions, head: string | undefined): Pro
  * The latest round of the current target, with a fresh copy of its prompt.
  * Generated aspects and their media are kept for overwrite (or all removed
  * with `clear`), except aspect files whose names the current prompt no longer
- * produces. A diff-only round stops being one.
+ * produces. A diff-only round stops being one. With `diffOnly` and `guide`
+ * only the guide is asked for again.
  */
 async function reuseRound(opts: StartOptions): Promise<StartResult> {
   const targetDir = currentTarget(opts.projectDir);
   const id = targetDir && listRounds(targetDir).at(-1);
   if (!targetDir || !id) throw new Error(`Nothing to reuse: no review in ${path.join(opts.projectDir, REVIEWS_DIR)}`);
   const dir = path.join(targetDir, id);
+  if (opts.diffOnly && opts.guide) {
+    // The guide alone is written again: the round keeps its aspects, or its having none.
+    return { ...(await describeRound(targetDir, id, opts)), aspects: [], guideOnly: true };
+  }
   const aspectsFile = promptFor(readMetaSync(dir), opts);
   const aspects = aspectSpecs(await readFile(aspectsFile, "utf8"));
   const aspectsDir = path.join(dir, "aspects");
@@ -398,21 +422,41 @@ async function reuseRound(opts: StartOptions): Promise<StartResult> {
   return describeRound(targetDir, id, opts);
 }
 
+/**
+ * A guide is asked for: the round has one from now on, and when the agent is to write it (`write`), when it was
+ * asked for, so the page can tell a guide saved since then from the one there was before (`/mex rerun guide`).
+ */
+async function askForGuide(dir: string, write: boolean): Promise<void> {
+  const meta = readMetaSync(dir);
+  if (meta.guide && !write) return;
+  const asked = write ? { guideAskedAt: new Date().toISOString() } : {};
+  await writeFile(path.join(dir, "review.json"), JSON.stringify({ ...meta, guide: true, ...asked }, null, 2) + "\n");
+}
+
 /** Aspects are asked for a diff-only round after all: from now on it is a round like any other. */
 async function dropDiffOnly(dir: string): Promise<void> {
   const { diffOnly, ...meta } = readMetaSync(dir);
   if (diffOnly) await writeFile(path.join(dir, "review.json"), JSON.stringify(meta, null, 2) + "\n");
 }
 
-async function describeRound(targetDir: string, id: string, opts: StartOptions, unchanged = false): Promise<StartResult> {
+/**
+ * `unchanged`: the round is returned as it was. `keepGuide`: a guide it has
+ * already is not to be written again (only `reuse` rewrites one).
+ */
+async function describeRound(targetDir: string, id: string, opts: StartOptions, flags: { unchanged?: boolean; keepGuide?: boolean } = {}): Promise<StartResult> {
+  const unchanged = flags.unchanged ?? false;
+  const keepGuide = flags.keepGuide ?? unchanged;
   const dir = path.join(targetDir, id);
   const aspectsFile = promptFor(readMetaSync(dir), opts);
+  const writeGuide = !!opts.guide && !!opts.guideFile && !(keepGuide && existsSync(path.join(dir, GUIDE_FILE)));
+  if (opts.guide) await askForGuide(dir, writeGuide);
   return {
     dir,
     round: roundInfo(targetDir, id),
     aspectsFile,
     aspects: aspectSpecs(await readOptional(path.join(dir, "aspects.md"))),
     unchanged: unchanged || undefined,
+    ...(writeGuide ? { guidePrompt: opts.guideFile } : {}),
   };
 }
 
