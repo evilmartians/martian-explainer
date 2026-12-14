@@ -101,7 +101,9 @@ test("the slices the agent named are each written once, knowing the others, and 
   explainer.propose("01");
   await settled();
   assert.equal(asked.length, 2);
-  assert.match(asked[0], /- The API: How orders are cancelled\. \(yours\)\n- The UI: The cancel button\.\n[^]*<question>\nHow orders are cancelled\.\n<\/question>/);
+  // The two are written at once: which message goes out first is not fixed.
+  const api = asked.find((text) => text.includes('the part "The API"')) ?? "";
+  assert.match(api, /- The API: How orders are cancelled\. \(yours\)\n- The UI: The cancel button\.\n[^]*<question>\nHow orders are cancelled\.\n<\/question>/);
   assert.equal(await readFile(path.join(roundDir, "slices", "s01-the-api.md"), "utf8"), "# Cancelling\n\n> How orders are cancelled.\n\n@slice src/api.ts:1-9\n\nThe API part.\n");
   // Without a title of its writer's, a slice keeps the one it was named with.
   assert.equal(await readFile(path.join(roundDir, "slices", "s02-the-ui.md"), "utf8"), "# The UI\n\n> The cancel button.\n\n@slice src/ui.tsx\n\nThe UI part.\n");
