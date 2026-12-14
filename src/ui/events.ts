@@ -2,7 +2,7 @@
 // directory changes, `threads` when comment threads change, `viewed` when
 // files are marked as viewed, `decisions` when the decision log changes,
 // `draft` (with the text so far) while an answer is being written and
-// `questions` when a page that answers a question is written further.
+// `slices` when the slices are named or one of them is written further.
 
 import { createEffect, createSignal, onCleanup } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
@@ -13,7 +13,7 @@ const [connected, setConnected] = createSignal(true);
 source.addEventListener("hello", () => setConnected(true));
 source.addEventListener("error", () => setConnected(false));
 
-export type ServerEvent = "reload" | "threads" | "viewed" | "decisions" | "draft" | "questions";
+export type ServerEvent = "reload" | "threads" | "viewed" | "decisions" | "draft" | "slices";
 
 /** False once the server has gone away (review finished or idle shutdown). */
 export const serverConnected = connected;

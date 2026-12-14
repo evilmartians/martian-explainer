@@ -3,7 +3,7 @@ import path from "node:path";
 import { loadDecisions } from "../core/decisions.ts";
 import type { CommentEvent } from "../core/types.ts";
 import type { Comments } from "./comments.ts";
-import { QUESTIONS_DIR } from "../core/question.ts";
+import { SLICES_DIR } from "../core/slice.ts";
 import { SILENCE_TIMEOUT_MS, askOrHang, type AgentSession, type OpenSession } from "./session.ts";
 
 /** Above this many characters the review is not put into the first message; the agent reads the files itself. */
@@ -216,16 +216,16 @@ export async function reviewContext(reviewDir: string, round: string): Promise<s
           .join("\n")
       : "";
   const aspects = files("aspects", "aspect");
-  const questions = files(QUESTIONS_DIR, "page");
+  const slices = files(SLICES_DIR, "page");
   const previous = read(path.join(roundDir, "previous.md"));
   const decisions = await decisionLog(reviewDir, round);
-  if (diff.length + aspects.length + questions.length + previous.length + decisions.length > MAX_INLINE) {
-    return `The review is in ${roundDir}: read \`diff.patch\` (the change) and every file in \`aspects/\` (the explanation the reviewer reads) now${questions ? `, and those in \`${QUESTIONS_DIR}/\` (pages that answer the reviewer's questions)` : ""}${previous ? ", and `previous.md` (the previous round of this review)" : ""}.`;
+  if (diff.length + aspects.length + slices.length + previous.length + decisions.length > MAX_INLINE) {
+    return `The review is in ${roundDir}: read \`diff.patch\` (the change) and every file in \`aspects/\` (the explanation the reviewer reads) now${slices ? `, and those in \`${SLICES_DIR}/\` (the slices: pages about one part of the change each, or that answer a question of the reviewer's)` : ""}${previous ? ", and `previous.md` (the previous round of this review)" : ""}.`;
   }
   return [
     `The change under review:\n\n<diff>\n${diff}\n</diff>`,
     `The explanation of it that the reviewer reads:\n\n${aspects}`,
-    questions && `Pages written to answer the reviewer's questions; a comment on the text of one has the page's id as its \`aspect\`:\n\n${questions}`,
+    slices && `The slices of the review: pages about one part of the change each (its \`@slice\` lines name the part), or that answer a question of the reviewer's; a comment on the text of one has the page's id as its \`aspect\`:\n\n${slices}`,
     previous && `The previous round of this review, which this one follows up on:\n\n<previous>\n${previous}\n</previous>`,
     decisions && `Decisions logged while the change was made:\n\n<decisions>\n${decisions}\n</decisions>`,
   ]

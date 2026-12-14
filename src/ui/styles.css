@@ -291,44 +291,85 @@ code {
   color: var(--fg);
   background: var(--counter-bg);
 }
-/* A tab per page that answers a question of the reviewer's, and "+" to ask one. Tabs that do not fit the bar become one list (App measures them). */
 .topbar-nav {
   min-width: 0;
 }
 .topbar-nav > * {
   flex: none;
 }
-.topbar-nav .nav-questions {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 30ch;
-  margin-left: 4px;
-  text-overflow: ellipsis;
-}
-.topbar-nav .nav-questions:not(.active) {
-  color: var(--fg-muted);
-}
-.topbar-nav .nav-questions.active {
-  background-color: var(--counter-bg);
-  border-color: transparent;
-}
-.topbar-nav > .spinner {
-  margin-left: 6px;
-}
-.nav-question .spinner {
-  flex: none;
-}
-.nav-question-title {
-  max-width: 24ch;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.nav-question-title.failed {
-  color: var(--attention);
-}
 .topbar-nav .nav-ask {
   margin-left: 4px;
+}
+
+/* The ribbon under the top bar: the change in full and its slices, "+" to ask for another. Thin, and
+   scrolled sideways when the slices do not fit. Only there when the round has slices. */
+.slice-ribbon {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 0 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.slice-ribbon > * {
+  flex: none;
+}
+.slice-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+.slice-item:hover {
+  text-decoration: none;
+  color: var(--fg);
+  background: var(--hover-bg);
+}
+.slice-item.active {
+  color: var(--fg);
+  background: var(--counter-bg);
+}
+.slice-title {
+  max-width: 28ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.slice-title.failed {
+  color: var(--attention);
+}
+.slice-done {
+  display: flex;
+  color: var(--add-bar);
+}
+.slice-done svg {
+  width: 12px;
+  height: 12px;
+}
+.slice-ribbon .slice-ask {
+  margin-left: 4px;
+  width: 22px;
+  height: 22px;
+}
+/* The ribbon is part of what stays on screen: what sticks below clears it too. */
+:root:has(.slice-ribbon) {
+  --topbar-h: 85px;
+}
+:root:has(.masthead.finished):has(.slice-ribbon) {
+  --topbar-h: 126px;
+}
+.slice-files {
+  padding-left: 20px;
+  line-height: 1.9;
 }
 
 /* Counts keep their width as they change. */
@@ -827,9 +868,9 @@ code {
   font-variant-numeric: tabular-nums;
 }
 
-/* A page that answers a question of the reviewer's (QuestionPage) */
+/* A page that answers a question of the reviewer's (SlicePage) */
 
-.question-asked {
+.slice-asked {
   margin: 0 0 24px;
   padding-left: 12px;
   border-left: 3px solid var(--border-strong);
@@ -838,14 +879,14 @@ code {
   line-height: 24px;
   white-space: pre-wrap;
 }
-.question-status {
+.slice-status {
   margin-top: 24px;
 }
-.question-status.stopped {
+.slice-status.stopped {
   align-items: center;
   justify-content: space-between;
 }
-.question-page .aspect-text:empty + .question-status {
+.slice-page .aspect-text:empty + .slice-status {
   margin-top: 0;
 }
 /* `@code`: lines of a file as it is now, in the box of a diff snippet. */
@@ -866,7 +907,7 @@ code {
   margin-left: auto;
 }
 /*
- * A file opened from a question page is the side panel in place of the comment margin: in its
+ * A file opened from a slice's page is the side panel in place of the comment margin: in its
  * column, so the text is as wide as without it. It may take all the room a wide screen has left.
  */
 .page:has(.with-margin.file-open) {
@@ -936,10 +977,10 @@ code {
 .prose a.file-link:hover code {
   text-decoration-color: currentColor;
 }
-.question-page .diff-header .diff-path {
+.slice-page .diff-header .diff-path {
   cursor: pointer;
 }
-.question-page .diff-header .diff-path:hover {
+.slice-page .diff-header .diff-path:hover {
   text-decoration: underline;
 }
 .ask-modal {
@@ -1222,6 +1263,9 @@ button.margin-card-head {
    */
   .with-margin.file-open.file-shown > .text-panel {
     display: none;
+  }
+  .with-margin.file-open.file-shown {
+    scroll-margin-top: calc(var(--topbar-h) + 12px);
   }
   .with-margin.file-open.file-shown > .text-bar {
     display: flex;
@@ -3284,7 +3328,9 @@ body.selecting-lines * {
  */
 @media (max-width: 1024px) {
   :root,
-  :root:has(.masthead.finished) {
+  :root:has(.masthead.finished),
+  :root:has(.slice-ribbon),
+  :root:has(.masthead.finished):has(.slice-ribbon) {
     --topbar-h: 0px;
   }
   .masthead {
@@ -3304,6 +3350,10 @@ body.selecting-lines * {
   }
   .topbar-nav {
     min-height: 52px;
+  }
+  /* Under the tabs, whose bar has less padding here: "Full" starts where "Review" does. */
+  .slice-ribbon {
+    padding: 0 2px;
   }
   .topbar > :not(.topbar-nav) {
     margin-block: 8px;

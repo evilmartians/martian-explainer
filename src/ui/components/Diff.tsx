@@ -51,8 +51,12 @@ export function Diff(props: {
   const open = () => props.open ?? ownOpen();
   const toggle = () => (props.onToggle ? props.onToggle() : setOwnOpen(!ownOpen()));
   const review = useReview();
-  // A snippet holds trimmed hunks; it expands within the full file of the review.
-  const full = createMemo(() => (props.embedded && review()?.diff.find((f) => f.path === props.file.path)) || props.file);
+  // A snippet holds trimmed hunks, and so does a file of a slice (it has the key of its file): they expand
+  // within the full file of the review, so the changes they leave out are not taken for unchanged lines.
+  const full = createMemo(() => {
+    const diff = review()?.diff;
+    return (props.embedded ? diff?.find((f) => f.path === props.file.path) : !props.wholeChange && diff?.find((f) => f.key === props.file.key)) || props.file;
+  });
   const sourceUrl = () => {
     const q = new URLSearchParams({ path: full().path });
     const round = review()?.round.id;

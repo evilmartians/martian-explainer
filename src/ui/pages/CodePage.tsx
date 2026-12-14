@@ -1,9 +1,10 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from "solid-js";
-import { createStore } from "solid-js/store";
-import { useSearchParams } from "@solidjs/router";
+import { createStore, reconcile } from "solid-js/store";
+import { A, useParams, useSearchParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
 import { useViewed } from "../viewed.tsx";
+import { slicePath, useSlices } from "../slices.tsx";
 import { createCodeNav } from "../codeNav.ts";
 import { Diff, fileAnchor, settleChunksIn, type DiffMode } from "../components/Diff.tsx";
 import { settleSlides } from "../slide.ts";
@@ -14,6 +15,7 @@ import { focusRequest } from "../threadFocus.ts";
 import type { DiffFile } from "../../core/types.ts";
 import { anchorFile } from "../../core/anchor.ts";
 import { changeCount } from "../../core/diff.ts";
+import { OTHER_ID } from "../../core/slice.ts";
 import { ArrowDownIcon, ArrowUpIcon, SidebarIcon, SplitIcon, UnifiedIcon, XmarkIcon } from "../icons.tsx";
 
 /**
@@ -22,6 +24,10 @@ import { ArrowDownIcon, ArrowUpIcon, SidebarIcon, SplitIcon, UnifiedIcon, XmarkI
  * `?mode=split` switches the view, `?context=file` shows whole files instead
  * of the hunks and the lines around them; in an incremental round `?diff=full` shows
  * the whole change instead of the changes since the previous round.
+ *
+ * Under `/slices/<id>/code` it is the Code page of a slice: the same page over the slice's part of
+ * the round's diff. Comments and viewed marks are the round's, so what is read in a slice is read
+ * in the whole change too; "Viewed" on a file marks what the slice shows of it.
  */
 /** Shows where the keyboard has taken the reader: the nav marks of styles.css, hidden again by a press elsewhere. */
 const showNavMarks = () => document.documentElement.classList.add("nav-marks");
@@ -30,21 +36,33 @@ export function CodePage() {
   const review = useReview();
   const comments = useComments();
   const viewed = useViewed();
+  const slices = useSlices();
+  const route = useParams<{ id?: string }>();
+  const inSlice = () => route.id !== undefined;
   const [params, setParams] = useSearchParams<{ mode?: string; diff?: string; context?: string }>();
   const mode = (): DiffMode => (params.mode === "split" ? "split" : "unified");
   const setMode = (m: DiffMode) => setParams({ mode: m === "unified" ? undefined : m });
   const wholeFile = () => params.context === "file";
   const setWholeFile = (on: boolean) => setParams({ context: on ? "file" : undefined });
-  const incremental = () => review()?.round.kind === "incremental";
+  // A slice is cut from the round's own diff: there is no whole change of it to switch to.
+  const incremental = () => review()?.round.kind === "incremental" && !inSlice();
   /** What the toolbar's "Since round N | Whole change" asks for; the files follow once they have arrived. */
   const wantWhole = () => incremental() && params.diff === "full";
   // The whole change is fetched when asked for. Until it has arrived the files on screen stay,
   // and then both swap at once: no empty list in between.
   const shown = createMemo<{ whole: boolean; diff: DiffFile[] }>((prev) => {
     const want = wantWhole();
-    const diff = want ? review()?.fullDiff : review()?.diff;
+    const diff = inSlice() ? review() && slices() && (slices.item(route.id!)?.diff ?? []) : want ? review()?.fullDiff : review()?.diff;
+    // The same files as before are the same value: a slice's list is fetched again whenever another slice is written.
+    if (diff && prev && prev.diff === diff && prev.whole === want) return prev;
     return diff ? { whole: want, diff } : (prev ?? { whole: false, diff: [] });
   });
+  /** A slice that has no part of the diff, once that is known: not one whose part is still being named. */
+  const noPart = () => {
+    if (!inSlice() || !review() || !slices() || shown().diff.length > 0) return false;
+    const writing = route.id === OTHER_ID ? slices.pages().some((p) => p.proposed && p.status === "writing") : slices.item(route.id!)?.page?.status === "writing";
+    return !writing;
+  };
   const whole = () => shown().whole;
 
   // Files in the tree's order, so that reading top to bottom follows the tree.
@@ -72,6 +90,19 @@ export function CodePage() {
   // Collapsed files: generated and viewed ones by default; toggling sets it explicitly.
   const [openState, setOpenState] = createStore<Record<string, boolean>>({});
   const isOpen = (f: DiffFile) => openState[f.path] ?? !(f.noise || viewed.isViewed(f));
+  // Another slice is another list of files (the same page, as the route is the same): what was folded, and the
+  // filter, were of the one before. A file there may be a part of a file here.
+  createEffect(
+    on(
+      () => route.id,
+      () => {
+        setOpenState(reconcile({}));
+        setQuery("");
+        setHideViewed(false);
+      },
+      { defer: true },
+    ),
+  );
   const setOpen = (f: DiffFile, open: boolean) => {
     setOpenState(f.path, open);
     if (open) nav.opened(f.path);
@@ -211,7 +242,12 @@ export function CodePage() {
   /** Marks files as viewed (collapsing them) or not (opening them). */
   const markViewed = (list: DiffFile[], value: boolean) => {
     const wasAll = viewedCount() === allFiles().length;
-    void viewed.set(list, value);
+    // A file a slice shows a part of: only that part is marked.
+    const whole = (f: DiffFile) => review()?.diff.find((x) => x.key === f.key);
+    const parts = inSlice() ? list.filter((f) => f.hunks.length > 0 && whole(f) && whole(f) !== f) : [];
+    const rest = list.filter((f) => !parts.includes(f));
+    if (rest.length > 0) void viewed.set(rest, value);
+    for (const part of parts) void viewed.setPart(whole(part)!, part, value);
     for (const f of list) setOpen(f, !value);
     if (value && !wasAll && viewedCount() === allFiles().length) setCelebrate(true);
   };
@@ -565,10 +601,15 @@ export function CodePage() {
                 </button>
               </div>
             </div>
+            <Show when={noPart()}>
+              <p class="muted code-note">
+                This slice has no part of the diff. <A href={review.link(slicePath(route.id!))}>Back to its page</A>
+              </p>
+            </Show>
             <Show when={whole()}>
               <p class="muted code-note">The whole change as of this round. Comments are made on the changes since round {Number(r().round.since)}.</p>
             </Show>
-            <For each={files()} fallback={<p class="muted code-note">No files match the filter.</p>}>
+            <For each={files()} fallback={<Show when={allFiles().length > 0}><p class="muted code-note">No files match the filter.</p></Show>}>
               {(file) => (
                 <Diff
                   file={file}

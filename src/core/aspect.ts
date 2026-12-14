@@ -233,8 +233,8 @@ function splitSummary(body: string): { summary: string; details: string; separat
 }
 
 /**
- * The text of a question page (see core/question.ts): the details of an aspect
- * without its summary, under `/questions/<id>`. It also takes `@code
+ * The text of a slice's page (see core/slice.ts): the details of an aspect
+ * without its summary, under `/slices/<id>`. It also takes `@code
  * path[:from-to]` lines, code as it is now; their `lines` are left for the
  * caller to read.
  */
@@ -244,7 +244,7 @@ export function renderPageBody(
   diff: DiffFile[],
   opts: { thread?: (ref: ThreadRef) => Thread | null; mediaUrl?: string; linkQuery?: string } = {},
 ): DetailsBlock[] {
-  const md = aspectMarked(id, opts.mediaUrl ?? MEDIA_URL, opts.linkQuery ?? "", { summary: false }, "/questions/");
+  const md = aspectMarked(id, opts.mediaUrl ?? MEDIA_URL, opts.linkQuery ?? "", { summary: false }, "/slices/");
   return renderDetails(md, body, diff, opts.thread ?? (() => null), true);
 }
 

@@ -63,21 +63,21 @@ export type DetailsBlock =
   | { type: "thread"; ref: ThreadRef; thread: Thread | null }
   | { type: "code"; ref: DiffRef; lines: CodeLine[] | null };
 
-/** A line of a file as it is now, for `@code` (question pages only): its number and highlighted HTML. */
+/** A line of a file as it is now, for `@code` (slice pages only): its number and highlighted HTML. */
 export interface CodeLine {
   number: number;
   html: string;
 }
 
 /**
- * A page that answers a question the reviewer asked with the header's "+"
- * (see core/question.ts): written by a headless session of the agent, shown
- * while it is being written, saved as `questions/<id>.md` of the round.
+ * A slice of the change (see core/slice.ts): a page about one part of it and that part of the diff.
+ * Written by a headless session of the agent, shown while it is being written, saved as
+ * `slices/<id>.md` of the round.
  */
-export interface QuestionPage {
-  /** `q01-<slug of the question>`; also what a comment on the page's text has as its `aspect`. */
+export interface SlicePage {
+  /** `s01-<slug>` (of the question, or of the title the agent named it with); also what a comment on the page's text has as its `aspect`. */
   id: string;
-  /** A few words for the tab; the question itself until the agent has written a title. */
+  /** A few words for the ribbon; the question itself until there is a title. */
   title: string;
   question: string;
   /** `writing`: the agent is at it, `details` is what it has written so far. `failed`: it gave up, see `error`. */
@@ -85,6 +85,10 @@ export interface QuestionPage {
   /** What the agent is doing before it writes: `Reading src/a.ts`. */
   activity?: string;
   error?: string;
+  /** The slice's diff: the parts of the round's diff it names (see `sliceDiff`). None: the slice is its text alone. */
+  refs: DiffRef[];
+  /** Named by the agent as one of the parts of the change, not asked for by the reviewer. */
+  proposed: boolean;
   details: DetailsBlock[];
 }
 
@@ -94,12 +98,12 @@ export interface ProjectFile {
   lines: string[];
 }
 
-/** `GET /api/questions` */
-export interface QuestionsState {
+/** `GET /api/slices` */
+export interface SlicesState {
   round: string;
-  /** Questions can be asked: the server has an agent to write the pages, and the round is the live one. */
+  /** A slice can be asked for: the server has an agent to write it, and the round is the live one. */
   canAsk: boolean;
-  pages: QuestionPage[];
+  pages: SlicePage[];
 }
 
 /** `@thread 01/3`: thread 3 of round 01. */
@@ -210,7 +214,7 @@ export interface FileAnchor {
   file: string;
 }
 
-/** A piece of an aspect's text (or of a question page's: `aspect` is then the page's id), identified by the quoted text itself. */
+/** A piece of an aspect's text (or of a slice's page: `aspect` is then the slice's id), identified by the quoted text itself. */
 export interface TextAnchor {
   kind: "text";
   aspect: string;

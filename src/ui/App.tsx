@@ -1,29 +1,30 @@
-import { For, Show, createEffect, createSignal, on, onCleanup, onMount, type JSX } from "solid-js";
+import { For, Show, createEffect, type JSX } from "solid-js";
 import { A, useLocation, useNavigate } from "@solidjs/router";
 import { ReviewProvider, useReview } from "./review.tsx";
 import { CommentsProvider, useComments } from "./comments.tsx";
 import { DecisionsProvider, useDecisions } from "./decisions.tsx";
-import { QuestionsProvider, useQuestions } from "./questions.tsx";
-import { ViewedProvider } from "./viewed.tsx";
+import { OTHER_NOTE } from "../core/slice.ts";
+import { SlicesProvider, sliceOf, slicePath, useSlices } from "./slices.tsx";
+import { ViewedProvider, useViewed } from "./viewed.tsx";
 import { serverConnected } from "./events.ts";
 import { useProgress } from "./progress.ts";
 import { FinishDialog, openFinishDialog } from "./components/FinishDialog.tsx";
 import { AskDialog, openAskDialog } from "./components/AskDialog.tsx";
 import { ThreadsMenu } from "./components/ThreadList.tsx";
 import { ThemePicker } from "./components/ThemePicker.tsx";
-import type { AgentState, RoundInfo } from "../core/types.ts";
-import { ArrowRightIcon, CircleCheckFillIcon, PlusIcon } from "./icons.tsx";
+import type { AgentState, DiffFile, RoundInfo } from "../core/types.ts";
+import { ArrowRightIcon, CheckIcon, CircleCheckFillIcon, PlusIcon } from "./icons.tsx";
 
 export function App(props: { children?: JSX.Element }) {
   return (
     <ReviewProvider>
       <CommentsProvider>
         <DecisionsProvider>
-          <QuestionsProvider>
+          <SlicesProvider>
             <ViewedProvider>
               <Layout>{props.children}</Layout>
             </ViewedProvider>
-          </QuestionsProvider>
+          </SlicesProvider>
         </DecisionsProvider>
       </CommentsProvider>
     </ReviewProvider>
@@ -34,138 +35,95 @@ function Layout(props: { children?: JSX.Element }) {
   const review = useReview();
   const comments = useComments();
   const decisions = useDecisions();
-  const questions = useQuestions();
+  const slices = useSlices();
   const progress = useProgress();
   // The tab tells how far the review is, so it can be left in the background while it is written.
   createEffect(() => {
     const p = progress();
     document.title = p ? `[${p.done}/${p.total}${p.stopped ? " stopped" : ""}] ${TITLE}` : TITLE;
   });
-  // The tabs of the question pages become one list when the bar has no room for them all.
-  // Their width is only known while they are shown, so a change in them shows them again to be measured.
   const location = useLocation();
-  const navigate = useNavigate();
-  let nav: HTMLElement | undefined;
-  let tabsWidth = 0;
-  const [listed, setListed] = createSignal(false);
-  const fit = () => {
-    if (!nav) return;
-    const bar = nav.parentElement!;
-    const width = (els: Element[]) => els.reduce((sum, el) => sum + el.getBoundingClientRect().width + NAV_GAP, 0);
-    const items = [...nav.children];
-    const tabs = items.filter((el) => el.matches(".nav-question"));
-    if (!listed()) tabsWidth = width(tabs);
-    const rest = width(items.filter((el) => !el.matches(".nav-question, .nav-questions, .spinner")));
-    // Its column of the bar; where the bar wraps (a narrow window), a whole row of it.
-    const style = getComputedStyle(bar);
-    const room = style.display === "grid" ? nav.clientWidth : bar.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    setListed(questions.pages().length > 0 && rest + tabsWidth > room + 1);
-  };
-  createEffect(
-    on(
-      () => questions.pages().map((p) => `${p.id}\n${p.title}\n${p.status}`).join("\n") + `\n${decisions()?.entries.length}\n${review()?.diff.length}\n${questions()?.canAsk}\n${!!progress()}`,
-      () => {
-        setListed(false);
-        // once the tabs are back in the page
-        queueMicrotask(fit);
-      },
-    ),
-  );
-  onMount(() => {
-    const observer = new ResizeObserver(fit);
-    observer.observe(nav!.parentElement!);
-    // Its column narrows when the middle of the bar grows, which leaves the bar as wide as it was.
-    observer.observe(nav!);
-    onCleanup(() => observer.disconnect());
-    void document.fonts?.ready.then(fit);
-  });
-  const currentQuestion = () => questions.pages().find((p) => location.pathname.endsWith(`/questions/${p.id}`))?.id ?? "";
+  // Inside a slice the tabs are the slice's own: its page and its part of the diff.
+  const scope = () => sliceOf(location.pathname);
+  const scoped = () => (scope() === undefined ? undefined : (slices.item(scope()!) ?? { id: scope()!, title: "", diff: [] }));
   return (
     <>
       <div class="masthead" classList={{ finished: comments.state()?.finished }}>
         <header class="topbar">
-          <nav class="topbar-nav" ref={nav}>
-            {/* A diff-only round has no review to read: the tab stays in its place, so the bar does not jump, but leads nowhere. */}
+          <nav class="topbar-nav">
             <Show
-              when={!review()?.round.diffOnly}
+              when={scoped()}
               fallback={
-                <span class="nav-disabled" aria-disabled="true" title="Diff-only review: no explanation was written for it">
-                  Review
-                </span>
+                <>
+                  {/* A diff-only round has no review to read: the tab stays in its place, so the bar does not jump, but leads nowhere. */}
+                  <Show
+                    when={!review()?.round.diffOnly}
+                    fallback={
+                      <span class="nav-disabled" aria-disabled="true" title="Diff-only review: no explanation was written for it">
+                        Review
+                      </span>
+                    }
+                  >
+                    <A href={review.link("/")} end activeClass="active">
+                      Review
+                      {/* Shown on every page, so the Code page tells when the aspects are ready. */}
+                      <Show when={progress()}>
+                        {(p) => (
+                          <span
+                            class="nav-progress"
+                            classList={{ stopped: !!p().stopped }}
+                            title={p().stopped ? `The agent stopped: ${p().done} of ${p().total} aspects written` : `The agent is writing the aspects: ${p().done} of ${p().total} ready`}
+                          >
+                            <Show when={!p().stopped}>
+                              <span class="spinner" aria-hidden="true" />
+                            </Show>
+                            {p().done}/{p().total}
+                          </span>
+                        )}
+                      </Show>
+                    </A>
+                  </Show>
+                  <A href={review.link("/code")} activeClass="active">
+                    Code
+                    <Show when={review()}>{(r) => <span class="count">{r().diff.length}</span>}</Show>
+                  </A>
+                  {/* Only for projects that log decisions (the mex-breadcrumbs plugin): no extra UI for the rest. */}
+                  <Show when={decisions()?.entries.length}>
+                    {(n) => (
+                      <A href={review.link("/decisions")} activeClass="active">
+                        Decisions
+                        <span class="count">{n()}</span>
+                      </A>
+                    )}
+                  </Show>
+                </>
               }
             >
-              <A href={review.link("/")} end activeClass="active">
-                Review
-                {/* Shown on every page, so the Code page tells when the aspects are ready. */}
-                <Show when={progress()}>
-                  {(p) => (
-                    <span
-                      class="nav-progress"
-                      classList={{ stopped: !!p().stopped }}
-                      title={p().stopped ? `The agent stopped: ${p().done} of ${p().total} aspects written` : `The agent is writing the aspects: ${p().done} of ${p().total} ready`}
-                    >
-                      <Show when={!p().stopped}>
-                        <span class="spinner" aria-hidden="true" />
-                      </Show>
-                      {p().done}/{p().total}
-                    </span>
-                  )}
-                </Show>
-              </A>
-            </Show>
-            <A href={review.link("/code")} activeClass="active">
-              Code
-              <Show when={review()}>{(r) => <span class="count">{r().diff.length}</span>}</Show>
-            </A>
-            {/* Only for projects that log decisions (the mex-breadcrumbs plugin): no extra UI for the rest. */}
-            <Show when={decisions()?.entries.length}>
-              {(n) => (
-                <A href={review.link("/decisions")} activeClass="active">
-                  Decisions
-                  <span class="count">{n()}</span>
-                </A>
-              )}
-            </Show>
-            {/* The reviewer's own questions: a tab for each page that answers one, and "+" to ask another. */}
-            <Show when={listed()}>
-              <select
-                class="round-picker nav-questions"
-                classList={{ active: !!currentQuestion() }}
-                value={currentQuestion()}
-                onChange={(e) => e.currentTarget.value && navigate(review.link(`/questions/${e.currentTarget.value}`))}
-                title="The pages that answer your questions"
-                aria-label="Question pages"
-              >
-                <option value="" disabled hidden>
-                  Questions · {questions.pages().length}
-                </option>
-                <For each={questions.pages()}>
-                  {(p) => (
-                    <option value={p.id} title={p.question}>
-                      {p.status === "writing" ? "Writing: " : p.status === "failed" ? "Failed: " : ""}
-                      {p.title}
-                    </option>
-                  )}
-                </For>
-              </select>
-              <Show when={questions.pages().some((p) => p.status === "writing")}>
-                <span class="spinner" aria-hidden="true" title="The agent is writing a page" />
-              </Show>
-            </Show>
-            <For each={listed() ? [] : questions.pages()}>
-              {(p) => (
-                <A class="nav-question" href={review.link(`/questions/${p.id}`)} activeClass="active" title={p.question}>
-                  <Show when={p.status === "writing"}>
-                    <span class="spinner" aria-hidden="true" />
+              {(item) => (
+                <>
+                  <A href={review.link(slicePath(item().id))} end activeClass="active">
+                    Review
+                  </A>
+                  {/* A slice that is its text alone has no part of the diff: the tab stays in its place, but leads nowhere. */}
+                  <Show
+                    when={item().diff.length > 0}
+                    fallback={
+                      <span class="nav-disabled" aria-disabled="true" title={item().page?.status === "writing" ? "The slice is being written: its part of the diff is not known yet" : "This slice has no part of the diff"}>
+                        Code
+                      </span>
+                    }
+                  >
+                    <A href={review.link(slicePath(item().id, true))} activeClass="active">
+                      Code
+                      <span class="count">{item().diff.length}</span>
+                    </A>
                   </Show>
-                  <span class="nav-question-title" classList={{ failed: p.status === "failed" }}>
-                    {p.title}
-                  </span>
-                </A>
+                </>
               )}
-            </For>
-            <Show when={questions()?.canAsk}>
-              <button class="icon-button nav-ask" title="Ask a question: the agent answers it with a page of its own" aria-label="Ask a question" onClick={openAskDialog}>
+            </Show>
+            {/* Until the review has slices there is no ribbon, and "+" (ask for the first one) is here. */}
+            <Show when={slices()?.canAsk && slices.items().length === 0}>
+              <button class="icon-button nav-ask" title={ASK_TITLE} aria-label="Ask a question" onClick={openAskDialog}>
                 <PlusIcon />
               </button>
             </Show>
@@ -202,6 +160,7 @@ function Layout(props: { children?: JSX.Element }) {
             </Show>
           </div>
         </header>
+        <SliceRibbon />
         <Show when={comments.state()?.finished}>
           <div class="banner finished">
             <CircleCheckFillIcon class="finished-icon" />
@@ -262,8 +221,72 @@ function Layout(props: { children?: JSX.Element }) {
 }
 
 const TITLE = "martian explainer";
-/** The gap between the tabs of the top bar (styles.css). */
-const NAV_GAP = 2;
+const ASK_TITLE = "Ask a question: the agent answers it with a slice of the review, a page of its own with the part of the change it is about";
+
+/**
+ * The ribbon under the top bar: the change in full and its slices, one of them being the scope of the
+ * tabs above. There only when the round has slices: the ones the agent named for a change with
+ * separate parts, and the ones asked for with "+". Going to another scope keeps the kind of page:
+ * from the code to the code. An item whose diff the reviewer has been through, every file of it, has a check.
+ */
+function SliceRibbon() {
+  const review = useReview();
+  const slices = useSlices();
+  const viewed = useViewed();
+  // The whole change is being written too while its aspects are: in a slice the "Review" tab does not say so.
+  const progress = useProgress();
+  const writing = () => !!progress() && !progress()!.stopped;
+  const location = useLocation();
+  const scope = () => sliceOf(location.pathname);
+  const onCode = () => /^\/code$|^\/slices\/[^/]+\/code$/.test(location.pathname);
+  const done = (diff: DiffFile[]) => diff.length > 0 && diff.every(viewed.isViewed);
+  return (
+    <Show when={slices.items().length > 0}>
+      <nav class="slice-ribbon" aria-label="Slices of the change">
+        <A class="slice-item" activeClass="in-route" inactiveClass="off-route" classList={{ active: scope() === undefined }} href={review.link(onCode() ? "/code" : "/")} title={writing() ? "The whole change: the agent is writing its aspects" : "The whole change"}>
+          <Show when={writing()}>
+            <span class="spinner" aria-hidden="true" />
+          </Show>
+          Full
+          <Show when={done(review()?.diff ?? [])}>
+            <span class="slice-done" title="Every file of the change is viewed" aria-label="Viewed">
+              <CheckIcon />
+            </span>
+          </Show>
+        </A>
+        <For each={slices.items()}>
+          {(item) => (
+            <A
+              class="slice-item"
+              activeClass="in-route"
+              inactiveClass="off-route"
+              classList={{ active: scope() === item.id }}
+              href={review.link(slicePath(item.id, onCode() && item.diff.length > 0))}
+              title={item.page?.question ?? OTHER_NOTE}
+            >
+              <Show when={item.page?.status === "writing"}>
+                <span class="spinner" aria-hidden="true" />
+              </Show>
+              <span class="slice-title" classList={{ failed: item.page?.status === "failed" }}>
+                {item.title}
+              </span>
+              <Show when={done(item.diff)}>
+                <span class="slice-done" title="Every file of the slice is viewed" aria-label="Viewed">
+                  <CheckIcon />
+                </span>
+              </Show>
+            </A>
+          )}
+        </For>
+        <Show when={slices()?.canAsk}>
+          <button class="icon-button slice-ask" title={ASK_TITLE} aria-label="Ask a question" onClick={openAskDialog}>
+            <PlusIcon />
+          </button>
+        </Show>
+      </nav>
+    </Show>
+  );
+}
 
 const AGENT_STATUS: Record<AgentState, { label: string; title: string }> = {
   working: { label: "agent working", title: "The agent is writing the review." },

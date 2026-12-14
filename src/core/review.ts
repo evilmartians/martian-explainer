@@ -1,4 +1,4 @@
-import { QUESTIONS_DIR } from "./question.ts";
+import { SLICES_DIR } from "./slice.ts";
 import { readFile, readdir, writeFile, mkdir, rm, copyFile } from "node:fs/promises";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -21,6 +21,8 @@ import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts"
  *   <target>/NN/previous.md  incremental rounds: the previous round's discussion, for the agent
  *   <target>/NN/aspects.md   the prompt file used for this round (a diff-only round has none)
  *   <target>/NN/aspects/NN-slug.md
+ *   <target>/NN/slices/sNN-slug.md  the slices of the round (see core/slice.ts)
+ *   <target>/NN/slices.json  the slices the agent named (see core/proposal.ts)
  *   <target>/NN/media/       screenshots and videos the aspects reference
  *   <target>/NN/blobs/       optional: the diff's images by blob id, used instead of the
  *                            project's git objects (see `readBlob`)
@@ -443,7 +445,7 @@ async function previousRound(targetDir: string, id: string): Promise<string> {
     `# Round ${id} (${kind}): ${info.subject}`,
     "",
     `The diff of that round is \`../${id}/diff.patch\`, its aspects are in \`../${id}/aspects/\`.` +
-      (existsSync(path.join(dir, QUESTIONS_DIR)) ? ` The pages written for the reviewer's own questions are in \`../${id}/${QUESTIONS_DIR}/\`.` : ""),
+      (existsSync(path.join(dir, SLICES_DIR)) ? ` The slices (pages about one part of the change each, or written for the reviewer's own questions) are in \`../${id}/${SLICES_DIR}/\`.` : ""),
     "",
     "## Discussion",
     "",
