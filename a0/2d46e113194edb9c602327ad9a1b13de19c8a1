@@ -1,0 +1,59 @@
+src/core/review.ts
+  s_278d20b58a496d::t_d6817fb162e6ed 24-25
+src/ui/App.tsx
+  s_278d20b58a496d::t_509a7092892d33 6
+  s_278d20b58a496d::t_d6817fb162e6ed 259
+src/ui/slices.tsx
+  s_278d20b58a496d::t_d6817fb162e6ed 8,67-68,74,78
+src/ui/viewed.tsx
+  s_278d20b58a496d::t_d6817fb162e6ed 10,86-88
+src/core/slicePages.ts
+  s_278d20b58a496d::t_9317f7cd50b331 2,6-7
+src/server/index.ts
+  s_278d20b58a496d::t_9317f7cd50b331 8-10,141-149,260-261,267-280,460
+src/core/types.ts
+  s_278d20b58a496d::t_d6817fb162e6ed 78
+src/core/proposal.ts
+  s_278d20b58a496d::t_9317f7cd50b331 1-97
+MVP.md
+  s_278d20b58a496d::t_d6817fb162e6ed 91
+src/core/proposal.test.ts
+  s_278d20b58a496d::t_9317f7cd50b331 1-46
+src/core/slice.ts
+  s_278d20b58a496d::t_a63e3238703402 8,34-36,144,167,190
+  s_278d20b58a496d::t_d6817fb162e6ed 1
+src/server/explainer.ts
+  s_278d20b58a496d::t_9317f7cd50b331 4-5,65-66
+src/core/diff.ts
+  s_278d20b58a496d::t_a63e3238703402 214-225,228-236,269
+src/ui/pages/SlicePage.tsx
+  s_278d20b58a496d::t_6f4938328f9d06 5
+  s_278d20b58a496d::t_d6817fb162e6ed 4,181
+src/cli/index.ts
+  s_278d20b58a496d::t_9317f7cd50b331 12,243-262,264-265,267
+e2e/slices.spec.ts
+  s_278d20b58a496d::t_828772682e047d 164-169,171
+  s_278d20b58a496d::t_bf92c8cc9d7bce 159-163,170,172-194
+src/ui/pages/CodePage.tsx
+  s_278d20b58a496d::t_6f4938328f9d06 2
+  s_278d20b58a496d::t_d6817fb162e6ed 56-57,60-65,93-105,604
+  s_278d20b58a496d::t_509a7092892d33 18
+src/core/slice.test.ts
+  s_278d20b58a496d::t_9317f7cd50b331 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "a02d46e113194edb9c602327ad9a1b13de19c8a1",
+  "prompts": {},
+  "sessions": {
+    "s_278d20b58a496d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f0d3dcfd-1e61-4bc8-9d70-d7cf7d31c153",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
