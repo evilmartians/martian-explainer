@@ -3,11 +3,11 @@ import { A, useLocation } from "@solidjs/router";
 import { useReview } from "../review.tsx";
 import { Diff, fileAnchor } from "./Diff.tsx";
 import { CommentThread } from "./CommentThread.tsx";
-import { isQuestionId } from "../../core/question.ts";
+import { isSliceId } from "../../core/slice.ts";
 import { anchorQuote, describeAnchor } from "../../core/anchor.ts";
 import type { CodeLine, DetailsBlock, DiffRef, Thread, ThreadRef } from "../../core/types.ts";
 
-/** The text of an aspect's details or of a question page: prose with the diffs, code and threads it refers to in between. */
+/** The text of an aspect's details or of a slice's page: prose with the diffs, code and threads it refers to in between. */
 export function Details(props: { blocks: DetailsBlock[] }) {
   return (
     <For each={props.blocks}>
@@ -35,7 +35,7 @@ export function Details(props: { blocks: DetailsBlock[] }) {
   );
 }
 
-/** `?file=` (and `?lines=`) of the current page: on a question page it opens the file beside the text (see QuestionPage). */
+/** `?file=` (and `?lines=`) of the current page: on a slice's page it opens the file beside the text (see SlicePage). */
 export function FileLink(props: { file: string; lines?: string; class?: string }) {
   const location = useLocation();
   const href = () => {
@@ -68,7 +68,7 @@ function MissingRef(props: { kind: "diff" | "code"; at: DiffRef }) {
 }
 
 /**
- * `@code path[:from-to]` of a question page: lines of a file as it is now, as long as the page needs them.
+ * `@code path[:from-to]` of a slice's page: lines of a file as it is now, as long as the page needs them.
  * Read-only: a comment on a line belongs to the diff, and the header leads there when the file is in it.
  */
 function CodeSnippet(props: { at: DiffRef; lines: CodeLine[] }) {
@@ -115,7 +115,7 @@ function ThreadRefBlock(props: { at: ThreadRef; thread: Thread | null }) {
     if (t.anchor.kind !== "text") {
       return { label: describeAnchor(t.anchor), href: review.link(`/code#${fileAnchor(t.anchor.file)}`, props.at.round) };
     }
-    return { label: "a passage of the review", href: review.link(`${isQuestionId(t.anchor.aspect) ? "/questions" : "/aspects"}/${t.anchor.aspect}`, props.at.round) };
+    return { label: "a passage of the review", href: review.link(`${isSliceId(t.anchor.aspect) ? "/slices" : "/aspects"}/${t.anchor.aspect}`, props.at.round) };
   };
   return (
     <Show

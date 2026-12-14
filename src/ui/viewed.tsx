@@ -2,7 +2,7 @@
 // refetched on the server's `viewed` event, with changes shown right away and
 // sent to the server in the background. "Viewed" is one mark at two sizes: a
 // whole file on the Code page, or the changed lines of one hunk, in the
-// snippets of the review and on the Code page, which share the marks. A file
+// snippets of the review, on the Code page and in the slices, which share the marks. A file
 // whose every changed line is viewed is viewed, the same as one marked so.
 
 import { createContext, createMemo, createSignal, useContext, type JSX } from "solid-js";
@@ -18,6 +18,11 @@ export interface ViewedApi {
   /** A changed line of `file` is marked as viewed. */
   isLineViewed: (file: DiffFile, line: DiffLine) => boolean;
   setLines: (file: DiffFile, lines: DiffLine[], viewed: boolean) => Promise<void>;
+  /**
+   * Marks `part` (some of the changes of `file`, as a slice shows it) as viewed or not, and nothing else of the
+   * file: what the part does not show stays as it was, viewed or not, for the whole change and the other slices.
+   */
+  setPart: (file: DiffFile, part: DiffFile, viewed: boolean) => Promise<void>;
   /** Loaded (or failed to): until then every file would look unviewed and open. */
   loaded: () => boolean;
 }
@@ -73,6 +78,18 @@ export function ViewedProvider(props: { children: JSX.Element }) {
         }
       }
       await Promise.all(work);
+    },
+    setPart: async (file, part, viewed) => {
+      const marks = changeKeys(part);
+      if (viewed) return setMarks(file.key, marks, true);
+      // A mark on the file as a whole becomes marks on the lines the part does not show.
+      if (pending().get(file.key)?.value ?? files().has(file.key)) {
+        const rest = changeKeys(file).filter((m) => !marks.includes(m));
+        if (rest.length > 0) await setMarks(file.key, rest, true);
+        await change([file.key], false, () => postJson(`/api/viewed${query()}`, { keys: [file.key], viewed: false }));
+      }
+      const marked = marks.filter((m) => isMarked(file.key, m));
+      if (marked.length > 0) await setMarks(file.key, marked, false);
     },
     isLineViewed: (file, line) => line.kind !== "context" && isMarked(file.key, changeKey(line)),
     setLines: (file, list, viewed) => {

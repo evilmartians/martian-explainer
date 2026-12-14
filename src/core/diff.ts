@@ -267,7 +267,7 @@ export function resolveDiffRef(diff: DiffFile[], ref: DiffRef): DiffFile | null 
   return { ...file, hunks };
 }
 
-function sliceHunk(hunk: Hunk, start: number, end: number): Hunk {
+export function sliceHunk(hunk: Hunk, start: number, end: number): Hunk {
   const lines = hunk.lines.slice(start, end);
   return {
     header: hunk.header,

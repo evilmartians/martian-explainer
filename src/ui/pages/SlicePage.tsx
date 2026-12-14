@@ -1,7 +1,9 @@
-import { Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { A, useParams, useSearchParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
-import { useQuestions } from "../questions.tsx";
+import { OTHER_TITLE, useSlices, type SliceItem } from "../slices.tsx";
+import { OTHER_ID } from "../../core/slice.ts";
+import { fileAnchor } from "../components/Diff.tsx";
 import { useComments } from "../comments.tsx";
 import { Details } from "../components/Details.tsx";
 import { FilePane } from "../components/FilePane.tsx";
@@ -14,9 +16,11 @@ type Panel = "text" | "file";
 const STACKED = "(max-width: 1180px)";
 
 /**
- * The page that answers a question asked with the header's "+": the question,
- * then the agent's answer with the diffs and the code it refers to, shown as
- * it is written. Its text is discussed like an aspect's, in the margin.
+ * The page of a slice (its "Review" tab): what the slice is to explain, then
+ * the agent's text with the diffs and the code it refers to, shown as it is
+ * written. Its text is discussed like an aspect's, in the margin. The slice's
+ * part of the diff is its other tab (the Code page under `/slices/<id>/code`).
+ * "Other", what the named slices leave out, has no written page: see `OtherPage`.
  *
  * A file name in the page (in the text, in the header of a snippet or a diff)
  * opens that file in the side panel, in place of the margin and as wide as it,
@@ -28,16 +32,16 @@ const STACKED = "(max-width: 1180px)";
  * goes under the text) they are stacked and one of them is folded to its bar:
  * the file opens over the text, and either bar brings its panel back.
  */
-export function QuestionPage() {
+export function SlicePage() {
   const params = useParams<{ id: string }>();
   const review = useReview();
-  const questions = useQuestions();
+  const slices = useSlices();
   const comments = useComments();
-  const page = () => questions.pages().find((p) => p.id === params.id);
+  const page = () => slices.pages().find((p) => p.id === params.id);
   const [retrying, setRetrying] = createSignal(false);
   const retry = async () => {
     setRetrying(true);
-    await questions.retry(params.id).catch(() => {});
+    await slices.retry(params.id).catch(() => {});
     setRetrying(false);
   };
 
@@ -72,6 +76,8 @@ export function QuestionPage() {
   createEffect(
     on(folded, (now, was) => {
       if (was && !now) window.scrollTo(0, textScroll);
+      // The file that took the text's place starts at the top of the window, whatever is above the two (the ribbon, the title).
+      if (now && !was) requestAnimationFrame(() => folded() && root?.scrollIntoView({ block: "start" }));
     }),
   );
 
@@ -90,20 +96,27 @@ export function QuestionPage() {
   );
 
   return (
-    <Show when={questions() && review()} fallback={<p class="muted">Loading…</p>}>
+    <Show when={slices() && review()} fallback={<p class="muted">Loading…</p>}>
       <Show
         when={page()}
         fallback={
-          <p class="muted">
-            No such page in this round. <A href={review.link("/")}>Back to the review</A>
-          </p>
+          <Show
+            when={params.id === OTHER_ID && slices.item(OTHER_ID)}
+            fallback={
+              <p class="muted">
+                No such slice in this round. <A href={review.link("/")}>Back to the review</A>
+              </p>
+            }
+          >
+            {(other) => <OtherPage item={other()} />}
+          </Show>
         }
       >
         {(p) => (
           <article class="aspect-page question-page">
             <h1>{p().title}</h1>
-            {/* The question as asked, unless it is all the title says. */}
-            <Show when={p().question !== p().title}>
+            {/* The question as the reviewer asked it, unless it is all the title says. Not what the agent named a slice with: that is its brief to the writer. */}
+            <Show when={!p().proposed && p().question !== p().title}>
               <blockquote class="question-asked">{p().question}</blockquote>
             </Show>
             <div class="with-margin" classList={{ "file-open": !!search.file, "file-shown": shown() === "file" }} ref={root}>
@@ -131,7 +144,7 @@ export function QuestionPage() {
                     <div>
                       <strong>The agent could not write this page.</strong> <span class="muted">{p().error}</span>
                     </div>
-                    <Show when={questions()?.canAsk}>
+                    <Show when={slices()?.canAsk}>
                       <button class="button" onClick={() => void retry()} disabled={retrying()}>
                         Try again
                       </button>
@@ -146,7 +159,7 @@ export function QuestionPage() {
                 quoting={selection.quoting()}
                 onDone={() => selection.setQuoting(null)}
                 rerenderKey={page}
-                empty={comments.readOnly() ? "No comments were left." : "Select any text to ask about it, or click a line number in a diff (drag along them for several lines)."}
+                empty={comments.readOnly() ? "No comments were left." : undefined}
               />
             </div>
             <selection.Popover />
@@ -154,5 +167,31 @@ export function QuestionPage() {
         )}
       </Show>
     </Show>
+  );
+}
+
+/** The page of "Other": nobody wrote it, it says what the slice is and lists its files. */
+function OtherPage(props: { item: SliceItem }) {
+  const review = useReview();
+  const code = (hash = "") => review.link(`/slices/${OTHER_ID}/code${hash}`);
+  return (
+    <article class="aspect-page question-page">
+      <h1>{OTHER_TITLE}</h1>
+      <p>
+        Changes not covered by the other slices. <A href={code()}>See them as a diff</A>
+      </p>
+      <ul class="slice-files">
+        <For each={props.item.diff}>
+          {(file) => (
+            <li>
+              <A href={code(`#${fileAnchor(file.path)}`)}>
+                <code>{file.path}</code>
+              </A>{" "}
+              <span class="add">+{file.additions}</span> <span class="del">−{file.deletions}</span>
+            </li>
+          )}
+        </For>
+      </ul>
+    </article>
   );
 }

@@ -1,12 +1,12 @@
 import { readFile, readdir } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { MEDIA_URL, renderPageBody } from "./aspect.ts";
 import { ProjectFiles } from "./projectFiles.ts";
-import { QUESTIONS_DIR, isQuestionId, oneLine, parseQuestionFile } from "./question.ts";
+import { PROPOSAL_FILE, SLICES_DIR, isSliceId, oneLine, parseSliceFile, type Proposal } from "./slice.ts";
 import { listRounds } from "./review.ts";
 import { readThreadsFile } from "./threads.ts";
-import type { CodeLine, DetailsBlock, DiffFile, DiffRef, QuestionPage, Thread, ThreadRef } from "./types.ts";
+import type { CodeLine, DetailsBlock, DiffFile, DiffRef, SlicePage, Thread, ThreadRef } from "./types.ts";
 
 /** Inline code of rendered markdown: a code block's `<code>` is inside a `<pre>`, and a link's is left to its link. */
 const INLINE_CODE = /(?<!<pre>|<a [^>]*>)<code>([^<\n]+)<\/code>/g;
@@ -14,15 +14,25 @@ const INLINE_CODE = /(?<!<pre>|<a [^>]*>)<code>([^<\n]+)<\/code>/g;
 const FILE_NAME = /^((?:[\w@.+\-[\]()]+\/)*[\w@.+\-[\]()]+\.\w+|(?:[\w@.+\-[\]()]+\/)+[\w@.+\-[\]()]+)(?::(\d+(?:-\d+)?))?$/;
 const only = <T>(list: T[]): T | undefined => (list.length === 1 ? list[0] : undefined);
 
+/** The slices the agent named for the round (`slices.json`, written by `mex slices`); none when it named none. */
+export function readProposal(roundDir: string): Proposal {
+  try {
+    const { slices } = JSON.parse(readFileSync(path.join(roundDir, PROPOSAL_FILE), "utf8")) as Proposal;
+    return { slices: Array.isArray(slices) ? slices.filter((s) => isSliceId(s?.id) && typeof s.title === "string" && typeof s.question === "string") : [] };
+  } catch {
+    return { slices: [] }; // no such file, or not one of ours
+  }
+}
+
 /** A written page as its file has it: parsed, its `@code` not read and its file names not links yet. */
-export type ParsedPage = Omit<QuestionPage, "status" | "activity" | "error">;
+export type ParsedPage = Omit<SlicePage, "status" | "activity" | "error">;
 
 /**
  * Renders the pages of a round and whatever else is to be shown as one (`body`: a page being written).
  * In two steps, so that the first can be kept: `parsed` is the page as its file has it, `shown` adds
  * what depends on the project as it is now, the lines of `@code` and which names are files.
  */
-export class QuestionRenderer {
+export class SliceRenderer {
   private targetDir: string;
   private round: string;
   private diff: DiffFile[];
@@ -37,28 +47,29 @@ export class QuestionRenderer {
   }
 
   /** The written pages of the round, by number. */
-  async saved(): Promise<QuestionPage[]> {
+  async saved(): Promise<SlicePage[]> {
     return Promise.all((await this.parsed()).map((page) => this.shown(page)));
   }
 
   async parsed(): Promise<ParsedPage[]> {
-    const dir = path.join(this.targetDir, this.round, QUESTIONS_DIR);
-    const names = existsSync(dir) ? (await readdir(dir)).filter((n) => n.endsWith(".md") && isQuestionId(n.slice(0, -3))).sort() : [];
+    const dir = path.join(this.targetDir, this.round, SLICES_DIR);
+    const names = existsSync(dir) ? (await readdir(dir)).filter((n) => n.endsWith(".md") && isSliceId(n.slice(0, -3))).sort() : [];
+    const proposed = readProposal(path.join(this.targetDir, this.round)).slices.map((p) => p.id);
     const pages = await Promise.all(
       names.map(async (name): Promise<ParsedPage | null> => {
         const id = name.replace(/\.md$/, "");
         // What cannot be read (removed meanwhile, a directory of that name) is not a page: the others still are.
         const source = await readFile(path.join(dir, name), "utf8").catch(() => null);
         if (source === null) return null;
-        const file = parseQuestionFile(source);
+        const file = parseSliceFile(source);
         const question = file.question || file.title || id;
-        return { id, title: file.title || oneLine(question), question, details: this.parse(id, file.body) };
+        return { id, title: file.title || oneLine(question), question, refs: file.refs, proposed: proposed.includes(id), details: this.parse(id, file.body) };
       }),
     );
     return pages.filter((p) => p !== null);
   }
 
-  async shown(page: ParsedPage): Promise<QuestionPage> {
+  async shown(page: ParsedPage): Promise<SlicePage> {
     return { ...page, status: "done", details: await this.fill(page.id, page.details) };
   }
 
@@ -83,13 +94,13 @@ export class QuestionRenderer {
     const blocks = await Promise.all(parsed.map(async (b) => (b.type === "code" ? { ...b, lines: await this.code(b.ref) } : b)));
     // A short name (`OrderRow.tsx`) is of a file the page shows or the change touches, when only one ends so.
     const known = [...new Set([...this.diff.map((f) => f.path), ...blocks.flatMap((b) => ((b.type === "code" && b.lines) || (b.type === "diff" && b.file) ? [b.type === "diff" ? b.file!.path : b.ref.path] : []))])];
-    const href = (file: string, lines?: string) => `/questions/${id}?${new URLSearchParams({ ...(this.linkQuery() ? { round: this.round } : {}), file, ...(lines ? { lines } : {}) })}`;
+    const href = (file: string, lines?: string) => `/slices/${id}?${new URLSearchParams({ ...(this.linkQuery() ? { round: this.round } : {}), file, ...(lines ? { lines } : {}) })}`;
     return Promise.all(blocks.map(async (b) => (b.type === "html" ? { ...b, html: await this.linkFiles(b.html, known, href) } : b)));
   }
 
   /**
    * Every file name in the text, written as code (`src/a.ts`, `src/a.ts:12-40`, `a.ts`), becomes a link that
-   * opens the file beside the page (see QuestionPage). Only names of files that exist: anything else stays as it is.
+   * opens the file beside the page (see SlicePage). Only names of files that exist: anything else stays as it is.
    */
   private async linkFiles(html: string, known: string[], href: (file: string, lines?: string) => string): Promise<string> {
     const spans = [...html.matchAll(INLINE_CODE)];

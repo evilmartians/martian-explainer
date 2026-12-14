@@ -1,7 +1,8 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { MEDIA_DIR } from "../core/aspect.ts";
-import { QUESTIONS_DIR, formatQuestionFile, questionId, questionNumber, replyParts } from "../core/question.ts";
+import { SLICES_DIR, formatSliceFile, sliceId, sliceNumber, replyParts, type ProposedSlice } from "../core/slice.ts";
+import { readProposal } from "../core/slicePages.ts";
 import { reviewContext } from "./answerer.ts";
 import { SILENCE_TIMEOUT_MS, askOrHang, type AgentSession, type OpenSession } from "./session.ts";
 
@@ -26,11 +27,13 @@ export interface ExplainerOptions {
   silenceTimeoutMs?: number;
 }
 
-/** A question whose page is not a file yet: it is being written, or writing it failed. */
-export interface QuestionJob {
+/** A slice that is not a file yet: it is being written, or writing it failed. */
+export interface SliceJob {
   id: string;
   round: string;
   question: string;
+  /** Of a slice the agent named: what it is called until its writer has given it a title. */
+  title?: string;
   status: "writing" | "failed";
   /** The agent's reply so far. */
   reply: string;
@@ -39,16 +42,17 @@ export interface QuestionJob {
 }
 
 /**
- * Writes the pages that answer the reviewer's questions (the header's "+").
- * Each question gets a headless agent session of its own, which is given the
- * round and the question and replies with the page; the reply is shown while
- * it is being written and saved as `questions/<id>.md` when it is complete.
- * Separate from the answerer's session, so comments are answered meanwhile,
- * and several questions are worked on at once.
+ * Writes the slices: the ones the agent named for the round (`mex slices`) and
+ * the ones the reviewer asks for with "+". Each gets a headless agent session
+ * of its own, which is given the round and the question and replies with the
+ * slice: its part of the diff and its page. The reply is shown while it is
+ * being written and saved as `slices/<id>.md` when it is complete. Separate
+ * from the answerer's session, so comments are answered meanwhile, and several
+ * slices are worked on at once.
  */
 export class Explainer {
   private opts: ExplainerOptions;
-  private jobs = new Map<string, QuestionJob>();
+  private jobs = new Map<string, SliceJob>();
   private sessions = new Map<string, AgentSession>();
   private stopped = false;
 
@@ -56,17 +60,37 @@ export class Explainer {
     this.opts = opts;
   }
 
-  /** Starts writing the page for `question`; the page is listed from now on. */
-  ask(round: string, question: string): QuestionJob {
-    const taken = [...this.saved(round), ...[...this.jobs.values()].filter((j) => j.round === round).map((j) => j.id)].map(questionNumber);
-    const job: QuestionJob = { id: questionId(Math.max(0, ...taken) + 1, question), round, question, status: "writing", reply: "" };
+  /** Starts writing the slice for `question`; it is listed from now on. */
+  ask(round: string, question: string): SliceJob {
+    const taken = [...this.saved(round), ...this.proposed(round).map((p) => p.id), ...[...this.jobs.values()].filter((j) => j.round === round).map((j) => j.id)].map(sliceNumber);
+    const job: SliceJob = { id: sliceId(Math.max(0, ...taken) + 1, question), round, question, status: "writing", reply: "" };
     this.jobs.set(key(job), job);
     void this.write(job);
     return job;
   }
 
+  /**
+   * Starts writing the slices named for `round` that are neither written nor being written: when they
+   * are named, and again when a server starts on a round whose slices an earlier one did not finish.
+   * One that failed here stays failed until it is asked for again.
+   */
+  propose(round: string) {
+    if (this.stopped) return;
+    const saved = this.saved(round);
+    for (const { id, title, question } of this.proposed(round)) {
+      if (saved.includes(id) || this.jobs.has(`${round}/${id}`)) continue;
+      const job: SliceJob = { id, round, question, title, status: "writing", reply: "" };
+      this.jobs.set(key(job), job);
+      void this.write(job);
+    }
+  }
+
+  private proposed(round: string): ProposedSlice[] {
+    return readProposal(path.join(this.opts.reviewDir, round)).slices;
+  }
+
   /** Writes a failed page again. */
-  retry(round: string, id: string): QuestionJob | undefined {
+  retry(round: string, id: string): SliceJob | undefined {
     const job = this.jobs.get(`${round}/${id}`);
     if (!job || job.status !== "failed") return job;
     Object.assign(job, { status: "writing", reply: "", activity: undefined, error: undefined });
@@ -75,7 +99,7 @@ export class Explainer {
   }
 
   /** The pages of `round` that are not files yet, in the order they were asked for. */
-  pending(round: string): QuestionJob[] {
+  pending(round: string): SliceJob[] {
     return [...this.jobs.values()].filter((j) => j.round === round);
   }
 
@@ -92,11 +116,11 @@ export class Explainer {
   }
 
   private saved(round: string): string[] {
-    const dir = path.join(this.opts.reviewDir, round, QUESTIONS_DIR);
+    const dir = path.join(this.opts.reviewDir, round, SLICES_DIR);
     return existsSync(dir) ? readdirSync(dir).map((f) => f.replace(/\.md$/, "")) : [];
   }
 
-  private async write(job: QuestionJob) {
+  private async write(job: SliceJob) {
     if (this.stopped) return this.fail(job, STOPPED);
     let session: AgentSession | undefined;
     try {
@@ -118,12 +142,12 @@ export class Explainer {
         },
       );
       if (this.stopped) return;
-      const { title, body } = replyParts(reply);
+      const { title, refs, body } = replyParts(reply);
       if (!body.trim()) throw new Error("the page is empty");
-      const dir = path.join(this.opts.reviewDir, job.round, QUESTIONS_DIR);
+      const dir = path.join(this.opts.reviewDir, job.round, SLICES_DIR);
       mkdirSync(dir, { recursive: true });
       // The file is the page from here on: the server's watch tells the UI.
-      writeFileSync(path.join(dir, `${job.id}.md`), formatQuestionFile({ title, question: job.question, body }));
+      writeFileSync(path.join(dir, `${job.id}.md`), formatSliceFile({ title: title || job.title || "", question: job.question, refs, body }));
       this.jobs.delete(key(job));
       this.opts.onSaved?.();
     } catch (err) {
@@ -137,17 +161,22 @@ export class Explainer {
     }
   }
 
-  private fail(job: QuestionJob, error: string) {
+  private fail(job: SliceJob, error: string) {
     Object.assign(job, { status: "failed", activity: undefined, error });
   }
 
-  private async message(job: QuestionJob): Promise<string> {
+  private async message(job: SliceJob): Promise<string> {
     const mediaDir = path.join(this.opts.reviewDir, job.round, MEDIA_DIR);
     const media = existsSync(mediaDir) ? readdirSync(mediaDir) : [];
+    const proposed = this.proposed(job.round);
+    const mine = proposed.find((p) => p.id === job.id);
     return [
       await reviewContext(this.opts.reviewDir, job.round),
       media.length > 0 && `Screenshots and recordings saved for this review, which a page can show as \`![what it shows](media/<name>)\`: ${media.join(", ")}`,
-      `The reviewer's question, to answer with a page:\n\n<question>\n${job.question}\n</question>`,
+      mine
+        ? `The change was split into these parts, to be reviewed one by one, and each gets a page like yours:\n\n${proposed.map((p) => `- ${p.title}: ${p.question}${p === mine ? " (yours)" : ""}`).join("\n")}\n\n` +
+          `Write the page of the part "${mine.title}". Its \`@slice\` lines must name everything of the change that belongs to this part, and nothing that clearly belongs to another one: together the parts are to cover the whole change. What it is to explain:\n\n<question>\n${job.question}\n</question>`
+        : `The reviewer's question, to answer with a page:\n\n<question>\n${job.question}\n</question>`,
     ]
       .filter(Boolean)
       .join("\n\n");
@@ -163,7 +192,7 @@ export class Explainer {
   }
 }
 
-const key = (job: QuestionJob) => `${job.round}/${job.id}`;
+const key = (job: SliceJob) => `${job.round}/${job.id}`;
 
 const INSTRUCTIONS = `You write one page of a code review tool. A reviewer is reading a code change and its explanation in a web UI and has asked a question; your reply is a new page of that UI which answers it. The project is the current directory; you can read its files but never change anything.
 
@@ -171,7 +200,9 @@ The message holds the review (the change, the explanation the reviewer has alrea
 
 Investigate before you write. Read whatever the answer depends on, beyond the diff too: the definitions, the callers, the tests, the configuration. Try hard to get the answer right and complete: follow the code until you know, do not guess from names. Write nothing while you investigate: only your last reply is kept, and the whole of it is the page.
 
-The reply is markdown. Its first line is \`# <title>\`, the subject of the question in at most five words (it names the page's tab); the page follows.
+The reply is markdown. Its first line is \`# <title>\`, the subject of the question in at most five words (it names the page's tab). Right after it come the \`@slice\` lines, then the page.
+
+The \`@slice\` lines say which part of the change the page is about; the reviewer gets that part as a diff of its own next to the page, to review it apart from the rest. One line for each piece: \`@slice path/to/file.ts:12-40\` for the changes in those lines of a file (line numbers of the new version of the file, of the old one for a deleted file), \`@slice path/to/file.ts\` for everything the change does to the file. Name all of the change that the question is about, and only that: every file and every range that belongs to it, also the ones the page does not discuss (its tests, its configuration). When the question is not about a part of the change (how something works, where it is used), write no \`@slice\` line.
 
 - Answer first: the opening paragraph answers the question directly, in two to four sentences. A reader who stops there has the answer; the rest of the page shows why it is so.
 - Then explain in the order that makes it easiest to follow, not in file order. Use \`##\` sections when the page is longer than a screen. As long as the question needs and no longer: no restating the question, no preamble, no praise, no closing summary, no sentence the reader learns nothing from.

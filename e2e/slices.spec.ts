@@ -3,9 +3,11 @@ import { readFile, writeFile } from "node:fs/promises";
 import { test as base, expect } from "@playwright/test";
 import { ROOT, serveFixture, type Served } from "./serve.ts";
 
-// The reviewer's own questions: "+" in the header opens a dialog, and the agent
-// answers the question with a page of its own, shown while it is written. The
-// agent here is e2e/fake-agent/claude, which takes a couple of seconds a page.
+// Slices: the change is reviewed in full or by parts of it. "+" opens a dialog for a
+// question, and the agent answers it with a slice: a page of its own, shown while it is
+// written, and the part of the diff it is about. The agent that runs the review names
+// the slices of a change with parts (`slices.json`). The agent here is
+// e2e/fake-agent/claude, which takes a couple of seconds for a page.
 
 const test = base.extend<{ mex: Served }>({
   mex: async ({}, use) => {
@@ -15,21 +17,26 @@ const test = base.extend<{ mex: Served }>({
   },
 });
 
-const ID = "q01-how-is-an-order-cancelled";
+const ID = "s01-how-is-an-order-cancelled";
 const plus = (page: import("@playwright/test").Page) => page.getByRole("button", { name: "Ask a question" });
-const tab = (page: import("@playwright/test").Page) => page.locator(".topbar-nav a.nav-question");
+const ribbon = (page: import("@playwright/test").Page) => page.locator(".slice-ribbon");
+/** The slices of the ribbon, without "Full". */
+const tab = (page: import("@playwright/test").Page) => page.locator('.slice-ribbon a.slice-item[href*="/slices/"]');
+const navTab = (page: import("@playwright/test").Page, name: string) => page.locator(".topbar-nav > *", { hasText: name });
 
 test("a question asked with + gets a page, shown while it is written, with the code it refers to", async ({ page, mex }) => {
   await page.goto(`${mex.url}code`);
-  await expect(tab(page)).toHaveCount(0);
+  // No slices yet: no ribbon, and "+" is in the top bar.
+  await expect(page.locator(".topbar-nav a", { hasText: "Code" })).toBeVisible();
+  await expect(ribbon(page)).toHaveCount(0);
   await plus(page).click();
   const dialog = page.getByRole("dialog", { name: "Ask a question" });
   await expect(dialog.getByRole("button", { name: "Ask" })).toBeDisabled();
   await dialog.getByRole("textbox").fill("How is an order cancelled?");
   await dialog.getByRole("textbox").press("Enter");
 
-  // The page opens at once, under a tab of its own, and says what the agent is doing.
-  await expect(page).toHaveURL(new RegExp(`/questions/${ID}$`));
+  // The page opens at once, as a slice in the ribbon, and says what the agent is doing.
+  await expect(page).toHaveURL(new RegExp(`/slices/${ID}$`));
   await expect(dialog).toHaveCount(0);
   await expect(tab(page)).toHaveClass(/active/);
   await expect(tab(page).locator(".spinner")).toBeVisible();
@@ -42,8 +49,15 @@ test("a question asked with + gets a page, shown while it is written, with the c
   // Written: the agent's title, the question under it, the diff, the code as it is, a diagram.
   await expect(page.locator(".aspect-text")).toContainText("That is all.");
   await expect(page.locator(".question-status")).toHaveCount(0);
-  await expect(tab(page)).toHaveText("Cancelling orders");
+  await expect(tab(page).locator(".slice-title")).toHaveText("Cancelling orders");
   await expect(tab(page).locator(".spinner")).toHaveCount(0);
+  // The slice is the scope of the tabs: its page, and its part of the diff (one of the two files of the round).
+  await expect(navTab(page, "Review")).toHaveClass(/active/);
+  await expect(navTab(page, "Code").locator(".count")).toHaveText("1");
+  await expect(navTab(page, "Decisions")).toHaveCount(0);
+  // Nothing is viewed yet: no item has a check.
+  await expect(ribbon(page).locator(".slice-done")).toHaveCount(0);
+  await expect(plus(page)).toBeVisible();
   await expect(page.locator("h1")).toHaveText("Cancelling orders");
   await expect(page.locator(".question-asked")).toHaveText("How is an order cancelled?");
   await expect(page.locator(".aspect-text section.diff.embedded")).toHaveAttribute("data-path", "src/api/orders.ts");
@@ -54,19 +68,91 @@ test("a question asked with + gets a page, shown while it is written, with the c
   await expect(page.locator(".aspect-text .diagram svg")).toBeVisible();
   // A link to a section of the page stays on the page.
   await page.locator(".aspect-text a", { hasText: "the rest" }).click();
-  await expect(page).toHaveURL(new RegExp(`/questions/${ID}#the-row$`));
+  await expect(page).toHaveURL(new RegExp(`/slices/${ID}#the-row$`));
 
   // The page is a file of the round: edited by hand, it changes in the browser.
-  const file = path.join(mex.dir, "02", "questions", `${ID}.md`);
-  expect(await readFile(file, "utf8")).toMatch(/^# Cancelling orders\n\n> How is an order cancelled\?\n\nAn order is cancelled/);
+  const file = path.join(mex.dir, "02", "slices", `${ID}.md`);
+  expect(await readFile(file, "utf8")).toMatch(/^# Cancelling orders\n\n> How is an order cancelled\?\n\n@slice src\/api\/orders\.ts\n\nAn order is cancelled/);
   await writeFile(file, "# Edited\n\n> How is an order cancelled?\n\nBy hand.\n");
   await expect(page.locator("h1")).toHaveText("Edited");
   await expect(page.locator(".aspect-text")).toHaveText("By hand.");
+  // Without `@slice` lines it is its text alone: the Code tab is there, and leads nowhere.
+  await expect(page.locator(".topbar-nav .nav-disabled")).toHaveText("Code");
+  await expect(ribbon(page).locator(".slice-done")).toHaveCount(0);
+});
+
+test("a slice has its part of the diff as a Code page of its own; Full brings the whole change back", async ({ page, mex }) => {
+  await fetch(`${mex.url}api/slices`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
+  await page.goto(`${mex.url}slices/${ID}`);
+  await expect(page.locator(".aspect-text")).toContainText("That is all.");
+  await navTab(page, "Code").click();
+  await expect(page).toHaveURL(new RegExp(`/slices/${ID}/code$`));
+  await expect(navTab(page, "Code")).toHaveClass(/active/);
+  await expect(page.locator("section.diff:not(.embedded)")).toHaveCount(1);
+  await expect(page.locator("section.diff:not(.embedded)")).toHaveAttribute("data-path", "src/api/orders.ts");
+  await expect(page.locator(".code-totals")).toContainText("1 files");
+  // From the code of a slice to the code of the whole change, and back to the slice's.
+  await ribbon(page).locator("a.slice-item", { hasText: "Full" }).click();
+  await expect(page).toHaveURL(/\/code$/);
+  await expect(page.locator("section.diff:not(.embedded)")).toHaveCount(2);
+  await expect(navTab(page, "Decisions")).toBeVisible();
+  await tab(page).click();
+  await expect(page).toHaveURL(new RegExp(`/slices/${ID}/code$`));
+  // A file viewed in the slice is viewed in the whole change.
+  await page.locator("section.diff .diff-actions").getByRole("checkbox", { name: "Viewed", exact: true }).check();
+  await expect(tab(page).locator(".slice-done")).toHaveCount(1);
+  await expect(ribbon(page).locator("a.slice-item").first().locator(".slice-done")).toHaveCount(0);
+});
+
+test("the slices the agent named are written, and what they leave out of the change is Other", async ({ page, mex }) => {
+  await page.goto(`${mex.url}code`);
+  await expect(page.locator("section.diff:not(.embedded)")).toHaveCount(2);
+  await expect(ribbon(page)).toHaveCount(0);
+  // What `mex slices` writes. The row's slice holds only the first of the two changes of its file.
+  const slices = [
+    { id: "s01-the-api", title: "The API", question: "The server side.\n@slice src/api/orders.ts" },
+    { id: "s02-the-row", title: "The row", question: "The button.\n@slice src/ui/OrderRow.tsx:6-7" },
+  ];
+  await writeFile(path.join(mex.dir, "02", "slices.json"), JSON.stringify({ slices }));
+  await expect(tab(page).locator(".slice-title")).toHaveText(["The API", "The row", "Other"]);
+  await expect(ribbon(page).locator(".slice-done")).toHaveCount(0);
+
+  // The row's slice shows its change of the file and not the other one.
+  await tab(page).nth(1).click();
+  await expect(page).toHaveURL(/\/slices\/s02-the-row\/code$/);
+  const row = page.locator('section.diff[data-path="src/ui/OrderRow.tsx"]');
+  await expect(row.locator('tr.line[data-line-key="new:6"]')).toHaveClass(/\badd\b/);
+  await expect(row.locator('tr.line[data-line-key="new:13"]')).toHaveCount(0);
+  // "Viewed" on the file there marks what the slice shows of it: in the whole change the file is not viewed yet.
+  const saved = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname.startsWith("/api/viewed"));
+  await row.locator(".diff-actions").getByRole("checkbox", { name: "Viewed", exact: true }).check();
+  await saved;
+  // Only the row's slice is done: not the other slices, not the whole change.
+  await expect(ribbon(page).locator(".slice-done")).toHaveCount(1);
+  await expect(tab(page).nth(1).locator(".slice-done")).toHaveCount(1);
+  await ribbon(page).locator("a.slice-item").first().click();
+  await expect(row.locator('tr.line[data-line-key="new:6"]')).toHaveClass(/\bviewed\b/);
+  await expect(row.locator('tr.line[data-line-key="new:13"]')).not.toHaveClass(/\bviewed\b/);
+
+  // Other holds the rest of that file, and has a page that says so.
+  await tab(page).nth(2).click();
+  await expect(page).toHaveURL(/\/slices\/other\/code$/);
+  await expect(row.locator('tr.line[data-line-key="new:13"]')).toHaveClass(/\badd\b/);
+  await expect(row.locator('tr.line[data-line-key="new:6"]')).toHaveCount(0);
+  await navTab(page, "Review").click();
+  await expect(page.locator("h1")).toHaveText("Other");
+  await expect(page.locator(".aspect-page")).toContainText("Changes not covered by the other slices");
+  await expect(page.locator(".slice-files li")).toHaveText([/src\/ui\/OrderRow\.tsx/]);
+  // A named slice has the title it was named with; what it was named with besides is for its writer, not shown.
+  await tab(page).first().click();
+  await expect(page.locator("h1")).toHaveText("The API");
+  await expect(page.locator(".question-asked")).toHaveCount(0);
+  await expect(page.locator(".aspect-text")).toHaveText("About this part.");
 });
 
 test("a file name on a page opens the file in the other half of the page", async ({ page, mex }) => {
-  await fetch(`${mex.url}api/questions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
-  await page.goto(`${mex.url}questions/${ID}`);
+  await fetch(`${mex.url}api/slices`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
+  await page.goto(`${mex.url}slices/${ID}`);
   await expect(page.locator(".aspect-text")).toContainText("That is all.");
   const pane = page.locator(".file-pane");
   await expect(pane).toHaveCount(0);
@@ -101,15 +187,16 @@ test("a file name on a page opens the file in the other half of the page", async
   // Closing gives the half back to the comments; Back opens the file again.
   await pane.getByRole("button", { name: "Close the file" }).click();
   await expect(pane).toHaveCount(0);
-  await expect(page.locator(".margin")).toBeVisible();
+  // The margin has its column back (empty: nothing was commented on).
+  await expect(page.locator(".margin")).not.toHaveCSS("display", "none");
   await page.goBack();
   await expect(pane.locator(".diff-header")).toContainText("src/ui/OrderRow.tsx");
 });
 
 test("in a narrow window the text and the file are stacked, one of them folded to its bar", async ({ page, mex }) => {
-  await fetch(`${mex.url}api/questions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
+  await fetch(`${mex.url}api/slices`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
   await page.setViewportSize({ width: 900, height: 700 });
-  await page.goto(`${mex.url}questions/${ID}`);
+  await page.goto(`${mex.url}slices/${ID}`);
   await expect(page.locator(".aspect-text")).toContainText("That is all.");
   const pane = page.locator(".file-pane");
   const textBar = page.getByRole("button", { name: "Cancelling orders" });
@@ -155,41 +242,9 @@ test("in a narrow window the text and the file are stacked, one of them folded t
   await expect(textBar).toBeHidden();
 });
 
-test("the tabs of the questions that do not fit the top bar become one list", async ({ page, mex }) => {
-  const ask = (question: string) => fetch(`${mex.url}api/questions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
-  await ask("How is an order cancelled?");
-  await page.setViewportSize({ width: 1280, height: 700 });
-  await page.goto(`${mex.url}code`);
-  const list = page.getByRole("combobox", { name: "Question pages" });
-  await expect(tab(page)).toHaveCount(1);
-  await expect(list).toHaveCount(0);
-
-  for (const question of ["Where is the price of an order computed?", "What happens to a refund that fails?", "Who may see the orders of a customer?"]) await ask(question);
-  await expect(list).toBeVisible();
-  await expect(tab(page)).toHaveCount(0);
-  await expect(list.locator("option:not([hidden])")).toHaveCount(4);
-  await expect(list).toHaveValue("");
-  // "+" is still there, and the bar is one row.
-  await expect(plus(page)).toBeVisible();
-  expect((await page.locator(".topbar").boundingBox())!.height).toBe(52);
-
-  // Picking a page opens it; the list then says which page this is.
-  await list.selectOption(ID);
-  await expect(page).toHaveURL(new RegExp(`/questions/${ID}$`));
-  await expect(list).toHaveValue(ID);
-  await expect(list).toHaveClass(/active/);
-
-  // With room for them all, they are tabs again.
-  await page.setViewportSize({ width: 2600, height: 700 });
-  await expect(tab(page)).toHaveCount(4);
-  await expect(list).toHaveCount(0);
-  await page.setViewportSize({ width: 1280, height: 700 });
-  await expect(list).toHaveValue(ID);
-});
-
 test("commenting on the text closes the open file, so the comment is in sight", async ({ page, mex }) => {
-  await fetch(`${mex.url}api/questions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
-  await page.goto(`${mex.url}questions/${ID}?file=src/api/orders.ts`);
+  await fetch(`${mex.url}api/slices`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
+  await page.goto(`${mex.url}slices/${ID}?file=src/api/orders.ts`);
   await expect(page.locator(".file-pane")).toBeVisible();
   await expect(page.locator(".aspect-text")).toContainText("That is all.");
   await page.locator(".aspect-text p", { hasText: "That is all." }).selectText();
@@ -206,7 +261,7 @@ test("commenting on the text closes the open file, so the comment is in sight", 
   await expect(page.locator(".margin-card")).toContainText("Is it?");
 
   // Asking the agent about a passage starts a thread with no box: the file gives way to it as well.
-  await page.goto(`${mex.url}questions/${ID}?file=src/api/orders.ts`);
+  await page.goto(`${mex.url}slices/${ID}?file=src/api/orders.ts`);
   await expect(page.locator(".file-pane")).toBeVisible();
   await page.locator(".aspect-text p", { hasText: "That is all." }).selectText();
   await page.mouse.up();
@@ -215,7 +270,7 @@ test("commenting on the text closes the open file, so the comment is in sight", 
   await expect(page.locator(".margin-card", { hasText: "Explain this, or tell me more about it." })).toBeVisible();
 
   // A thread asked for from the list while a file is open is shown too.
-  await page.goto(`${mex.url}questions/${ID}?file=src/api/orders.ts`);
+  await page.goto(`${mex.url}slices/${ID}?file=src/api/orders.ts`);
   await expect(page.locator(".file-pane")).toBeVisible();
   await page.getByRole("button", { name: /^Conversations/ }).click();
   await page.locator(".threads-popup .threads-item").first().click();
@@ -224,8 +279,8 @@ test("commenting on the text closes the open file, so the comment is in sight", 
 });
 
 test("the text of a page is discussed like the review's, and the thread leads back to it", async ({ page, mex }) => {
-  await fetch(`${mex.url}api/questions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
-  await page.goto(`${mex.url}questions/${ID}`);
+  await fetch(`${mex.url}api/slices`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
+  await page.goto(`${mex.url}slices/${ID}`);
   await expect(page.locator(".aspect-text")).toContainText("That is all.");
   const res = await fetch(`${mex.url}api/threads`, {
     method: "POST",
@@ -239,7 +294,7 @@ test("the text of a page is discussed like the review's, and the thread leads ba
   await page.getByRole("button", { name: /^Conversations/ }).click();
   await expect(page.locator(".threads-popup .threads-group-title")).toHaveText(["Cancelling orders"]);
   await page.locator(".threads-popup .threads-item").click();
-  await expect(page).toHaveURL(new RegExp(`/questions/${ID}$`));
+  await expect(page).toHaveURL(new RegExp(`/slices/${ID}$`));
   await expect(page.locator('[data-thread-id="1"]')).toBeInViewport();
 });
 
@@ -250,7 +305,7 @@ test("a page the agent could not write says why and can be asked for again", asy
   await page.getByRole("dialog").getByRole("button", { name: "Ask" }).click();
   await expect(page.locator(".question-status")).toContainText("could not write this page");
   await expect(page.locator(".question-status")).toContainText("out of tokens");
-  await expect(tab(page).locator(".nav-question-title")).toHaveClass(/failed/);
+  await expect(tab(page).locator(".slice-title")).toHaveClass(/failed/);
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.locator(".question-status")).toContainText("out of tokens");
 });

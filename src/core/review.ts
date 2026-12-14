@@ -1,4 +1,4 @@
-import { QUESTIONS_DIR } from "./question.ts";
+import { SLICES_DIR } from "./slice.ts";
 import { readFile, readdir, writeFile, mkdir, rm, copyFile } from "node:fs/promises";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -443,7 +443,7 @@ async function previousRound(targetDir: string, id: string): Promise<string> {
     `# Round ${id} (${kind}): ${info.subject}`,
     "",
     `The diff of that round is \`../${id}/diff.patch\`, its aspects are in \`../${id}/aspects/\`.` +
-      (existsSync(path.join(dir, QUESTIONS_DIR)) ? ` The pages written for the reviewer's own questions are in \`../${id}/${QUESTIONS_DIR}/\`.` : ""),
+      (existsSync(path.join(dir, SLICES_DIR)) ? ` The slices (pages about one part of the change each, or written for the reviewer's own questions) are in \`../${id}/${SLICES_DIR}/\`.` : ""),
     "",
     "## Discussion",
     "",

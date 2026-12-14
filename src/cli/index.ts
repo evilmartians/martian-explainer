@@ -3,12 +3,14 @@
 
 import { parseArgs } from "node:util";
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { REVIEWS_DIR, aspectSpecs, currentTarget, listRounds, roundInfo, startReview, type StartResult } from "../core/review.ts";
 import { checkAspect } from "../core/aspect.ts";
+import { PROPOSAL_FILE, SLICES_DIR, parseProposal, sliceNumber } from "../core/slice.ts";
+import { readProposal } from "../core/slicePages.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { MAIN, WORKTREE } from "../core/git.ts";
 import { startServer, defaultUiDir, AGENTS, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
@@ -18,7 +20,8 @@ const USAGE = `Usage:
   mex start "<subject>" --target <name> --base <rev|${MAIN}> --head <rev|${WORKTREE}> [--full] [--fresh] [--diff-only] [--branch <name>]
                                             start a round of the review of <name>: the whole change, or the changes
                                             since the previous round when there is one (--full: the whole change anyway);
-                                            --diff-only: a round without aspects, only the diff to read and ask about;
+                                            --diff-only: a round without aspects, only the diff to read and ask about
+                                            (and its slices, when it has parts);
                                             --base ${MAIN}: main, or master where there is no main
   mex start ... --serve [--agent <${Object.keys(AGENTS).join("|")}>] [--no-open]
                                             then open the review as \`mex serve\` does, in the same command
@@ -26,12 +29,16 @@ const USAGE = `Usage:
   mex start --reuse [--clear]               keep the latest round's diff, refresh aspects.md; --clear also removes aspects/
   mex aspect <NN> < text                    save aspect NN of the latest round (its markdown on stdin); refused, with
                                             the reasons, when the text does not follow the aspect file format
+  mex slices < text                         name the slices of the latest round, for a change with parts that can be
+                                            reviewed one by one (on stdin: a "# <title>" line for each, and under it
+                                            what the slice is to explain); the server writes them
   mex serve [--review <dir>] [--host H] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>] [--agent <${Object.keys(AGENTS).join("|")}>]
                                             --agent: comments are answered by a headless session of that agent and
                                             shown as they are written (model: $MEX_ANSWER_MODEL, default the agent's
-                                            own); \`mex wait\` gets a comment only when that session fails. A question
-                                            asked with "+" in the header gets a page written by another such session
-                                            (model: $MEX_EXPLAIN_MODEL, default the agent's own)
+                                            own); \`mex wait\` gets a comment only when that session fails. A slice
+                                            (one named with \`mex slices\`, or asked for with "+" in the UI) is
+                                            written by another such session (model: $MEX_EXPLAIN_MODEL, default
+                                            the agent's own)
   mex wait  [--timeout <seconds>]           print the next UI event as JSON (or {"type":"timeout"})
   mex answer <thread-id> [text]             reply to a comment thread (text from the argument or stdin)
   mex threads [--round NN]                  print the comments of a round (default: the latest) as markdown
@@ -61,6 +68,8 @@ async function main(argv: string[]) {
       return start(rest);
     case "aspect":
       return aspect(rest);
+    case "slices":
+      return slices(rest);
     case "serve":
       return serve(rest);
     case "wait":
@@ -162,7 +171,7 @@ function describeStart(result: StartResult) {
     }
   }
   if (round.diffOnly) {
-    console.log("Diff only: this round has no aspects. Write nothing; once it is open (`--serve` here, or `mex serve`), wait for comments.");
+    console.log("Diff only: this round has no aspects. Write none; name its slices with `mex slices` if the change has parts, and once it is open (`--serve` here, or `mex serve`), wait for comments.");
     return;
   }
   console.log(`Prompt file: ${result.aspectsFile}`);
@@ -218,6 +227,37 @@ async function aspect(args: string[]) {
   await writeFile(tmp, source.endsWith("\n") ? source : source + "\n");
   await rename(tmp, target);
   console.log(`mex: saved ${target}`);
+}
+
+/**
+ * Names the slices of the latest round, from stdin (see `parseProposal`), into its `slices.json`:
+ * the server sees the file and has each slice written. Once per round: the slices are being
+ * written from that moment, and the reviewer may be reading them.
+ */
+async function slices(args: string[]) {
+  const { values } = parseArgs({ args, options: { review: { type: "string" } } });
+  const dir = reviewDir(values.review);
+  const round = listRounds(dir).at(-1);
+  if (!round) fail(`mex slices: no round in ${dir} (run \`mex start\` first)`);
+  const roundDir = path.join(dir, round);
+  if (roundInfo(dir, round).kind === "incremental") fail("mex slices: a follow-up round has no named slices; the reviewer asks for one with \"+\"");
+  if (readProposal(roundDir).slices.length > 0) fail(`mex slices: the slices of round ${round} are named already`);
+  const source = await readStdin();
+  // After the slices the reviewer has asked for meanwhile, so no two have a number.
+  const written = existsSync(path.join(roundDir, SLICES_DIR)) ? readdirSync(path.join(roundDir, SLICES_DIR)).map(sliceNumber) : [];
+  let proposal;
+  try {
+    proposal = parseProposal(source, Math.max(0, ...written) + 1);
+  } catch (err) {
+    fail(`mex slices: nothing was saved. ${(err as Error).message}`);
+  }
+  const target = path.join(roundDir, PROPOSAL_FILE);
+  const tmp = path.join(roundDir, `.${PROPOSAL_FILE}.tmp`);
+  await writeFile(tmp, JSON.stringify(proposal, null, 2) + "\n");
+  await rename(tmp, target);
+  console.log(`mex: named ${proposal.slices.length} slices of round ${round}; the server writes them:`);
+  for (const s of proposal.slices) console.log(`  ${s.title}`);
+  if (!(await readServerInfo(dir))) console.log("No server is running for this review: they are written once `mex serve --agent <name>` runs.");
 }
 
 async function threads(args: string[]) {
