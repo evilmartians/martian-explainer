@@ -4,9 +4,8 @@ import path from "node:path";
 
 /**
  * A headless agent session the server talks to: one message in, the reply
- * out, shown as it is written. `claudeSession.ts` and `codexSession.ts` open
- * one on the respective CLI, `acpSession.ts` on an agent that speaks the Agent
- * Client Protocol.
+ * out, shown as it is written. Each harness has a CLI adapter; `acpSession.ts`
+ * handles agents that speak the Agent Client Protocol.
  */
 export interface AgentSession {
   /**

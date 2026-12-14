@@ -68,13 +68,16 @@ const VARIANTS: Variant[] = [
     customize: "$mex:customize",
   },
   {
-    // The Agent Skill for the agents that have no plugin of their own. Of those the server has
-    // an answering session for OpenCode alone (`AGENTS` in src/server/index.ts).
+    // The shared Agent Skill for Pi and OpenCode.
     file: "standalone/mex/SKILL.md",
     frontmatter: "",
     change: 'the user asked for (what they asked to review, called "the request" below)',
     cli: "The `mex` CLI is `dist/cli.js` next to this SKILL.md, run with Node: `node \"<this skill's directory>/dist/cli.js\"`. Resolve the absolute path of the skill directory once and use that command, written as `mex` below.",
-    setup: `The reviewer's comments are answered by a separate read-only session of your agent, which the \`mex\` server starts itself so that an answer is shown while it is being written. It can start one for OpenCode: that is \`--agent opencode\` in the commands below. If you are another agent, do not start the review: tell the user that Martian Explainer cannot answer comments through this agent yet (Claude Code and Codex have plugins of their own, see its README) and stop.
+    setup: `If the request is exactly \`customize\`, follow \`customize.md\` next to this SKILL.md and stop without starting a review. Use \`/mex customize\` in OpenCode or \`/skill:mex customize\` in Pi.
+
+The server starts a separate read-only session of your harness to stream answers to comments and write slices. Replace \`HARNESS\` in every command below with \`pi\` if you are running in Pi, or \`opencode\` if you are running in OpenCode. Choose the harness running this skill, not the model or a binary found on PATH. If you cannot identify a supported harness, stop and tell the user that this skill supports Pi and OpenCode; Claude Code and Codex have their own plugins.
+
+In Pi, \`REVIEW\` means \`/skill:mex\` and \`CUSTOMIZE\` means \`/skill:mex customize\`. In OpenCode, they mean \`/mex\` and \`/mex customize\`.
 
 ## Sandbox
 
@@ -82,9 +85,9 @@ const VARIANTS: Variant[] = [
 
 `,
     mex: "mex",
-    agent: "opencode",
-    review: "/mex",
-    customize: "/mex:customize",
+    agent: "HARNESS",
+    review: "REVIEW",
+    customize: "CUSTOMIZE",
   },
 ];
 

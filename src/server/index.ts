@@ -26,12 +26,14 @@ import { OPENCODE, openAcp } from "./acpSession.ts";
 import { AgentWatch } from "./agentWatch.ts";
 import { openClaude } from "./claudeSession.ts";
 import { openCodex } from "./codexSession.ts";
+import { openPi } from "./piSession.ts";
 import type { OpenSession } from "./session.ts";
 
 /** The agents whose headless session can answer comments, by the name `mex serve --agent` takes. */
 export const AGENTS: Record<string, OpenSession> = {
   claude: openClaude,
   codex: openCodex,
+  pi: openPi,
   // Over the Agent Client Protocol.
   opencode: openAcp(OPENCODE),
 };
@@ -140,7 +142,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
   const savedSlices = new Map<string, { stamp: number; pages: Promise<ParsedPage[]> }>();
   /** Why no slice of the round being reviewed is written, when none is. */
   const unwritten = (): string | undefined => {
-    if (!explainer) return "a slice needs an agent to write it: run `mex serve --agent <claude|codex|opencode>`";
+    if (!explainer) return `a slice needs an agent to write it: run \`mex serve --agent <${Object.keys(AGENTS).join("|")}>\``;
     if (live().state().finished) return "the review is finished";
     // A project to look into, or a fixture's snapshot of one.
     if (!roundSource(opts.reviewDir, latest())) return "there is no project to write a slice from";

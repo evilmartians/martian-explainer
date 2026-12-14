@@ -99,13 +99,26 @@ test("without its mode the session fails: nothing else keeps the agent from writ
   assert.equal((await received()).some((m) => m.method === "session/prompt"), false);
 });
 
-test("OpenCode is started with an agent that only reads, next to the user's own configuration", () => {
-  const config = JSON.parse(opencodeEnv('{"model":"a/b","agent":{"mine":{"mode":"primary"}}}').OPENCODE_CONFIG_CONTENT);
+test("OpenCode keeps the user's inline JSONC configuration and blocks direct reads of dotenv files", () => {
+  const config = JSON.parse(opencodeEnv(`{
+    // Keep the user's model and agent.
+    "model": "a/b",
+    "agent": { "mine": { "mode": "primary" } },
+  }`).OPENCODE_CONFIG_CONTENT);
   assert.equal(config.model, "a/b");
-  assert.deepEqual(Object.keys(config.agent), ["mine", "mex-answer"]);
-  assert.deepEqual(config.agent["mex-answer"].permission, { "*": "deny", read: "allow", grep: "allow", glob: "allow", list: "allow" });
-  // What is not a configuration is not passed on.
-  assert.deepEqual(Object.keys(JSON.parse(opencodeEnv("not json").OPENCODE_CONFIG_CONTENT)), ["agent"]);
+  assert.deepEqual(config.agent.mine, { mode: "primary" });
+  const permission = config.agent["mex-answer"].permission;
+  assert.equal(permission["*"], "deny");
+  assert.deepEqual(Object.entries(permission.read), [
+    ["*", "allow"],
+    ["*.env", "deny"],
+    ["*.env.*", "deny"],
+    ["*.env.example", "allow"],
+  ]);
+});
+
+test("OpenCode reports invalid inline settings instead of dropping them", () => {
+  for (const invalid of ["not json", "null", "[]"]) assert.throws(() => opencodeEnv(invalid), /OPENCODE_CONFIG_CONTENT/);
 });
 
 test("a turn that does not end with an answer fails", async (t) => {

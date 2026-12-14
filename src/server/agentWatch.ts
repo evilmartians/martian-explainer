@@ -70,7 +70,7 @@ const SHELLS = new Set(["sh", "bash", "zsh", "dash", "fish", "ksh"]);
 const RUNTIMES = new Set(["node", "bun", "deno"]);
 
 /**
- * The process of the agent (`claude`, `codex`) that runs this command: the
+ * The process of the agent that runs this command: the
  * nearest ancestor that is the agent's binary, or a JS runtime running it.
  * Undefined when there is none (run by hand, or on a platform without `ps`);
  * the agent's state is then told from its activity alone. Windows is such a
@@ -84,8 +84,14 @@ export function findAgentPid(agent: string, from = process.ppid): number | undef
     for (let pid = from, depth = 0; pid > 1 && depth < 12; depth++) {
       const name = path.basename(ps(pid, "comm")).replace(/^-/, "");
       if (!SHELLS.has(name)) {
-        if (name.includes(agent)) return pid;
-        if (RUNTIMES.has(name) && ps(pid, "command").includes(agent)) return pid;
+        if (agent === "pi") {
+          if (name === "pi") return pid;
+          if (RUNTIMES.has(name)) {
+            // Match the script, not a short substring in a flag or prompt.
+            const script = ps(pid, "command").split(/\s+/, 2)[1] ?? "";
+            if (path.basename(script) === "pi" || /(?:^|\/)@(?:earendil-works|mariozechner)\/pi-coding-agent\/dist\/(?:bundle\/)?cli\.js$/.test(script)) return pid;
+          }
+        } else if (name.includes(agent) || (RUNTIMES.has(name) && ps(pid, "command").includes(agent))) return pid;
       }
       pid = Number(ps(pid, "ppid"));
     }
