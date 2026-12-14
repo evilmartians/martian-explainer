@@ -1,0 +1,19 @@
+src/server/explainer.test.ts
+  s_278d20b58a496d::t_c21acc9d5e847d 104-106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b9e8a57fc3c833b934eebc373386d259ca595ef2",
+  "prompts": {},
+  "sessions": {
+    "s_278d20b58a496d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f0d3dcfd-1e61-4bc8-9d70-d7cf7d31c153",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
