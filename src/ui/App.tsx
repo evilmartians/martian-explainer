@@ -233,6 +233,9 @@ function SliceRibbon() {
   const review = useReview();
   const slices = useSlices();
   const viewed = useViewed();
+  // The whole change is being written too while its aspects are: in a slice the "Review" tab does not say so.
+  const progress = useProgress();
+  const writing = () => !!progress() && !progress()!.stopped;
   const location = useLocation();
   const scope = () => sliceOf(location.pathname);
   const onCode = () => /^\/code$|^\/slices\/[^/]+\/code$/.test(location.pathname);
@@ -240,7 +243,10 @@ function SliceRibbon() {
   return (
     <Show when={slices.items().length > 0}>
       <nav class="slice-ribbon" aria-label="Slices of the change">
-        <A class="slice-item" activeClass="in-route" inactiveClass="off-route" classList={{ active: scope() === undefined }} href={review.link(onCode() ? "/code" : "/")} title="The whole change">
+        <A class="slice-item" activeClass="in-route" inactiveClass="off-route" classList={{ active: scope() === undefined }} href={review.link(onCode() ? "/code" : "/")} title={writing() ? "The whole change: the agent is writing its aspects" : "The whole change"}>
+          <Show when={writing()}>
+            <span class="spinner" aria-hidden="true" />
+          </Show>
           Full
           <Show when={done(review()?.diff ?? [])}>
             <span class="slice-done" title="Every file of the change is viewed" aria-label="Viewed">
