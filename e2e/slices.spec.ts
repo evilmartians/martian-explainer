@@ -133,6 +133,14 @@ test("the slices the agent named are written, and what they leave out of the cha
   const saved = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname.startsWith("/api/viewed"));
   await row.locator(".diff-actions").getByRole("checkbox", { name: "Viewed", exact: true }).check();
   await saved;
+  // The slice is read, the review is not: what is offered is the next slice with something left, not "Finish review".
+  const card = page.locator(".celebration-card");
+  await expect(card.locator(".celebration-title")).toHaveText("This slice is viewed");
+  await expect(card).toContainText("2 files of the change are not viewed yet.");
+  await expect(card.getByRole("button", { name: "Finish review" })).toHaveCount(0);
+  await expect(card.getByRole("link", { name: "Go to Other" })).toHaveAttribute("href", /\/slices\/other\/code$/);
+  await card.getByRole("button", { name: "Keep reading" }).click();
+  await expect(card).toHaveCount(0);
   // Only the row's slice is done: not the other slices, not the whole change.
   await expect(ribbon(page).locator(".slice-done")).toHaveCount(1);
   await expect(tab(page).nth(1).locator(".slice-done")).toHaveCount(1);
@@ -145,6 +153,17 @@ test("the slices the agent named are written, and what they leave out of the cha
   await expect(page).toHaveURL(/\/slices\/other\/code$/);
   await expect(row.locator('tr.line[data-line-key="new:13"]')).toHaveClass(/\badd\b/);
   await expect(row.locator('tr.line[data-line-key="new:6"]')).toHaveCount(0);
+  // The last slice with something left: once it and the first one are viewed the whole change is, and the review can be finished.
+  await row.locator(".diff-actions").getByRole("checkbox", { name: "Viewed", exact: true }).check();
+  await expect(card.getByRole("link", { name: "Go to The API" })).toBeVisible();
+  await card.getByRole("link", { name: "Go to The API" }).click();
+  await expect(page).toHaveURL(/\/slices\/s01-the-api\/code$/);
+  await expect(card).toHaveCount(0);
+  await page.locator("section.diff .diff-actions").getByRole("checkbox", { name: "Viewed", exact: true }).check();
+  await expect(card.locator(".celebration-title")).toHaveText("All 1 files viewed");
+  await expect(card.getByRole("button", { name: "Finish review" })).toBeVisible();
+  await card.getByRole("button", { name: "Keep reading" }).click();
+  await tab(page).nth(2).click();
   await navTab(page, "Review").click();
   await expect(page.locator("h1")).toHaveText("Other");
   await expect(page.locator(".aspect-page")).toContainText("Changes not covered by the other slices");
