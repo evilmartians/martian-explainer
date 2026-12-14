@@ -46,6 +46,8 @@ export interface CommentsApi {
   findMore: () => Promise<void>;
   /** A grill: sets a question aside, or takes it up again. */
   skip: (threadId: number, skipped: boolean) => Promise<void>;
+  /** Takes the agent's recommendation as the answer to a question. */
+  agree: (threadId: number) => Promise<void>;
 }
 
 const CommentsContext = createContext<CommentsApi>();
@@ -145,6 +147,10 @@ export function CommentsProvider(props: { children: JSX.Element }) {
     },
     findMore: async () => {
       await postJson("/api/grill/questions/more", {});
+      await refetch();
+    },
+    agree: async (threadId) => {
+      await postJson(`/api/threads/${threadId}/agree`, {});
       await refetch();
     },
     skip: async (threadId, skipped) => {

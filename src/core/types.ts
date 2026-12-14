@@ -275,7 +275,7 @@ export interface Thread {
 /**
  * An open question about a grilled idea, beyond its title. It is `irrelevant`
  * when another answer made it moot, `answered` once it has an `answer`,
- * `skipped` when the user set it aside, `open` otherwise
+ * `skipped` when the user left it with "No decision", `open` otherwise
  * (see `questionStatus`). Whoever answers the thread notes the answer when the
  * user has decided (`@answer:`, see `splitNotes`); the user can also write it in
  * the "Finish" dialog.

@@ -2,8 +2,11 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { renderInline, renderMarkdown } from "../core/aspect.ts";
 import { applyChangeEdits, hideNotes, readThreadsFile, splitNotes, THREADS_FILE, type ThreadsFile } from "../core/threads.ts";
-import { questionsOf, summarize, type NewQuestion } from "../core/grillQuestion.ts";
+import { questionsOf, recommendationOf, summarize, type NewQuestion } from "../core/grillQuestion.ts";
 import type { AgentEvent, Anchor, CommentEvent, Draft, Message, QuestionState, Thread, ThreadsState } from "../core/types.ts";
+
+/** What "Agree" says in the chat of its question. */
+export const AGREED = "I agree with the recommendation.";
 
 /** How long after its last `mex wait` the agent still counts as connected. */
 const AGENT_CONNECTED_MS = 90_000;
@@ -208,6 +211,19 @@ export class Comments {
     this.save();
     this.changed();
     return thread;
+  }
+
+  /**
+   * "Agree": the agent's recommendation becomes the answer at once. It is
+   * also said in the question's chat, so that whoever answers there looks at
+   * what the decision means for the other questions, as after any answer.
+   */
+  agree(threadId: number): Thread {
+    const thread = this.questionThread(threadId);
+    const recommended = recommendationOf(thread.question.description);
+    if (!recommended) throw new HttpError(400, `question ${threadId} has no recommendation to agree with`);
+    this.decide(thread.question, recommended, thread.id);
+    return this.comment(AGREED, { threadId });
   }
 
   private questionThread(threadId: number): Thread & { question: QuestionState } {

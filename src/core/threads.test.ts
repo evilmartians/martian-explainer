@@ -46,7 +46,7 @@ test("formatThreads prints a grill's questions with where each ended up", () => 
   ];
   const text = formatThreads("01", threads, "Plan it.");
   assert.match(text, /^### The user's note\n\nPlan it\.\n\n### Thread 01\/1 · question "A\?"\n\nWhy it matters\.\n\n\*\*user:\*\* Yes\.\n\n\*\*agent:\*\* Noted\.\n\n\*\*answer:\*\* Yes\n/);
-  assert.match(text, /question "B\?"\n\n_\(skipped by the user\)_\n/);
+  assert.match(text, /question "B\?"\n\n_\(no decision: the user left it undecided\)_\n/);
   assert.match(text, /question "C\?"\n\n_\(left open\)_\n$/);
   assert.doesNotMatch(text, /requested change/);
 });

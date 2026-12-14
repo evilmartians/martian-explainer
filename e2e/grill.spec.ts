@@ -52,8 +52,8 @@ test("a question is discussed in its chat until the agent notes the answer, whic
 test("a question can be skipped and taken up again, and the user can add their own", async ({ page, grill }) => {
   await page.goto(grill.url);
   const limit = page.locator(".question", { hasText: "Is there a limit on saved filters per user?" });
-  await limit.getByRole("button", { name: "Skip" }).click();
-  await expect(limit.locator(".question-status")).toHaveText("skipped");
+  await limit.getByRole("button", { name: "No decision" }).click();
+  await expect(limit.locator(".question-status")).toHaveText("no decision");
   await limit.getByRole("button", { name: "Take up again" }).click();
   await expect(limit.locator(".question-status")).toHaveCount(0);
 
@@ -65,6 +65,21 @@ test("a question can be skipped and taken up again, and the user can add their o
   await expect(mine.locator("h2")).toHaveText("Who can rename a filter?");
   await expect(mine.locator(".question-description strong")).toHaveText("owner");
   await expect(mine.locator(".badge")).toHaveText("yours");
+});
+
+test("\"Agree\" takes the recommendation as the answer, and says so in the chat", async ({ page, grill }) => {
+  await page.goto(grill.url);
+  const admins = page.locator(".question", { hasText: "Do admins see other users' filters?" });
+  await admins.getByRole("button", { name: "Agree" }).click();
+  await expect(admins.locator(".question-status")).toHaveText("answered");
+  await expect(admins.locator(".question-answer")).toContainText("no, until sharing exists.");
+  await expect(admins.locator(".question-said")).toHaveText("1 message");
+  await expect(admins.getByRole("button", { name: "Agree" })).toHaveCount(0);
+  // A question without a recommendation has nothing to agree with.
+  await page.getByRole("button", { name: "Add a question" }).click();
+  await page.getByLabel("Your question").fill("Who owns this?");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.locator(".question", { hasText: "Who owns this?" }).getByRole("button", { name: "Agree" })).toHaveCount(0);
 });
 
 test("finishing shows every question with its answer to edit, and the agent gets them with the note", async ({ page, grill }) => {

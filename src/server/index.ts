@@ -222,7 +222,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
       const route = `${req.method} ${url.pathname}`;
-      const threadMatch = url.pathname.match(/^\/api\/threads\/(\d+)\/(messages|answer|skip)$/);
+      const threadMatch = url.pathname.match(/^\/api\/threads\/(\d+)\/(messages|answer|skip|agree)$/);
       const retryMatch = url.pathname.match(/^\/api\/questions\/([^/]+)\/retry$/);
       const full = url.searchParams.get("full") === "1";
 
@@ -295,6 +295,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       if (req.method === "POST" && threadMatch) {
         const id = Number(threadMatch[1]);
         if (threadMatch[2] === "skip") return json(res, live().skip(id, (await readJson<{ skipped?: unknown }>(req)).skipped !== false));
+        if (threadMatch[2] === "agree") return json(res, live().agree(id));
         const body = await readJson<{ text: string }>(req);
         if (threadMatch[2] === "answer") agent.work();
         const thread =

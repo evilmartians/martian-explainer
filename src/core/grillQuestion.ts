@@ -47,6 +47,15 @@ export function composeQuestion(parts: string[]): NewQuestion | null {
   return description ? { title, description } : { title };
 }
 
+/**
+ * What the agent recommends for a question: the paragraph of its description
+ * that starts with `Recommended:`. It is what "Agree" notes as the answer.
+ */
+export function recommendationOf(description: string | undefined): string | undefined {
+  const found = description?.match(/^\*{0,2}recommended\*{0,2}\s*:\s*\*{0,2}[ \t]*(.+(?:\n(?!\s*\n).+)*)/im)?.[1];
+  return found?.replace(/\s*\n\s*/g, " ").trim() || undefined;
+}
+
 /** A question as it is asked: its title, and what there is to say about it. */
 export interface NewQuestion {
   title: string;

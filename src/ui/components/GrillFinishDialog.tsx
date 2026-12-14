@@ -82,7 +82,7 @@ export function GrillFinishDialog() {
           </div>
           <p class="muted finish-summary">
             {questions().length === 1 ? "1 question" : `${questions().length} questions`}: {count("answered")} answered
-            {count("skipped") > 0 ? `, ${count("skipped")} skipped` : ""}
+            {count("skipped") > 0 ? `, ${count("skipped")} with no decision` : ""}
             {count("irrelevant") > 0 ? `, ${count("irrelevant")} no longer relevant` : ""}
             {count("open") > 0 ? `, ${count("open")} open` : ""}. The agent gets the answers as you leave them here.
           </p>
@@ -98,7 +98,7 @@ export function GrillFinishDialog() {
                       questionStatus(t) === "irrelevant"
                         ? `No longer relevant: ${t.question!.irrelevant!.reason} Write an answer to decide it after all.`
                         : questionStatus(t) === "skipped"
-                          ? "Skipped. Write an answer to decide it after all."
+                          ? "No decision. Write an answer to decide it after all."
                           : "No answer yet. Write one, or leave it open."
                     }
                     value={answerOf(t)}

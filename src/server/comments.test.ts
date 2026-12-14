@@ -194,6 +194,19 @@ test("a grill's question is a thread from the start; an answer notes the decisio
   assert.equal(new Comments(dir).state().threads.length, 2, "saved with the threads");
 });
 
+test("agreeing notes the recommendation as the answer and says so in the chat, for the agent to look at the other questions", async () => {
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const asked = comments.ask({ title: "Private or shared?", description: "It matters.\n\n- private\n- shared\n\n**Recommended:** private,\nas the task says.\n\nMore." }, "agent");
+  const plain = comments.ask({ title: "A limit?" }, "user");
+  comments.skip(asked.id, true);
+  const agreed = comments.agree(asked.id);
+  assert.equal(agreed.question!.answer, "private, as the task says.");
+  assert.equal(agreed.question!.skipped, undefined);
+  const event = (await comments.wait(1_000)) as { type: string; id: number; text: string; question: { answer?: string } };
+  assert.deepEqual([event.type, event.id, event.text, event.question.answer], ["comment", asked.id, "I agree with the recommendation.", "private, as the task says."]);
+  assert.throws(() => comments.agree(plain.id), /no recommendation/);
+});
+
 test("a skipped question is taken up again by answering it, and finishing reports every question", async () => {
   const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
   const [a, b, c] = ["A?", "B?", "C?"].map((title) => comments.ask({ title }, "user"));

@@ -157,7 +157,7 @@ export function formatThreads(round: string, threads: Thread[], note?: string): 
             : status === "irrelevant"
               ? `_(no longer relevant: ${t.question.irrelevant!.reason})_`
               : status === "skipped"
-                ? "_(skipped by the user)_"
+                ? "_(no decision: the user left it undecided)_"
                 : "_(left open)_";
         const notes = (t.question.context ?? []).map((c) => `\n_(note: ${c.text})_\n`).join("");
         const described = (t.question.description ? `\n${t.question.description}\n` : "") + notes;

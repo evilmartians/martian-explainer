@@ -1,6 +1,6 @@
 import { For, Show, createSignal } from "solid-js";
 import type { QuestionAnchor, Thread } from "../../core/types.ts";
-import { questionStatus, questionsOf } from "../../core/grillQuestion.ts";
+import { questionStatus, questionsOf, recommendationOf } from "../../core/grillQuestion.ts";
 import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
 import { CommentThread } from "../components/CommentThread.tsx";
@@ -13,7 +13,9 @@ import { CheckIcon, ChevronRightIcon, PlusIcon, XmarkIcon } from "../icons.tsx";
  * user has decided; the agent then notes the answer, which shows in the
  * block, and may add the questions the answer opens to the end of the list.
  * The chat stays, so an answer can be changed by saying so. A question can
- * also be skipped, and the user can add questions of their own. An answer
+ * also be answered in one click with "Agree", which takes the agent's
+ * recommendation, or left with "No decision", and the user can add questions
+ * of their own. An answer
  * may make other questions irrelevant: those are labelled, say why, and move
  * to the end of the list, where "Take up again" brings one back. An answer
  * may also leave a note on a question it bears on: what it means for it.
@@ -101,7 +103,7 @@ export function GrillPage() {
   );
 }
 
-const STATUS_LABEL = { open: "", answered: "answered", skipped: "skipped", irrelevant: "no longer relevant" } as const;
+const STATUS_LABEL = { open: "", answered: "answered", skipped: "no decision", irrelevant: "no longer relevant" } as const;
 
 function Question(props: { thread: Thread; number: number; open: boolean; onToggle: () => void; /** The title of another question, by its id. */ titleOf: (id: number) => string | undefined }) {
   const comments = useComments();
@@ -168,8 +170,13 @@ function Question(props: { thread: Thread; number: number; open: boolean; onTogg
             </button>
           </Show>
           <Show when={status() === "open"}>
-            <button class="button" title="Not relevant, or the agent may decide" onClick={() => void comments.skip(t().id, true)}>
-              Skip
+            <Show when={recommendationOf(t().question?.description)}>
+              <button class="button" title="Take the recommendation as the answer" onClick={() => void comments.agree(t().id)}>
+                Agree
+              </button>
+            </Show>
+            <button class="button" title="Leave it undecided: it does not matter, or the agent may decide" onClick={() => void comments.skip(t().id, true)}>
+              No decision
             </button>
           </Show>
           <Show when={status() === "skipped" || status() === "irrelevant"}>
