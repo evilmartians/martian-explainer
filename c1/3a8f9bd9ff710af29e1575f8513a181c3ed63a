@@ -1,0 +1,19 @@
+src/ui/pages/CodePage.tsx
+  s_a46ddabc9ee1bc::t_2c22a7f1db8b1f 725,754-758
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c13a8f9bd9ff710af29e1575f8513a181c3ed63a",
+  "prompts": {},
+  "sessions": {
+    "s_a46ddabc9ee1bc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d49a4801-5796-4f9e-9dc7-5984d8622b55",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
