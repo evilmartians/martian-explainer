@@ -211,14 +211,28 @@ const NOISE = [
  * one piece.
  */
 export function changeCount(file: DiffFile): number {
-  let count = 0;
-  for (const hunk of file.hunks) {
-    hunk.lines.forEach((line, i) => {
-      if (line.kind !== "context" && !(i > 0 && hunk.lines[i - 1].kind !== "context")) count++;
-    });
-  }
-  return count;
+  return file.hunks.reduce((n, hunk) => n + changeRuns(hunk).length, 0);
 }
+
+/** The changes of a hunk (see `changeCount`), as `[first, last]` indices of its lines. */
+export function changeRuns(hunk: Hunk): Array<[number, number]> {
+  const found: Array<[number, number]> = [];
+  hunk.lines.forEach((line, i) => {
+    if (line.kind === "context") return;
+    if (i > 0 && hunk.lines[i - 1].kind !== "context") found.at(-1)![1] = i;
+    else found.push([i, i]);
+  });
+  return found;
+}
+
+/**
+ * A changed line within its file: `old:<n>` for a removed line, `new:<n>` for an added one.
+ * With the file's `key` it is what a viewed mark on a line is kept by (see core/viewed.ts).
+ */
+export const changeKey = (line: DiffLine) => (line.kind === "del" ? `old:${line.oldNumber}` : `new:${line.newNumber}`);
+
+/** The file of the diff that `path` names: the one at that path now, else the one renamed from it. */
+export const diffFile = (diff: DiffFile[], path: string) => diff.find((f) => f.path === path) ?? diff.find((f) => f.oldPath === path);
 
 export function isNoise(path: string): boolean {
   return NOISE.some((re) => re.test(path));
@@ -252,7 +266,7 @@ const SNIPPET_CONTEXT = 2;
  * deleted files. Returns null when nothing matches.
  */
 export function resolveDiffRef(diff: DiffFile[], ref: DiffRef): DiffFile | null {
-  const file = diff.find((f) => f.path === ref.path || f.oldPath === ref.path);
+  const file = diffFile(diff, ref.path);
   if (!file) return null;
   if (ref.from === undefined || ref.to === undefined) return file;
   const side = file.status === "deleted" ? "oldNumber" : "newNumber";

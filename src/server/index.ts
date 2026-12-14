@@ -5,8 +5,9 @@ import { readFile, writeFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { listRounds, loadRound, projectDirOf, roundSource, type LoadedRound } from "../core/review.ts";
-import { PROPOSAL_FILE, SLICES_DIR, replyParts, sliceNumber } from "../core/slice.ts";
-import { SliceRenderer, readProposal, type ParsedPage } from "../core/slicePages.ts";
+import { PROPOSAL_FILE, nameSlices, readProposal } from "../core/proposal.ts";
+import { SLICES_DIR, replyParts, sliceNumber } from "../core/slice.ts";
+import { SliceRenderer, type ParsedPage } from "../core/slicePages.ts";
 import { ProjectFiles } from "../core/projectFiles.ts";
 import { BREADCRUMBS_DIR } from "../core/breadcrumbs.ts";
 import { loadDecisions } from "../core/decisions.ts";
@@ -137,8 +138,15 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
    * What they show of the project (the lines of `@code`) is added on every request, so it is never stale.
    */
   const savedSlices = new Map<string, { stamp: number; pages: Promise<ParsedPage[]> }>();
-  // Only of the round being reviewed, and only where there is a project to look into (or a fixture's snapshot of one).
-  const canAsk = (round: string) => !!explainer && round === latest() && !live().state().finished && !!roundSource(opts.reviewDir, round);
+  /** Why no slice of the round being reviewed is written, when none is. */
+  const unwritten = (): string | undefined => {
+    if (!explainer) return "a slice needs an agent to write it: run `mex serve --agent <claude|codex|opencode>`";
+    if (live().state().finished) return "the review is finished";
+    // A project to look into, or a fixture's snapshot of one.
+    if (!roundSource(opts.reviewDir, latest())) return "there is no project to write a slice from";
+  };
+  // Only of the round being reviewed.
+  const canAsk = (round: string) => round === latest() && !unwritten();
   const slices = async (round: string): Promise<SlicesState> => {
     const renderer = new SliceRenderer(opts.reviewDir, round, (await state.get(round, false)).diff, projectFiles);
     // The jobs first: one that is saved and dropped while the files are read is then in neither list
@@ -249,13 +257,26 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       if (route === "POST /api/slices" || (req.method === "POST" && retryMatch)) {
         // The body first: the checks below then hold at the moment the slice is started, with nothing awaited between.
         const question = retryMatch ? "" : requireText((await readJson<{ question: string }>(req)).question);
-        if (!explainer) throw new HttpError(409, "a slice needs an agent to write it: run `mex serve --agent <claude|codex|opencode>`");
-        if (live().state().finished) throw new HttpError(409, "the review is finished");
-        if (!canAsk(latest())) throw new HttpError(409, "there is no project to answer the question from");
+        const reason = unwritten();
+        if (!explainer || reason) throw new HttpError(409, reason ?? "");
         const job = retryMatch ? explainer.retry(latest(), decodeURIComponent(retryMatch[1])) : explainer.ask(latest(), question);
         if (!job) throw new HttpError(404, "no such slice");
         sse.broadcast("slices", {});
         return json(res, { id: job.id });
+      }
+      if (route === "POST /api/slices/named") {
+        // `mex slices`: named here, not by the CLI, so a named slice gets a number after the ones being written.
+        const { source } = await readJson<{ source: unknown }>(req);
+        const round = latest();
+        let named;
+        try {
+          named = nameSlices(opts.reviewDir, round, typeof source === "string" ? source : "", (explainer?.pending(round) ?? []).map((job) => job.id));
+        } catch (err) {
+          throw new HttpError(409, (err as Error).message);
+        }
+        writeProposed();
+        sse.broadcast("slices", {});
+        return json(res, { round, slices: named.slices, unwritten: unwritten() });
       }
       if (route === "GET /api/file") {
         // A file of the project, for the pane beside a slice's page; `ProjectFiles` says which may be shown.
@@ -436,8 +457,7 @@ class TargetState {
     // Recursive watch is supported on macOS and on Linux since Node 20.
     watch(dir, { recursive: true }, (_event, file) => {
       const name = file ? path.basename(file.toString()) : "";
-      // `.slices.json.tmp`: `mex slices` renames it to the file, which is what is acted on.
-      if (name === SERVER_INFO_FILE || name === THREADS_FILE || name === VIEWED_FILE || name === `.${PROPOSAL_FILE}.tmp`) return;
+      if (name === SERVER_INFO_FILE || name === THREADS_FILE || name === VIEWED_FILE) return;
       // The slices are not part of the `Review`: naming them or writing one loads nothing again.
       if (file?.toString().split(path.sep)[1] === SLICES_DIR || name === PROPOSAL_FILE) {
         if (this.slicesDebounce) clearTimeout(this.slicesDebounce);

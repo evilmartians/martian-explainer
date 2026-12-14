@@ -1,9 +1,10 @@
 import { readFile, readdir } from "node:fs/promises";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { MEDIA_URL, renderPageBody } from "./aspect.ts";
 import { ProjectFiles } from "./projectFiles.ts";
-import { PROPOSAL_FILE, SLICES_DIR, isSliceId, oneLine, parseSliceFile, type Proposal } from "./slice.ts";
+import { readProposal } from "./proposal.ts";
+import { SLICES_DIR, isSliceId, oneLine, parseSliceFile } from "./slice.ts";
 import { listRounds } from "./review.ts";
 import { readThreadsFile } from "./threads.ts";
 import type { CodeLine, DetailsBlock, DiffFile, DiffRef, SlicePage, Thread, ThreadRef } from "./types.ts";
@@ -13,16 +14,6 @@ const INLINE_CODE = /(?<!<pre>|<a [^>]*>)<code>([^<\n]+)<\/code>/g;
 /** What may be a file name, with the lines after it: it has an extension or a directory, and no spaces. */
 const FILE_NAME = /^((?:[\w@.+\-[\]()]+\/)*[\w@.+\-[\]()]+\.\w+|(?:[\w@.+\-[\]()]+\/)+[\w@.+\-[\]()]+)(?::(\d+(?:-\d+)?))?$/;
 const only = <T>(list: T[]): T | undefined => (list.length === 1 ? list[0] : undefined);
-
-/** The slices the agent named for the round (`slices.json`, written by `mex slices`); none when it named none. */
-export function readProposal(roundDir: string): Proposal {
-  try {
-    const { slices } = JSON.parse(readFileSync(path.join(roundDir, PROPOSAL_FILE), "utf8")) as Proposal;
-    return { slices: Array.isArray(slices) ? slices.filter((s) => isSliceId(s?.id) && typeof s.title === "string" && typeof s.question === "string") : [] };
-  } catch {
-    return { slices: [] }; // no such file, or not one of ours
-  }
-}
 
 /** A written page as its file has it: parsed, its `@code` not read and its file names not links yet. */
 export type ParsedPage = Omit<SlicePage, "status" | "activity" | "error">;

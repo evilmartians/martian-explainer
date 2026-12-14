@@ -1,11 +1,11 @@
-import { parseDiffRef, sliceHunk } from "./diff.ts";
+import { changeKey, changeRuns, diffFile, parseDiffRef, sliceHunk } from "./diff.ts";
 import type { DiffFile, DiffLine, DiffRef, Hunk } from "./types.ts";
 
 /**
  * Slices: a change is reviewed in full or by parts of it. A slice is a page of
  * text about one part plus that part of the diff. The agent that runs the
  * review names the slices of a change that has separate parts (`mex slices`,
- * see `Proposal`), and the reviewer adds one by asking a question with "+";
+ * see core/proposal.ts), and the reviewer adds one by asking a question with "+";
  * either way a headless session of the agent writes it (server/explainer.ts;
  * slicePages.ts renders them). A written slice is a file of the round,
  * `slices/<id>.md`:
@@ -29,11 +29,11 @@ import type { DiffFile, DiffLine, DiffRef, Hunk } from "./types.ts";
  */
 export const SLICES_DIR = "slices";
 
-/** `slices.json` of a round: the slices the agent named for it (see `Proposal`). */
-export const PROPOSAL_FILE = "slices.json";
-
 /** The id of the slice that holds what the named slices left out; it has no file. */
 export const OTHER_ID = "other";
+/** What that slice is called, and what it says of itself. */
+export const OTHER_TITLE = "Other";
+export const OTHER_NOTE = "Changes not covered by the other slices";
 
 /** Ids start with `s`, an aspect's with its number: a comment's `aspect` tells which of the two it is on. */
 export const isSliceId = (id: string) => /^s\d+(-|$)/.test(id);
@@ -53,44 +53,6 @@ export function sliceId(n: number, question: string): string {
 export const sliceNumber = (id: string) => Number(id.match(/^s(\d+)/)?.[1] ?? 0);
 
 /** A slice the agent named: the server writes it, as it writes one the reviewer asks for. */
-export interface ProposedSlice {
-  id: string;
-  title: string;
-  /** What the slice is to explain, in a line: the question its writer gets. */
-  question: string;
-}
-
-/** `slices.json` */
-export interface Proposal {
-  slices: ProposedSlice[];
-}
-
-/**
- * What `mex slices` reads: a `# title` line for each slice and under it what the slice
- * is to explain. Throws with what is wrong when it is not at least two such slices.
- */
-export function parseProposal(source: string, firstNumber = 1): Proposal {
-  const slices: ProposedSlice[] = [];
-  let current: { title: string; lines: string[] } | null = null;
-  const close = () => {
-    if (!current) return;
-    const question = oneLine(current.lines.join(" "));
-    if (!question) throw new Error(`The slice "${current.title}" has no line under its title saying what it is to explain.`);
-    slices.push({ id: sliceId(firstNumber + slices.length, current.title), title: current.title, question });
-  };
-  for (const line of source.split("\n")) {
-    const heading = line.match(/^#\s+(.+?)\s*$/);
-    if (heading) {
-      close();
-      current = { title: heading[1], lines: [] };
-    } else if (current) current.lines.push(line);
-    else if (line.trim()) throw new Error('The first line must be the "# <title>" of a slice.');
-  }
-  close();
-  if (slices.length < 2) throw new Error("Name at least two slices: a change that does not split into parts has none.");
-  return { slices };
-}
-
 export interface SliceFile {
   /** Empty when the file has no `#` heading. */
   title: string;
@@ -168,22 +130,8 @@ export const oneLine = (s: string) => s.trim().replace(/\s+/g, " ");
 // The diff of a slice. It is cut by changes: a run of added and removed lines with nothing unchanged
 // between them is in a slice whole or not at all, so a slice never shows half of a replacement.
 
-/** A changed line within its file, as the viewed marks have it: `old:<n>` for a removed line, `new:<n>` for an added one. */
-export const changeKey = (line: DiffLine) => (line.kind === "del" ? `old:${line.oldNumber}` : `new:${line.newNumber}`);
-
 /** The changed lines of a file that a slice holds, by `changeKey`; `all`: the file as a whole. */
 type Part = Set<string> | "all";
-
-/** The runs of changed lines of a hunk, as `[first, last]` indices of its lines. */
-function runs(hunk: Hunk): Array<[number, number]> {
-  const found: Array<[number, number]> = [];
-  hunk.lines.forEach((line, i) => {
-    if (line.kind === "context") return;
-    if (i > 0 && hunk.lines[i - 1].kind !== "context") found.at(-1)![1] = i;
-    else found.push([i, i]);
-  });
-  return found;
-}
 
 /**
  * What `refs` name of `diff`, by the path of the file. A range is in line numbers of the new version
@@ -193,7 +141,7 @@ function runs(hunk: Hunk): Array<[number, number]> {
 function parts(diff: DiffFile[], refs: DiffRef[]): Map<string, Part> {
   const found = new Map<string, Part>();
   for (const ref of refs) {
-    const file = diff.find((f) => f.path === ref.path || f.oldPath === ref.path);
+    const file = diffFile(diff, ref.path);
     if (!file || found.get(file.path) === "all") continue;
     if (ref.from === undefined || ref.to === undefined) {
       found.set(file.path, "all");
@@ -216,7 +164,7 @@ function parts(diff: DiffFile[], refs: DiffRef[]): Map<string, Part> {
       }
       let last = hunk.lines.length - 1;
       while (!inRange(hunk.lines[last])) last--;
-      for (const [start, end] of runs(hunk)) {
+      for (const [start, end] of changeRuns(hunk)) {
         const removal = hunk.lines.slice(start, end + 1).every((l) => l.kind === "del");
         if (!((start <= last && end >= first) || (removal && (end === first - 1 || start === last + 1)))) continue;
         let keys = found.get(file.path) as Set<string> | undefined;
@@ -239,7 +187,7 @@ function cutFile(file: DiffFile, keep: (key: string) => boolean): DiffFile | nul
   let all = true;
   const hunks = file.hunks.flatMap((hunk) => {
     const spans: Array<[number, number]> = [];
-    for (const [start, end] of runs(hunk)) {
+    for (const [start, end] of changeRuns(hunk)) {
       if (!keep(changeKey(hunk.lines[start]))) {
         all = false;
         continue;

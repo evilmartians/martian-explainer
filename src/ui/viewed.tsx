@@ -7,7 +7,7 @@
 
 import { createContext, createMemo, createSignal, useContext, type JSX } from "solid-js";
 import type { DiffFile, DiffLine, ViewedState } from "../core/types.ts";
-import { changeKey } from "../core/slice.ts";
+import { changeKey } from "../core/diff.ts";
 import { createLiveStore, postJson } from "./events.ts";
 import { useReview } from "./review.tsx";
 
@@ -83,7 +83,9 @@ export function ViewedProvider(props: { children: JSX.Element }) {
     },
     setPart: async (file, part, viewed) => {
       const marks = changeKeys(part);
-      const round = query();
+      // By its id, also when the address names none: "the latest" may be another one by the next request.
+      const id = review.round() ?? review()?.round.id;
+      const round = id ? `?round=${id}` : "";
       if (viewed) return setMarks(file.key, marks, true, round);
       // A mark on the file as a whole becomes marks on the lines the part does not show.
       if (pending().get(file.key)?.value ?? files().has(file.key)) {

@@ -156,6 +156,42 @@ test("the slices the agent named are written, and what they leave out of the cha
   await expect(page.locator(".aspect-text")).toHaveText("About this part.");
 });
 
+test("mex slices names them through the server: after a slice that is being written, once, and reading one is left alone meanwhile", async ({ page, mex }) => {
+  const post = (url: string, body: unknown) => fetch(`${mex.url}${url}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  // A slice the reviewer asked for is being written: it has no file yet, and the named ones are numbered after it.
+  await post("api/slices", { question: "How is an order cancelled?" });
+  const source = "# The row\nThe button.\n@slice src/ui/OrderRow.tsx:6-7\n# The rest of the row\nThe label.\n@slice src/ui/OrderRow.tsx:13\n";
+  // The fixture's round is a follow-up one, which has no named slices; as a round of the whole change it has.
+  const refused = await post("api/slices/named", { source });
+  expect(refused.status).toBe(409);
+  expect((await refused.json()).error).toMatch(/follow-up round/);
+  const meta = path.join(mex.dir, "02", "review.json");
+  await writeFile(meta, JSON.stringify({ ...JSON.parse(await readFile(meta, "utf8")), kind: "full", since: undefined }));
+  const named = await post("api/slices/named", { source });
+  expect((await named.json()).slices.map((s: { id: string }) => s.id)).toEqual(["s02-the-row", "s03-the-rest-of-the-row"]);
+  const again = await post("api/slices/named", { source });
+  expect(again.status).toBe(409);
+  expect((await again.json()).error).toMatch(/named already/);
+
+  // The first part of the file, opened from the tree (which puts the file in the address) and folded.
+  await page.goto(`${mex.url}slices/s02-the-row/code`);
+  const row = page.locator('section.diff[data-path="src/ui/OrderRow.tsx"]');
+  await expect(row.locator('tr.line[data-line-key="new:6"]')).toBeVisible();
+  await page.locator(".tree-row.tree-file .tree-name").click();
+  await expect(page).toHaveURL(/#file-/);
+  await row.locator(".diff-header").click();
+  await expect(row).toHaveClass(/\bcollapsed\b/);
+  // The asked slice gets its title, its part and its end meanwhile: the file here stays as it was left.
+  await expect(tab(page).first().locator(".slice-title")).toHaveText("Cancelling orders");
+  await expect(tab(page).first().locator(".spinner")).toHaveCount(0);
+  await expect(row).toHaveClass(/\bcollapsed\b/);
+  // What was folded in one slice is not folded in the next: there it is another part of the file.
+  await tab(page).nth(2).click();
+  await expect(page).toHaveURL(/\/slices\/s03-the-rest-of-the-row\/code/);
+  await expect(row).not.toHaveClass(/\bcollapsed\b/);
+  await expect(row.locator('tr.line[data-line-key="new:13"]')).toBeVisible();
+});
+
 test("a file name on a page opens the file in the other half of the page", async ({ page, mex }) => {
   await fetch(`${mex.url}api/slices`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
   await page.goto(`${mex.url}slices/${ID}`);

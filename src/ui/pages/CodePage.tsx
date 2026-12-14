@@ -1,5 +1,5 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from "solid-js";
-import { createStore } from "solid-js/store";
+import { createStore, reconcile } from "solid-js/store";
 import { A, useParams, useSearchParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
@@ -15,6 +15,7 @@ import { focusRequest } from "../threadFocus.ts";
 import type { DiffFile } from "../../core/types.ts";
 import { anchorFile } from "../../core/anchor.ts";
 import { changeCount } from "../../core/diff.ts";
+import { OTHER_ID } from "../../core/slice.ts";
 import { ArrowDownIcon, ArrowUpIcon, SidebarIcon, SplitIcon, UnifiedIcon, XmarkIcon } from "../icons.tsx";
 
 /**
@@ -52,8 +53,16 @@ export function CodePage() {
   const shown = createMemo<{ whole: boolean; diff: DiffFile[] }>((prev) => {
     const want = wantWhole();
     const diff = inSlice() ? review() && slices() && (slices.item(route.id!)?.diff ?? []) : want ? review()?.fullDiff : review()?.diff;
+    // The same files as before are the same value: a slice's list is fetched again whenever another slice is written.
+    if (diff && prev && prev.diff === diff && prev.whole === want) return prev;
     return diff ? { whole: want, diff } : (prev ?? { whole: false, diff: [] });
   });
+  /** A slice that has no part of the diff, once that is known: not one whose part is still being named. */
+  const noPart = () => {
+    if (!inSlice() || !review() || !slices() || shown().diff.length > 0) return false;
+    const writing = route.id === OTHER_ID ? slices.pages().some((p) => p.proposed && p.status === "writing") : slices.item(route.id!)?.page?.status === "writing";
+    return !writing;
+  };
   const whole = () => shown().whole;
 
   // Files in the tree's order, so that reading top to bottom follows the tree.
@@ -81,6 +90,19 @@ export function CodePage() {
   // Collapsed files: generated and viewed ones by default; toggling sets it explicitly.
   const [openState, setOpenState] = createStore<Record<string, boolean>>({});
   const isOpen = (f: DiffFile) => openState[f.path] ?? !(f.noise || viewed.isViewed(f));
+  // Another slice is another list of files (the same page, as the route is the same): what was folded, and the
+  // filter, were of the one before. A file there may be a part of a file here.
+  createEffect(
+    on(
+      () => route.id,
+      () => {
+        setOpenState(reconcile({}));
+        setQuery("");
+        setHideViewed(false);
+      },
+      { defer: true },
+    ),
+  );
   const setOpen = (f: DiffFile, open: boolean) => {
     setOpenState(f.path, open);
     if (open) nav.opened(f.path);
@@ -579,7 +601,7 @@ export function CodePage() {
                 </button>
               </div>
             </div>
-            <Show when={inSlice() && allFiles().length === 0}>
+            <Show when={noPart()}>
               <p class="muted code-note">
                 This slice has no part of the diff. <A href={review.link(slicePath(route.id!))}>Back to its page</A>
               </p>

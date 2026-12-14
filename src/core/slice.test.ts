@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { formatSliceFile, isSliceId, otherDiff, otherOf, parseProposal, parseSliceFile, sliceDiff, sliceId, sliceNumber, replyParts } from "./slice.ts";
+import { formatSliceFile, isSliceId, otherDiff, otherOf, parseSliceFile, sliceDiff, sliceId, sliceNumber, replyParts } from "./slice.ts";
 import { SliceRenderer } from "./slicePages.ts";
 import { ProjectFiles } from "./projectFiles.ts";
 import { git } from "./git.ts";
@@ -103,16 +103,6 @@ test("a hunk of removed lines alone is in a range that holds the line before it 
   assert.deepEqual(changes(sliceDiff(diff, [{ path: "a.txt", from: 10, to: 12 }])), ["a.txt: -ten"]);
   assert.deepEqual(changes(sliceDiff(diff, [{ path: "a.txt", from: 11, to: 12 }])), []);
   assert.deepEqual(changes(sliceDiff(diff, [{ path: "a.txt", from: 1, to: 8 }])), []);
-});
-
-test("mex slices takes a title and what to explain for each of at least two slices", () => {
-  assert.deepEqual(parseProposal("# The API\nHow orders are cancelled\non the server.\n\n# The UI\n\nThe cancel button.\n", 3).slices, [
-    { id: "s03-the-api", title: "The API", question: "How orders are cancelled on the server." },
-    { id: "s04-the-ui", title: "The UI", question: "The cancel button." },
-  ]);
-  assert.throws(() => parseProposal("# Only one\nIt.\n"), /at least two/);
-  assert.throws(() => parseProposal("# A\n# B\nIt.\n"), /"A" has no line/);
-  assert.throws(() => parseProposal("The API\n# B\nIt.\n"), /first line/);
 });
 
 test("a reply without a title is all body", () => {

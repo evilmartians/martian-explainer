@@ -3,6 +3,7 @@ import { A, useLocation, useNavigate } from "@solidjs/router";
 import { ReviewProvider, useReview } from "./review.tsx";
 import { CommentsProvider, useComments } from "./comments.tsx";
 import { DecisionsProvider, useDecisions } from "./decisions.tsx";
+import { OTHER_NOTE } from "../core/slice.ts";
 import { SlicesProvider, sliceOf, slicePath, useSlices } from "./slices.tsx";
 import { ViewedProvider, useViewed } from "./viewed.tsx";
 import { serverConnected } from "./events.ts";
@@ -255,7 +256,7 @@ function SliceRibbon() {
               inactiveClass="off-route"
               classList={{ active: scope() === item.id }}
               href={review.link(slicePath(item.id, onCode() && item.diff.length > 0))}
-              title={item.page?.question ?? "Changes not covered by the other slices"}
+              title={item.page?.question ?? OTHER_NOTE}
             >
               <Show when={item.page?.status === "writing"}>
                 <span class="spinner" aria-hidden="true" />

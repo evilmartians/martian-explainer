@@ -5,12 +5,9 @@
 
 import { createContext, createMemo, onCleanup, useContext, type JSX } from "solid-js";
 import type { DiffFile, DiffRef, SlicePage, SlicesState } from "../core/types.ts";
-import { OTHER_ID, otherDiff, otherOf, sliceDiff } from "../core/slice.ts";
+import { OTHER_ID, OTHER_TITLE, otherDiff, otherOf, sliceDiff } from "../core/slice.ts";
 import { createLiveStore, onServerEvent, postJson } from "./events.ts";
 import { useReview } from "./review.tsx";
-
-/** What the slice "Other" is called. */
-export const OTHER_TITLE = "Other";
 
 /** An item of the ribbon: a slice, or "Other" (what the slices the agent named leave out), which has no page of its own. */
 export interface SliceItem {
@@ -67,16 +64,18 @@ export function SlicesProvider(props: { children: JSX.Element }) {
     for (const id of cut.keys()) if (id !== OTHER_ID && !found.has(id)) cut.delete(id);
     return found;
   });
-  // The items too stay the same objects while nothing of them has changed: the ribbon renders one link for each.
+  // The items too stay the same objects while nothing of them has changed, and so does the list of them:
+  // the ribbon renders one link for each, and the Code page of a slice takes its files from its item.
   const items = createMemo<SliceItem[]>((prev) => {
     const keep = (item: SliceItem) => {
       const was = prev.find((i) => i.id === item.id);
       return was && was.title === item.title && was.page === item.page && was.diff === item.diff ? was : item;
     };
-    return [
+    const next = [
       ...pages().map((page) => keep({ id: page.id, title: page.title, page, diff: diffs().get(page.id) ?? [] })),
       ...(diffs().has(OTHER_ID) ? [keep({ id: OTHER_ID, title: OTHER_TITLE, diff: diffs().get(OTHER_ID)! })] : []),
     ];
+    return next.length === prev.length && next.every((item, i) => item === prev[i]) ? prev : next;
   }, []);
   const api: SlicesApi = Object.assign(() => store.get(), {
     pages,

@@ -21,6 +21,8 @@ import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts"
  *   <target>/NN/previous.md  incremental rounds: the previous round's discussion, for the agent
  *   <target>/NN/aspects.md   the prompt file used for this round (a diff-only round has none)
  *   <target>/NN/aspects/NN-slug.md
+ *   <target>/NN/slices/sNN-slug.md  the slices of the round (see core/slice.ts)
+ *   <target>/NN/slices.json  the slices the agent named (see core/proposal.ts)
  *   <target>/NN/media/       screenshots and videos the aspects reference
  *   <target>/NN/blobs/       optional: the diff's images by blob id, used instead of the
  *                            project's git objects (see `readBlob`)

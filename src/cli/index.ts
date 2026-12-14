@@ -9,9 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { REVIEWS_DIR, aspectSpecs, currentTarget, listRounds, roundInfo, startReview, type StartResult } from "../core/review.ts";
 import { checkAspect } from "../core/aspect.ts";
-import { PROPOSAL_FILE, SLICES_DIR, parseProposal, sliceNumber } from "../core/slice.ts";
-import type { SlicesState } from "../core/types.ts";
-import { readProposal } from "../core/slicePages.ts";
+import { nameSlices, type ProposedSlice } from "../core/proposal.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { MAIN, WORKTREE } from "../core/git.ts";
 import { startServer, defaultUiDir, AGENTS, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
@@ -240,33 +238,33 @@ async function slices(args: string[]) {
   const dir = reviewDir(values.review);
   const round = listRounds(dir).at(-1);
   if (!round) fail(`mex slices: no round in ${dir} (run \`mex start\` first)`);
-  const roundDir = path.join(dir, round);
-  if (roundInfo(dir, round).kind === "incremental") fail("mex slices: a follow-up round has no named slices; the reviewer asks for one with \"+\"");
-  if (readProposal(roundDir).slices.length > 0) fail(`mex slices: the slices of round ${round} are named already`);
   const source = await readStdin();
-  // After the slices the reviewer has asked for meanwhile, so no two have a number: the written ones are
-  // files, the ones being written only the server knows.
-  const written = existsSync(path.join(roundDir, SLICES_DIR)) ? readdirSync(path.join(roundDir, SLICES_DIR)).map(sliceNumber) : [];
   const server = await readServerInfo(dir);
-  const listed: SlicesState | null = server
-    ? await fetch(`${server.url}api/slices`)
-        .then((res) => (res.ok ? (res.json() as Promise<SlicesState>) : null))
-        .catch(() => null)
-    : null;
-  let proposal;
-  try {
-    proposal = parseProposal(source, Math.max(0, ...written, ...(listed?.pages ?? []).map((p) => sliceNumber(p.id))) + 1);
-  } catch (err) {
-    fail(`mex slices: nothing was saved. ${(err as Error).message}`);
+  let named: ProposedSlice[];
+  let unwritten: string | undefined;
+  if (server) {
+    // The server names them: a slice the reviewer asked for may be being written, and only it knows.
+    const res = await fetch(`${server.url}api/slices/named`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source }),
+      signal: AbortSignal.timeout(15_000),
+    }).catch(() => null);
+    if (!res) fail("mex slices: nothing was saved. The server of this review does not answer; run the command again.");
+    const body = (await res.json()) as { slices: ProposedSlice[]; unwritten?: string; error?: string };
+    if (!res.ok) fail(`mex slices: nothing was saved. ${body.error ?? res.status}`);
+    ({ slices: named, unwritten } = body);
+  } else {
+    try {
+      named = nameSlices(dir, round, source).slices;
+    } catch (err) {
+      fail(`mex slices: nothing was saved. ${(err as Error).message}`);
+    }
   }
-  const target = path.join(roundDir, PROPOSAL_FILE);
-  const tmp = path.join(roundDir, `.${PROPOSAL_FILE}.tmp`);
-  await writeFile(tmp, JSON.stringify(proposal, null, 2) + "\n");
-  await rename(tmp, target);
-  console.log(`mex: named ${proposal.slices.length} slices of round ${round}:`);
-  for (const s of proposal.slices) console.log(`  ${s.title}`);
+  console.log(`mex: named ${named.length} slices of round ${round}:`);
+  for (const s of named) console.log(`  ${s.title}`);
   if (!server) console.log("No server is running for this review: they are written once `mex serve --agent <name>` runs.");
-  else if (listed && !listed.canAsk) console.log("The server of this review does not write slices (it runs without `--agent`, or the review is finished): they are not shown.");
+  else if (unwritten) console.log(`The server of this review does not write them, so they are not shown: ${unwritten}.`);
   else console.log("The server writes them.");
 }
 

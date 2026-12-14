@@ -1,8 +1,8 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
 import { A, useParams, useSearchParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
-import { OTHER_TITLE, slicePath, useSlices, type SliceItem } from "../slices.tsx";
-import { OTHER_ID } from "../../core/slice.ts";
+import { slicePath, useSlices, type SliceItem } from "../slices.tsx";
+import { OTHER_ID, OTHER_NOTE, OTHER_TITLE } from "../../core/slice.ts";
 import { fileAnchor } from "../components/Diff.tsx";
 import { useComments } from "../comments.tsx";
 import { Details } from "../components/Details.tsx";
@@ -178,7 +178,7 @@ function OtherPage(props: { item: SliceItem }) {
     <article class="aspect-page slice-page">
       <h1>{OTHER_TITLE}</h1>
       <p>
-        Changes not covered by the other slices. <A href={code()}>See them as a diff</A>
+        {OTHER_NOTE}. <A href={code()}>See them as a diff</A>
       </p>
       <ul class="slice-files">
         <For each={props.item.diff}>

@@ -1,8 +1,8 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { MEDIA_DIR } from "../core/aspect.ts";
-import { SLICES_DIR, formatSliceFile, sliceId, sliceNumber, replyParts, type ProposedSlice } from "../core/slice.ts";
-import { readProposal } from "../core/slicePages.ts";
+import { nextSliceNumber, readProposal, type ProposedSlice } from "../core/proposal.ts";
+import { SLICES_DIR, formatSliceFile, sliceId, replyParts } from "../core/slice.ts";
 import { reviewContext } from "./answerer.ts";
 import { SILENCE_TIMEOUT_MS, askOrHang, type AgentSession, type OpenSession } from "./session.ts";
 
@@ -62,8 +62,8 @@ export class Explainer {
 
   /** Starts writing the slice for `question`; it is listed from now on. */
   ask(round: string, question: string): SliceJob {
-    const taken = [...this.saved(round), ...this.proposed(round).map((p) => p.id), ...[...this.jobs.values()].filter((j) => j.round === round).map((j) => j.id)].map(sliceNumber);
-    const job: SliceJob = { id: sliceId(Math.max(0, ...taken) + 1, question), round, question, status: "writing", reply: "" };
+    const number = nextSliceNumber(path.join(this.opts.reviewDir, round), this.pending(round).map((j) => j.id));
+    const job: SliceJob = { id: sliceId(number, question), round, question, status: "writing", reply: "" };
     this.jobs.set(key(job), job);
     void this.write(job);
     return job;

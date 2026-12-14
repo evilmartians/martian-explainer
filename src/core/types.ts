@@ -75,7 +75,7 @@ export interface CodeLine {
  * `slices/<id>.md` of the round.
  */
 export interface SlicePage {
-  /** `s01-<slug of the question>`; also what a comment on the page's text has as its `aspect`. */
+  /** `s01-<slug>` (of the question, or of the title the agent named it with); also what a comment on the page's text has as its `aspect`. */
   id: string;
   /** A few words for the ribbon; the question itself until there is a title. */
   title: string;
