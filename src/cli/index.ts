@@ -170,7 +170,9 @@ function describeStart(result: StartResult) {
     }
   }
   if (round.diffOnly) {
-    console.log("Diff only: this round has no aspects. Write none; name its slices with `mex slices` if the change has parts, and once it is open (`--serve` here, or `mex serve`), wait for comments.");
+    // A follow-up round has no named slices (see `nameSlices`), with aspects or without.
+    const slices = round.kind === "incremental" ? "" : " name its slices with `mex slices` if the change has parts,";
+    console.log(`Diff only: this round has no aspects. Write none;${slices} and once it is open (\`--serve\` here, or \`mex serve\`), wait for comments.`);
     return;
   }
   console.log(`Prompt file: ${result.aspectsFile}`);

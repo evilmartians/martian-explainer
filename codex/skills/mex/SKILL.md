@@ -59,7 +59,7 @@ If the request contains the word `diff-only`, add `--diff-only`; the rest of the
 - `Round NN: reviews the whole change` - the first review of this target, or `--full`. Also when the base of the change moved since the previous round (a rebase) and git could not separate the base's changes from the new work; the output then says so, and the round is written like a first review.
 - `Round NN: incremental` - the target was reviewed before and has changed since. `diff.patch` holds only the changes since the previous round, `previous.md` the previous round's comments and summaries, and the prompt is a follow-up prompt that asks how the comments were addressed. When the output says the base of the change moved, `diff.patch` leaves out what came with the new base; in a file it lists as conflicted, conflict markers in the removed lines are the conflict as git left it (between the previous round's version and the new base) and the added lines are how it was resolved.
 - `Unchanged: ...` - nothing changed since the latest round. Write nothing: the reviewer has that round with its discussion back, continue with step 3.
-- `Diff only: ...` (after the line about the round) - a `--diff-only` round. Write no aspects: the browser is open on the code diff. Read `diff.patch` in the round directory, name the slices if the change has parts ("Name the slices" in step 2; it is all you write for this round), and continue with step 3.
+- `Diff only: ...` (after the line about the round) - a `--diff-only` round. Write no aspects: the browser is open on the code diff. Read `diff.patch` in the round directory, name the slices if the round reviews the whole change and the change has parts ("Name the slices" in step 2; it is all you write for this round, and an incremental round gets none), and continue with step 3.
 
 It fails on an empty diff, and then opens nothing; in that case tell the user there is nothing to review and stop. With `--head WORKTREE` the diff includes untracked files that are not ignored. A piped diff and a `--head <rev>` review do not; there, if `git status --short` lists `??` entries, mention in your final message that they were not reviewed.
 
@@ -79,7 +79,7 @@ Read `aspects.md` in the round directory. It is the prompt: the text before the 
 
 A change that has parts can be reviewed part by part: each part is a slice, a page about it with its share of the diff, which the reviewer picks in a ribbon under the top bar. You only name the slices; the server has each one written by a separate session of the agent, while you write the aspects.
 
-Do it in a round that reviews the whole change (and in a `--diff-only` round), right after reading `diff.patch` and before the first aspect. Not in an incremental round, and not for `rerun`: the round keeps the slices it has.
+Do it in a round that reviews the whole change (with aspects or `--diff-only`), right after reading `diff.patch` and before the first aspect. Not in an incremental round, and not for `rerun`: the round keeps the slices it has.
 
 Name slices only when the change has two or more parts that can be reviewed separately, each making sense without the others: the backend and the frontend of a feature, a bug fix and a new feature that came together, a refactoring and the behaviour change built on it, the mechanism and its use in several places. The size of the change does not decide it: a big change with one purpose has no slices, a small one with two unrelated purposes has two. When in doubt, name none: the reviewer can ask for a slice themselves.
 
