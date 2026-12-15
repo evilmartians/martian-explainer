@@ -26,6 +26,8 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
   if (!success) return;
   if (message === "fail") {
     end("", "error", "provider failed");
+  } else if (message === "fail silently") {
+    end("Half an ans", "error", "");
   } else {
     chunk("Let me look.");
     end("Let me look.", "toolUse");
@@ -79,5 +81,6 @@ test("Pi reports command errors, provider errors, and subprocess exits", options
   const session = await open(t);
   await assert.rejects(session.ask("reject"), /pi failed: prompt refused/);
   await assert.rejects(session.ask("fail"), /pi failed: provider failed/);
+  await assert.rejects(session.ask("fail silently"), /pi failed: error/);
   await assert.rejects(session.ask("exit"), /pi exited/);
 });

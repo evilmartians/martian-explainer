@@ -57,7 +57,7 @@ export const openPi: OpenSession = ({ cwd, instructions, model, log }): AgentSes
         turn.onText(turn.text);
       } else if (line.type === "message_end" && line.message?.role === "assistant") {
         const { stopReason, errorMessage, content } = line.message;
-        if (stopReason === "error" || stopReason === "aborted" || stopReason === "length") turn.error = errorMessage ?? stopReason;
+        if (stopReason === "error" || stopReason === "aborted" || stopReason === "length") turn.error = errorMessage || stopReason;
         const text = content?.filter((block) => block.type === "text").map((block) => block.text).join("") ?? "";
         if (text !== turn.text) turn.onText((turn.text = text));
       } else if (line.type === "tool_execution_start") {

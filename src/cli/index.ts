@@ -13,6 +13,7 @@ import { nameSlices, type ProposedSlice } from "../core/proposal.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { MAIN, WORKTREE } from "../core/git.ts";
 import { startServer, defaultUiDir, AGENTS, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
+import { SHARED_SKILL_COMMANDS } from "../skills/commands.ts";
 import { DETECTED_AGENTS, detectAgent, findAgentPid } from "../server/agentWatch.ts";
 
 const USAGE = `Usage:
@@ -139,22 +140,9 @@ async function start(args: string[]) {
     clear: values.clear,
   }).catch((err) => fail(`mex start: ${err.message}`));
   describeStart(result);
-  const commands = agent ? SKILL_COMMANDS[agent] : undefined;
-  if (commands) {
-    console.log(`Review command: ${commands.review}`);
-    console.log(`Customize command: ${commands.customize}`);
-  }
   if (!values.serve) return;
-  // The URL comes last, so it is the line the agent reports to the user.
-  process.stdout.write("Review UI: ");
-  await serve(["--review", path.dirname(result.dir), ...(agent ? ["--agent", agent] : []), ...(values.open ? [] : ["--no-open"])]);
+  await serve(["--review", path.dirname(result.dir), ...(agent ? ["--agent", agent] : []), ...(values.open ? [] : ["--no-open"])], "Review UI: ");
 }
-
-/** How the user runs the skill in the agents that share one: its text cannot name them, so `mex start` does. */
-const SKILL_COMMANDS: Record<string, { review: string; customize: string }> = {
-  pi: { review: "/skill:mex", customize: "/skill:mex customize" },
-  opencode: { review: "/mex", customize: "/mex customize" },
-};
 
 /** The value of `--agent`, with `auto` resolved to the agent that runs this command. */
 function agentOption(command: string, value: string | undefined): string | undefined {
@@ -310,7 +298,8 @@ function reviewDir(review: string | undefined): string {
   return dir;
 }
 
-async function serve(args: string[]) {
+/** The URL is printed last, after `label`, so it is the line the agent reports to the user. */
+async function serve(args: string[], label = "") {
   const { values } = parseArgs({
     args,
     allowNegative: true, // --no-open
@@ -328,6 +317,11 @@ async function serve(args: string[]) {
   const dir = reviewDir(values.review);
   if (!existsSync(dir)) fail(`mex serve: ${dir} does not exist (run \`mex start\` first)`);
   const agent = agentOption("serve", values.agent);
+  const commands = agent ? SHARED_SKILL_COMMANDS[agent] : undefined;
+  if (commands) {
+    console.log(`Review command: ${commands.review}`);
+    console.log(`Customize command: ${commands.customize}`);
+  }
   const open = values.open;
 
   if (values.foreground) {
@@ -355,7 +349,7 @@ async function serve(args: string[]) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pid: agentPid }),
     }).catch(() => {});
-    console.log(startPage(dir, existing.url));
+    console.log(label + startPage(dir, existing.url));
     if (open) openBrowser(startPage(dir, existing.url));
     return;
   }
@@ -376,7 +370,7 @@ async function serve(args: string[]) {
   child.unref();
   const info = await waitFor(() => readServerInfo(dir), 10_000);
   if (!info) fail("mex serve: server did not start");
-  console.log(startPage(dir, info.url));
+  console.log(label + startPage(dir, info.url));
   if (open) openBrowser(startPage(dir, info.url));
 }
 

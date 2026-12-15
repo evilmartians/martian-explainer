@@ -6,7 +6,7 @@ An aspect is a question about the change plus the agent's answer to it. Aspects 
 - each `##` heading is one aspect; the heading is the question shown in the UI, the body under it is extra instructions for that aspect (may be empty)
 - order of headings is the order in the UI
 
-The file ships with the skill (`skills/mex/aspects.md`), together with `aspects-followup.md` for follow-up rounds. A project can override them with its own `.mex/aspects.md` and `.mex/aspects-followup.md`: `/mex:customize` copies the built-in files there to start from. Edit it, then `/mex rerun` (or `/mex rerun <aspect>`) to see the result on the last review.
+The file ships with the skill (`skills/mex/aspects.md`), together with `aspects-followup.md` for follow-up rounds. A project can override them with its own `.mex/aspects.md` and `.mex/aspects-followup.md`: `/mex:customize` (`/mex customize` in OpenCode, `/skill:mex customize` in Pi) copies the built-in files there to start from. Edit it, then `/mex rerun` (or `/mex rerun <aspect>`) to see the result on the last review.
 
 The initial aspects:
 
@@ -68,7 +68,7 @@ The agent logs the decisions only it knows about with a shell command, so Claude
 
 The whole point of the second prototype is to make this loop fast:
 
-- Prompts: edit `aspects.md` or `aspects-followup.md` (the built-in ones, or a project's own copies made by `/mex:customize`), run `/mex rerun` (or `/mex rerun <aspect>`), look at the result.
+- Prompts: edit `aspects.md` or `aspects-followup.md` (the built-in ones, or a project's own copies made by the customize command), run `/mex rerun` (or `/mex rerun <aspect>`), look at the result.
 - Output: every aspect is a markdown file in the review directory. Edit it by hand and the browser updates - useful to check how something would look before touching the prompt. A file that breaks the format is shown with what is wrong with it instead of its summary.
 - UI: the repo ships a fixture review (a saved real review directory), and the UI dev server runs against it with hot reload, no agent involved. Any real review directory can be copied into fixtures.
 - Different projects: the plugin is loaded in place from the local checkout (`claude --plugin-dir`), so edits to `aspects.md` apply on the next `/mex` run in any project; the `mex` skill is generated, so an edit to `src/skills/mex.md` needs `pnpm run build:skills` first, and UI and CLI changes need `pnpm run build`. See MVP.md, "Setup".

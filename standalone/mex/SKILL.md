@@ -13,7 +13,7 @@ If the request is exactly `customize`, follow `customize.md` next to this SKILL.
 
 The server starts a separate read-only session of the agent you run in to stream answers to comments and write slices. `--agent auto` in the commands below finds out whether that is Pi or OpenCode. If a command fails because it could not tell, repeat it with `--agent pi` or `--agent opencode`, whichever you are running in (not the model, nor a binary found on PATH). If you are running in neither, stop and tell the user that this skill supports Pi and OpenCode; Claude Code and Codex have their own plugins.
 
-`mex start` prints how the user runs this skill, as `Review command:` and `Customize command:`. Write these commands to the user where the text below says `<review command>` and `<customize command>`.
+`mex start --serve` and `mex serve` print how the user runs this skill, as `Review command:` and `Customize command:`. Write these commands to the user where the text below says `<review command>` and `<customize command>`.
 
 ## Sandbox
 
