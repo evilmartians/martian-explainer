@@ -1,0 +1,34 @@
+src/skills/build.ts
+  s_762ed6c3d1dfe7::t_c62fb1f7b0ba66 27,78,80,88-90
+src/server/agentWatch.ts
+  s_762ed6c3d1dfe7::t_c62fb1f7b0ba66 72-81,83-84,88,95-96,105-137
+MVP.md
+  s_762ed6c3d1dfe7::t_c62fb1f7b0ba66 118,123,126
+src/server/agentWatch.test.ts
+  s_762ed6c3d1dfe7::t_c62fb1f7b0ba66 8,68-80
+  s_762ed6c3d1dfe7::t_614c11c07e6aef 81
+standalone/mex/SKILL.md
+  s_762ed6c3d1dfe7::t_c62fb1f7b0ba66 14,16,24,29-30,46,56,77,149
+src/server/acpSession.test.ts
+  s_762ed6c3d1dfe7::t_c62fb1f7b0ba66 102,110
+src/cli/index.ts
+  s_762ed6c3d1dfe7::t_c62fb1f7b0ba66 16,25,34,40-41,118,142-146,150-167,330,340,349,368
+src/server/acpSession.ts
+  s_762ed6c3d1dfe7::t_c62fb1f7b0ba66 39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "af22be2348a38aff9126a3583fb827dc28579825",
+  "prompts": {},
+  "sessions": {
+    "s_762ed6c3d1dfe7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ec914f2a-3b3f-4fd8-a600-f6967ad31553",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
