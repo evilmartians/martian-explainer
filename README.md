@@ -81,9 +81,11 @@ Subagents started with the Agent tool log their decisions too, into the checkout
 
 <img src="docs/decisions.jpg" alt="Martian Explainer review UI: decisions">
 
-### Ask your own question (experimental)
+### Slices (experimental)
 
-The "+" after the last tab of the review asks a question of your own, about the change or the code around it. The agent answers with a new page in its own tab: the answer first, then the explanation with the code, diagrams and tables. A file name on the page opens that file beside the text. `MEX_EXPLAIN_MODEL` sets the model that writes these pages; by default it is the agent's own.
+A change with separate parts (the backend and the frontend, a bug fix and a feature that came together) can be reviewed part by part. The agent names the parts when it starts the review, and each becomes a slice: a page about that part and its share of the diff. A thin ribbon under the top bar lists "Full" and the slices; picking one makes it the scope of the Review and Code tabs. What the slices leave out of the change is the slice "Other". Comments and "Viewed" marks are shared with the whole change, and an item of the ribbon gets a check once you have viewed all of its files.
+
+The "+" (in the ribbon, or after the last tab while there are no slices) asks a question of your own, about the change or the code around it. The agent answers with a new slice: the answer first, then the explanation with the code, diagrams and tables, and, when the question is about a part of the change, that part as the slice's diff. A file name on the page opens that file beside the text. `MEX_EXPLAIN_MODEL` sets the model that writes the slices; by default it is the agent's own.
 
 ### Dev Containers
 

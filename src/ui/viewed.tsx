@@ -2,11 +2,12 @@
 // refetched on the server's `viewed` event, with changes shown right away and
 // sent to the server in the background. "Viewed" is one mark at two sizes: a
 // whole file on the Code page, or the changed lines of one hunk, in the
-// snippets of the review and on the Code page, which share the marks. A file
+// snippets of the review, on the Code page and in the slices, which share the marks. A file
 // whose every changed line is viewed is viewed, the same as one marked so.
 
 import { createContext, createMemo, createSignal, useContext, type JSX } from "solid-js";
 import type { DiffFile, DiffLine, ViewedState } from "../core/types.ts";
+import { changeKey } from "../core/diff.ts";
 import { createLiveStore, postJson } from "./events.ts";
 import { useReview } from "./review.tsx";
 
@@ -18,6 +19,11 @@ export interface ViewedApi {
   /** A changed line of `file` is marked as viewed. */
   isLineViewed: (file: DiffFile, line: DiffLine) => boolean;
   setLines: (file: DiffFile, lines: DiffLine[], viewed: boolean) => Promise<void>;
+  /**
+   * Marks `part` (some of the changes of `file`, as a slice shows it) as viewed or not, and nothing else of the
+   * file: what the part does not show stays as it was, viewed or not, for the whole change and the other slices.
+   */
+  setPart: (file: DiffFile, part: DiffFile, viewed: boolean) => Promise<void>;
   /** Loaded (or failed to): until then every file would look unviewed and open. */
   loaded: () => boolean;
 }
@@ -47,8 +53,9 @@ export function ViewedProvider(props: { children: JSX.Element }) {
   };
 
   const isMarked = (key: string, mark: string) => pending().get(`${key} ${mark}`)?.value ?? !!lines().get(key)?.has(mark);
-  const setMarks = (key: string, marks: string[], viewed: boolean) =>
-    change(marks.map((m) => `${key} ${m}`), viewed, () => postJson(`/api/viewed/lines${query()}`, { file: key, lines: marks, viewed }));
+  // `round`: the round the marks are of, as it was when the change was asked for; a change made of several requests is all of one round.
+  const setMarks = (key: string, marks: string[], viewed: boolean, round = query()) =>
+    change(marks.map((m) => `${key} ${m}`), viewed, () => postJson(`/api/viewed/lines${round}`, { file: key, lines: marks, viewed }));
 
   const api: ViewedApi = {
     isViewed: (file) => {
@@ -74,6 +81,21 @@ export function ViewedProvider(props: { children: JSX.Element }) {
       }
       await Promise.all(work);
     },
+    setPart: async (file, part, viewed) => {
+      const marks = changeKeys(part);
+      // By its id, also when the address names none: "the latest" may be another one by the next request.
+      const id = review.round() ?? review()?.round.id;
+      const round = id ? `?round=${id}` : "";
+      if (viewed) return setMarks(file.key, marks, true, round);
+      // A mark on the file as a whole becomes marks on the lines the part does not show.
+      if (pending().get(file.key)?.value ?? files().has(file.key)) {
+        const rest = changeKeys(file).filter((m) => !marks.includes(m));
+        if (rest.length > 0) await setMarks(file.key, rest, true, round);
+        await change([file.key], false, () => postJson(`/api/viewed${round}`, { keys: [file.key], viewed: false }));
+      }
+      const marked = marks.filter((m) => isMarked(file.key, m));
+      if (marked.length > 0) await setMarks(file.key, marked, false, round);
+    },
     isLineViewed: (file, line) => line.kind !== "context" && isMarked(file.key, changeKey(line)),
     setLines: (file, list, viewed) => {
       const marks = list.filter((l) => l.kind !== "context").map(changeKey);
@@ -88,11 +110,6 @@ export function useViewed(): ViewedApi {
   const ctx = useContext(ViewedContext);
   if (!ctx) throw new Error("useViewed outside ViewedProvider");
   return ctx;
-}
-
-/** A changed line within its file: `old:<n>` for a removed line, `new:<n>` for an added one. */
-function changeKey(line: DiffLine): string {
-  return line.kind === "del" ? `old:${line.oldNumber}` : `new:${line.newNumber}`;
 }
 
 // Nothing about a file is remembered here by its object: the review store reuses the objects for other files when

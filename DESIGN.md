@@ -96,17 +96,20 @@ message (or the summary) then shows.
 ## Side panel
 
 A page with a comment margin has two columns: the text, and a side panel that holds the comment cards.
-On a question page a file opened from the text takes the panel in place of the cards
+On a slice's page a file opened from the text takes the panel in place of the cards
 (`FilePane` in `src/ui/components/FilePane.tsx`); the text keeps its width whatever the panel holds.
 At 1180px and narrower the panel goes under the text. A file there is stacked with the text as an
 accordion: one of the two is folded to a bar (`.panel-bar`) that unfolds it, the text's at the top and
 the file's header stuck to the bottom of the window.
 
-## Question tabs
+## Slice ribbon
 
-Each question page has a tab after the fixed ones, with a spinner while it is written. When the tabs
-do not fit the bar they all become one select, "Questions · N", styled as the round picker and filled
-like an active tab when one of the pages is open.
+A row of 32px under the top bar (`.slice-ribbon`), part of the sticky masthead, there only when the round
+has slices. Its items are small pills (22px, 12px text): "Full", then the slices, then "Other", each with a
+small green check once every file of its diff is viewed (nothing before that), a spinner while a slice is
+written; the active one is filled like an active tab. "+" ends the row. Slices that do not fit scroll
+sideways. Inside a slice the top bar's tabs are the slice's own Review and Code; Code is shown disabled
+for a slice without a part of the diff.
 
 ## Summary lists, tables and diagrams
 

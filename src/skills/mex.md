@@ -46,18 +46,18 @@ git diff --cached | {{mex}} start "staged changes" --serve --agent {{agent}}
 
 If the request ends with `full` (or asks for the whole change, a full review), add `--full`; with `fresh` (start over, forget earlier reviews), add `--fresh`.
 
-If the request contains the word `diff-only`, add `--diff-only`; the rest of the request says what to review. The round then has no aspects: the reviewer gets the code diff alone and asks questions on it. Nothing else turns this on: the word `diff` by itself is a part of the description (`review the main vs current branch diff` is a normal review of this branch).
+If the request contains the word `diff-only`, add `--diff-only`; the rest of the request says what to review. The round then has no aspects: the reviewer gets the code diff alone (by slices, when the change has parts) and asks questions on it. Nothing else turns this on: the word `diff` by itself is a part of the description (`review the main vs current branch diff` is a normal review of this branch).
 
 `mex start` prints the round directory (e.g. `.mex/reviews/branch-iterate/02`), what kind of round it is, the prompt file it copied there, the exact list of aspects to write, and last, as `Review UI: <url>`, where the review is open. Rounds of the same target build on each other:
 
 - `Round NN: reviews the whole change` - the first review of this target, or `--full`. Also when the base of the change moved since the previous round (a rebase) and git could not separate the base's changes from the new work; the output then says so, and the round is written like a first review.
 - `Round NN: incremental` - the target was reviewed before and has changed since. `diff.patch` holds only the changes since the previous round, `previous.md` the previous round's comments and summaries, and the prompt is a follow-up prompt that asks how the comments were addressed. When the output says the base of the change moved, `diff.patch` leaves out what came with the new base; in a file it lists as conflicted, conflict markers in the removed lines are the conflict as git left it (between the previous round's version and the new base) and the added lines are how it was resolved.
 - `Unchanged: ...` - nothing changed since the latest round. Write nothing: the reviewer has that round with its discussion back, continue with step 3.
-- `Diff only: ...` (after the line about the round) - a `--diff-only` round. Write nothing here either: the browser is open on the code diff, continue with step 3.
+- `Diff only: ...` (after the line about the round) - a `--diff-only` round. Write no aspects: the browser is open on the code diff. Read `diff.patch` in the round directory, name the slices if the round reviews the whole change and the change has parts ("Name the slices" in step 2; it is all you write for this round, and an incremental round gets none), and continue with step 3.
 
 It fails on an empty diff, and then opens nothing; in that case tell the user there is nothing to review and stop. With `--head WORKTREE` the diff includes untracked files that are not ignored. A piped diff and a `--head <rev>` review do not; there, if `git status --short` lists `??` entries, mention in your final message that they were not reviewed.
 
-## 2. Write the aspects
+## 2. Name the slices and write the aspects
 
 The UI is open by now: `--serve` started the server in the background (or reused a running one) and opened the browser. If you started the round without it, run this before reading anything:
 
@@ -68,6 +68,27 @@ The UI is open by now: `--serve` started the server in the background (or reused
 The reviewer gets the code diff at once and reads it while you write; the page shows how many aspects are ready and picks up each one as soon as it is saved. With `--agent` the server answers the reviewer's comments itself, in a separate read-only session of the agent, so that an answer appears in the thread while it is being written.
 
 Read `aspects.md` in the round directory. It is the prompt: the text before the first `##` is the rules and the output format, every `##` is one aspect to write. Read `diff.patch` there (and `previous.md` for an incremental round). Read the source files around the change when you need them to understand it, but explain the change, not the files.
+
+### Name the slices
+
+A change that has parts can be reviewed part by part: each part is a slice, a page about it with its share of the diff, which the reviewer picks in a ribbon under the top bar. You only name the slices; the server has each one written by a separate session of the agent, while you write the aspects.
+
+Do it in a round that reviews the whole change (with aspects or `--diff-only`), right after reading `diff.patch` and before the first aspect. Not in an incremental round, and not for `rerun`: the round keeps the slices it has.
+
+Name slices only when the change has two or more parts that can be reviewed separately, each making sense without the others: the backend and the frontend of a feature, a bug fix and a new feature that came together, a refactoring and the behaviour change built on it, the mechanism and its use in several places. The size of the change does not decide it: a big change with one purpose has no slices, a small one with two unrelated purposes has two. When in doubt, name none: the reviewer can ask for a slice themselves.
+
+```
+{{mex}} slices <<'EOF'
+# <title of the part, two to four words>
+<one or two lines: what belongs to this part and what its page should explain>
+# <title of the next part>
+<...>
+EOF
+```
+
+Two to six parts that together cover the whole change: say in each one's lines what belongs to it (the directories, the files, the behaviour) clearly enough that two writers who do not see each other's work would not both leave a file out. Tests, migrations and configuration go with the part they serve. What still falls between the parts is shown to the reviewer as a slice of its own, "Other". The command is run once per round; it fails when the round has its slices already.
+
+### Write the aspects
 
 Write the aspects in the order `mex start` printed them, one at a time, and save each through the CLI, never by writing the file yourself:
 
@@ -98,7 +119,7 @@ Tell the user in one line that the review is open at the `Review UI` URL and tha
 It blocks up to 50 seconds and prints one JSON event. Give the command a timeout of at least 60 seconds; if your shell tool returns while it is still running, keep reading its output until the event arrives.
 
 - `{"type":"timeout"}` - nothing happened; call `mex wait` again. Keep looping silently, do not report timeouts.
-- `{"type":"comment","id":N,"anchor":{...},"text":"...","history":[...]}` - the user asked something and the server could not answer it itself, so it is yours to answer (rare: normally you never see comments). `anchor` is one of: lines of the diff (`{"kind":"line","file","side","line"}`; `side` is `old` for deleted lines, `new` otherwise; a range of lines also has `startSide` and `startLine` and runs from there to `side`/`line` in the order of the unified diff, so it may start in deleted lines and end in added ones - read the whole range), a file as a whole (`{"kind":"file","file"}`), a passage of an aspect (`{"kind":"text","aspect","quote"}`; when `aspect` starts with `q`, as in `q01-how-it-restarts`, the passage is of `questions/<aspect>.md` in the round, a page the server wrote to answer a question of the user's), or a decision of the Decisions page (`{"kind":"decision","decision","question"}`: the logged decision with that id and question as a whole, or with `quote` that passage of it; the log is the branch's `.jsonl` file in `.mex/breadcrumbs/`). `history` holds the earlier messages of the same thread, and `changes`, when there are any, the changes to the code the thread has noted so far, each with its `id`. Answer it from the code (read whatever you need), briefly and concretely, in markdown, then:
+- `{"type":"comment","id":N,"anchor":{...},"text":"...","history":[...]}` - the user asked something and the server could not answer it itself, so it is yours to answer (rare: normally you never see comments). `anchor` is one of: lines of the diff (`{"kind":"line","file","side","line"}`; `side` is `old` for deleted lines, `new` otherwise; a range of lines also has `startSide` and `startLine` and runs from there to `side`/`line` in the order of the unified diff, so it may start in deleted lines and end in added ones - read the whole range), a file as a whole (`{"kind":"file","file"}`), a passage of an aspect (`{"kind":"text","aspect","quote"}`; when `aspect` starts with `s`, as in `s01-how-it-restarts`, the passage is of `slices/<aspect>.md` in the round, the page of a slice: one you named, or one the server wrote to answer a question of the user's), or a decision of the Decisions page (`{"kind":"decision","decision","question"}`: the logged decision with that id and question as a whole, or with `quote` that passage of it; the log is the branch's `.jsonl` file in `.mex/breadcrumbs/`). `history` holds the earlier messages of the same thread, and `changes`, when there are any, the changes to the code the thread has noted so far, each with its `id`. Answer it from the code (read whatever you need), briefly and concretely, in markdown, then:
 
   ```
   {{mex}} answer N <<'EOF'

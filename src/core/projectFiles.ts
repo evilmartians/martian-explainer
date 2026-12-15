@@ -16,7 +16,7 @@ const GIT_PROCESSES = 8;
 
 /**
  * The files of the reviewed project as they are now, for what shows code the
- * change does not touch: the `@code` of a question page and the file beside
+ * change does not touch: the `@code` of a slice's page and the file beside
  * it. (The changed files, as the round's diff left them, are `source.ts`'s.)
  *
  * Only the project's own files: nothing outside it, a link that leads out of

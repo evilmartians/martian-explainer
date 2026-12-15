@@ -6,7 +6,7 @@ import { fileAnchor } from "./Diff.tsx";
 import { ChevronRightIcon, XmarkIcon } from "../icons.tsx";
 
 /**
- * A file of the project beside a question page, opened by a file name in the
+ * A file of the project beside a slice's page, opened by a file name in the
  * page: the whole file as it is now, at the lines the name came with. Lines
  * the change added are marked, and the header leads to the file's diff.
  *

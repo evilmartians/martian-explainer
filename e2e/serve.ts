@@ -22,7 +22,7 @@ export interface Served {
  * a fixture (`server.json` would make `serve` think it is already running,
  * `viewed.json`) are not copied. Earlier rounds always keep their comments;
  * the live round keeps them only with `keepThreads`. With `agent` the server
- * has an agent to write the pages that answer questions: `fake-agent/claude`,
+ * has an agent to write the slices: `fake-agent/claude`,
  * found first on its PATH.
  */
 export async function serveFixture(fixture: string, opts: { keepThreads?: boolean; agent?: boolean } = {}): Promise<Served> {

@@ -1,6 +1,6 @@
 import { Show, createSignal } from "solid-js";
 import { useNavigate } from "@solidjs/router";
-import { useQuestions } from "../questions.tsx";
+import { slicePath, useSlices } from "../slices.tsx";
 import { useReview } from "../review.tsx";
 import { XmarkIcon } from "../icons.tsx";
 
@@ -15,12 +15,12 @@ export function openAskDialog() {
 }
 
 /**
- * A question of the reviewer's own: the agent answers it with a new page (see
- * pages/QuestionPage.tsx), opened as soon as it is asked for, so the answer is
- * read while it is written. Enter asks, Shift+Enter makes a new line, Esc closes.
+ * A question of the reviewer's own: the agent answers it with a new slice of
+ * the review (see pages/SlicePage.tsx), opened as soon as it is asked for, so
+ * the answer is read while it is written. Enter asks, Shift+Enter makes a new line, Esc closes.
  */
 export function AskDialog() {
-  const questions = useQuestions();
+  const slices = useSlices();
   const review = useReview();
   const navigate = useNavigate();
   const [busy, setBusy] = createSignal(false);
@@ -34,10 +34,10 @@ export function AskDialog() {
     setBusy(true);
     setError(undefined);
     try {
-      const id = await questions.ask(text);
+      const id = await slices.ask(text);
       setQuestion("");
       setOpen(false);
-      navigate(review.link(`/questions/${id}`));
+      navigate(review.link(slicePath(id)));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -71,12 +71,12 @@ export function AskDialog() {
               <XmarkIcon />
             </button>
           </div>
-          <p class="muted ask-summary">The agent looks into the code and answers with a page of its own, next to Review and Code, with the code it talks about.</p>
+          <p class="muted ask-summary">The agent looks into the code and answers with a slice of the review: a page of its own, with the part of the change it is about as a diff to review apart from the rest.</p>
           <textarea
             ref={(el) => setTimeout(() => el.focus())}
             class="finish-note ask-question"
             aria-label="Your question"
-            placeholder="How does … work? What happens when …? Where else is … used?"
+            placeholder="Show me only the … part. How does … work? What happens when …?"
             value={question()}
             onInput={(e) => setQuestion(e.currentTarget.value)}
           />
