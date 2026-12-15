@@ -24,7 +24,7 @@ interface Variant {
   setup: string;
   /** The CLI as it is written in commands. */
   mex: string;
-  /** The value of `--agent`: whose session answers the comments. */
+  /** The value of `--agent`: whose session answers the comments; `auto` in a skill that several agents share. */
   agent: string;
   /** The commands of the review and of customizing its prompts, as the user types them. */
   review: string;
@@ -75,9 +75,9 @@ const VARIANTS: Variant[] = [
     cli: "The `mex` CLI is `dist/cli.js` next to this SKILL.md, run with Node: `node \"<this skill's directory>/dist/cli.js\"`. Resolve the absolute path of the skill directory once and use that command, written as `mex` below.",
     setup: `If the request is exactly \`customize\`, follow \`customize.md\` next to this SKILL.md and stop without starting a review. Use \`/mex customize\` in OpenCode or \`/skill:mex customize\` in Pi.
 
-The server starts a separate read-only session of your harness to stream answers to comments and write slices. Replace \`HARNESS\` in every command below with \`pi\` if you are running in Pi, or \`opencode\` if you are running in OpenCode. Choose the harness running this skill, not the model or a binary found on PATH. If you cannot identify a supported harness, stop and tell the user that this skill supports Pi and OpenCode; Claude Code and Codex have their own plugins.
+The server starts a separate read-only session of the agent you run in to stream answers to comments and write slices. \`--agent auto\` in the commands below finds out whether that is Pi or OpenCode. If a command fails because it could not tell, repeat it with \`--agent pi\` or \`--agent opencode\`, whichever you are running in (not the model, nor a binary found on PATH). If you are running in neither, stop and tell the user that this skill supports Pi and OpenCode; Claude Code and Codex have their own plugins.
 
-In Pi, \`REVIEW\` means \`/skill:mex\` and \`CUSTOMIZE\` means \`/skill:mex customize\`. In OpenCode, they mean \`/mex\` and \`/mex customize\`.
+\`mex start\` prints how the user runs this skill, as \`Review command:\` and \`Customize command:\`. Write these commands to the user where the text below says \`<review command>\` and \`<customize command>\`.
 
 ## Sandbox
 
@@ -85,9 +85,9 @@ In Pi, \`REVIEW\` means \`/skill:mex\` and \`CUSTOMIZE\` means \`/skill:mex cust
 
 `,
     mex: "mex",
-    agent: "HARNESS",
-    review: "REVIEW",
-    customize: "CUSTOMIZE",
+    agent: "auto",
+    review: "<review command>",
+    customize: "<customize command>",
   },
 ];
 

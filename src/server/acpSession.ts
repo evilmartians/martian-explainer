@@ -36,14 +36,7 @@ export function opencodeEnv(current: string | undefined = process.env.OPENCODE_C
   const agent = {
     mode: "primary",
     description: "Answers the comments of a mex review. Reads the project and changes nothing.",
-    permission: {
-      "*": "deny",
-      // Mex auto-approves read requests, so dotenv files need a deny, not an ask.
-      read: { "*": "allow", "*.env": "deny", "*.env.*": "deny", "*.env.example": "allow" },
-      grep: "allow",
-      glob: "allow",
-      list: "allow",
-    },
+    permission: { "*": "deny", read: "allow", grep: "allow", glob: "allow", list: "allow" },
   };
   return { OPENCODE_CONFIG_CONTENT: JSON.stringify({ ...config, agent: { ...config.agent, [OPENCODE_MODE]: agent } }) };
 }

@@ -69,29 +69,31 @@ function processAlive(pid: number): boolean {
 const SHELLS = new Set(["sh", "bash", "zsh", "dash", "fish", "ksh"]);
 const RUNTIMES = new Set(["node", "bun", "deno"]);
 
+/** Whether a process is the agent: its binary, or a JS runtime running it. `command` gives its whole command line. */
+function isAgent(agent: string, name: string, command: () => string): boolean {
+  if (agent !== "pi") return name.includes(agent) || (RUNTIMES.has(name) && command().includes(agent));
+  if (name === "pi") return true;
+  if (!RUNTIMES.has(name)) return false;
+  // Match the script, not a short substring in a flag or prompt.
+  const script = command().split(/\s+/, 2)[1] ?? "";
+  return path.basename(script) === "pi" || /(?:^|\/)@(?:earendil-works|mariozechner)\/pi-coding-agent\/dist\/(?:bundle\/)?cli\.js$/.test(script);
+}
+
 /**
- * The process of the agent that runs this command: the
- * nearest ancestor that is the agent's binary, or a JS runtime running it.
- * Undefined when there is none (run by hand, or on a platform without `ps`);
- * the agent's state is then told from its activity alone. Windows is such a
+ * The nearest ancestor of this command that is one of `agents`. Undefined when
+ * there is none (run by hand, or on a platform without `ps`). Windows is such a
  * platform: the `ps` of Git Bash takes other arguments and does not see the
  * processes outside MSYS.
  */
-export function findAgentPid(agent: string, from = process.ppid): number | undefined {
+function nearestAgent(agents: readonly string[], from = process.ppid): { agent: string; pid: number } | undefined {
   if (process.platform === "win32") return undefined;
   const ps = (pid: number, column: string) => execFileSync("ps", ["-o", `${column}=`, "-p", String(pid)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   try {
     for (let pid = from, depth = 0; pid > 1 && depth < 12; depth++) {
       const name = path.basename(ps(pid, "comm")).replace(/^-/, "");
       if (!SHELLS.has(name)) {
-        if (agent === "pi") {
-          if (name === "pi") return pid;
-          if (RUNTIMES.has(name)) {
-            // Match the script, not a short substring in a flag or prompt.
-            const script = ps(pid, "command").split(/\s+/, 2)[1] ?? "";
-            if (path.basename(script) === "pi" || /(?:^|\/)@(?:earendil-works|mariozechner)\/pi-coding-agent\/dist\/(?:bundle\/)?cli\.js$/.test(script)) return pid;
-          }
-        } else if (name.includes(agent) || (RUNTIMES.has(name) && ps(pid, "command").includes(agent))) return pid;
+        const agent = agents.find((a) => isAgent(a, name, () => ps(pid, "command")));
+        if (agent) return { agent, pid };
       }
       pid = Number(ps(pid, "ppid"));
     }
@@ -99,4 +101,37 @@ export function findAgentPid(agent: string, from = process.ppid): number | undef
     // no `ps`, or the chain ended
   }
   return undefined;
+}
+
+/**
+ * The process of the agent that runs this command. Without one the agent's
+ * state is told from its activity alone.
+ */
+export function findAgentPid(agent: string, from = process.ppid): number | undefined {
+  return nearestAgent([agent], from)?.pid;
+}
+
+/**
+ * The agents that share one skill, which therefore cannot name its agent, and
+ * how each shows itself to the commands it runs. OpenCode 1 sets `OPENCODE`
+ * for itself and all it starts, its next version `OPENCODE_TERMINAL` for the
+ * commands only.
+ */
+const MARKS: Record<string, (env: NodeJS.ProcessEnv) => boolean> = {
+  pi: (env) => Boolean(env.PI_CODING_AGENT) || env.AI_AGENT === "pi",
+  opencode: (env) => Boolean(env.OPENCODE || env.OPENCODE_TERMINAL),
+};
+
+/** The agents `detectAgent` can tell. */
+export const DETECTED_AGENTS: readonly string[] = Object.keys(MARKS);
+
+/**
+ * Which of `DETECTED_AGENTS` runs this command; undefined when it cannot be
+ * told. The variables are inherited, so an agent started from another one
+ * carries the marks of both: then, as without any mark, the nearest process
+ * decides.
+ */
+export function detectAgent(env: NodeJS.ProcessEnv = process.env, nearest = (agents: readonly string[]) => nearestAgent(agents)?.agent): string | undefined {
+  const marked = DETECTED_AGENTS.filter((agent) => MARKS[agent](env));
+  return marked.length === 1 ? marked[0] : nearest(DETECTED_AGENTS);
 }

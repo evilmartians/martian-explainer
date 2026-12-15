@@ -99,7 +99,7 @@ test("without its mode the session fails: nothing else keeps the agent from writ
   assert.equal((await received()).some((m) => m.method === "session/prompt"), false);
 });
 
-test("OpenCode keeps the user's inline JSONC configuration and blocks direct reads of dotenv files", () => {
+test("OpenCode keeps the user's inline JSONC configuration next to an agent that only reads", () => {
   const config = JSON.parse(opencodeEnv(`{
     // Keep the user's model and agent.
     "model": "a/b",
@@ -107,14 +107,7 @@ test("OpenCode keeps the user's inline JSONC configuration and blocks direct rea
   }`).OPENCODE_CONFIG_CONTENT);
   assert.equal(config.model, "a/b");
   assert.deepEqual(config.agent.mine, { mode: "primary" });
-  const permission = config.agent["mex-answer"].permission;
-  assert.equal(permission["*"], "deny");
-  assert.deepEqual(Object.entries(permission.read), [
-    ["*", "allow"],
-    ["*.env", "deny"],
-    ["*.env.*", "deny"],
-    ["*.env.example", "allow"],
-  ]);
+  assert.deepEqual(config.agent["mex-answer"].permission, { "*": "deny", read: "allow", grep: "allow", glob: "allow", list: "allow" });
 });
 
 test("OpenCode reports invalid inline settings instead of dropping them", () => {

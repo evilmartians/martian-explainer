@@ -11,9 +11,9 @@ The `mex` CLI is `dist/cli.js` next to this SKILL.md, run with Node: `node "<thi
 
 If the request is exactly `customize`, follow `customize.md` next to this SKILL.md and stop without starting a review. Use `/mex customize` in OpenCode or `/skill:mex customize` in Pi.
 
-The server starts a separate read-only session of your harness to stream answers to comments and write slices. Replace `HARNESS` in every command below with `pi` if you are running in Pi, or `opencode` if you are running in OpenCode. Choose the harness running this skill, not the model or a binary found on PATH. If you cannot identify a supported harness, stop and tell the user that this skill supports Pi and OpenCode; Claude Code and Codex have their own plugins.
+The server starts a separate read-only session of the agent you run in to stream answers to comments and write slices. `--agent auto` in the commands below finds out whether that is Pi or OpenCode. If a command fails because it could not tell, repeat it with `--agent pi` or `--agent opencode`, whichever you are running in (not the model, nor a binary found on PATH). If you are running in neither, stop and tell the user that this skill supports Pi and OpenCode; Claude Code and Codex have their own plugins.
 
-In Pi, `REVIEW` means `/skill:mex` and `CUSTOMIZE` means `/skill:mex customize`. In OpenCode, they mean `/mex` and `/mex customize`.
+`mex start` prints how the user runs this skill, as `Review command:` and `Customize command:`. Write these commands to the user where the text below says `<review command>` and `<customize command>`.
 
 ## Sandbox
 
@@ -21,13 +21,13 @@ In Pi, `REVIEW` means `/skill:mex` and `CUSTOMIZE` means `/skill:mex customize`.
 
 ## 1. Start a round of the review
 
-One command starts the round and opens the UI: `mex start` with `--serve --agent HARNESS`. Make it your first command, alone, whenever the request is one of the table below: do not look at the repository first (no `git status`, no `git log`, no listing of earlier reviews), the reviewer is waiting for the browser to open.
+One command starts the round and opens the UI: `mex start` with `--serve --agent auto`. Make it your first command, alone, whenever the request is one of the table below: do not look at the repository first (no `git status`, no `git log`, no listing of earlier reviews), the reviewer is waiting for the browser to open.
 
 If the request starts with `rerun`, go to step 2 after one of:
 
 ```
-mex start --reuse --clear --serve --agent HARNESS   # rerun: all aspects will be rewritten
-mex start --reuse --serve --agent HARNESS           # rerun <aspect>: the other aspects stay
+mex start --reuse --clear --serve --agent auto   # rerun: all aspects will be rewritten
+mex start --reuse --serve --agent auto           # rerun <aspect>: the other aspects stay
 ```
 
 Otherwise turn the request into a target (a stable name for what is reviewed), a base and a head, and run `mex start` with a short human subject. The CLI takes the diff from git itself. An empty request is `uncommitted changes`; when that fails on an empty diff, it is `this branch`.
@@ -43,7 +43,7 @@ Otherwise turn the request into a target (a stable name for what is reviewed), a
 Add `--branch <headRefName>` for a PR, so the review shows the decisions logged on the PR's branch, if any were logged in this checkout.
 
 ```
-mex start "uncommitted changes" --target uncommitted --base HEAD --head WORKTREE --serve --agent HARNESS
+mex start "uncommitted changes" --target uncommitted --base HEAD --head WORKTREE --serve --agent auto
 ```
 
 The branch name is the checked-out one; when you do not know it, put `git branch --show-current` into the same command (`b=$(git branch --show-current); ... --target "branch-$b"`), not into a command of its own.
@@ -53,7 +53,7 @@ For a PR, first `gh pr view [N] --json number,title,baseRefName,headRefName,head
 Anything else that is a valid `git diff` argument (staged changes: `--cached`) is piped instead; such a review always covers the whole change:
 
 ```
-git diff --cached | mex start "staged changes" --serve --agent HARNESS
+git diff --cached | mex start "staged changes" --serve --agent auto
 ```
 
 If the request ends with `full` (or asks for the whole change, a full review), add `--full`; with `fresh` (start over, forget earlier reviews), add `--fresh`.
@@ -74,7 +74,7 @@ It fails on an empty diff, and then opens nothing; in that case tell the user th
 The UI is open by now: `--serve` started the server in the background (or reused a running one) and opened the browser. If you started the round without it, run this before reading anything:
 
 ```
-mex serve --agent HARNESS
+mex serve --agent auto
 ```
 
 The reviewer gets the code diff at once and reads it while you write; the page shows how many aspects are ready and picks up each one as soon as it is saved. With `--agent` the server answers the reviewer's comments itself, in a separate read-only session of the agent, so that an answer appears in the thread while it is being written.
@@ -146,6 +146,6 @@ It blocks up to 50 seconds and prints one JSON event. Give the command a timeout
   2. Make the changes the note asks for, starting at once. Finishing the review with that note is the user's instruction to make them, so do not ask whether to go ahead and do not end your turn to wait for one. `mex threads` prints the saved threads with the final note as markdown, for when an item needs the discussion behind it. When there is no note, or the note asks for no change, there is nothing to make.
   3. The one thing that needs the user's confirmation is a change in `changes` that the note does not cover, in whatever words: the user took it out of the note (with no note, that is all of them). Never make such a change on your own. This holds back those changes alone, not the ones the note asks for.
 
-  End with a short message: what you changed, the requested changes the note leaves out (if any) with a line that they will not be made unless the user confirms, and that running the same `REVIEW` again reviews only what changed and how the comments were addressed. For the record, `REVIEW <what> full` reviews the whole change again, `REVIEW <what> diff-only` shows only the diff, without the aspects, `REVIEW rerun` regenerates the aspects of the latest round, and `CUSTOMIZE` copies the prompts into the project for editing; mention these only when the user asks what else they can do.
+  End with a short message: what you changed, the requested changes the note leaves out (if any) with a line that they will not be made unless the user confirms, and that running the same `<review command>` again reviews only what changed and how the comments were addressed. For the record, `<review command> <what> full` reviews the whole change again, `<review command> <what> diff-only` shows only the diff, without the aspects, `<review command> rerun` regenerates the aspects of the latest round, and `<customize command>` copies the prompts into the project for editing; mention these only when the user asks what else they can do.
 
 While looping, the only things you write to the chat are answers that could not be delivered (because `mex answer` failed). The loop ends with the `finished` event.

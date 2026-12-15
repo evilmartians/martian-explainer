@@ -5,7 +5,7 @@ import { once } from "node:events";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { AgentWatch, findAgentPid } from "./agentWatch.ts";
+import { AgentWatch, detectAgent, findAgentPid } from "./agentWatch.ts";
 
 const never = { waiting: false, lastWait: 0 };
 
@@ -64,4 +64,18 @@ test("Pi detection matches the Node entry point, not later arguments", { skip: p
 
   assert.equal(await matches(["-e", keepAlive, "api", "pi"]), false);
   assert.equal(await matches([script]), true);
+});
+
+test("the agent is told by the variables it sets, and by the nearest process when they do not decide", () => {
+  const unasked = () => assert.fail("the variables are enough");
+  assert.equal(detectAgent({ PI_CODING_AGENT: "true", AI_AGENT: "pi" }, unasked), "pi");
+  assert.equal(detectAgent({ AI_AGENT: "pi" }, unasked), "pi");
+  assert.equal(detectAgent({ OPENCODE: "1", AGENT: "1" }, unasked), "opencode");
+  assert.equal(detectAgent({ OPENCODE_TERMINAL: "1" }, unasked), "opencode");
+  // One started from the other inherits its variables.
+  assert.equal(detectAgent({ PI_CODING_AGENT: "true", OPENCODE: "1" }, () => "opencode"), "opencode");
+  assert.equal(detectAgent({ PI_CODING_AGENT: "true", OPENCODE: "1" }, () => undefined), undefined);
+  // Another agent's mark is not one of theirs.
+  assert.equal(detectAgent({ AI_AGENT: "claude-code" }, () => "pi"), "pi");
+  assert.equal(detectAgent({}, () => undefined), undefined);
 });
