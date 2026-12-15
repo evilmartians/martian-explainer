@@ -7,7 +7,7 @@ import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { REVIEWS_DIR, aspectSpecs, currentTarget, listRounds, roundInfo, startReview, type StartResult } from "../core/review.ts";
+import { REVIEWS_DIR, aspectSpecs, currentTarget, listRounds, roundInfo, startReview, targetKind, type StartResult } from "../core/review.ts";
 import { checkAspect } from "../core/aspect.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { formatGrill } from "../core/grill/questions.ts";
@@ -78,7 +78,7 @@ async function main(argv: string[]) {
       return customize();
 
     default: {
-      const grill = grillCommand(command, rest, { readStdin, fail, requireServer, serve, agents: Object.keys(AGENTS) });
+      const grill = grillCommand(command, rest, { readStdin, fail, requireServer, runningServer: readServerInfo, serve, agents: Object.keys(AGENTS) });
       if (grill) return grill;
       process.stderr.write(USAGE);
       process.exit(command === undefined || command === "help" ? 0 : 1);
@@ -232,7 +232,7 @@ async function threads(args: string[]) {
   const round = values.round?.padStart(2, "0") ?? listRounds(dir).at(-1);
   if (!round || !existsSync(path.join(dir, round))) fail(`mex threads: no round ${values.round ?? ""} in ${dir}`);
   const file = readThreadsFile(path.join(dir, round));
-  const format = roundInfo(dir, round).grill ? formatGrill : formatThreads;
+  const format = targetKind(dir) === "grill" ? formatGrill : formatThreads;
   process.stdout.write(format(round, file.threads, file.note));
 }
 

@@ -15,7 +15,7 @@ test("a grill's question is a thread from the start; an answer notes the decisio
 
   comments.comment("Private.", { threadId: asked.id });
   const event = await comments.wait(1_000);
-  assert.deepEqual((event as { question?: unknown }).question, { description: "**Recommended:** private", answer: undefined });
+  assert.deepEqual((event as { question?: unknown }).question, { description: "**Recommended:** private", status: "open" });
   assert.deepEqual((event as { others?: unknown }).others, []);
   comments.answer(asked.id, "Private it is.\n\n@answer: Filters are `private`.\n@question: Do admins see them? | It matters for the admin panel. | no | read-only | Recommended: no, until sharing exists\n@question: Private or shared?");
   const [first, second, ...rest] = comments.state().threads;
@@ -40,13 +40,55 @@ test("agreeing notes the recommendation as the answer and says so in the chat, f
   const comments = new GrillComments(await mkdtemp(path.join(tmpdir(), "mex-")));
   const asked = comments.ask({ title: "Private or shared?", description: "It matters.\n\n- private\n- shared\n\n**Recommended:** private,\nas the task says.\n\nMore." }, "agent");
   const plain = comments.ask({ title: "A limit?" }, "user");
-  comments.skip(asked.id, true);
   const agreed = comments.agree(asked.id);
   assert.equal(agreed.grill!.answer, "private, as the task says.");
-  assert.equal(agreed.grill!.skipped, undefined);
   const event = (await comments.wait(1_000)) as { type: string; id: number; text: string; question: { answer?: string } };
   assert.deepEqual([event.type, event.id, event.text, event.question.answer], ["comment", asked.id, "I agree with the recommendation.", "private, as the task says."]);
   assert.throws(() => comments.agree(plain.id), /no recommendation/);
+  assert.throws(() => comments.agree(asked.id), /not open any more/, "a second click does not say it twice");
+  assert.equal(comments.state().threads[0].messages.length, 1);
+});
+
+test("nothing about the questions is changed once the grill is finished", async () => {
+  const comments = new GrillComments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const asked = comments.ask({ title: "Private or shared?", description: "**Recommended:** private" }, "agent");
+  comments.finish();
+  assert.throws(() => comments.agree(asked.id), /finished/);
+  assert.throws(() => comments.skip(asked.id, true), /finished/);
+  assert.throws(() => comments.ask({ title: "One more?" }, "user"), /finished/);
+  assert.throws(() => comments.setAnswers({ [asked.id]: "shared" }), /finished/);
+  // A reply that comes after is shown without its notes, and notes nothing.
+  comments.answer(asked.id, "Private then.\n\n@answer: private\n@question: One more? | Why.");
+  const [thread, ...rest] = comments.state().threads;
+  assert.equal(thread.messages.at(-1)!.text, "Private then.");
+  assert.equal(thread.grill!.answer, undefined);
+  assert.equal(rest.length, 0);
+});
+
+test("a question another answer made irrelevant is told as such in its own chat, and \"Find more\" goes out with the list as it is then", async () => {
+  const comments = new GrillComments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const sharing = comments.ask({ title: "Sharing?" }, "agent");
+  const invites = comments.ask({ title: "Who invites?" }, "agent");
+  comments.answer(invites.id, "Admins.\n\n@answer: Admins invite.");
+  comments.answer(sharing.id, `Off.\n\n@answer: No sharing.\n@irrelevant ${invites.id}: nothing is shared`);
+  comments.findMore();
+  comments.comment("And later?", { threadId: invites.id });
+  const more = (await comments.wait(1_000)) as { type: string; questions: Array<{ status: string }> };
+  assert.equal(more.type, "more");
+  assert.deepEqual(more.questions.map((q) => q.status), ["answered", "irrelevant"]);
+  const event = (await comments.wait(1_000)) as { question: Record<string, unknown> };
+  assert.deepEqual(event.question, { description: undefined, status: "irrelevant", reason: "nothing is shared" });
+});
+
+test("a comment goes out with its question and the others as they are then, not as they were when it was written", async () => {
+  const comments = new GrillComments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const first = comments.ask({ title: "Sharing?" }, "agent");
+  const second = comments.ask({ title: "A limit?" }, "agent");
+  comments.comment("Fifty?", { threadId: second.id });
+  comments.answer(first.id, `Off.\n\n@answer: No sharing.\n@note ${second.id}: only the owner's limit is left`);
+  const event = (await comments.wait(1_000)) as { question: { context?: string[] }; others: Array<{ status: string }> };
+  assert.deepEqual(event.question.context, ["only the owner's limit is left"]);
+  assert.equal(event.others[0].status, "answered");
 });
 
 test("a skipped question is taken up again by answering it, and finishing reports every question", async () => {

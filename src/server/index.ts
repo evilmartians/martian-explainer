@@ -4,7 +4,7 @@ import { watch, existsSync, createReadStream, statSync } from "node:fs";
 import { readFile, writeFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { listRounds, loadRound, projectDirOf, roundInfo, roundSource, type LoadedRound } from "../core/review.ts";
+import { listRounds, loadRound, projectDirOf, roundSource, targetKind, type LoadedRound } from "../core/review.ts";
 import { QUESTIONS_DIR, replyParts } from "../core/question.ts";
 import { QuestionRenderer, type ParsedPage } from "../core/questionPages.ts";
 import { ProjectFiles } from "../core/projectFiles.ts";
@@ -103,9 +103,8 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
     return id;
   };
   const projectDir = projectDirOf(opts.reviewDir);
-  // A target is a review or a grill (`/mex:grill`, see server/grill/) for good, so its latest round tells which.
-  const firstRound = listRounds(opts.reviewDir).at(-1);
-  const grill = !!firstRound && !!roundInfo(opts.reviewDir, firstRound).grill;
+  // A target is a review or a grill (`/mex:grill`, see server/grill/) for good.
+  const grill = targetKind(opts.reviewDir) === "grill";
   const answerer =
     opts.agent && AGENTS[opts.agent] && projectDir
       ? new Answerer({
@@ -218,6 +217,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
   watchDecisions(opts.reviewDir, () => sse.broadcast("decisions", {}));
   // The reviewer may comment on the code while the aspects are still being
   // written, so the answerer gets ready at once and not at the first comment.
+  const firstRound = listRounds(opts.reviewDir).at(-1);
   if (firstRound) answerer?.warm(firstRound);
 
   const server = http.createServer(async (req, res) => {

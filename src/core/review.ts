@@ -66,6 +66,25 @@ export function roundInfo(targetDir: string, id: string): RoundInfo {
   return { id, kind: meta.kind ?? "full", since: meta.since, subject: meta.subject, createdAt: meta.createdAt, rebased: meta.rebased, baseMoved: meta.baseMoved, diffOnly: meta.diffOnly, grill: meta.grill };
 }
 
+/**
+ * What a target is: a review, or a grill (see grill/start.ts). It is one or
+ * the other for good, so any round tells: the latest whose `review.json`
+ * can be read (a round being made, or a damaged one, has none). Null when no
+ * round can be read: nothing is there yet, or all of it is damaged, and
+ * `--fresh` may start it over as either.
+ */
+export function targetKind(targetDir: string): "review" | "grill" | null {
+  for (const round of listRounds(targetDir).reverse()) {
+    if (!existsSync(path.join(targetDir, round, "review.json"))) continue;
+    try {
+      return readMetaSync(path.join(targetDir, round)).grill ? "grill" : "review";
+    } catch {
+      // unreadable: an earlier round may tell
+    }
+  }
+  return null;
+}
+
 /** The target directory `mex start` last worked on, or null. */
 export function currentTarget(projectDir: string): string | null {
   const file = path.join(projectDir, REVIEWS_DIR, CURRENT_FILE);
@@ -285,6 +304,7 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   const targetDir = path.join(opts.projectDir, REVIEWS_DIR, name);
   const refs = `refs/mex/${name}/`;
   const inGit = await git.excludeFromGit(opts.projectDir, `${REVIEWS_DIR}/`);
+  if (targetKind(targetDir) === "grill") throw new Error(`${targetDir} is a grill, not a review: give the review another --target`);
   if (opts.fresh) {
     await rm(targetDir, { recursive: true, force: true });
     if (inGit) await git.unpinAll(opts.projectDir, refs);
@@ -380,6 +400,7 @@ async function reuseRound(opts: StartOptions): Promise<StartResult> {
   const targetDir = currentTarget(opts.projectDir);
   const id = targetDir && listRounds(targetDir).at(-1);
   if (!targetDir || !id) throw new Error(`Nothing to reuse: no review in ${path.join(opts.projectDir, REVIEWS_DIR)}`);
+  if (targetKind(targetDir) === "grill") throw new Error(`Nothing to reuse: the current target, ${targetDir}, is a grill, not a review. Start the review again with \`mex start\`.`);
   const dir = path.join(targetDir, id);
   const aspectsFile = promptFor(readMetaSync(dir), opts);
   const aspects = aspectSpecs(await readFile(aspectsFile, "utf8"));

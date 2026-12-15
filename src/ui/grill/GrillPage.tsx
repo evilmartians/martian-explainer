@@ -84,7 +84,8 @@ export function GrillPage() {
           <Show when={!looking() && questions().length === 0 && comments.state()}>
             <p class="muted">No questions yet.</p>
           </Show>
-          <Show when={!comments.readOnly() && comments.state()}>
+          {/* Once finished, the agent has the answers: the list is as it got it. */}
+          <Show when={!comments.readOnly() && comments.state() && !comments.state()?.finished}>
             <div class="grill-more">
               <AddQuestion />
               <button
@@ -154,7 +155,7 @@ function Question(props: { thread: GrillThread; number: number; open: boolean; o
       </Show>
       <div class="grill-question-actions">
         <Show
-          when={!comments.readOnly()}
+          when={!comments.readOnly() && !comments.state()?.finished}
           fallback={
             <Show when={said() > 0 && !props.open}>
               <button class="button" onClick={props.onToggle}>
@@ -170,8 +171,9 @@ function Question(props: { thread: GrillThread; number: number; open: boolean; o
             </button>
           </Show>
           <Show when={status() === "open"}>
+            {/* The server refuses a second click, or one on a question decided meanwhile. */}
             <Show when={recommendationOf(t().grill.description)}>
-              <button class="button" title="Take the recommendation as the answer" onClick={() => void agree(t().id)}>
+              <button class="button" title="Take the recommendation as the answer" onClick={() => void agree(t().id).catch(() => {})}>
                 Agree
               </button>
             </Show>
@@ -197,7 +199,8 @@ function Question(props: { thread: GrillThread; number: number; open: boolean; o
               <XmarkIcon />
             </button>
           </div>
-          <CommentThread thread={t()} invite="Your answer, or what you want to discuss first…" />
+          {/* Once finished, nobody answers any more: the discussion is there to be read. */}
+          <CommentThread thread={t()} readOnly={comments.state()?.finished} invite="Your answer, or what you want to discuss first…" />
         </div>
       </Show>
     </article>

@@ -77,8 +77,8 @@ export interface GrillSummary {
 
 /** What a comment event (`mex wait`) carries more when its thread is a grill's question. */
 export interface GrillCommentInfo {
-  /** The question: its description, the answer noted so far, and the notes other answers left on it. */
-  question?: Pick<GrillQuestion, "description" | "answer"> & { context?: string[] };
+  /** The question: its description and where it stands, as the others are told (`GrillSummary`): its status, the answer noted so far, the notes other answers left on it. */
+  question?: Pick<GrillQuestion, "description"> & Omit<GrillSummary, "id" | "title">;
   /** The other questions on the list; their `id` is how an answer marks one as irrelevant or leaves a note on it. */
   others?: GrillSummary[];
 }

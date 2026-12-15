@@ -1,8 +1,8 @@
-import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import * as git from "../git.ts";
-import { REVIEWS_DIR, readMetaSync, slugify, writeCurrent, type ReviewMeta } from "../review.ts";
+import { REVIEWS_DIR, slugify, targetKind, writeCurrent, type ReviewMeta } from "../review.ts";
 import { readThreadsFile } from "../threads.ts";
 import { grillQuestions } from "./questions.ts";
 import type { GrillThread } from "./types.ts";
@@ -46,14 +46,38 @@ export interface GrillStart {
   questions: GrillThread[];
 }
 
+/**
+ * The target a grill is kept under: `grill-` and the slug of its name, or of
+ * its subject. A slug drops what is not a Latin letter or a digit and stops
+ * at about 40 characters, so two ideas could end up under one name (every
+ * subject in another script, subjects that start alike); when the slug lost
+ * anything, a few characters of a hash of the whole name tell them apart.
+ */
+export function grillTarget(opts: Pick<GrillOptions, "subject" | "name">): string {
+  const source = opts.name ?? opts.subject;
+  const slug = slugify(source);
+  const whole = source.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean).join("-");
+  if (slug && slug === whole) return `grill-${slug}`;
+  // A name with no word in it at all (symbols, emoji) is told apart by what it is written with.
+  return `grill-${slug || "idea"}-${createHash("sha1").update(whole || source.trim()).digest("hex").slice(0, 6)}`;
+}
+
+/** The directory of a grill's target, as `mex serve --review` takes it. */
+export function grillDir(opts: Pick<GrillOptions, "projectDir" | "subject" | "name">): string {
+  return path.join(opts.projectDir, REVIEWS_DIR, grillTarget(opts));
+}
+
 export async function startGrill(opts: GrillOptions): Promise<GrillStart> {
-  const name = `grill-${slugify(opts.name ?? opts.subject) || "idea"}`;
-  const targetDir = path.join(opts.projectDir, REVIEWS_DIR, name);
+  const name = grillTarget(opts);
+  const targetDir = grillDir(opts);
   const dir = path.join(targetDir, ROUND);
   await git.excludeFromGit(opts.projectDir, `${REVIEWS_DIR}/`);
+  // Before `--fresh` removes anything: a review that happens to have this name is not the grill's to delete.
+  const kind = targetKind(targetDir);
+  if (kind === "review") throw new Error(`${targetDir} is a review, not a grill`);
   if (opts.fresh) await rm(targetDir, { recursive: true, force: true });
-  const reopened = existsSync(path.join(dir, "review.json"));
-  if (reopened && !readMetaSync(dir).grill) throw new Error(`${targetDir} is a review, not a grill`);
+  // A grill whose `review.json` cannot be read is written anew; its questions, when they can be read, are kept.
+  const reopened = !opts.fresh && kind === "grill";
   if (!reopened) {
     await mkdir(dir, { recursive: true });
     const meta: ReviewMeta = { subject: opts.subject, createdAt: new Date().toISOString(), grill: true };

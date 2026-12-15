@@ -1,6 +1,7 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { IDEA_FILE, startGrill } from "../core/grill/start.ts";
+import { IDEA_FILE, grillDir, startGrill } from "../core/grill/start.ts";
+import { targetKind } from "../core/review.ts";
 import { grillStatus, parseQuestion, type NewGrillQuestion } from "../core/grill/questions.ts";
 
 /** The commands of a grill (`/mex:grill`, experimental), for `mex` with no arguments. */
@@ -19,6 +20,8 @@ export interface Cli {
   fail: (message: string) => never;
   /** The running server of the current target, or of `--review`. */
   requireServer: (review: string | undefined) => Promise<{ url: string }>;
+  /** The running server of a target directory, if there is one. */
+  runningServer: (reviewDir: string) => Promise<{ url: string } | null>;
   /** `mex serve` with these arguments. */
   serve: (args: string[]) => Promise<void>;
   /** The names `--agent` takes. */
@@ -50,6 +53,10 @@ async function grill(args: string[], cli: Cli) {
   if (!subject) cli.fail("mex grill: the subject (the idea in a line) is required");
   if (values.agent && !cli.agents.includes(values.agent)) cli.fail(`mex grill: --agent is one of ${cli.agents.join(", ")}`);
   if (!values.serve && (values.agent || !values.open)) cli.fail("mex grill: --agent and --no-open go with --serve");
+  // A server still running on the grill would write its questions over the new ones at the next click in its page.
+  const saved = grillDir({ projectDir: process.cwd(), subject, name: values.name });
+  if (targetKind(saved) === "review") cli.fail(`mex grill: ${saved} is a review, not a grill`);
+  if (values.fresh && (await cli.runningServer(saved))) cli.fail(`mex grill: this grill is open in a running server. Stop it first (\`mex stop --review ${saved}\`), then start over.`);
   const result = await startGrill({ projectDir: process.cwd(), subject, name: values.name, idea: await cli.readStdin(), fresh: values.fresh }).catch((err) =>
     cli.fail(`mex grill: ${err.message}`),
   );

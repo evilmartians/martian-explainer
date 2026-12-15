@@ -2,7 +2,7 @@
 // CLI and the UI, so nothing here may touch Node APIs.
 
 import type { Thread } from "../types.ts";
-import type { GrillStatus, GrillSummary, GrillThread } from "./types.ts";
+import type { GrillCommentInfo, GrillStatus, GrillSummary, GrillThread } from "./types.ts";
 
 /**
  * Where a question stands. A question another answer made moot is irrelevant
@@ -30,6 +30,18 @@ export function summarize(thread: GrillThread): GrillSummary {
     ...(thread.grill.answer && status === "answered" ? { answer: thread.grill.answer } : {}),
     ...(thread.grill.irrelevant ? { reason: thread.grill.irrelevant.reason } : {}),
     ...(thread.grill.context?.length ? { context: thread.grill.context.map((c) => c.text) } : {}),
+  };
+}
+
+/** What a comment on a question tells the one who answers it: the question and the others, as they are in `threads`. Nothing for a thread that is no question. */
+export function commentInfo(threads: Thread[], threadId: number): GrillCommentInfo {
+  const questions = grillQuestions(threads);
+  const question = questions.find((t) => t.id === threadId);
+  if (!question) return {};
+  const { id: _id, title: _title, ...told } = summarize(question);
+  return {
+    question: { description: question.grill.description, ...told },
+    others: questions.filter((t) => t !== question).map(summarize),
   };
 }
 

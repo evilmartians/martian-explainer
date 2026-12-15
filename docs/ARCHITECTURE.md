@@ -84,7 +84,17 @@ The feature lives in folders of its own, and the review's code only names it:
 - `src/ui/grill/`: the page with its own layout, finish dialog and stylesheet;
 - `skills/grill/SKILL.md`: the prompt of the agent that finds the questions.
 
-What the review's code knows of it: `RoundInfo.grill` and the `grill` anchor and field of a thread (`src/core/types.ts`), three methods `Comments` leaves open to it (`noted`, `hide`, `finishedInfo`), the `Brief` of the answerer, and one switch each in `src/server/index.ts`, `src/cli/index.ts` and `src/ui/App.tsx`. `fixtures/grill` is a saved grill to work on the UI with: `mex serve --review fixtures/grill`.
+What the review's code knows of it:
+
+- `src/core/types.ts`: `RoundInfo.grill`, the `grill` anchor and field of a thread, `findingMore` in the threads' state, and what a grill adds to the agent's events (`question` and `others` on a comment, `questions` on `finished`, the `more` event).
+- `src/core/review.ts`: `ReviewMeta.grill`, which `roundInfo` passes on; `targetKind`, by which the server picks what to run, `mex start` refuses to make a round in a grill and `mex grill` refuses a review; `writeCurrent`, exported for the grill to become the current target. `src/core/anchor.ts` describes the `grill` anchor.
+- `src/server/comments.ts`: `GrillComments` subclasses `Comments`. It fills in four hooks (`noted`, `hide`, `finishedInfo`, `current`), wraps `state`, `answer`, `finish`, `wait` and `undeliver`, and for that uses the threads, the id counter and the queue, with `queueForAgent`, `save` and `changed`, which are `protected` for it. A change to how `Comments` keeps its threads or its queue has to be checked against it.
+- `src/server/answerer.ts`: the `Brief`. (It also asks `Comments.current` for a comment as it is when its turn comes; that holds for a review too.)
+- `src/server/index.ts`: the target's kind picks the brief and the class of its comments, and `/api/grill` goes to the grill's routes.
+- `src/cli/index.ts`: the grill's commands, and `mex threads` prints a grill with `formatGrill`.
+- `src/ui`: `App.tsx` picks the layout; `CommentThread` takes the wording of its reply box as props; `ThreadList`, `Details` and `threadFocus.ts` each have a case for the `grill` anchor.
+
+A target is a grill when the `review.json` of its round says `grill: true`. It is kept under `grill-<slug of the name>`, with six characters of a hash after it when the slug lost a part of the name (another script, more than about 40 characters). A review cannot be started in it, and a grill does not replace a review that has such a name. `fixtures/grill` is a saved grill to work on the UI with: `mex serve --review fixtures/grill`.
 
 # Iterating on prompts and UI
 

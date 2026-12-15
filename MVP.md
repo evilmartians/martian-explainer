@@ -21,6 +21,7 @@ Who produces the content:
 Review directory:
 - `.mex/reviews/<target>/` inside the reviewed project; the skill adds `.mex/reviews/` to `.git/info/exclude` so it never shows up in the project's own diff. A target is a stable name for what is reviewed (`uncommitted`, `branch-<name>`, `pr-12`); `.mex/reviews/current` names the one the other `mex` commands work on
 - `server.json` - `{port, pid, url}` of the running server, written by `mex serve`, removed on stop
+- a target whose `review.json` has `grill: true` is a grill (`/mex:grill`, experimental), not a review; it is kept under `grill-<name>`: one round with `idea.md` and no diff, threads with the anchor `{kind: "grill", title}`, the commands `mex grill` and `mex question`, and a `{type: "more"}` event of `mex wait`. See "Grill" in docs/ARCHITECTURE.md
 - one directory per round, `NN/`:
   - `review.json` - `{subject, createdAt, kind, since?, base?, head?, rebased?, baseMoved?}`; `subject` is the human description of what is reviewed ("uncommitted changes", "PR #12: ..."), `kind` is `full` or `incremental`
   - `diff.patch` - the raw unified diff this round reviews

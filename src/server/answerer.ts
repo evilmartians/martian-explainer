@@ -117,7 +117,7 @@ export class Answerer {
           const agent = await this.sessionFor(job.round);
           const text = await this.turn(
             agent,
-            await this.brief.question(this.opts.reviewDir, job.round, job.event),
+            await this.brief.question(this.opts.reviewDir, job.round, job.comments.current(job.event)),
             (soFar) => job.comments.draft(job.event.id, soFar),
             (activity) => job.comments.activity(job.event.id, activity),
           );

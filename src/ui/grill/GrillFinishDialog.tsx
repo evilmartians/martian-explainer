@@ -1,4 +1,4 @@
-import { For, Show, createSignal } from "solid-js";
+import { For, Show, createEffect, createSignal, on } from "solid-js";
 import type { GrillThread } from "../../core/grill/types.ts";
 import { grillStatus, grillQuestions } from "../../core/grill/questions.ts";
 import { useComments } from "../comments.tsx";
@@ -8,8 +8,14 @@ import { setAnswers } from "./api.ts";
 // Module-level, as in FinishDialog.tsx: the header's button opens the one dialog, and what was written survives closing it.
 const [open, setOpen] = createSignal(false);
 const [note, setNote] = createSignal("");
-/** The answers as the user rewrote them here, by question id; the rest are shown as noted. */
-const [edits, setEdits] = createSignal<Record<number, string>>({});
+/**
+ * The answers as the user rewrote them here, by question id, each with the
+ * noted answer it was written over; the rest are shown as noted. What was
+ * written survives closing the dialog, but not a newer decision: when the
+ * dialog opens again, an edit of a question decided anew meanwhile (in its
+ * chat, with "Agree") is dropped, and the newer decision is shown.
+ */
+const [written, setWritten] = createSignal<Record<number, { text: string; over: string }>>({});
 
 /** Opens the dialog that finishes a grill. */
 export function openGrillFinishDialog() {
@@ -34,10 +40,20 @@ export function GrillFinishDialog() {
   };
   /** The answer a question has: none for an irrelevant one, whatever was decided on it before. */
   const noted = (t: GrillThread) => (grillStatus(t) === "irrelevant" ? "" : (t.grill.answer ?? ""));
+  /** What was written here for a question. */
+  const edit = (t: GrillThread) => written()[t.id]?.text;
+  // On opening only: a decision that arrives while the user is typing here does not take the text from under them.
+  createEffect(
+    on(open, (isOpen) => {
+      if (!isOpen) return;
+      const stands = new Map(questions().map((t) => [t.id, noted(t)]));
+      setWritten(Object.fromEntries(Object.entries(written()).filter(([id, e]) => stands.get(Number(id)) === e.over)));
+    }),
+  );
   /** The answer in a question's box: what was written here, else the noted one. */
-  const answerOf = (t: GrillThread) => edits()[t.id] ?? noted(t);
+  const answerOf = (t: GrillThread) => edit(t) ?? noted(t);
   /** Where a question ends up if finished now: an answer written here decides it. */
-  const outcome = (t: GrillThread) => (edits()[t.id]?.trim() ? "answered" : grillStatus(t) === "answered" && t.id in edits() ? "open" : grillStatus(t));
+  const outcome = (t: GrillThread) => (edit(t)?.trim() ? "answered" : grillStatus(t) === "answered" && edit(t) !== undefined ? "open" : grillStatus(t));
   const count = (status: string) => questions().filter((t) => outcome(t) === status).length;
   const close = () => {
     if (!busy()) setOpen(false);
@@ -48,11 +64,11 @@ export function GrillFinishDialog() {
     setError(undefined);
     try {
       // Only what was changed here: the rest is as the server has it.
-      const changed = Object.fromEntries(questions().flatMap((t) => (t.id in edits() && edits()[t.id].trim() !== noted(t) ? [[t.id, edits()[t.id]]] : [])));
+      const changed = Object.fromEntries(questions().flatMap((t) => (edit(t) !== undefined && edit(t)!.trim() !== noted(t) ? [[t.id, edit(t)!]] : [])));
       if (Object.keys(changed).length > 0) await setAnswers(changed);
       await comments.finish(note());
       setNote("");
-      setEdits({});
+      setWritten({});
       setOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -104,7 +120,7 @@ export function GrillFinishDialog() {
                           : "No answer yet. Write one, or leave it open."
                     }
                     value={answerOf(t)}
-                    onInput={(e) => setEdits({ ...edits(), [t.id]: e.currentTarget.value })}
+                    onInput={(e) => setWritten({ ...written(), [t.id]: { text: e.currentTarget.value, over: noted(t) } })}
                   />
                 </li>
               )}

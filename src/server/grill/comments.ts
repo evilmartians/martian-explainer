@@ -1,5 +1,5 @@
 import { renderInline, renderMarkdown } from "../../core/aspect.ts";
-import { grillQuestions, recommendationOf, summarize, type NewGrillQuestion } from "../../core/grill/questions.ts";
+import { commentInfo, grillQuestions, grillStatus, recommendationOf, summarize, type NewGrillQuestion } from "../../core/grill/questions.ts";
 import { hideGrillNotes, splitGrillNotes } from "../../core/grill/notes.ts";
 import type { GrillQuestion, GrillThread } from "../../core/grill/types.ts";
 import type { AgentEvent, CommentEvent, Thread, ThreadsState } from "../../core/types.ts";
@@ -25,6 +25,7 @@ export class GrillComments extends Comments {
 
   /** A new open question: a thread nobody has said anything in yet. */
   ask(question: NewGrillQuestion, by: GrillQuestion["by"]): Thread {
+    this.unfinished();
     const thread = this.addQuestion(question, by);
     this.save();
     this.changed();
@@ -49,6 +50,7 @@ export class GrillComments extends Comments {
    * which is how the page learns that it is done. Asked once at a time.
    */
   findMore() {
+    this.unfinished();
     if (this.more) return;
     this.more = "asked";
     this.queueForAgent({ type: "more", questions: grillQuestions(this.threads).map(summarize) });
@@ -57,6 +59,7 @@ export class GrillComments extends Comments {
 
   /** "No decision" on a question, or "Take up again": of one left like that, or of one another answer made irrelevant. */
   skip(threadId: number, skipped: boolean): Thread {
+    this.unfinished();
     const thread = this.question(threadId);
     if (skipped) thread.grill.skipped = true;
     else {
@@ -74,21 +77,30 @@ export class GrillComments extends Comments {
    * what the decision means for the other questions, as after any answer.
    */
   agree(threadId: number): Thread {
+    this.unfinished();
     const thread = this.question(threadId);
     const recommended = recommendationOf(thread.grill.description);
     if (!recommended) throw new HttpError(400, `question ${threadId} has no recommendation to agree with`);
+    // Only what the button is shown for: a second click, or one that crosses a decision just noted, changes nothing.
+    if (grillStatus(thread) !== "open") throw new HttpError(409, `question ${threadId} is not open any more`);
     this.decide(thread, recommended);
     return this.comment(AGREED, { threadId });
   }
 
   /** The answers as the user wrote or edited them in the "Finish" dialog, by question id; an empty one takes the answer back. */
   setAnswers(answers: Record<string, string>) {
+    this.unfinished();
     for (const [id, answer] of Object.entries(answers)) {
       const thread = grillQuestions(this.threads).find((t) => t.id === Number(id));
       if (thread) this.decide(thread, answer);
     }
     this.save();
     this.changed();
+  }
+
+  /** Once finished, the agent has the answers: what is changed after that it would never learn of. */
+  private unfinished() {
+    if (this.state().finished) throw new HttpError(409, "the grill is finished");
   }
 
   private question(threadId: number): GrillThread {
@@ -100,8 +112,12 @@ export class GrillComments extends Comments {
   /**
    * The decision on a question as it is now; an empty one takes it back, and
    * with it what it meant for the others: the questions it made irrelevant
-   * and the notes it left. Answering a question left with no decision or an
-   * irrelevant one takes it up again.
+   * and the notes it left. A decision that is only changed leaves them: the
+   * new wording mostly means the same for the others, and where it does not,
+   * the reply that changes it says so (`@irrelevant 3: none`, a new
+   * `@note`), and the "Finish" dialog shows which questions are irrelevant.
+   * Answering a question left with no decision or an irrelevant one takes it
+   * up again.
    */
   private decide({ id, grill }: GrillThread, answer: string | null) {
     const text = answer?.trim();
@@ -126,6 +142,8 @@ export class GrillComments extends Comments {
     const thread = grillQuestions(this.threads).find((t) => t.id === threadId);
     if (!thread) return super.answer(threadId, reply);
     const { text, answer, questions, irrelevant, context } = splitGrillNotes(reply);
+    // Once finished, the agent has the list as it was then: a reply that comes after is shown, and notes nothing.
+    if (this.state().finished) return super.answer(threadId, text);
     const other = (id: number) => grillQuestions(this.threads).find((t) => t.id === id && t !== thread)?.grill;
     if (answer !== undefined) this.decide(thread, answer);
     // A question that is already on the list is not asked twice.
@@ -171,16 +189,15 @@ export class GrillComments extends Comments {
     super.undeliver(event);
   }
 
+  /** "Find more questions" goes out with the list as it is when the agent takes it: the user may have gone on answering. */
+  override current<E extends AgentEvent>(event: E): E {
+    if (event.type === "more") return { ...event, questions: grillQuestions(this.threads).map(summarize) };
+    return super.current(event);
+  }
+
   /** For a question also its description and answer, and the other questions. */
   protected override noted(thread: Thread): Partial<CommentEvent> {
-    const question = grillQuestions([thread])[0];
-    if (!question) return super.noted(thread);
-    const { description, answer, context } = question.grill;
-    return {
-      ...super.noted(thread),
-      question: { description, answer, ...(context ? { context: context.map((c) => c.text) } : {}) },
-      others: grillQuestions(this.threads).filter((t) => t !== thread).map(summarize),
-    };
+    return { ...super.noted(thread), ...commentInfo(this.threads, thread.id) };
   }
 
   protected override hide(soFar: string): string {

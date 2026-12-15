@@ -199,7 +199,7 @@ export class Comments {
   wait(timeoutMs: number, signal?: AbortSignal): Promise<AgentEvent> {
     this.touchAgent();
     const next = this.queue.shift();
-    if (next) return Promise.resolve(next);
+    if (next) return Promise.resolve(this.current(next));
     return new Promise((resolve) => {
       const giveUp = () => {
         clearTimeout(timer);
@@ -211,7 +211,7 @@ export class Comments {
       const waiter = (e: AgentEvent) => {
         clearTimeout(timer);
         signal?.removeEventListener("abort", giveUp);
-        resolve(e);
+        resolve(this.current(e));
       };
       signal?.addEventListener("abort", giveUp);
       this.waiters.push(waiter);
@@ -251,7 +251,21 @@ export class Comments {
     this.draftListeners.forEach((l) => l(draft));
   }
 
-  // What a kind of target adds to the review's comments (a grill: grill/comments.ts) goes through these three.
+  // What a kind of target adds to the review's comments goes through these four. A grill (grill/comments.ts) also
+  // wraps `state`, `answer`, `finish`, `wait` and `undeliver`, and adds threads and queues events of its own.
+
+  /**
+   * An event as it goes out to whoever answers it (`wait`, the answerer),
+   * which may be a while after it was queued: a comment with what its thread
+   * has noted by now, not by then.
+   */
+  current<E extends AgentEvent>(event: E): E {
+    if (event.type !== "comment") return event;
+    const thread = this.threads.find((t) => t.id === event.id);
+    if (!thread) return event;
+    const { changes: _then, ...rest } = event;
+    return { ...rest, ...this.noted(thread) } as E;
+  }
 
   /** What a thread has noted so far, for the comment event: its changes. */
   protected noted(thread: Thread): Partial<CommentEvent> {

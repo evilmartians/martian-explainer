@@ -49,3 +49,8 @@ test("formatGrill prints a grill's questions with where each ended up", () => {
   assert.match(text, /· B\?\n\n_\(no decision: the user left it undecided\)_\n/);
   assert.match(text, /· C\?\n\n_\(left open\)_\n$/);
 });
+
+test("the last @answer line holds, also when it takes the decision back", () => {
+  assert.equal(splitGrillNotes("Done.\n\n@answer: Private\n@answer: none").answer, null);
+  assert.equal(splitGrillNotes("Done.\n\n@answer: none\n@answer: Private").answer, "Private");
+});

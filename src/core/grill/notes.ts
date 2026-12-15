@@ -52,7 +52,10 @@ export function splitGrillNotes(answer: string): GrillNotes {
     const kind = m[1].toLowerCase();
     const text = m[3].trim();
     const none = !text || /^none\.?$/i.test(text);
-    if (kind === "answer") notes.answer ??= none ? null : text;
+    if (kind === "answer") {
+      // Read from the end, so the first one met is the last one written: it is the one that holds.
+      if (notes.answer === undefined) notes.answer = none ? null : text;
+    }
     else if (kind === "question") {
       const question = none ? null : composeQuestion(text.split("|"));
       if (question) notes.questions.unshift(question);
