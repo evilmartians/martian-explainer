@@ -1,0 +1,104 @@
+src/ui/components/Diff.tsx
+  s_204885aec22800::t_d5590fc603bfb7 54-59
+codex/skills/mex/SKILL.md
+  s_204885aec22800::t_d5590fc603bfb7 55,62,66,78-98,128
+src/core/review.ts
+  s_204885aec22800::t_d5590fc603bfb7 1,24-25,471
+src/core/slicePages.ts
+  s_204885aec22800::t_d5590fc603bfb7 1-123
+MVP.md
+  s_204885aec22800::t_d5590fc603bfb7 31,39,90-100,103-104,107,124
+src/ui/events.ts
+  s_204885aec22800::t_d5590fc603bfb7 5,16
+DESIGN.md
+  s_204885aec22800::t_d5590fc603bfb7 99,105,107-112
+e2e/slices.spec.ts
+  s_204885aec22800::t_d5590fc603bfb7 1-392
+src/core/diff.ts
+  s_204885aec22800::t_d5590fc603bfb7 214-225,228-236,269,284
+src/core/proposal.test.ts
+  s_204885aec22800::t_d5590fc603bfb7 1-46
+src/core/anchor.ts
+  s_204885aec22800::t_d5590fc603bfb7 4,30-31
+src/core/slice.test.ts
+  s_204885aec22800::t_d5590fc603bfb7 1-206
+src/core/anchor.test.ts
+  s_204885aec22800::t_d5590fc603bfb7 62,64
+e2e/fake-agent/claude
+  s_204885aec22800::t_d5590fc603bfb7 3-5,13,29-31
+  s_204885aec22800::t_bde2c464380fa9 32-33
+src/core/proposal.ts
+  s_204885aec22800::t_d5590fc603bfb7 1-97
+src/core/slice.ts
+  s_204885aec22800::t_d5590fc603bfb7 1-243
+src/skills/mex.md
+  s_204885aec22800::t_d5590fc603bfb7 49,56,60,72-92,122
+src/ui/main.tsx
+  s_204885aec22800::t_d5590fc603bfb7 9,19-20
+src/ui/pages/SlicePage.tsx
+  s_204885aec22800::t_d5590fc603bfb7 1-197
+src/ui/components/FilePane.tsx
+  s_204885aec22800::t_d5590fc603bfb7 9
+src/ui/slices.tsx
+  s_204885aec22800::t_d5590fc603bfb7 1-110
+docs/ARCHITECTURE.md
+  s_204885aec22800::t_d5590fc603bfb7 47,51
+e2e/serve.ts
+  s_204885aec22800::t_d5590fc603bfb7 25
+skills/mex/SKILL.md
+  s_204885aec22800::t_d5590fc603bfb7 54,61,65,77-97,127
+src/ui/viewed.tsx
+  s_204885aec22800::t_d5590fc603bfb7 5,10,22-26,56-58,84-98
+README.md
+  s_204885aec22800::t_d5590fc603bfb7 84,86-88
+src/cli/index.ts
+  s_204885aec22800::t_d5590fc603bfb7 6,12,24-25,33-35,39-42,73-74,179-181,239-276
+  s_204885aec22800::t_1facc31d03c648 277-278
+src/server/index.ts
+  s_204885aec22800::t_d5590fc603bfb7 8-10,21,56-58,90-91,120-121,131,133-136,146-157,161,164,167-168,174-187,190-191,194-198,223,226-229,231,256,268-270,272-273,275-276,279-292,294,376,456-457,462,464,473-476,525-527
+src/core/aspect.ts
+  s_204885aec22800::t_d5590fc603bfb7 236-237,247
+src/ui/components/ThreadList.tsx
+  s_204885aec22800::t_d5590fc603bfb7 8,13,40,46-48,86,91,141-142,178,187,190
+src/ui/styles.css
+  s_204885aec22800::t_d5590fc603bfb7 300,303-318,320-331,333-336,338-340,342-343,347,350-358,360-372,513-515,874,876,885,888,892,913,983,986,1270-1272,3334-3336,3357-3360
+src/ui/components/AskDialog.tsx
+  s_204885aec22800::t_d5590fc603bfb7 3,18-20,23,37,40,74,79
+standalone/mex/SKILL.md
+  s_204885aec22800::t_d5590fc603bfb7 57,64,68,80-100,130
+src/core/types.ts
+  s_204885aec22800::t_d5590fc603bfb7 70,77-79,81-82,84,92-95,105-106,108,110,221
+src/server/explainer.test.ts
+  s_204885aec22800::t_d5590fc603bfb7 41,46,50,52,64,69,88-114
+src/ui/components/Details.tsx
+  s_204885aec22800::t_d5590fc603bfb7 6,10,38,71,119
+src/core/projectFiles.ts
+  s_204885aec22800::t_d5590fc603bfb7 19
+src/server/answerer.ts
+  s_204885aec22800::t_d5590fc603bfb7 6,237,240-241,246
+src/ui/pages/CodePage.tsx
+  s_204885aec22800::t_d5590fc603bfb7 2-3,7,18,27-30,39-41,47-48,55-57,60-65,93-106,209-217,255-260,614-618,622,661-662,723-735,742,745-749,751-758,763-775
+src/ui/threadFocus.ts
+  s_204885aec22800::t_d5590fc603bfb7 15-16,34-35,39,43,46
+  s_204885aec22800::t_b775afd8068ad0 66
+src/ui/App.tsx
+  s_204885aec22800::t_d5590fc603bfb7 1,6-8,16-17,24,28,49,57-59,64,66,68-110,113-130,132,134-137,174,235-300
+src/server/explainer.ts
+  s_204885aec22800::t_d5590fc603bfb7 4-5,30-31,35-36,45-51,55,63-66,72-91,93,102,119,123,145,147,150,155-157,165,169,172-173,177-180,196,204-206
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "be41c633470952ff33304f27fb860ca4875ac848",
+  "prompts": {},
+  "sessions": {
+    "s_204885aec22800": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "95275e33-3b02-4e2b-b46f-6d1a7528d462",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
