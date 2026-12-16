@@ -1,0 +1,17 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "59a8827c6930d587ae1bc0a0baa9980ccbef745a",
+  "prompts": {},
+  "sessions": {
+    "s_2bfecf937d6704": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8c790ccf-c866-4181-adfe-ede27655125e",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
