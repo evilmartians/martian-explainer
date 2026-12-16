@@ -1,0 +1,79 @@
+skills/grill/SKILL.md
+  s_fd4dfa14c8c721::t_502a7b40a017e4 64
+  s_fd4dfa14c8c721::t_6cba1e16d3ad16 55-56,70
+  s_fd4dfa14c8c721::t_7caa27cc2c4bf7 93
+  s_fd4dfa14c8c721::t_ba0930244feb2e 95
+src/server/grill/comments.test.ts
+  s_fd4dfa14c8c721::t_7caa27cc2c4bf7 207
+  s_fd4dfa14c8c721::t_1cab920343c2aa 27,41,43
+  s_fd4dfa14c8c721::t_3f6a47a054d013 3,37-40,42
+  s_fd4dfa14c8c721::t_ba0930244feb2e 64,101-110,113,165
+src/server/grill/brief.ts
+  s_fd4dfa14c8c721::t_502a7b40a017e4 34
+  s_fd4dfa14c8c721::t_7caa27cc2c4bf7 20,26
+src/ui/grill/GrillFinishDialog.tsx
+  s_fd4dfa14c8c721::t_7caa27cc2c4bf7 16
+src/ui/icons.tsx
+  s_fd4dfa14c8c721::t_502a7b40a017e4 43
+src/core/grill/render.test.ts
+  s_fd4dfa14c8c721::t_1cab920343c2aa 6
+  s_fd4dfa14c8c721::t_48c2b38936f79d 9-10
+  s_fd4dfa14c8c721::t_7caa27cc2c4bf7 37
+src/server/grill/comments.ts
+  s_fd4dfa14c8c721::t_1cab920343c2aa 26
+  s_fd4dfa14c8c721::t_ba0930244feb2e 67-68,71-72
+  s_fd4dfa14c8c721::t_3f6a47a054d013 23-25,27-28
+  s_fd4dfa14c8c721::t_7caa27cc2c4bf7 9,79
+src/core/grill/render.ts
+  s_fd4dfa14c8c721::t_502a7b40a017e4 10-11
+  s_fd4dfa14c8c721::t_48c2b38936f79d 27
+e2e/grill.spec.ts
+  s_fd4dfa14c8c721::t_1cab920343c2aa 143
+  s_fd4dfa14c8c721::t_6cba1e16d3ad16 142
+  s_fd4dfa14c8c721::t_ba0930244feb2e 61,63-67
+  s_fd4dfa14c8c721::t_48c2b38936f79d 144
+  s_fd4dfa14c8c721::t_7caa27cc2c4bf7 79,82,86,91
+src/ui/grill/GrillPage.tsx
+  s_fd4dfa14c8c721::t_ba0930244feb2e 8,19,202
+  s_fd4dfa14c8c721::t_7caa27cc2c4bf7 18,197
+src/core/grill/types.ts
+  s_fd4dfa14c8c721::t_502a7b40a017e4 30
+  s_fd4dfa14c8c721::t_ba0930244feb2e 22-23,45
+docs/ARCHITECTURE.md
+  s_fd4dfa14c8c721::t_7caa27cc2c4bf7 71
+  s_fd4dfa14c8c721::t_502a7b40a017e4 77
+src/ui/grill/api.ts
+  s_fd4dfa14c8c721::t_7caa27cc2c4bf7 21
+  s_fd4dfa14c8c721::t_ba0930244feb2e 24-25
+src/core/grill/questions.ts
+  s_fd4dfa14c8c721::t_ba0930244feb2e 9
+  s_fd4dfa14c8c721::t_7caa27cc2c4bf7 111
+src/ui/grill/grill.css
+  s_fd4dfa14c8c721::t_502a7b40a017e4 128,132-133
+  s_fd4dfa14c8c721::t_3f6a47a054d013 117,122
+  s_fd4dfa14c8c721::t_6cba1e16d3ad16 95-99,102-103,105-107,109-111,113-115,120
+  s_fd4dfa14c8c721::t_ec3a5d802f0e8e 116,123-127,129,135-140
+  s_fd4dfa14c8c721::t_48c2b38936f79d 100-101,130-131
+src/server/grill/routes.ts
+  s_fd4dfa14c8c721::t_7caa27cc2c4bf7 25
+  s_fd4dfa14c8c721::t_ba0930244feb2e 26,50,52
+fixtures/grill/01/threads.json
+  s_fd4dfa14c8c721::t_48c2b38936f79d 28,43,76
+  s_fd4dfa14c8c721::t_6cba1e16d3ad16 27,42,75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "15f3b1d497aac8d091d2162cfbadbd59fb3290cd",
+  "prompts": {},
+  "sessions": {
+    "s_fd4dfa14c8c721": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dfeb2a97-19d6-48e1-bc56-8fcb690ccf29",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
