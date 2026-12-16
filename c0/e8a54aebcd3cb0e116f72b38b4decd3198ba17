@@ -1,0 +1,19 @@
+src/server/acpSession.ts
+  s_9c45e396596b75::t_a5c8bd99c9f576 46-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c0e8a54aebcd3cb0e116f72b38b4decd3198ba17",
+  "prompts": {},
+  "sessions": {
+    "s_9c45e396596b75": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "910060b5-69e1-4d61-8790-94bef47d3894",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
