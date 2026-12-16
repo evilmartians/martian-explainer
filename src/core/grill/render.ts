@@ -24,7 +24,7 @@ const described = markdown({
       const mark =
         option.level === "low"
           ? ""
-          : `<span class="grill-option-complexity"><span class="grill-option-level ${option.level}">${option.level === "high" ? "High" : "Medium"} complexity</span>${option.why ? ` <span>${this.parser.parseInline(inline(option.why))}</span>` : ""}</span>`;
+          : `<span class="grill-option-complexity"><span class="grill-option-level ${option.level}">${option.level === "high" ? "High" : "Medium"} complexity${option.why ? "." : ""}</span>${option.why ? ` <span>${this.parser.parseInline(inline(option.why))}</span>` : ""}</span>`;
       if (mark) tokens.push({ type: "html", raw: mark, text: ` ${mark}`, block: false } as Tokens.HTML);
       return `<li>${this.parser.parse([{ ...first, tokens } as Token, ...rest], item.loose)}</li>\n`;
     },

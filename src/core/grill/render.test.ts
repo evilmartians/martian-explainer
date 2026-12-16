@@ -6,7 +6,7 @@ import { renderDescription } from "./render.ts";
 /** The rendered description with the warnings shortened: `{medium: <reason>}`, `{high: <reason>}`. */
 const shown = (markdown: string) =>
   renderDescription(markdown).replace(
-    /<span class="grill-option-complexity"><span class="grill-option-level (medium|high)">(Medium|High) complexity<\/span>(?: <span>(.*?)<\/span>)?<\/span>/g,
+    /<span class="grill-option-complexity"><span class="grill-option-level (medium|high)">(Medium|High) complexity(?:<\/span>|\.<\/span> <span>(.*?)<\/span>)<\/span>/g,
     (_, level: string, title: string, why = "") => (assert.equal(title.toLowerCase(), level), `{${level}: ${why}}`),
   );
 

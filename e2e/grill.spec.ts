@@ -140,7 +140,7 @@ test("an answer can make another question irrelevant: it is labelled, says why a
   // The options of a question are a list.
   await expect(page.locator(".grill-question").first().locator(".grill-question-description li")).toHaveText(["Private only", /^Private, with an opt-in "share with team"/]);
   // A costly option says so under its text, and why.
-  await expect(page.locator(".grill-question").first().locator(".grill-option-complexity")).toHaveText(["High complexity Requires a filter_shares table and permission checks on every read."]);
+  await expect(page.locator(".grill-question").first().locator(".grill-option-complexity")).toHaveText(["High complexity. Requires a filter_shares table and permission checks on every read."]);
 
   await post(`${grill.url}api/threads/${id("Do we migrate")}/answer`, { text: `No migration.\n\n@answer: No\n@irrelevant ${id("Is there a limit")}: nothing is migrated, so the lists stay short.` });
   const moot = page.locator(".grill-question").last();

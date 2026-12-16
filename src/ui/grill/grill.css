@@ -113,19 +113,13 @@
 .grill-question-description strong {
   font-weight: 500;
 }
-/* The predicted complexity of an option, under its text: a small bar graph with the level, and the reason. Nothing for a low one. */
+/* The predicted complexity of an option, under its text: a small bar graph with the level and the reason, on one line. Nothing for a low one. */
 .grill-option-complexity {
   display: block;
   margin-top: 2px;
   font-size: 13px;
   line-height: 18px;
   color: var(--fg-muted);
-}
-.grill-option-complexity > span {
-  display: block;
-}
-.grill-option-level + span {
-  margin-top: 2px;
 }
 /* Three bars, all of them filled for high and two for medium: the mask has the bars, the background their colours. */
 .grill-option-level::before {
