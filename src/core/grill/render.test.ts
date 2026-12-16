@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { recommendationOf, takeComplexity } from "./questions.ts";
 import { renderDescription } from "./render.ts";
 
-/** The rendered description with the warning signs shortened: `{medium: <reason>}`, `{high: <reason>}`. */
+/** The rendered description with the warnings shortened: `{medium: <reason>}`, `{high: <reason>}`. */
 const shown = (markdown: string) =>
   renderDescription(markdown).replace(
-    /<span class="grill-costly (medium|high)" tabindex="0"><span class="grill-costly-tip" role="tooltip"><strong>(Moderate|High) implementation complexity<\/strong>(?:<br>)?(.*?)<\/span><\/span>/g,
-    (_, level: string, title: string, why: string) => (assert.equal(title, level === "high" ? "High" : "Moderate"), `{${level}: ${why}}`),
+    /<span class="grill-option-complexity"><span class="grill-option-level (medium|high)">(Medium|High) complexity<\/span>(?: <span>(.*?)<\/span>)?<\/span>/g,
+    (_, level: string, title: string, why = "") => (assert.equal(title.toLowerCase(), level), `{${level}: ${why}}`),
   );
 
 test("options of medium and high complexity are marked after their text, a low one is not", () => {
@@ -34,7 +34,7 @@ test("a marker may stand in the option's bold; a link is not a marker", () => {
   assert.equal(takeComplexity("[lowest] price"), null);
 });
 
-test("the recommendation, and the answer \"Agree\" makes of it, carry no marker", () => {
+test("the recommendation, and the answer \"Accept recommendation\" makes of it, carry no marker", () => {
   const description = "Which?\n\n- [high: a[0] moves] shared\n\n**Recommended:** [high: a[0] moves] shared,\nfor all\n\nMore.";
   assert.equal(recommendationOf(description), "shared, for all");
   assert.match(renderDescription(description), /<strong>Recommended:<\/strong> shared,\nfor all<\/p>/);

@@ -6,7 +6,7 @@ import type { GrillCommentInfo, GrillStatus, GrillSummary, GrillThread } from ".
 
 /**
  * Where a question stands. A question another answer made moot is irrelevant
- * whatever was said on it before; an answer outranks "No decision". Answering
+ * whatever was said on it before; an answer outranks `skipped`. Answering
  * a question takes both marks off it (see `GrillComments.decide`).
  */
 export function grillStatus(thread: Thread): GrillStatus {
@@ -108,7 +108,7 @@ export function plainRecommendation(description: string): string {
 
 /**
  * What the agent recommends for a question: the paragraph of its description
- * that starts with `Recommended:`. It is what "Agree" notes as the answer.
+ * that starts with `Recommended:`. It is what "Accept recommendation" notes as the answer.
  */
 export function recommendationOf(description: string | undefined): string | undefined {
   if (!description) return undefined;

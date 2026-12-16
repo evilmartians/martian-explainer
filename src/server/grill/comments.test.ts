@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { GrillComments } from "./comments.ts";
@@ -24,7 +24,7 @@ test("a grill's question is a thread from the start; an answer notes the decisio
   assert.equal(first.grill!.answerHtml, "Filters are <code>private</code>.");
   assert.deepEqual(second.anchor, { kind: "grill", title: "Do admins see them?" });
   assert.equal(second.grill!.description, "It matters for the admin panel.\n\n- [low] no\n- [medium] read-only\n\n**Recommended:** no, until sharing exists");
-  assert.match(second.grill!.descriptionHtml!, /<ul>\s*<li>no<\/li>\s*<li>read-only <span class="grill-costly medium".*<\/span><\/li>\s*<\/ul>/);
+  assert.match(second.grill!.descriptionHtml!, /<ul>\s*<li>no<\/li>\s*<li>read-only <span class="grill-option-complexity">.*<\/span><\/li>\s*<\/ul>/);
   assert.equal(second.grill!.by, "agent");
   assert.equal(rest.length, 0, "a question that is on the list is not asked again");
 
@@ -34,6 +34,13 @@ test("a grill's question is a thread from the start; an answer notes the decisio
   comments.answer(asked.id, "Open again.\n\n@answer: none");
   assert.equal(comments.state().threads[0].grill!.answer, undefined);
   assert.equal(new GrillComments(dir).state().threads.length, 2, "saved with the threads");
+
+  // A saved question is rendered anew when the grill is opened.
+  const file = path.join(dir, "threads.json");
+  const saved = JSON.parse(await readFile(file, "utf8"));
+  saved.threads[0].grill.descriptionHtml = "<p>old</p>";
+  await writeFile(file, JSON.stringify(saved));
+  assert.match(new GrillComments(dir).state().threads[0].grill!.descriptionHtml!, /<strong>Recommended:<\/strong> private/);
 });
 
 test("agreeing notes the recommendation as the answer and says so in the chat, for the agent to look at the other questions", async () => {
@@ -54,7 +61,7 @@ test("nothing about the questions is changed once the grill is finished", async 
   const asked = comments.ask({ title: "Private or shared?", description: "**Recommended:** private" }, "agent");
   comments.finish();
   assert.throws(() => comments.agree(asked.id), /finished/);
-  assert.throws(() => comments.skip(asked.id, true), /finished/);
+  assert.throws(() => comments.reopen(asked.id), /finished/);
   assert.throws(() => comments.ask({ title: "One more?" }, "user"), /finished/);
   assert.throws(() => comments.setAnswers({ [asked.id]: "shared" }), /finished/);
   // A reply that comes after is shown without its notes, and notes nothing.
@@ -91,14 +98,19 @@ test("a comment goes out with its question and the others as they are then, not 
   assert.equal(event.others[0].status, "answered");
 });
 
-test("a skipped question is taken up again by answering it, and finishing reports every question", async () => {
-  const comments = new GrillComments(await mkdtemp(path.join(tmpdir(), "mex-")));
-  const [a, b, c] = ["A?", "B?", "C?"].map((title) => comments.ask({ title }, "user"));
-  comments.skip(a.id, true);
-  comments.skip(b.id, true);
+test("a question saved as skipped is taken up again by answering it, and finishing reports every question", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const old = new GrillComments(dir);
+  const [a, b, c] = ["A?", "B?", "C?"].map((title) => old.ask({ title }, "user"));
+  // Only a grill of an earlier version has such questions.
+  const file = path.join(dir, "threads.json");
+  const saved = JSON.parse(await readFile(file, "utf8"));
+  for (const i of [0, 1]) saved.threads[i].grill.skipped = true;
+  await writeFile(file, JSON.stringify(saved));
+  const comments = new GrillComments(dir);
   comments.answer(b.id, "Done.\n\n@answer: Yes");
   assert.equal(comments.state().threads[1].grill!.skipped, undefined);
-  assert.throws(() => comments.skip(99, true), /no question 99/);
+  assert.throws(() => comments.reopen(99), /no question 99/);
   // The finish dialog's edits: C is answered there, B's answer is emptied.
   comments.setAnswers({ [c.id]: " No ", [b.id]: "  " });
   comments.finish("Plan it.");
@@ -150,7 +162,7 @@ test("an answer may make other questions irrelevant; taking one up again or answ
   const state = () => comments.state().threads.map((t) => t.grill!.irrelevant);
   assert.deepEqual(state(), [undefined, { reason: "nothing is shared", by: a.id }, { reason: "nothing is shared", by: a.id }]);
 
-  comments.skip(b.id, false); // "Take up again"
+  comments.reopen(b.id); // "Take up again"
   comments.answer(c.id, "Ok.\n\n@answer: Yes, by link");
   assert.deepEqual(state(), [undefined, undefined, undefined]);
   comments.answer(a.id, `Marked again.\n\n@irrelevant ${c.id}: nothing is shared`);
@@ -192,7 +204,7 @@ test("a decision that adds much complexity carries a warning, until the decision
   comments.answer(id, "It depends.\n\n@complexity: needs an ACL");
   assert.equal(grill().complexity, undefined, "nothing is decided yet");
 
-  // "Agree" notes the answer at once; the reply to it brings the warning without an `@answer` of its own.
+  // "Accept recommendation" notes the answer at once; the reply to it brings the warning without an `@answer` of its own.
   comments.agree(id);
   comments.answer(id, "Shared it is.\n\n@complexity: needs an `acl` table; private filters would not");
   assert.deepEqual(grill().complexity, { level: "high", text: "needs an `acl` table; private filters would not", html: "needs an <code>acl</code> table; private filters would not" });

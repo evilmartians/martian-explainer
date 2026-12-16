@@ -6,7 +6,7 @@ import type { GrillQuestion, GrillThread } from "../../core/grill/types.ts";
 import type { AgentEvent, CommentEvent, Thread, ThreadsState } from "../../core/types.ts";
 import { Comments, HttpError } from "../comments.ts";
 
-/** What "Agree" says in the chat of its question. */
+/** What "Accept recommendation" says in the chat of its question. */
 export const AGREED = "I agree with the recommendation.";
 
 /**
@@ -19,6 +19,12 @@ export const AGREED = "I agree with the recommendation.";
 export class GrillComments extends Comments {
   /** "Find more questions": `asked` until a `mex wait` takes the event, `taken` until the agent's next `mex wait`, which means it is done looking. */
   private more: "asked" | "taken" | undefined;
+
+  constructor(roundDir: string) {
+    super(roundDir);
+    // Rendered anew: a grill saved by an earlier version is shown as this one shows it.
+    for (const { grill } of grillQuestions(this.threads)) if (grill.description) grill.descriptionHtml = renderDescription(grill.description);
+  }
 
   override state(): Omit<ThreadsState, "round" | "agent" | "finishTaken"> {
     return { ...super.state(), ...(this.more ? { findingMore: this.more } : {}) };
@@ -58,22 +64,19 @@ export class GrillComments extends Comments {
     this.changed();
   }
 
-  /** "No decision" on a question, or "Take up again": of one left like that, or of one another answer made irrelevant. */
-  skip(threadId: number, skipped: boolean): Thread {
+  /** "Take up again": of a question another answer made irrelevant, or of one saved as left with no decision. */
+  reopen(threadId: number): Thread {
     this.unfinished();
     const thread = this.question(threadId);
-    if (skipped) thread.grill.skipped = true;
-    else {
-      delete thread.grill.skipped;
-      delete thread.grill.irrelevant;
-    }
+    delete thread.grill.skipped;
+    delete thread.grill.irrelevant;
     this.save();
     this.changed();
     return thread;
   }
 
   /**
-   * "Agree": the agent's recommendation becomes the answer at once. It is
+   * "Accept recommendation": the agent's recommendation becomes the answer at once. It is
    * also said in the question's chat, so that whoever answers there looks at
    * what the decision means for the other questions, as after any answer.
    */

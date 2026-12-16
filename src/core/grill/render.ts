@@ -7,8 +7,8 @@ import { plainRecommendation, takeComplexity } from "./questions.ts";
 
 /**
  * The options are list items that may start with their predicted complexity
- * (see `takeComplexity`), shown after their text: a warning sign with the
- * reason in its tooltip, amber for a medium one and red for a high one.
+ * (see `takeComplexity`), shown as a badge after their text, amber for a
+ * medium one and red for a high one, with the reason under it.
  * Nothing for a low one: a mark on every option is clutter, and the ones worth
  * noticing are the costly ones.
  */
@@ -21,11 +21,10 @@ const described = markdown({
       if (!option) return false;
       const inline = (source: string) => Lexer.lexInline(source, this.parser.options);
       const tokens: Token[] = inline(option.text);
-      // The tooltip is an element, not a `title`: it opens at once, also from the keyboard, and the reason keeps its markdown.
       const mark =
         option.level === "low"
           ? ""
-          : `<span class="grill-costly ${option.level}" tabindex="0"><span class="grill-costly-tip" role="tooltip"><strong>${option.level === "high" ? "High" : "Moderate"} implementation complexity</strong>${option.why ? `<br>${this.parser.parseInline(inline(option.why))}` : ""}</span></span>`;
+          : `<span class="grill-option-complexity"><span class="grill-option-level ${option.level}">${option.level === "high" ? "High" : "Medium"} complexity</span>${option.why ? ` <span>${this.parser.parseInline(inline(option.why))}</span>` : ""}</span>`;
       if (mark) tokens.push({ type: "html", raw: mark, text: ` ${mark}`, block: false } as Tokens.HTML);
       return `<li>${this.parser.parse([{ ...first, tokens } as Token, ...rest], item.loose)}</li>\n`;
     },

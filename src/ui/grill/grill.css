@@ -92,56 +92,52 @@
   margin: 6px 0;
   padding-left: 20px;
 }
-/* The predicted complexity of an option, after its text: a warning sign, amber for a medium one and red for a high one, nothing for a low one. */
-/* The tooltip is placed from the option, not from the sign, so it stays in the block wherever the text ends. */
-.grill-question-description li:has(> .grill-costly, > p > .grill-costly) {
-  position: relative;
-}
-.grill-costly {
-  margin-left: 2px;
-  border-radius: var(--radius-sm);
-  color: var(--danger);
-  cursor: help;
-}
-.grill-costly.medium {
-  color: var(--attention);
-}
-/* Gravity UI `triangle-exclamation-fill`; a mask, as the sign comes in the description's saved HTML. */
-.grill-costly::before {
-  content: "";
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  vertical-align: -3px;
-  background: currentColor;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='M5.835 2.244c.963-1.665 3.367-1.665 4.33 0l4.916 8.505c.964 1.666-.24 3.751-2.164 3.751H3.083c-1.925 0-3.128-2.085-2.165-3.751zM8 5a.75.75 0 0 1 .75.75v2a.75.75 0 1 1-1.5 0v-2A.75.75 0 0 1 8 5m1 5.75a1 1 0 1 1-2 0 1 1 0 0 1 2 0'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-.grill-costly-tip {
-  position: absolute;
-  z-index: 5;
-  top: calc(100% + 4px);
-  left: 0;
-  width: max-content;
-  max-width: min(400px, 100%);
-  padding: 8px 12px;
-  border-radius: var(--radius);
-  background: var(--bg);
-  box-shadow: var(--shadow-menu);
+/* The options: the text to read, darker than what is around it, with room between them. */
+.grill-question-description > ul,
+.grill-question-description > ol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+  padding-left: 18px;
   color: var(--fg);
+}
+.grill-question-description > ul > li::marker {
+  font-size: 0.75em;
+  color: var(--fg-muted);
+}
+.grill-question-description > ul > li > p,
+.grill-question-description > ol > li > p {
+  margin: 0;
+}
+.grill-question-description strong {
+  font-weight: 500;
+}
+/* The predicted complexity of an option: a badge after its text, and the reason under it. Nothing for a low one. */
+.grill-option-complexity {
   font-size: 13px;
   line-height: 18px;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 150ms var(--ease-out);
+  color: var(--fg-muted);
 }
-.grill-costly:hover > .grill-costly-tip,
-.grill-costly:focus-visible > .grill-costly-tip {
-  opacity: 1;
+.grill-option-level {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--danger) 12%, var(--bg));
+  color: color-mix(in srgb, var(--danger) 75%, var(--fg));
+  white-space: nowrap;
 }
-/* A set-aside question is dimmed, which would leave its tooltip see-through. */
-.grill-question.skipped > .grill-question-description:has(.grill-costly:hover, .grill-costly:focus-visible),
-.grill-question.irrelevant > .grill-question-description:has(.grill-costly:hover, .grill-costly:focus-visible) {
-  opacity: 1;
+.grill-option-level.medium {
+  background: var(--attention-bg);
+  color: color-mix(in srgb, var(--attention) 75%, var(--fg));
+}
+.grill-option-level + span {
+  display: block;
+  margin-top: 2px;
+}
+.grill-option-complexity code {
+  color: var(--fg);
 }
 .grill-question-head {
   display: flex;
@@ -182,8 +178,6 @@
 .grill-question-description {
   margin-top: 6px;
   color: var(--fg-muted);
-  font-size: 15px;
-  line-height: 22px;
 }
 .grill-question-description > :last-child {
   margin-bottom: 0;

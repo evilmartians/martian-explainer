@@ -19,15 +19,15 @@ export type GrillThread = Thread & { anchor: GrillAnchor; grill: GrillQuestion }
 /**
  * An open question about a grilled idea, beyond its title. It is `irrelevant`
  * when another answer made it moot, `answered` once it has an `answer`,
- * `skipped` when the user left it with "No decision", `open` otherwise
- * (see `grillStatus`). Whoever answers the thread notes the answer when the
+ * `skipped` when it was left with no decision (only in a grill of an earlier
+ * version, which had a button for it), `open` otherwise (see `grillStatus`). Whoever answers the thread notes the answer when the
  * user has decided (`@answer:`, see notes.ts); the user can also write it in
  * the "Finish" dialog.
  */
 export interface GrillQuestion {
   /** What is to be decided and why it matters, with the options (each starting with its predicted complexity, `[low]`, `[medium: <why>]` or `[high: <why>]`) and a recommendation; markdown. */
   description?: string;
-  /** `description` rendered, a medium or high complexity of an option as a warning sign; filled in by the server. */
+  /** `description` rendered, a medium or high complexity of an option as a badge, with the reason; filled in by the server. */
   descriptionHtml?: string;
   /** Who asked: the agent (at the start, or as a follow-up of an answer) or the user. */
   by: "agent" | "user";
@@ -42,7 +42,7 @@ export interface GrillQuestion {
    * answer, and stays when the user edits the answer in the "Finish" dialog.
    */
   complexity?: { level: "medium" | "high"; text: string; /** `text` rendered as inline markdown; filled in by the server. */ html: string };
-  /** Left with "No decision": it does not matter, or the agent may decide. */
+  /** Left with no decision, in a grill of an earlier version: it does not matter, or the agent may decide. Nothing sets it any more. */
   skipped?: boolean;
   /**
    * The answer to another question made this one moot: why, and the id of

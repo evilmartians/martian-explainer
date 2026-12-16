@@ -5,7 +5,7 @@ import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
 import { CommentThread } from "../components/CommentThread.tsx";
 import { CheckIcon, ChevronRightIcon, PlusIcon, TriangleExclamationIcon, XmarkIcon } from "../icons.tsx";
-import { agree, askQuestion, findMoreQuestions, skip, useGrillInfo } from "./api.ts";
+import { agree, askQuestion, findMoreQuestions, reopen, useGrillInfo } from "./api.ts";
 import "./grill.css";
 
 /**
@@ -15,9 +15,8 @@ import "./grill.css";
  * user has decided; the agent then notes the answer, which shows in the
  * block, and may add the questions the answer opens to the end of the list.
  * The chat stays, so an answer can be changed by saying so. A question can
- * also be answered in one click with "Agree", which takes the agent's
- * recommendation, or left with "No decision", and the user can add questions
- * of their own. An answer
+ * also be answered in one click with "Accept recommendation", which takes the agent's
+ * recommendation, and the user can add questions of their own. An answer
  * may make other questions irrelevant: those are labelled, say why, and move
  * to the end of the list, where "Take up again" brings one back. An answer
  * may also leave a note on a question it bears on: what it means for it. A
@@ -195,15 +194,12 @@ function Question(props: { thread: GrillThread; number: number; open: boolean; o
             {/* The server refuses a second click, or one on a question decided meanwhile. */}
             <Show when={recommendationOf(t().grill.description)}>
               <button class="button" title="Take the recommendation as the answer" onClick={() => void agree(t().id).catch(() => {})}>
-                Agree
+                Accept recommendation
               </button>
             </Show>
-            <button class="button" title="Leave it undecided: it does not matter, or the agent may decide" onClick={() => void skip(t().id, true)}>
-              No decision
-            </button>
           </Show>
           <Show when={status() === "skipped" || status() === "irrelevant"}>
-            <button class="button" onClick={() => void skip(t().id, false)}>
+            <button class="button" onClick={() => void reopen(t().id)}>
               Take up again
             </button>
           </Show>
