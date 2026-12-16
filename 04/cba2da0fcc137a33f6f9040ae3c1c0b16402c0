@@ -1,0 +1,30 @@
+src/core/grill/render.ts
+  s_fd4dfa14c8c721::t_7495a4f10e3564 10-11
+docs/ARCHITECTURE.md
+  s_fd4dfa14c8c721::t_7495a4f10e3564 71,77
+src/ui/grill/grill.css
+  s_fd4dfa14c8c721::t_7495a4f10e3564 116,124-125,130-143
+  s_fd4dfa14c8c721::t_4bc45299eb2d6e 118-119
+skills/grill/SKILL.md
+  s_fd4dfa14c8c721::t_7495a4f10e3564 64
+src/server/grill/brief.ts
+  s_fd4dfa14c8c721::t_7495a4f10e3564 34
+src/core/grill/types.ts
+  s_fd4dfa14c8c721::t_7495a4f10e3564 30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "04cba2da0fcc137a33f6f9040ae3c1c0b16402c0",
+  "prompts": {},
+  "sessions": {
+    "s_fd4dfa14c8c721": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dfeb2a97-19d6-48e1-bc56-8fcb690ccf29",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
