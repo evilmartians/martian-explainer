@@ -1,0 +1,21 @@
+src/ui/grill/GrillPage.tsx
+  s_fd4dfa14c8c721::t_bce6e66749a411 114-115
+e2e/grill.spec.ts
+  s_fd4dfa14c8c721::t_bce6e66749a411 40,82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4e0fbe15aad3d136334b7ea8db158161a51f7c7d",
+  "prompts": {},
+  "sessions": {
+    "s_fd4dfa14c8c721": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dfeb2a97-19d6-48e1-bc56-8fcb690ccf29",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
