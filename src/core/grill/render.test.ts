@@ -26,9 +26,9 @@ test("the recommended option stands out, with the reason under it", () => {
   const badge = '<span class="grill-option-recommended">Recommended</span>';
   assert.equal(
     renderDescription("- [low, recommended: Only a `user_id`.] private\n- [recommended] b"),
-    `<ul>\n<li><strong>private</strong> ${badge} <span class="grill-complexity"><span>Only a <code>user_id</code>.</span></span></li>\n<li><strong>b</strong> ${badge}</li>\n</ul>\n`,
+    `<ul>\n<li><strong>private</strong>&nbsp;${badge} <span class="grill-complexity"><span>Only a <code>user_id</code>.</span></span></li>\n<li><strong>b</strong>&nbsp;${badge}</li>\n</ul>\n`,
   );
-  assert.equal(shown("- [Recommended, high: a new table] a"), `<ul>\n<li><strong>a</strong> ${badge} {high: a new table}</li>\n</ul>\n`);
+  assert.equal(shown("- [Recommended, high: a new table] a"), `<ul>\n<li><strong>a</strong>&nbsp;${badge} {high: a new table}</li>\n</ul>\n`);
   assert.deepEqual(takeMarker("[medium, recommended: why] a"), { level: "medium", recommended: true, why: "why", text: "a" });
 });
 

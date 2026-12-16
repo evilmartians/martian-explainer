@@ -25,7 +25,7 @@
       ],
       "grill": {
         "description": "The task says a filter \"belongs to the user\", but support leads asked for shared ones in ORD-98.\n\n- [low, recommended: Requires only a `user_id` column. No ACL is needed.] Private only\n- [high: Requires a `filter_shares` table and permission checks on every read.] Private, with an opt-in \"share with team\"",
-        "descriptionHtml": "<p>The task says a filter &quot;belongs to the user&quot;, but support leads asked for shared ones in ORD-98.</p>\n<ul>\n<li><strong>Private only</strong> <span class=\"grill-option-recommended\">Recommended</span> <span class=\"grill-complexity\"><span>Requires only a <code>user_id</code> column. No ACL is needed.</span></span></li>\n<li>Private, with an opt-in &quot;share with team&quot; <span class=\"grill-complexity\"><span class=\"grill-complexity-level high\">High complexity.</span> <span>Requires a <code>filter_shares</code> table and permission checks on every read.</span></span></li>\n</ul>\n",
+        "descriptionHtml": "<p>The task says a filter &quot;belongs to the user&quot;, but support leads asked for shared ones in ORD-98.</p>\n<ul>\n<li><strong>Private only</strong>&nbsp;<span class=\"grill-option-recommended\">Recommended</span> <span class=\"grill-complexity\"><span>Requires only a <code>user_id</code> column. No ACL is needed.</span></span></li>\n<li>Private, with an opt-in &quot;share with team&quot; <span class=\"grill-complexity\"><span class=\"grill-complexity-level high\">High complexity.</span> <span>Requires a <code>filter_shares</code> table and permission checks on every read.</span></span></li>\n</ul>\n",
         "by": "agent",
         "answer": "Saved filters are private to the user who made them; no sharing in this task.",
         "answerHtml": "Saved filters are private to the user who made them; no sharing in this task."
@@ -40,7 +40,7 @@
       "messages": [],
       "grill": {
         "description": "A filter may reference a customer id that no longer exists.\n\n- [low] Drop that condition silently\n- [medium, recommended: The dropdown and the filter query both need a broken state, but nothing the user saved disappears.] Keep the filter and show it as broken\n- [low] Delete the filter",
-        "descriptionHtml": "<p>A filter may reference a customer id that no longer exists.</p>\n<ul>\n<li>Drop that condition silently</li>\n<li><strong>Keep the filter and show it as broken</strong> <span class=\"grill-option-recommended\">Recommended</span> <span class=\"grill-complexity\"><span class=\"grill-complexity-level medium\">Medium complexity.</span> <span>The dropdown and the filter query both need a broken state, but nothing the user saved disappears.</span></span></li>\n<li>Delete the filter</li>\n</ul>\n",
+        "descriptionHtml": "<p>A filter may reference a customer id that no longer exists.</p>\n<ul>\n<li>Drop that condition silently</li>\n<li><strong>Keep the filter and show it as broken</strong>&nbsp;<span class=\"grill-option-recommended\">Recommended</span> <span class=\"grill-complexity\"><span class=\"grill-complexity-level medium\">Medium complexity.</span> <span>The dropdown and the filter query both need a broken state, but nothing the user saved disappears.</span></span></li>\n<li>Delete the filter</li>\n</ul>\n",
         "by": "agent",
         "skipped": true
       }
@@ -73,7 +73,7 @@
       "messages": [],
       "grill": {
         "description": "Private filters still raise it for the admin panel.\n\n- [low, recommended: Nothing to show until sharing exists.] No\n- [medium: Requires a second, read-only path in the admin panel.] Read-only",
-        "descriptionHtml": "<p>Private filters still raise it for the admin panel.</p>\n<ul>\n<li><strong>No</strong> <span class=\"grill-option-recommended\">Recommended</span> <span class=\"grill-complexity\"><span>Nothing to show until sharing exists.</span></span></li>\n<li>Read-only <span class=\"grill-complexity\"><span class=\"grill-complexity-level medium\">Medium complexity.</span> <span>Requires a second, read-only path in the admin panel.</span></span></li>\n</ul>\n",
+        "descriptionHtml": "<p>Private filters still raise it for the admin panel.</p>\n<ul>\n<li><strong>No</strong>&nbsp;<span class=\"grill-option-recommended\">Recommended</span> <span class=\"grill-complexity\"><span>Nothing to show until sharing exists.</span></span></li>\n<li>Read-only <span class=\"grill-complexity\"><span class=\"grill-complexity-level medium\">Medium complexity.</span> <span>Requires a second, read-only path in the admin panel.</span></span></li>\n</ul>\n",
         "by": "agent"
       }
     },

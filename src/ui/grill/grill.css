@@ -113,9 +113,8 @@
 .grill-question-description strong {
   font-weight: 500;
 }
-/* The option the agent would take. */
+/* The option the agent would take. Not an inline-block: a line may break before one of those, even after a no-break space. */
 .grill-option-recommended {
-  display: inline-block;
   margin-left: 6px;
   padding: 1px 8px;
   border-radius: 999px;

@@ -24,7 +24,8 @@ const described = markdown({
       const tokens: Token[] = inline(option.text);
       if (option.recommended) {
         tokens.unshift(html("<strong>"));
-        tokens.push(html('</strong> <span class="grill-option-recommended">Recommended</span>'));
+        // Held to the last word, so that the badge never stands on a line alone.
+        tokens.push(html('</strong>&nbsp;<span class="grill-option-recommended">Recommended</span>'));
       }
       const level = option.level === "high" ? "High" : option.level === "medium" ? "Medium" : "";
       const said = [
