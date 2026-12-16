@@ -1,3 +1,4 @@
+import JSON5 from "json5";
 import { jsonLines, projectPath, type AgentSession, type OpenSession } from "./session.ts";
 
 /** An agent that speaks the Agent Client Protocol on its stdin and stdout. */
@@ -25,12 +26,12 @@ const OPENCODE_MODE = "mex-answer";
  * passes the same way, if there is one.
  */
 export function opencodeEnv(current: string | undefined = process.env.OPENCODE_CONFIG_CONTENT): Record<string, string> {
-  let config: { agent?: Record<string, unknown> } = {};
+  let config: { agent?: Record<string, unknown> };
   try {
-    const parsed: unknown = JSON.parse(current ?? "{}");
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) config = parsed;
+    config = JSON5.parse(current || "{}");
+    if (!config || typeof config !== "object" || Array.isArray(config)) throw new Error();
   } catch {
-    // Not JSON: OpenCode would not have read it either.
+    throw new Error("OpenCode could not start: OPENCODE_CONFIG_CONTENT must be a JSON or JSONC object");
   }
   const agent = {
     mode: "primary",
