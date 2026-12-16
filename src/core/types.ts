@@ -60,7 +60,51 @@ export interface Aspect {
 export type DetailsBlock =
   | { type: "html"; html: string }
   | { type: "diff"; ref: DiffRef; file: DiffFile | null }
-  | { type: "thread"; ref: ThreadRef; thread: Thread | null };
+  | { type: "thread"; ref: ThreadRef; thread: Thread | null }
+  | { type: "code"; ref: DiffRef; lines: CodeLine[] | null };
+
+/** A line of a file as it is now, for `@code` (slice pages only): its number and highlighted HTML. */
+export interface CodeLine {
+  number: number;
+  html: string;
+}
+
+/**
+ * A slice of the change (see core/slice.ts): a page about one part of it and that part of the diff.
+ * Written by a headless session of the agent, shown while it is being written, saved as
+ * `slices/<id>.md` of the round.
+ */
+export interface SlicePage {
+  /** `s01-<slug>` (of the question, or of the title the agent named it with); also what a comment on the page's text has as its `aspect`. */
+  id: string;
+  /** A few words for the ribbon; the question itself until there is a title. */
+  title: string;
+  question: string;
+  /** `writing`: the agent is at it, `details` is what it has written so far. `failed`: it gave up, see `error`. */
+  status: "writing" | "done" | "failed";
+  /** What the agent is doing before it writes: `Reading src/a.ts`. */
+  activity?: string;
+  error?: string;
+  /** The slice's diff: the parts of the round's diff it names (see `sliceDiff`). None: the slice is its text alone. */
+  refs: DiffRef[];
+  /** Named by the agent as one of the parts of the change, not asked for by the reviewer. */
+  proposed: boolean;
+  details: DetailsBlock[];
+}
+
+/** `GET /api/file?path=`: a file of the reviewed project as it is now, highlighted, a line each. */
+export interface ProjectFile {
+  path: string;
+  lines: string[];
+}
+
+/** `GET /api/slices` */
+export interface SlicesState {
+  round: string;
+  /** A slice can be asked for: the server has an agent to write it, and the round is the live one. */
+  canAsk: boolean;
+  pages: SlicePage[];
+}
 
 /** `@thread 01/3`: thread 3 of round 01. */
 export interface ThreadRef {
@@ -171,7 +215,8 @@ export interface FileAnchor {
 }
 
 /**
- * A piece of an aspect's text, identified by the quoted text itself and by
+ * A piece of an aspect's text (or of a slice's page: `aspect` is then the
+ * slice's id), identified by the quoted text itself and by
  * `before`, the text right before it as the page shows it (whitespace runs as
  * one space): the same words may come more than once, and `before` is enough
  * to tell the quoted ones from any earlier (see `quoteBefore` in anchor.ts).

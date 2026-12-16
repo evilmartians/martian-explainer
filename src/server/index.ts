@@ -1,10 +1,14 @@
 import http from "node:http";
 import { tmpdir } from "node:os";
-import { watch, existsSync, createReadStream } from "node:fs";
+import { watch, existsSync, createReadStream, statSync } from "node:fs";
 import { readFile, writeFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { listRounds, loadRound, projectDirOf, type LoadedRound } from "../core/review.ts";
+import { listRounds, loadRound, projectDirOf, roundSource, type LoadedRound } from "../core/review.ts";
+import { PROPOSAL_FILE, nameSlices, readProposal } from "../core/proposal.ts";
+import { SLICES_DIR, replyParts, sliceNumber } from "../core/slice.ts";
+import { SliceRenderer, type ParsedPage } from "../core/slicePages.ts";
+import { ProjectFiles } from "../core/projectFiles.ts";
 import { BREADCRUMBS_DIR } from "../core/breadcrumbs.ts";
 import { loadDecisions } from "../core/decisions.ts";
 import { highlightFile } from "../core/highlight.ts";
@@ -14,19 +18,22 @@ import { MEDIA_DIR, MEDIA_URL } from "../core/aspect.ts";
 import { THREADS_FILE } from "../core/threads.ts";
 import { VIEWED_FILE, readViewed, setViewedLines, setViewed } from "../core/viewed.ts";
 import { parseAnchor } from "../core/anchor.ts";
-import type { Anchor, Draft, InRound, Review, Source, Thread, ThreadsState } from "../core/types.ts";
+import type { Anchor, Draft, InRound, ProjectFile, SlicePage, SlicesState, Review, Source, Thread, ThreadsState } from "../core/types.ts";
 import { Comments, HttpError } from "./comments.ts";
 import { Answerer } from "./answerer.ts";
+import { Explainer } from "./explainer.ts";
 import { OPENCODE, openAcp } from "./acpSession.ts";
 import { AgentWatch } from "./agentWatch.ts";
 import { openClaude } from "./claudeSession.ts";
 import { openCodex } from "./codexSession.ts";
+import { openPi } from "./piSession.ts";
 import type { OpenSession } from "./session.ts";
 
 /** The agents whose headless session can answer comments, by the name `mex serve --agent` takes. */
 export const AGENTS: Record<string, OpenSession> = {
   claude: openClaude,
   codex: openCodex,
+  pi: openPi,
   // Over the Agent Client Protocol.
   opencode: openAcp(OPENCODE),
 };
@@ -44,8 +51,10 @@ export interface ServerOptions {
   idleTimeoutMs: number;
   /**
    * The agent running the review (a key of `AGENTS`): comments are answered by
-   * a headless session of it, streamed into the thread (see answerer.ts).
-   * Absent: by the agent's own `mex wait` loop.
+   * a headless session of it, streamed into the thread (see answerer.ts), and
+   * the slices (the ones the agent names and the ones asked for with "+") are
+   * each written by another one (see explainer.ts). Absent: comments are
+   * answered by the agent's own `mex wait` loop, and there are no slices.
    */
   agent?: string;
   /** The process of the agent running the review, when `mex serve` found it: its exit is shown in the UI. */
@@ -77,6 +86,9 @@ export function defaultUiDir(): string {
   return path.resolve(here, here.endsWith("dist") ? "ui" : "../../dist/ui");
 }
 
+/** A slice being written reaches the UI at most this often. */
+const SLICE_DRAFT_INTERVAL_MS = 400;
+
 /**
  * Serves every round of a target. The latest round is live: comments go to
  * it and the agent's `mex wait` reads from it. Earlier rounds are read-only.
@@ -101,6 +113,85 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
           log: path.join(tmpdir(), `mex-answerer-${process.pid}.log`),
         })
       : null;
+  // The slices: the written ones are files of the round, the rest the explainer's.
+  let slicesTimer: NodeJS.Timeout | null = null;
+  const explainer =
+    opts.agent && AGENTS[opts.agent]
+      ? new Explainer({
+          open: AGENTS[opts.agent],
+          reviewDir: opts.reviewDir,
+          // A fixture has no project, only the changed files of each round.
+          cwd: (round) => roundSource(opts.reviewDir, round)?.dir ?? opts.reviewDir,
+          model: process.env.MEX_EXPLAIN_MODEL || undefined,
+          log: path.join(tmpdir(), `mex-explainer-${process.pid}.log`),
+          onSaved: () => savedSlices.clear(),
+          onChange: () => {
+            slicesTimer ??= setTimeout(() => {
+              slicesTimer = null;
+              sse.broadcast("slices", {});
+            }, SLICE_DRAFT_INTERVAL_MS);
+          },
+        })
+      : null;
+  /** The files of the project that the pages show: highlighted once, and again when they change. */
+  const projectFiles = new ProjectFiles(opts.reviewDir);
+  /**
+   * The written pages by round as their files have them; anew after any change of the review's files.
+   * What they show of the project (the lines of `@code`) is added on every request, so it is never stale.
+   */
+  const savedSlices = new Map<string, { stamp: number; pages: Promise<ParsedPage[]> }>();
+  /** Why no slice of the round being reviewed is written, when none is. */
+  const unwritten = (): string | undefined => {
+    if (!explainer) return `a slice needs an agent to write it: run \`mex serve --agent <${Object.keys(AGENTS).join("|")}>\``;
+    if (live().state().finished) return "the review is finished";
+    // A project to look into, or a fixture's snapshot of one.
+    if (!roundSource(opts.reviewDir, latest())) return "there is no project to write a slice from";
+  };
+  // Only of the round being reviewed.
+  const canAsk = (round: string) => round === latest() && !unwritten();
+  const slices = async (round: string): Promise<SlicesState> => {
+    const renderer = new SliceRenderer(opts.reviewDir, round, (await state.get(round, false)).diff, projectFiles);
+    // The jobs first: one that is saved and dropped while the files are read is then in neither list
+    // only if it is taken out of this one, which happens when the files have it.
+    const jobs = explainer?.pending(round) ?? [];
+    const proposed = readProposal(path.join(opts.reviewDir, round)).slices.map((p) => p.id);
+    // A page may show a conversation (`@thread`): the round's threads are part of what it was parsed from.
+    const stamp = statSync(path.join(opts.reviewDir, round, THREADS_FILE), { throwIfNoEntry: false })?.mtimeMs ?? 0;
+    let parsed = savedSlices.get(round);
+    if (parsed?.stamp !== stamp) {
+      const pages = renderer.parsed();
+      savedSlices.set(round, (parsed = { stamp, pages }));
+      pages.catch(() => savedSlices.delete(round));
+    }
+    const saved = await Promise.all((await parsed.pages).map((page) => renderer.shown(page)));
+    const pending = await Promise.all(
+      jobs
+        .filter((job) => !saved.some((p) => p.id === job.id))
+        .map(async (job): Promise<SlicePage> => {
+          const { title, refs, body } = replyParts(job.reply, true);
+          return {
+            id: job.id,
+            title: title || job.title || job.question,
+            question: job.question,
+            status: job.status,
+            activity: job.activity,
+            error: job.error,
+            // What a failed one named is not a slice's diff: those changes are for "Other".
+            refs: job.status === "failed" ? [] : refs,
+            proposed: proposed.includes(job.id),
+            details: await renderer.body(job.id, body),
+          };
+        }),
+    );
+    // By number: the slices the agent named come first, as it named them.
+    const pages = [...saved, ...pending].sort((a, b) => sliceNumber(a.id) - sliceNumber(b.id));
+    return { round, canAsk: canAsk(round), pages };
+  };
+  /** The slices the agent named for the live round are written from the moment they are named. */
+  const writeProposed = () => {
+    const round = listRounds(opts.reviewDir).at(-1);
+    if (explainer && round && canAsk(round)) explainer.propose(round);
+  };
   const commentsOf = (round: string) => {
     let c = comments.get(round);
     if (!c) {
@@ -125,8 +216,15 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
   };
   state.onChange(() => {
     agent.work();
+    savedSlices.clear();
     sse.broadcast("reload", {});
   });
+  state.onSlices(() => {
+    savedSlices.clear();
+    writeProposed();
+    sse.broadcast("slices", {});
+  });
+  writeProposed();
   // Nothing tells the server that the agent has exited or gone silent, so it looks.
   let shownAgentState = agentState();
   /** "Finish review" was pressed: when, and whether a `mex wait` has taken the event. */
@@ -151,11 +249,44 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       const url = new URL(req.url ?? "/", "http://localhost");
       const route = `${req.method} ${url.pathname}`;
       const threadMatch = url.pathname.match(/^\/api\/threads\/(\d+)\/(messages|answer)$/);
+      const retryMatch = url.pathname.match(/^\/api\/slices\/([^/]+)\/retry$/);
       const full = url.searchParams.get("full") === "1";
 
       if (route === "GET /api/review") return json(res, await state.get(roundParam(url), full));
       if (route === "GET /api/updates") return sse.subscribe(req, res);
       if (route === "GET /api/decisions") return json(res, await loadDecisions(opts.reviewDir, roundParam(url)));
+      if (route === "GET /api/slices") return json(res, await slices(roundParam(url)));
+      if (route === "POST /api/slices" || (req.method === "POST" && retryMatch)) {
+        // The body first: the checks below then hold at the moment the slice is started, with nothing awaited between.
+        const question = retryMatch ? "" : requireText((await readJson<{ question: string }>(req)).question);
+        const reason = unwritten();
+        if (!explainer || reason) throw new HttpError(409, reason ?? "");
+        const job = retryMatch ? explainer.retry(latest(), decodeURIComponent(retryMatch[1])) : explainer.ask(latest(), question);
+        if (!job) throw new HttpError(404, "no such slice");
+        sse.broadcast("slices", {});
+        return json(res, { id: job.id });
+      }
+      if (route === "POST /api/slices/named") {
+        // `mex slices`: named here, not by the CLI, so a named slice gets a number after the ones being written.
+        const { source } = await readJson<{ source: unknown }>(req);
+        const round = latest();
+        let named;
+        try {
+          named = nameSlices(opts.reviewDir, round, typeof source === "string" ? source : "", (explainer?.pending(round) ?? []).map((job) => job.id));
+        } catch (err) {
+          throw new HttpError(409, (err as Error).message);
+        }
+        writeProposed();
+        sse.broadcast("slices", {});
+        return json(res, { round, slices: named.slices, unwritten: unwritten() });
+      }
+      if (route === "GET /api/file") {
+        // A file of the project, for the pane beside a slice's page; `ProjectFiles` says which may be shown.
+        const file = url.searchParams.get("path") ?? "";
+        const lines = await projectFiles.lines(roundParam(url), file);
+        if (!lines) return json(res, { error: "no such file in the project" }, 404);
+        return json(res, { path: file, lines } satisfies ProjectFile);
+      }
       if (route === "GET /api/source") {
         const source = await state.source(roundParam(url), full, url.searchParams.get("path") ?? "");
         if (source === "not in the diff") return json(res, { error: source }, 404);
@@ -231,6 +362,8 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         const body = await readJson<{ note?: unknown }>(req);
         live().finish(typeof body.note === "string" ? body.note : undefined);
         answerer?.stop();
+        explainer?.stop();
+        sse.broadcast("slices", {});
         // The agent that takes the `finished` event runs `mex stop`; the interval above closes the server when there is none.
         finish ??= { at: Date.now(), taken: false };
         return json(res, { ok: true });
@@ -281,6 +414,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
 
   const shutdown = async () => {
     answerer?.stop();
+    explainer?.stop();
     await rm(path.join(opts.reviewDir, SERVER_INFO_FILE), { force: true });
     process.exit(0);
   };
@@ -309,12 +443,15 @@ interface CachedRound extends LoadedRound {
  * Caches parsed rounds, with the new versions of their files, and
  * invalidates them when anything in the target directory changes (a new
  * round included). Thread and viewed files are not content: their changes
- * reach the UI as `threads` and `viewed` events.
+ * reach the UI as `threads` and `viewed` events; the slices have listeners
+ * of their own.
  */
 class TargetState {
   private cached = new Map<string, Promise<CachedRound>>();
   private listeners: Array<() => void> = [];
+  private sliceListeners: Array<() => void> = [];
   private debounce: NodeJS.Timeout | null = null;
+  private slicesDebounce: NodeJS.Timeout | null = null;
   private dir: string;
 
   constructor(dir: string) {
@@ -323,6 +460,12 @@ class TargetState {
     watch(dir, { recursive: true }, (_event, file) => {
       const name = file ? path.basename(file.toString()) : "";
       if (name === SERVER_INFO_FILE || name === THREADS_FILE || name === VIEWED_FILE) return;
+      // The slices are not part of the `Review`: naming them or writing one loads nothing again.
+      if (file?.toString().split(path.sep)[1] === SLICES_DIR || name === PROPOSAL_FILE) {
+        if (this.slicesDebounce) clearTimeout(this.slicesDebounce);
+        this.slicesDebounce = setTimeout(() => this.sliceListeners.forEach((l) => l()), 150);
+        return;
+      }
       this.cached.clear();
       if (this.debounce) clearTimeout(this.debounce);
       this.debounce = setTimeout(() => this.listeners.forEach((l) => l()), 150);
@@ -367,6 +510,11 @@ class TargetState {
 
   onChange(listener: () => void) {
     this.listeners.push(listener);
+  }
+
+  /** The slices were named, or one was written, edited or removed. */
+  onSlices(listener: () => void) {
+    this.sliceListeners.push(listener);
   }
 }
 

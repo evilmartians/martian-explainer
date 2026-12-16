@@ -94,3 +94,9 @@ test("quoteBefore is the whole text before a quote near the start, and grows whe
   assert.deepEqual(quoteStarts("aaa", "aa"), [0, 1]);
   assert.equal(findQuote("aaa", "aa", quoteBefore("aaa", "aa", 1)), 1);
 });
+
+test("a comment on a slice's page names the page's file, not an aspect", async () => {
+  const { describeAnchor } = await import("./anchor.ts");
+  assert.equal(describeAnchor({ kind: "text", aspect: "s01-how-it-restarts", quote: "x" }), "text of the page slices/s01-how-it-restarts.md");
+  assert.equal(describeAnchor({ kind: "text", aspect: "01-what", quote: "x" }), "text of aspect 01-what");
+});

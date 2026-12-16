@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AgentWatch, findAgentPid } from "./agentWatch.ts";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { AgentWatch, detectAgent, findAgentPid } from "./agentWatch.ts";
 
 const never = { waiting: false, lastWait: 0 };
 
@@ -35,4 +40,42 @@ test("an agent that left its wait loop is silent at once, and working again when
 
 test("the agent's process is found among the ancestors only by its name", () => {
   assert.equal(findAgentPid("no-such-agent-name"), undefined);
+});
+
+test("Pi detection matches the Node entry point, not later arguments", { skip: process.platform === "win32" }, async (t) => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "mex-agent-watch-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const script = path.join(cwd, "@earendil-works/pi-coding-agent/dist/bundle/cli.js");
+  const keepAlive = "setInterval(() => {}, 1000)";
+  await mkdir(path.dirname(script), { recursive: true });
+  await writeFile(script, keepAlive);
+
+  const matches = async (args: string[]) => {
+    const child = spawn(process.execPath, args, { stdio: "ignore" });
+    await once(child, "spawn");
+    try {
+      return findAgentPid("pi", child.pid) === child.pid;
+    } finally {
+      const exited = once(child, "exit");
+      child.kill();
+      await exited;
+    }
+  };
+
+  assert.equal(await matches(["-e", keepAlive, "api", "pi"]), false);
+  assert.equal(await matches([script]), true);
+});
+
+test("the agent is told by the variables it sets, and by the nearest process when they do not decide", () => {
+  const unasked = () => assert.fail("the variables are enough");
+  assert.equal(detectAgent({ PI_CODING_AGENT: "true", AI_AGENT: "pi" }, unasked), "pi");
+  assert.equal(detectAgent({ AI_AGENT: "pi" }, unasked), "pi");
+  assert.equal(detectAgent({ OPENCODE: "1", AGENT: "1" }, unasked), "opencode");
+  assert.equal(detectAgent({ OPENCODE_TERMINAL: "1" }, unasked), "opencode");
+  // One started from the other inherits its variables.
+  assert.equal(detectAgent({ PI_CODING_AGENT: "true", OPENCODE: "1" }, () => "opencode"), "opencode");
+  assert.equal(detectAgent({ PI_CODING_AGENT: "true", OPENCODE: "1" }, () => undefined), undefined);
+  // Another agent's mark is not one of theirs.
+  assert.equal(detectAgent({ AI_AGENT: "claude-code" }, () => "pi"), "pi");
+  assert.equal(detectAgent({}, () => undefined), undefined);
 });

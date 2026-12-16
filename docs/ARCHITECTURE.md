@@ -6,7 +6,7 @@ An aspect is a question about the change plus the agent's answer to it. Aspects 
 - each `##` heading is one aspect; the heading is the question shown in the UI, the body under it is extra instructions for that aspect (may be empty)
 - order of headings is the order in the UI
 
-The file ships with the skill (`skills/mex/aspects.md`), together with `aspects-followup.md` for follow-up rounds. A project can override them with its own `.mex/aspects.md` and `.mex/aspects-followup.md`: `/mex:customize` copies the built-in files there to start from. Edit it, then `/mex rerun` (or `/mex rerun <aspect>`) to see the result on the last review.
+The file ships with the skill (`skills/mex/aspects.md`), together with `aspects-followup.md` for follow-up rounds. A project can override them with its own `.mex/aspects.md` and `.mex/aspects-followup.md`: `/mex:customize` (`/mex customize` in OpenCode, `/skill:mex customize` in Pi) copies the built-in files there to start from. Edit it, then `/mex rerun` (or `/mex rerun <aspect>`) to see the result on the last review.
 
 The initial aspects:
 
@@ -37,16 +37,18 @@ Line numbers refer to the new version of the file (the old one for deleted files
 
 # UI
 
-A navigation bar on top switches between three pages:
+A navigation bar on top switches between the pages:
 
 - Main - the list of aspects: the question followed by its summary. Each aspect is clickable and opens its details page.
 - Code - GitHub-like diff of all the changes, with a collapsible file tree on the left. Files can be marked as viewed (the tree shows how many are left), and the keyboard moves through it: `j`/`k` from change to change, `n`/`p` file to file, `v` marks the file viewed and goes on to the next one, `c` comments on the current change, `?` lists the rest. A changed image is shown before and after: side by side, with a swipe line, or as an onion skin. The server reads both versions from the project's git objects by the ids in the diff, so nothing is shown for a diff whose objects were never fetched.
 
 - Decisions (alpha, Claude Code only) - the technical decisions behind the change, logged on the reviewed branch (see "Breadcrumbs" below). The link shows up only once there are some, so projects that do not log decisions see no trace of it. Each is a collapsed block with the question on top; expanding it shows the decision, why, the options not taken, the files it shaped (linked to the Code page when they are in the diff) and details such as an approved plan. A filter narrows the list to one source: the agent's own calls, discussed, asked, approved plans. A decision can be discussed like the rest of the review: select any piece of it, or expand it and press "Discuss" for the decision as a whole. The page updates as the agent logs more.
 
+- Slices (experimental) - a change is reviewed in full or by slices: parts of it that can be reviewed one by one, such as the backend and the frontend, or a bug fix and a feature that came together. A slice is one page of text about its part plus that part of the diff. The agent names the slices when it starts a review of a change that has such parts (`mex slices`); "+" asks a question of the reviewer's own, about the change or the code around it, and the answer is a new slice. Either way a separate read-only session of the agent writes the slice: the page opens at once and fills in as it is written, and it declares which part of the diff is its own. A thin ribbon under the top bar lists "Full", the slices and "+", and is there only when the round has slices; picking a slice makes it the scope of the Review and Code tabs. What the named slices leave out is the slice "Other". Comments and viewed marks are shared between the whole change and the slices. A file name on a slice's page opens that file in a panel beside the text. "+" is there only while the server has an agent to write the slices (`mex serve --agent`, what the skills run) and a project for it to look into, and the review is not finished. Every round has its own slices.
+
 Aspect details page - the details part of the aspect rendered as prose with the referenced diffs inline. Back link to Main.
 
-Comments - GitHub-like comment threads, available on any piece of text of an aspect (select text, comment), on any line of a diff (on the Code page and in embedded snippets) and on the logged decisions. A comment is answered by a separate read-only session of the agent that the server runs, so the answer appears in the thread as it is written, and the thread can continue. If that session cannot run, the agent in the terminal answers instead.
+Comments - GitHub-like comment threads, available on any piece of text of an aspect or of a slice's page (select text, comment), on any line of a diff (on the Code page and in embedded snippets) and on the logged decisions. A comment is answered by a separate read-only session of the agent that the server runs, so the answer appears in the thread as it is written, and the thread can continue. If that session cannot run, the agent in the terminal answers instead.
 
 # Breadcrumbs: the decisions behind a change
 
@@ -66,7 +68,7 @@ The agent logs the decisions only it knows about with a shell command, so Claude
 
 The whole point of the second prototype is to make this loop fast:
 
-- Prompts: edit `aspects.md` or `aspects-followup.md` (the built-in ones, or a project's own copies made by `/mex:customize`), run `/mex rerun` (or `/mex rerun <aspect>`), look at the result.
+- Prompts: edit `aspects.md` or `aspects-followup.md` (the built-in ones, or a project's own copies made by the customize command), run `/mex rerun` (or `/mex rerun <aspect>`), look at the result.
 - Output: every aspect is a markdown file in the review directory. Edit it by hand and the browser updates - useful to check how something would look before touching the prompt. A file that breaks the format is shown with what is wrong with it instead of its summary.
 - UI: the repo ships a fixture review (a saved real review directory), and the UI dev server runs against it with hot reload, no agent involved. Any real review directory can be copied into fixtures.
 - Different projects: the plugin is loaded in place from the local checkout (`claude --plugin-dir`), so edits to `aspects.md` apply on the next `/mex` run in any project; the `mex` skill is generated, so an edit to `src/skills/mex.md` needs `pnpm run build:skills` first, and UI and CLI changes need `pnpm run build`. See MVP.md, "Setup".
