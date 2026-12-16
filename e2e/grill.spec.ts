@@ -50,12 +50,12 @@ test("a question is discussed in its chat until the agent notes the answer, whic
 
   // A decision that costs a lot says so under the answer, until it changes.
   await post(`${grill.url}api/threads/${id}/answer`, { text: "Editable, then.\n\n@answer: Admins edit other users' filters.\n@complexity: [high: Needs roles and an audit log; read-only would not.]" });
-  await expect(question.locator(".grill-question-complexity")).toHaveText("Adds significant implementation complexityNeeds roles and an audit log; read-only would not.");
+  await expect(question.locator(".grill-question-answer .grill-complexity")).toHaveText("High complexity. Needs roles and an audit log; read-only would not.");
   await expect(question.locator(".message.agent").last()).toHaveText(/Editable, then\.\s*$/);
   await post(`${grill.url}api/threads/${id}/answer`, { text: "Names only, then.\n\n@answer: Admins edit the names.\n@complexity: [medium: Needs a second form; read-only would not.]" });
-  await expect(question.locator(".grill-question-complexity.medium")).toHaveText("Adds some implementation complexityNeeds a second form; read-only would not.");
+  await expect(question.locator(".grill-question-answer .grill-complexity")).toHaveText("Medium complexity. Needs a second form; read-only would not.");
   await post(`${grill.url}api/threads/${id}/answer`, { text: "Back to read-only.\n\n@answer: Admins see other users' filters read-only." });
-  await expect(question.locator(".grill-question-complexity")).toHaveCount(0);
+  await expect(question.locator(".grill-question-answer .grill-complexity")).toHaveCount(0);
 });
 
 test("a question saved with no decision can be taken up again, and the user can add their own", async ({ page, grill }) => {
@@ -141,7 +141,7 @@ test("an answer can make another question irrelevant: it is labelled, says why a
   // The options of a question are a list.
   await expect(page.locator(".grill-question").first().locator(".grill-question-description li")).toHaveText([/^Private only/, /^Private, with an opt-in "share with team"/]);
   // A costly option says so under its text, and why.
-  await expect(page.locator(".grill-question").first().locator(".grill-option-complexity")).toHaveText(["Requires only a user_id column. No ACL is needed.", "High complexity. Requires a filter_shares table and permission checks on every read."]);
+  await expect(page.locator(".grill-question").first().locator(".grill-complexity")).toHaveText(["Requires only a user_id column. No ACL is needed.", "High complexity. Requires a filter_shares table and permission checks on every read."]);
 
   await post(`${grill.url}api/threads/${id("Do we migrate")}/answer`, { text: `No migration.\n\n@answer: No\n@irrelevant ${id("Is there a limit")}: nothing is migrated, so the lists stay short.` });
   const moot = page.locator(".grill-question").last();

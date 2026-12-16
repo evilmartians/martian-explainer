@@ -126,8 +126,8 @@
   font-weight: 500;
   white-space: nowrap;
 }
-/* The predicted complexity of an option, under its text: a small bar graph with the level and the reason, on one line. A low one has at most a reason. */
-.grill-option-complexity {
+/* The complexity of an option, under its text, or of the decision, under the answer: a small bar graph with the level and the reason, on one line. A low one has at most a reason. */
+.grill-complexity {
   display: block;
   margin-top: 2px;
   font-size: 13px;
@@ -135,7 +135,7 @@
   color: var(--fg-muted);
 }
 /* Three bars, all of them filled for high and two for medium: the mask has the bars, the background their colours. */
-.grill-option-level::before {
+.grill-complexity-level::before {
   content: "";
   display: inline-block;
   width: 13px;
@@ -145,10 +145,10 @@
   background: var(--fg);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 11'%3E%3Crect y='7' width='3' height='4' rx='.75'/%3E%3Crect x='5' y='4' width='3' height='7' rx='.75'/%3E%3Crect x='10' width='3' height='11' rx='.75'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-.grill-option-level.medium::before {
+.grill-complexity-level.medium::before {
   background: linear-gradient(to right, var(--fg-muted) 9px, var(--border-strong) 9px);
 }
-.grill-option-complexity code {
+.grill-complexity code {
   color: var(--fg);
 }
 .grill-question-head {
@@ -178,7 +178,6 @@
 /* Under the title, not under the number beside it. */
 .grill-question-description,
 .grill-question-answer,
-.grill-question-complexity,
 .grill-question-actions,
 .grill-question-chat {
   margin-left: 24px;
@@ -195,39 +194,6 @@
   padding: 8px 12px;
   border-radius: var(--radius-sm);
   background: var(--add-bg);
-}
-/* Under the answer: the decision makes the change more complex. A pale amber block when much more; a quiet note, without the fill, when somewhat. */
-.grill-question-complexity {
-  margin-top: 8px;
-  padding: 12px;
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--mark) 6%, var(--bg));
-  font-size: 13px;
-  line-height: 20px;
-  color: color-mix(in srgb, var(--attention) 35%, var(--fg));
-}
-.grill-question-complexity-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-  font-weight: 500;
-  color: color-mix(in srgb, var(--attention) 80%, var(--fg));
-}
-.grill-question-complexity code {
-  color: var(--fg);
-}
-.grill-question-complexity.medium {
-  padding: 0 12px;
-  background: none;
-  line-height: 18px;
-  color: var(--fg-muted);
-}
-.grill-question-complexity.medium > .grill-question-complexity-label {
-  margin-bottom: 2px;
-  font-size: 12px;
-  line-height: 16px;
-  color: var(--attention);
 }
 .grill-question-answer-label {
   display: flex;

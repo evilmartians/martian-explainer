@@ -4,7 +4,7 @@ import { grillStatus, grillQuestions, recommendationOf } from "../../core/grill/
 import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
 import { CommentThread } from "../components/CommentThread.tsx";
-import { CheckIcon, ChevronRightIcon, PlusIcon, TriangleExclamationIcon, XmarkIcon } from "../icons.tsx";
+import { CheckIcon, ChevronRightIcon, PlusIcon, XmarkIcon } from "../icons.tsx";
 import { agree, askQuestion, findMoreQuestions, reopen, useGrillInfo } from "./api.ts";
 import "./grill.css";
 
@@ -21,7 +21,7 @@ import "./grill.css";
  * to the end of the list, where "Take up again" brings one back. An answer
  * may also leave a note on a question it bears on: what it means for it. A
  * decision that makes the change more complex than it had to be says so
- * under its answer: a warning, or a quiet note when it is not much.
+ * under its answer, as the options do.
  */
 export function GrillPage() {
   const review = useReview();
@@ -155,19 +155,14 @@ function Question(props: { thread: GrillThread; number: number; open: boolean; o
               Answer
             </div>
             <div innerHTML={html()} />
-          </div>
-        )}
-      </Show>
-      <Show when={status() === "answered" && t().grill.complexity}>
-        {(complexity) => (
-          <div class="grill-question-complexity" classList={{ medium: complexity().level === "medium" }}>
-            <div class="grill-question-complexity-label">
-              <Show when={complexity().level === "high"} fallback="Adds some implementation complexity">
-                <TriangleExclamationIcon />
-                Adds significant implementation complexity
-              </Show>
-            </div>
-            <div innerHTML={complexity().html} />
+            {/* As on an option, see core/grill/render.ts. */}
+            <Show when={status() === "answered" && t().grill.complexity}>
+              {(complexity) => (
+                <div class="grill-complexity">
+                  <span class={`grill-complexity-level ${complexity().level}`}>{complexity().level === "high" ? "High" : "Medium"} complexity.</span> <span innerHTML={complexity().html} />
+                </div>
+              )}
+            </Show>
           </div>
         )}
       </Show>

@@ -6,7 +6,7 @@ import { renderDescription } from "./render.ts";
 /** The rendered description with the warnings shortened: `{medium: <reason>}`, `{high: <reason>}`. */
 const shown = (markdown: string) =>
   renderDescription(markdown).replace(
-    /<span class="grill-option-complexity"><span class="grill-option-level (medium|high)">(Medium|High) complexity(?:<\/span>|\.<\/span> <span>(.*?)<\/span>)<\/span>/g,
+    /<span class="grill-complexity"><span class="grill-complexity-level (medium|high)">(Medium|High) complexity(?:<\/span>|\.<\/span> <span>(.*?)<\/span>)<\/span>/g,
     (_, level: string, title: string, why = "") => (assert.equal(title.toLowerCase(), level), `{${level}: ${why}}`),
   );
 
@@ -26,7 +26,7 @@ test("the recommended option stands out, with the reason under it", () => {
   const badge = '<span class="grill-option-recommended">Recommended</span>';
   assert.equal(
     renderDescription("- [low, recommended: Only a `user_id`.] private\n- [recommended] b"),
-    `<ul>\n<li><strong>private</strong> ${badge} <span class="grill-option-complexity"><span>Only a <code>user_id</code>.</span></span></li>\n<li><strong>b</strong> ${badge}</li>\n</ul>\n`,
+    `<ul>\n<li><strong>private</strong> ${badge} <span class="grill-complexity"><span>Only a <code>user_id</code>.</span></span></li>\n<li><strong>b</strong> ${badge}</li>\n</ul>\n`,
   );
   assert.equal(shown("- [Recommended, high: a new table] a"), `<ul>\n<li><strong>a</strong> ${badge} {high: a new table}</li>\n</ul>\n`);
   assert.deepEqual(takeMarker("[medium, recommended: why] a"), { level: "medium", recommended: true, why: "why", text: "a" });

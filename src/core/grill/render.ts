@@ -28,10 +28,10 @@ const described = markdown({
       }
       const level = option.level === "high" ? "High" : option.level === "medium" ? "Medium" : "";
       const said = [
-        ...(level ? [`<span class="grill-option-level ${option.level}">${level} complexity${option.why ? "." : ""}</span>`] : []),
+        ...(level ? [`<span class="grill-complexity-level ${option.level}">${level} complexity${option.why ? "." : ""}</span>`] : []),
         ...(option.why ? [`<span>${this.parser.parseInline(inline(option.why))}</span>`] : []),
       ];
-      if (said.length) tokens.push(html(` <span class="grill-option-complexity">${said.join(" ")}</span>`));
+      if (said.length) tokens.push(html(` <span class="grill-complexity">${said.join(" ")}</span>`));
       return `<li>${this.parser.parse([{ ...first, tokens } as Token, ...rest], item.loose)}</li>\n`;
     },
   },

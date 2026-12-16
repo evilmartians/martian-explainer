@@ -24,7 +24,7 @@ test("a grill's question is a thread from the start; an answer notes the decisio
   assert.equal(first.grill!.answerHtml, "Filters are <code>private</code>.");
   assert.deepEqual(second.anchor, { kind: "grill", title: "Do admins see them?" });
   assert.equal(second.grill!.description, "It matters for the admin panel.\n\n- [low] no\n- [medium] read-only\n\n**Recommended:** no, until sharing exists");
-  assert.match(second.grill!.descriptionHtml!, /<ul>\s*<li>no<\/li>\s*<li>read-only <span class="grill-option-complexity">.*<\/span><\/li>\s*<\/ul>/);
+  assert.match(second.grill!.descriptionHtml!, /<ul>\s*<li>no<\/li>\s*<li>read-only <span class="grill-complexity">.*<\/span><\/li>\s*<\/ul>/);
   assert.equal(second.grill!.by, "agent");
   assert.equal(rest.length, 0, "a question that is on the list is not asked again");
 
