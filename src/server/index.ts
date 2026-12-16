@@ -4,7 +4,7 @@ import { watch, existsSync, createReadStream, statSync } from "node:fs";
 import { readFile, writeFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { listRounds, loadRound, projectDirOf, roundSource, type LoadedRound } from "../core/review.ts";
+import { listRounds, loadRound, projectDirOf, roundSource, targetKind, type LoadedRound } from "../core/review.ts";
 import { PROPOSAL_FILE, nameSlices, readProposal } from "../core/proposal.ts";
 import { SLICES_DIR, replyParts, sliceNumber } from "../core/slice.ts";
 import { SliceRenderer, type ParsedPage } from "../core/slicePages.ts";
@@ -23,6 +23,9 @@ import { Comments, HttpError } from "./comments.ts";
 import { Answerer } from "./answerer.ts";
 import { Explainer } from "./explainer.ts";
 import { OPENCODE, openAcp } from "./acpSession.ts";
+import { GRILL_BRIEF } from "./grill/brief.ts";
+import { GrillComments } from "./grill/comments.ts";
+import { grillRoute } from "./grill/routes.ts";
 import { AgentWatch } from "./agentWatch.ts";
 import { openClaude } from "./claudeSession.ts";
 import { openCodex } from "./codexSession.ts";
@@ -103,6 +106,8 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
     return id;
   };
   const projectDir = projectDirOf(opts.reviewDir);
+  // A target is a review or a grill (`/mex:grill`, see server/grill/) for good.
+  const grill = targetKind(opts.reviewDir) === "grill";
   const answerer =
     opts.agent && AGENTS[opts.agent] && projectDir
       ? new Answerer({
@@ -111,6 +116,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
           projectDir,
           model: process.env.MEX_ANSWER_MODEL || undefined,
           log: path.join(tmpdir(), `mex-answerer-${process.pid}.log`),
+          brief: grill ? GRILL_BRIEF : undefined,
         })
       : null;
   // The slices: the written ones are files of the round, the rest the explainer's.
@@ -195,7 +201,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
   const commentsOf = (round: string) => {
     let c = comments.get(round);
     if (!c) {
-      comments.set(round, (c = new Comments(path.join(opts.reviewDir, round))));
+      comments.set(round, (c = grill ? new GrillComments(path.join(opts.reviewDir, round)) : new Comments(path.join(opts.reviewDir, round))));
       c.onChange(() => sse.broadcast("threads", {}));
       c.onDraft((draft) => sse.broadcast("draft", { ...draft, round } satisfies InRound<Draft>));
       if (round === latest()) answerer?.attach(c, round);
@@ -252,6 +258,12 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       const retryMatch = url.pathname.match(/^\/api\/slices\/([^/]+)\/retry$/);
       const full = url.searchParams.get("full") === "1";
 
+      if (url.pathname.startsWith("/api/grill")) {
+        const grilled = live();
+        if (!(grilled instanceof GrillComments)) throw new HttpError(400, "not a grill: one is started with `mex grill`");
+        const result = await grillRoute(route, () => readJson(req), { comments: grilled, roundDir: path.join(opts.reviewDir, latest()), agentWorks: () => agent.work() });
+        if (result !== undefined) return json(res, result);
+      }
       if (route === "GET /api/review") return json(res, await state.get(roundParam(url), full));
       if (route === "GET /api/updates") return sse.subscribe(req, res);
       if (route === "GET /api/decisions") return json(res, await loadDecisions(opts.reviewDir, roundParam(url)));

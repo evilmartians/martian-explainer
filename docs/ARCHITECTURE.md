@@ -64,6 +64,38 @@ claude plugin install mex-breadcrumbs@mex --scope local     # only you
 
 The agent logs the decisions only it knows about with a shell command, so Claude Code may ask for permission each time.
 
+# Grill: the open questions of an idea
+
+Experimental, Claude Code only. `/mex:grill <idea>` works on an idea before anything is built. `<idea>` is the idea itself or a way to get it: a task id (`/mex:grill XXX-123`), a link, a file. The agent reads it, opens the UI, then reads the code the idea touches and lists the questions the idea leaves open: the ones neither the idea nor the code answers, whose answer changes what gets built.
+
+The page is that list. Each question is a block: its title, a short description of what is to be decided (with the options and the agent's recommendation), and an "Answer" button. The button opens the chat of that question, the same comment thread as everywhere else, answered by the same read-only session of the agent. You discuss the question there for as long as it takes; when the agent sees that you have decided, it notes the answer, which then shows in the block, and the question is marked as answered. The chat stays: say that you changed your mind and the answer changes. An answer may open new questions, which appear at the end of the list, and may make other questions irrelevant: those get a "no longer relevant" label with the reason and move below the rest, where "Take up again" brings one back. Short of that, an answer leaves notes on the open questions it bears on ("partly answered: …", "the read-only option is out: …"), each shown on that question with the question it came from. "Agree" takes the agent's recommendation as the answer in one click (and says so in the chat, so the agent still looks at what it means for the other questions), "No decision" leaves a question undecided (it does not matter, or the agent may decide), and you can add questions of your own. "Find more questions" sends the agent back to the idea and the code with your answers so far, to add what it finds.
+
+"Finish" opens a dialog with every question and its answer in a box of its own, to read through, correct, or fill in on the spot, and a note for the agent on what to do next. The agent gets the answers and the note. It does not start building unless the note says so.
+
+A grill is saved in `.mex/reviews/grill-<name>/` (the name is the task id, or the idea in a few words), so running the same `/mex:grill` again opens it with its questions and answers; `/mex:grill <idea> fresh` starts over. With the breadcrumbs plugin on, the agent logs the answers as decisions, and a later `/mex` review of the work shows them on its Decisions page.
+
+How it is built: a grill is kept like a review with one round and no diff, and a question is a comment thread that exists before anything is said in it (`Thread.grill`). So the server, `mex wait` and `mex answer` work on it as they are. A grill does not become the project's current target: `mex grill` prints its directory and the skill passes it to every command as `--review`, so a grill and a review can be open in one project at once. Whoever answers a thread ends the reply with `@answer: <the decision>` once the user has decided, `@question: <title> | <description> | <option> | <option> | Recommended: <which>` for each question it opens (the options are shown as a list), `@irrelevant <id>: <why>` for each question the decision makes moot and `@note <id>: <what it means there>` for each question it bears on, the same mechanics as `@change:` in a review.
+
+The feature lives in folders of its own, and the review's code only names it:
+
+- `src/core/grill/`: the types (`types.ts`), starting and reopening a grill (`start.ts`), the questions (`questions.ts`) and the lines of notes (`notes.ts`);
+- `src/server/grill/`: `GrillComments` (`comments.ts`), the review's `Comments` plus the questions; the routes under `/api/grill` (`routes.ts`); the prompt of the session that runs the discussions (`brief.ts`);
+- `src/cli/grill.ts`: `mex grill` and `mex question`;
+- `src/ui/grill/`: the page with its own layout, finish dialog and stylesheet;
+- `skills/grill/SKILL.md`: the prompt of the agent that finds the questions.
+
+What the review's code knows of it:
+
+- `src/core/types.ts`: `RoundInfo.grill`, the `grill` anchor and field of a thread, `findingMore` in the threads' state, and what a grill adds to the agent's events (`question` and `others` on a comment, `questions` on `finished`, the `more` event).
+- `src/core/review.ts`: `ReviewMeta.grill`, which `roundInfo` passes on; `targetKind`, by which the server picks what to run, `mex start` refuses to make a round in a grill and `mex grill` refuses a review. `src/core/anchor.ts` describes the `grill` anchor.
+- `src/server/comments.ts`: `GrillComments` subclasses `Comments`. It fills in four hooks (`noted`, `hide`, `finishedInfo`, `current`), wraps `state`, `answer`, `finish`, `wait` and `undeliver`, and for that uses the threads, the id counter and the queue, with `queueForAgent`, `save` and `changed`, which are `protected` for it. A change to how `Comments` keeps its threads or its queue has to be checked against it.
+- `src/server/answerer.ts`: the `Brief`. (It also asks `Comments.current` for a comment as it is when its turn comes; that holds for a review too.)
+- `src/server/index.ts`: the target's kind picks the brief and the class of its comments, and `/api/grill` goes to the grill's routes.
+- `src/cli/index.ts`: the grill's commands, and `mex threads` prints a grill with `formatGrill`.
+- `src/ui`: `App.tsx` picks the layout; `CommentThread` takes the wording of its reply box as props; `ThreadList`, `Details` and `threadFocus.ts` each have a case for the `grill` anchor.
+
+A target is a grill when the `review.json` of its round says `grill: true`. It is kept under `grill-<slug of the name>`, with six characters of a hash after it when the slug lost a part of the name (another script, more than about 40 characters). A review cannot be started in it, and a grill does not replace a review that has such a name. `fixtures/grill` is a saved grill to work on the UI with: `mex serve --review fixtures/grill`.
+
 # Iterating on prompts and UI
 
 The whole point of the second prototype is to make this loop fast:

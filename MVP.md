@@ -21,6 +21,7 @@ Who produces the content:
 Review directory:
 - `.mex/reviews/<target>/` inside the reviewed project; the skill adds `.mex/reviews/` to `.git/info/exclude` so it never shows up in the project's own diff. A target is a stable name for what is reviewed (`uncommitted`, `branch-<name>`, `pr-12`); `.mex/reviews/current` names the one the other `mex` commands work on
 - `server.json` - `{port, pid, url}` of the running server, written by `mex serve`, removed on stop
+- a target whose `review.json` has `grill: true` is a grill (`/mex:grill`, experimental), not a review; it is kept under `grill-<name>`: one round with `idea.md` and no diff, threads with the anchor `{kind: "grill", title}`, the commands `mex grill` and `mex question`, and a `{type: "more"}` event of `mex wait`. See "Grill" in docs/ARCHITECTURE.md
 - one directory per round, `NN/`:
   - `review.json` - `{subject, createdAt, kind, since?, base?, head?, rebased?, baseMoved?}`; `subject` is the human description of what is reviewed ("uncommitted changes", "PR #12: ..."), `kind` is `full` or `incremental`
   - `diff.patch` - the raw unified diff this round reviews
@@ -149,7 +150,7 @@ Distribution (see README.md, "Install"):
 - each build stamps the version in both `plugin.json` files as `<version>-<commit>`, because installed copies are refreshed only when the version changes
 
 Dev loop without an agent:
-- `fixtures/<name>/` - saved target directories (rounds with a real `diff.patch` plus the generated aspects); `fixtures/sample` has a full round with comments and an incremental round that answers them, `fixtures/images` a diff of images (`mex serve --review fixtures/images`)
+- `fixtures/<name>/` - saved target directories (rounds with a real `diff.patch` plus the generated aspects); `fixtures/sample` has a full round with comments and an incremental round that answers them, `fixtures/images` a diff of images (`mex serve --review fixtures/images`), `fixtures/grill` a grill (`/mex:grill`) with answered, skipped and open questions
 - `pnpm run dev` - serves `fixtures/sample` with the Vite dev server (hot reload) on top of a `mex serve` process on port 3719
 - `mex serve --review <dir> --no-open` serves any target directory with the built UI
 - `pnpm test` - unit tests for the diff parser, `@diff` resolution and the aspect file format

@@ -44,6 +44,7 @@ export function canLocate(thread: Thread, review: Review | undefined, decisions:
   const a = thread.anchor;
   if (a.kind === "decision") return !!decisions?.entries.some((e) => e.id === a.decision);
   if (a.kind === "text") return !!review?.aspects.some((x) => x.id === a.aspect) || slices.some((x) => x.id === a.aspect);
+  if (a.kind === "grill") return true;
   return !!review?.diff.some((f) => f.path === a.file);
 }
 
@@ -62,7 +63,7 @@ export function useThreadFocus(): (thread: Thread) => void {
       setRequest(null);
       return reveal(here, ++run);
     }
-    const path = thread.anchor.kind === "text" ? `${isSliceId(thread.anchor.aspect) ? "/slices" : "/aspects"}/${thread.anchor.aspect}` : thread.anchor.kind === "decision" ? "/decisions" : "/code";
+    const path = thread.anchor.kind === "text" ? `${isSliceId(thread.anchor.aspect) ? "/slices" : "/aspects"}/${thread.anchor.aspect}` : thread.anchor.kind === "decision" ? "/decisions" : thread.anchor.kind === "grill" ? "/" : "/code";
     if (location.pathname !== path) navigate(review.link(path));
     setRequest(thread);
     waitFor(thread, ++run);
