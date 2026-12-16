@@ -60,7 +60,8 @@ async function grill(args: string[], cli: Cli) {
   const result = await startGrill({ projectDir: process.cwd(), subject, name: values.name, idea: await cli.readStdin(), fresh: values.fresh }).catch((err) =>
     cli.fail(`mex grill: ${err.message}`),
   );
-  console.log(`Grill directory: ${result.dir}`);
+  // What every later command takes as `--review`: a grill is not the project's current target, a review may be open next to it.
+  console.log(`Grill directory: ${result.targetDir}`);
   if (result.reopened) {
     console.log(`Reopened: this idea was grilled before. Its saved idea (${path.join(result.dir, IDEA_FILE)}) and questions are kept; the idea on stdin was not used.`);
     console.log(result.questions.length > 0 ? "Its questions, which are not to be asked again:" : "It has no questions yet.");

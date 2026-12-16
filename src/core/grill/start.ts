@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import * as git from "../git.ts";
-import { REVIEWS_DIR, slugify, targetKind, writeCurrent, type ReviewMeta } from "../review.ts";
+import { REVIEWS_DIR, slugify, targetKind, type ReviewMeta } from "../review.ts";
 import { readThreadsFile } from "../threads.ts";
 import { grillQuestions } from "./questions.ts";
 import type { GrillThread } from "./types.ts";
@@ -12,7 +12,9 @@ import type { GrillThread } from "./types.ts";
  * questions before anything is built, and the user answers them in the UI.
  *
  * It is kept like a review with one round, so that the server and the other
- * `mex` commands work on it as they are: `.mex/reviews/grill-<name>/01/` with
+ * `mex` commands work on it as they are, given its directory as `--review`
+ * (it does not become the project's current target: a review may be open
+ * next to it): `.mex/reviews/grill-<name>/01/` with
  *
  *   review.json   {subject, createdAt, grill: true}
  *   idea.md       the idea as the agent understood it; the page shows it
@@ -68,7 +70,6 @@ export function grillDir(opts: Pick<GrillOptions, "projectDir" | "subject" | "na
 }
 
 export async function startGrill(opts: GrillOptions): Promise<GrillStart> {
-  const name = grillTarget(opts);
   const targetDir = grillDir(opts);
   const dir = path.join(targetDir, ROUND);
   await git.excludeFromGit(opts.projectDir, `${REVIEWS_DIR}/`);
@@ -84,6 +85,5 @@ export async function startGrill(opts: GrillOptions): Promise<GrillStart> {
     await writeFile(path.join(dir, IDEA_FILE), (opts.idea?.trim() || opts.subject) + "\n");
     await writeFile(path.join(dir, "review.json"), JSON.stringify(meta, null, 2) + "\n");
   }
-  await writeCurrent(opts.projectDir, name);
   return { targetDir, dir, reopened, questions: grillQuestions(readThreadsFile(dir).threads) };
 }

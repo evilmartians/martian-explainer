@@ -402,7 +402,6 @@ async function reuseRound(opts: StartOptions): Promise<StartResult> {
   const targetDir = currentTarget(opts.projectDir);
   const id = targetDir && listRounds(targetDir).at(-1);
   if (!targetDir || !id) throw new Error(`Nothing to reuse: no review in ${path.join(opts.projectDir, REVIEWS_DIR)}`);
-  if (targetKind(targetDir) === "grill") throw new Error(`Nothing to reuse: the current target, ${targetDir}, is a grill, not a review. Start the review again with \`mex start\`.`);
   const dir = path.join(targetDir, id);
   const aspectsFile = promptFor(readMetaSync(dir), opts);
   const aspects = aspectSpecs(await readFile(aspectsFile, "utf8"));
@@ -479,7 +478,7 @@ async function previousRound(targetDir: string, id: string): Promise<string> {
   ].join("\n");
 }
 
-export async function writeCurrent(projectDir: string, name: string): Promise<void> {
+async function writeCurrent(projectDir: string, name: string): Promise<void> {
   await mkdir(path.join(projectDir, REVIEWS_DIR), { recursive: true });
   await writeFile(path.join(projectDir, REVIEWS_DIR, CURRENT_FILE), name + "\n");
 }

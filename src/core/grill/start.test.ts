@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { REVIEWS_DIR, startReview } from "../review.ts";
+import { REVIEWS_DIR, currentTarget, startReview } from "../review.ts";
 import { grillTarget, startGrill } from "./start.ts";
 
 test("a grill is kept under the slug of its name; a name the slug cannot tell from another gets a hash", () => {
@@ -32,7 +32,7 @@ test("--fresh does not delete a review that has the grill's name, and a review d
 
   const grill = await startGrill({ projectDir, subject: "Saved filters" });
   await assert.rejects(startReview({ projectDir, subject: "Saved filters", target: "grill-saved-filters", patch: "", aspectsFile: "", followupFile: "" }), /is a grill, not a review/);
-  await assert.rejects(startReview({ projectDir, subject: "Saved filters", reuse: true, aspectsFile: "", followupFile: "" }), /is a grill, not a review/);
+  assert.equal(currentTarget(projectDir), null, "a grill does not become the current target: a review may be open next to it");
   assert.ok(existsSync(path.join(grill.dir, "idea.md")));
   const again = await startGrill({ projectDir, subject: "Saved filters", fresh: true });
   assert.equal(again.reopened, false);
