@@ -6,8 +6,8 @@ import { renderDescription } from "./render.ts";
 /** The rendered description with the warning signs shortened: `{medium: <reason>}`, `{high: <reason>}`. */
 const shown = (markdown: string) =>
   renderDescription(markdown).replace(
-    /<span class="grill-costly (medium|high)" tabindex="0"><span class="grill-costly-tip" role="tooltip"><strong>(Medium|High) complexity option<\/strong>(?:<br>)?(.*?)<\/span><\/span>/g,
-    (_, level: string, title: string, why: string) => (assert.equal(title.toLowerCase(), level), `{${level}: ${why}}`),
+    /<span class="grill-costly (medium|high)" tabindex="0"><span class="grill-costly-tip" role="tooltip"><strong>(Moderate|High) implementation complexity<\/strong>(?:<br>)?(.*?)<\/span><\/span>/g,
+    (_, level: string, title: string, why: string) => (assert.equal(title, level === "high" ? "High" : "Moderate"), `{${level}: ${why}}`),
   );
 
 test("options of medium and high complexity are marked after their text, a low one is not", () => {

@@ -165,9 +165,9 @@ function Question(props: { thread: GrillThread; number: number; open: boolean; o
         {(complexity) => (
           <div class="grill-question-complexity" classList={{ medium: complexity().level === "medium" }}>
             <div class="grill-question-complexity-label">
-              <Show when={complexity().level === "high"} fallback="Adds some complexity">
+              <Show when={complexity().level === "high"} fallback="Adds some implementation complexity">
                 <TriangleExclamationIcon />
-                Adds significant complexity
+                Adds significant implementation complexity
               </Show>
             </div>
             <div innerHTML={complexity().html} />

@@ -50,10 +50,10 @@ test("a question is discussed in its chat until the agent notes the answer, whic
 
   // A decision that costs a lot says so under the answer, until it changes.
   await post(`${grill.url}api/threads/${id}/answer`, { text: "Editable, then.\n\n@answer: Admins edit other users' filters.\n@complexity: [high: Needs roles and an audit log; read-only would not.]" });
-  await expect(question.locator(".grill-question-complexity")).toHaveText("Adds significant complexityNeeds roles and an audit log; read-only would not.");
+  await expect(question.locator(".grill-question-complexity")).toHaveText("Adds significant implementation complexityNeeds roles and an audit log; read-only would not.");
   await expect(question.locator(".message.agent").last()).toHaveText(/Editable, then\.\s*$/);
   await post(`${grill.url}api/threads/${id}/answer`, { text: "Names only, then.\n\n@answer: Admins edit the names.\n@complexity: [medium: Needs a second form; read-only would not.]" });
-  await expect(question.locator(".grill-question-complexity.medium")).toHaveText("Adds some complexityNeeds a second form; read-only would not.");
+  await expect(question.locator(".grill-question-complexity.medium")).toHaveText("Adds some implementation complexityNeeds a second form; read-only would not.");
   await post(`${grill.url}api/threads/${id}/answer`, { text: "Back to read-only.\n\n@answer: Admins see other users' filters read-only." });
   await expect(question.locator(".grill-question-complexity")).toHaveCount(0);
 });
@@ -146,7 +146,7 @@ test("an answer can make another question irrelevant: it is labelled, says why a
   await expect(costly.getByRole("tooltip")).toHaveCSS("opacity", "0");
   await costly.hover();
   await expect(costly.getByRole("tooltip")).toHaveCSS("opacity", "1");
-  await expect(costly.getByRole("tooltip")).toHaveText("High complexity optionneeds a filter_shares table and permission checks on every read");
+  await expect(costly.getByRole("tooltip")).toHaveText("High implementation complexityneeds a filter_shares table and permission checks on every read");
 
   await post(`${grill.url}api/threads/${id("Do we migrate")}/answer`, { text: `No migration.\n\n@answer: No\n@irrelevant ${id("Is there a limit")}: nothing is migrated, so the lists stay short.` });
   const moot = page.locator(".grill-question").last();
