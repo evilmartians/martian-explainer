@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import type { RequestedChange, Thread } from "./types.ts";
+import type { Anchor, RequestedChange, Thread } from "./types.ts";
 import { anchorQuote, describeAnchor } from "./anchor.ts";
 
 export { describeAnchor };
@@ -90,6 +90,17 @@ export function parseThreadRef(text: string): { round: string; id: number } | nu
  * `previous.md` and `mex threads`. The note is the list of changes to make,
  * so the reader is told what a thread's requested change is worth without it.
  */
+/**
+ * The line that tells where in the text a quote is: its words may come there more than once. The whole
+ * `before` is printed: it is as long as it takes to tell the place from the earlier ones (`quoteBefore`),
+ * so a part of it may fit several.
+ */
+function whichOccurrence(anchor: Anchor): string {
+  if ((anchor.kind !== "text" && anchor.kind !== "decision") || !anchor.before) return "";
+  const before = anchor.before.trim();
+  return `\n_In the text the quoted words follow "…${before}"._\n`;
+}
+
 export function formatThreads(round: string, threads: Thread[], note?: string): string {
   const ask = "tell the reviewer which ones those are and make none of them unless they confirm";
   const rule = !threads.some((t) => t.changes?.length)
@@ -103,7 +114,7 @@ export function formatThreads(round: string, threads: Thread[], note?: string): 
     .map((t) => {
       const head = `### Thread ${round}/${t.id} · ${describeAnchor(t.anchor)}`;
       const quoted = anchorQuote(t.anchor);
-      const quote = quoted ? `\n> ${quoted.replace(/\n/g, "\n> ")}\n` : "";
+      const quote = quoted ? `\n> ${quoted.replace(/\n/g, "\n> ")}\n${whichOccurrence(t.anchor)}` : "";
       const messages = t.messages.map((m) => `**${m.author === "user" ? "reviewer" : "agent"}:** ${m.text}`).join("\n\n");
       const open = t.messages.at(-1)?.author === "user" ? "\n\n_(not answered)_" : "";
       const changes = (t.changes ?? []).map((c) => `\n\n**requested change:** ${c.text}`).join("");

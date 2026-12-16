@@ -238,7 +238,7 @@ function Decision(props: {
             </Field>
           )}
         </Show>
-        <p class="decision-meta muted">
+        <p class="decision-meta muted" data-unquoted>
           Logged {formatTime(e().time)}
           <Show when={e().head}>{(head) => <> at <code>{head().slice(0, 7)}</code></>}</Show>
         </p>
@@ -250,7 +250,8 @@ function Decision(props: {
 function Field(props: { label: string; children: any }) {
   return (
     <section class="decision-field">
-      <h3>{props.label}</h3>
+      {/* A label of the page, not of the logged decision: not quoted, nor part of the text before a quote. */}
+      <h3 data-unquoted>{props.label}</h3>
       {props.children}
     </section>
   );
