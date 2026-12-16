@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { SHARED_SKILL_COMMANDS } from "./commands.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -24,7 +25,7 @@ interface Variant {
   setup: string;
   /** The CLI as it is written in commands. */
   mex: string;
-  /** The value of `--agent`: whose session answers the comments. */
+  /** The value of `--agent`: whose session answers the comments; `auto` in a skill that several agents share. */
   agent: string;
   /** The commands of the review and of customizing its prompts, as the user types them. */
   review: string;
@@ -68,13 +69,16 @@ const VARIANTS: Variant[] = [
     customize: "$mex:customize",
   },
   {
-    // The Agent Skill for the agents that have no plugin of their own. Of those the server has
-    // an answering session for OpenCode alone (`AGENTS` in src/server/index.ts).
+    // The shared Agent Skill for Pi and OpenCode.
     file: "standalone/mex/SKILL.md",
     frontmatter: "",
     change: 'the user asked for (what they asked to review, called "the request" below)',
     cli: "The `mex` CLI is `dist/cli.js` next to this SKILL.md, run with Node: `node \"<this skill's directory>/dist/cli.js\"`. Resolve the absolute path of the skill directory once and use that command, written as `mex` below.",
-    setup: `The reviewer's comments are answered by a separate read-only session of your agent, which the \`mex\` server starts itself so that an answer is shown while it is being written. It can start one for OpenCode: that is \`--agent opencode\` in the commands below. If you are another agent, do not start the review: tell the user that Martian Explainer cannot answer comments through this agent yet (Claude Code and Codex have plugins of their own, see its README) and stop.
+    setup: `If the request is exactly \`customize\`, follow \`customize.md\` next to this SKILL.md and stop without starting a review. Use \`${SHARED_SKILL_COMMANDS.opencode.customize}\` in OpenCode or \`${SHARED_SKILL_COMMANDS.pi.customize}\` in Pi.
+
+The server starts a separate read-only session of the agent you run in to stream answers to comments and write slices. \`--agent auto\` in the commands below finds out whether that is Pi or OpenCode. If a command fails because it could not tell, repeat it with \`--agent pi\` or \`--agent opencode\`, whichever you are running in (not the model, nor a binary found on PATH). If you are running in neither, stop and tell the user that this skill supports Pi and OpenCode; Claude Code and Codex have their own plugins.
+
+\`mex start --serve\` and \`mex serve\` print how the user runs this skill, as \`Review command:\` and \`Customize command:\`. Write these commands to the user where the text below says \`<review command>\` and \`<customize command>\`.
 
 ## Sandbox
 
@@ -82,9 +86,9 @@ const VARIANTS: Variant[] = [
 
 `,
     mex: "mex",
-    agent: "opencode",
-    review: "/mex",
-    customize: "/mex:customize",
+    agent: "auto",
+    review: "<review command>",
+    customize: "<customize command>",
   },
 ];
 

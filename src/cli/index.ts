@@ -13,7 +13,8 @@ import { nameSlices, type ProposedSlice } from "../core/proposal.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { MAIN, WORKTREE } from "../core/git.ts";
 import { startServer, defaultUiDir, AGENTS, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
-import { findAgentPid } from "../server/agentWatch.ts";
+import { SHARED_SKILL_COMMANDS } from "../skills/commands.ts";
+import { DETECTED_AGENTS, detectAgent, findAgentPid } from "../server/agentWatch.ts";
 
 const USAGE = `Usage:
   mex start "<subject>" --target <name> --base <rev|${MAIN}> --head <rev|${WORKTREE}> [--full] [--fresh] [--diff-only] [--branch <name>]
@@ -22,7 +23,7 @@ const USAGE = `Usage:
                                             --diff-only: a round without aspects, only the diff to read and ask about
                                             (and its slices, when it has parts);
                                             --base ${MAIN}: main, or master where there is no main
-  mex start ... --serve [--agent <${Object.keys(AGENTS).join("|")}>] [--no-open]
+  mex start ... --serve [--agent <${Object.keys(AGENTS).join("|")}|auto>] [--no-open]
                                             then open the review as \`mex serve\` does, in the same command
   git diff ... | mex start "<subject>"      start a round from a diff on stdin (always reviews the whole change)
   mex start --reuse [--clear]               keep the latest round's diff, refresh aspects.md; --clear also removes aspects/
@@ -31,13 +32,14 @@ const USAGE = `Usage:
   mex slices < text                         name the slices of the latest round, for a change with parts that can be
                                             reviewed one by one (on stdin: a "# <title>" line for each, and under it
                                             what the slice is to explain); the server writes them
-  mex serve [--review <dir>] [--host H] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>] [--agent <${Object.keys(AGENTS).join("|")}>]
+  mex serve [--review <dir>] [--host H] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>] [--agent <${Object.keys(AGENTS).join("|")}|auto>]
                                             --agent: comments are answered by a headless session of that agent and
                                             shown as they are written (model: $MEX_ANSWER_MODEL, default the agent's
                                             own); \`mex wait\` gets a comment only when that session fails. A slice
                                             (one named with \`mex slices\`, or asked for with "+" in the UI) is
                                             written by another such session (model: $MEX_EXPLAIN_MODEL, default
-                                            the agent's own)
+                                            the agent's own). auto: the agent this command runs in, when it is
+                                            one of ${DETECTED_AGENTS.join(", ")}
   mex wait  [--timeout <seconds>]           print the next UI event as JSON (or {"type":"timeout"})
   mex answer <thread-id> [text]             reply to a comment thread (text from the argument or stdin)
   mex threads [--round NN]                  print the comments of a round (default: the latest) as markdown
@@ -114,7 +116,7 @@ async function start(args: string[]) {
   if (!subject && !values.reuse) fail("mex start: subject is required");
   if (values.reuse && values["diff-only"]) fail("mex start: --reuse is for writing aspects, it does not go with --diff-only");
   // Checked before the round is made: a round that is then not opened would be reported as unchanged on the next try.
-  if (values.agent && !AGENTS[values.agent]) fail(`mex start: --agent is one of ${Object.keys(AGENTS).join(", ")}`);
+  const agent = agentOption("start", values.agent);
   if (!values.serve && (values.agent || !values.open)) fail("mex start: --agent and --no-open go with --serve");
   const projectDir = process.cwd();
   const fromGit = Boolean(values.base || values.head);
@@ -139,9 +141,18 @@ async function start(args: string[]) {
   }).catch((err) => fail(`mex start: ${err.message}`));
   describeStart(result);
   if (!values.serve) return;
-  // The URL comes last, so it is the line the agent reports to the user.
-  process.stdout.write("Review UI: ");
-  await serve(["--review", path.dirname(result.dir), ...(values.agent ? ["--agent", values.agent] : []), ...(values.open ? [] : ["--no-open"])]);
+  await serve(["--review", path.dirname(result.dir), ...(agent ? ["--agent", agent] : []), ...(values.open ? [] : ["--no-open"])], "Review UI: ");
+}
+
+/** The value of `--agent`, with `auto` resolved to the agent that runs this command. */
+function agentOption(command: string, value: string | undefined): string | undefined {
+  if (value === "auto") {
+    const agent = detectAgent();
+    if (!agent) fail(`mex ${command}: --agent auto could not tell which agent runs this command (it knows ${DETECTED_AGENTS.join(", ")}); name it: --agent <${Object.keys(AGENTS).join("|")}>`);
+    return agent;
+  }
+  if (value && !AGENTS[value]) fail(`mex ${command}: --agent is one of ${Object.keys(AGENTS).join(", ")}, auto`);
+  return value;
 }
 
 /** What `mex start` made, for the agent: the kind of round and what there is to write. */
@@ -287,7 +298,8 @@ function reviewDir(review: string | undefined): string {
   return dir;
 }
 
-async function serve(args: string[]) {
+/** The URL is printed last, after `label`, so it is the line the agent reports to the user. */
+async function serve(args: string[], label = "") {
   const { values } = parseArgs({
     args,
     allowNegative: true, // --no-open
@@ -304,7 +316,12 @@ async function serve(args: string[]) {
   });
   const dir = reviewDir(values.review);
   if (!existsSync(dir)) fail(`mex serve: ${dir} does not exist (run \`mex start\` first)`);
-  if (values.agent && !AGENTS[values.agent]) fail(`mex serve: --agent is one of ${Object.keys(AGENTS).join(", ")}`);
+  const agent = agentOption("serve", values.agent);
+  const commands = agent ? SHARED_SKILL_COMMANDS[agent] : undefined;
+  if (commands) {
+    console.log(`Review command: ${commands.review}`);
+    console.log(`Customize command: ${commands.customize}`);
+  }
   const open = values.open;
 
   if (values.foreground) {
@@ -314,7 +331,7 @@ async function serve(args: string[]) {
       host: values.host,
       uiDir: defaultUiDir(),
       idleTimeoutMs: Number(values["idle-timeout"]) * 60_000,
-      agent: values.agent,
+      agent,
       agentPid: Number(values["agent-pid"]) || undefined,
     });
     console.log(`mex: serving ${dir} at ${startPage(dir, info.url)}`);
@@ -323,7 +340,7 @@ async function serve(args: string[]) {
   }
 
   // Background mode: a running server for this review is reused.
-  const agentPid = values.agent ? findAgentPid(values.agent) : undefined;
+  const agentPid = agent ? findAgentPid(agent) : undefined;
   const existing = await readServerInfo(dir);
   if (existing) {
     // The review may have been left by another session of the agent: this one runs it now.
@@ -332,7 +349,7 @@ async function serve(args: string[]) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pid: agentPid }),
     }).catch(() => {});
-    console.log(startPage(dir, existing.url));
+    console.log(label + startPage(dir, existing.url));
     if (open) openBrowser(startPage(dir, existing.url));
     return;
   }
@@ -342,7 +359,7 @@ async function serve(args: string[]) {
     "--host", values.host,
     "--port", values.port,
     "--idle-timeout", values["idle-timeout"],
-    ...(values.agent ? ["--agent", values.agent] : []),
+    ...(agent ? ["--agent", agent] : []),
     ...(agentPid ? ["--agent-pid", String(agentPid)] : []),
   ];
   const child = spawn(process.execPath, [...process.execArgv, process.argv[1], ...childArgs], {
@@ -353,7 +370,7 @@ async function serve(args: string[]) {
   child.unref();
   const info = await waitFor(() => readServerInfo(dir), 10_000);
   if (!info) fail("mex serve: server did not start");
-  console.log(startPage(dir, info.url));
+  console.log(label + startPage(dir, info.url));
   if (open) openBrowser(startPage(dir, info.url));
 }
 
