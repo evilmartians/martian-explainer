@@ -3,29 +3,35 @@
 
 import { Lexer, type Token, type Tokens } from "marked";
 import { markdown } from "../aspect.ts";
-import { plainRecommendation, takeComplexity } from "./questions.ts";
+import { plainRecommendation, takeMarker } from "./questions.ts";
 
 /**
- * The options are list items that may start with their predicted complexity
- * (see `takeComplexity`), shown under their text as a small bar graph with the
- * level, and the reason.
- * Nothing for a low one: a mark on every option is clutter, and the ones worth
- * noticing are the costly ones.
+ * The options are list items that may start with a marker (see `takeMarker`):
+ * the recommended one stands out and has a badge. Under an option is its
+ * complexity, a small bar graph with the level, and the reason.
+ * The level is not shown for a low one: a mark on every option is clutter, and
+ * the ones worth noticing are the costly ones.
  */
 const described = markdown({
   renderer: {
     listitem(item) {
       const [first, ...rest] = item.tokens;
       if (item.task || (first?.type !== "text" && first?.type !== "paragraph")) return false;
-      const option = takeComplexity((first as Tokens.Text).text);
+      const option = takeMarker((first as Tokens.Text).text);
       if (!option) return false;
       const inline = (source: string) => Lexer.lexInline(source, this.parser.options);
+      const html = (text: string) => ({ type: "html", raw: text, text, block: false }) as Tokens.HTML;
       const tokens: Token[] = inline(option.text);
-      const mark =
-        option.level === "low"
-          ? ""
-          : `<span class="grill-option-complexity"><span class="grill-option-level ${option.level}">${option.level === "high" ? "High" : "Medium"} complexity${option.why ? "." : ""}</span>${option.why ? ` <span>${this.parser.parseInline(inline(option.why))}</span>` : ""}</span>`;
-      if (mark) tokens.push({ type: "html", raw: mark, text: ` ${mark}`, block: false } as Tokens.HTML);
+      if (option.recommended) {
+        tokens.unshift(html("<strong>"));
+        tokens.push(html('</strong> <span class="grill-option-recommended">Recommended</span>'));
+      }
+      const level = option.level === "high" ? "High" : option.level === "medium" ? "Medium" : "";
+      const said = [
+        ...(level ? [`<span class="grill-option-level ${option.level}">${level} complexity${option.why ? "." : ""}</span>`] : []),
+        ...(option.why ? [`<span>${this.parser.parseInline(inline(option.why))}</span>`] : []),
+      ];
+      if (said.length) tokens.push(html(` <span class="grill-option-complexity">${said.join(" ")}</span>`));
       return `<li>${this.parser.parse([{ ...first, tokens } as Token, ...rest], item.loose)}</li>\n`;
     },
   },

@@ -113,7 +113,20 @@
 .grill-question-description strong {
   font-weight: 500;
 }
-/* The predicted complexity of an option, under its text: a small bar graph with the level and the reason, on one line. Nothing for a low one. */
+/* The option the agent would take. */
+.grill-option-recommended {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 8%, var(--bg));
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+/* The predicted complexity of an option, under its text: a small bar graph with the level and the reason, on one line. A low one has at most a reason. */
 .grill-option-complexity {
   display: block;
   margin-top: 2px;

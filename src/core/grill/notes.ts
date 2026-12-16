@@ -1,7 +1,7 @@
 // The lines an answer to a grill's question ends with. Shared by the server
 // and the tests; no Node APIs.
 
-import { composeQuestion, takeComplexity, type NewGrillQuestion } from "./questions.ts";
+import { composeQuestion, takeMarker, type NewGrillQuestion } from "./questions.ts";
 
 /** A line of a grill's notes: `@answer: …`, `@complexity: …`, `@question: …`, `@irrelevant 3: …`, `@note 3: …`. */
 const GRILL_LINE = /^@(answer|complexity|question|irrelevant|note)(?:\s+(\d+))?\s*:(.*)$/i;
@@ -27,10 +27,10 @@ export interface GrillNotes {
 
 /** What an `@complexity:` line says, marked like an option; without a marker it is a warning in full, and a low one is none. */
 function addedComplexity(line: string): GrillNotes["complexity"] {
-  const marked = takeComplexity(line);
+  const marked = takeMarker(line);
   if (!marked) return { level: "high", text: line };
   const text = [marked.why, marked.text].filter(Boolean).join(" ");
-  return marked.level === "low" || !text ? null : { level: marked.level, text };
+  return marked.level === "low" || !text ? null : { level: marked.level ?? "high", text };
 }
 
 /**

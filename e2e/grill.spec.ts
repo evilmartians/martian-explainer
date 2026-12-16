@@ -78,9 +78,10 @@ test("a question saved with no decision can be taken up again, and the user can 
 test("\"Accept recommendation\" takes the recommendation as the answer, and says so in the chat", async ({ page, grill }) => {
   await page.goto(grill.url);
   const admins = page.locator(".grill-question", { hasText: "Do admins see other users' filters?" });
+  await expect(admins.locator("li", { hasText: "Recommended" })).toHaveText("No Recommended Nothing to show until sharing exists.");
   await admins.getByRole("button", { name: "Accept recommendation" }).click();
   await expect(admins).toContainClass("answered");
-  await expect(admins.locator(".grill-question-answer")).toContainText("no, until sharing exists.");
+  await expect(admins.locator(".grill-question-answer")).toHaveText("AnswerNo");
   await expect(admins.locator(".grill-question-said")).toHaveText("1 message");
   await expect(admins.getByRole("button", { name: "Accept recommendation" })).toHaveCount(0);
   // A question without a recommendation has nothing to agree with.
@@ -138,9 +139,9 @@ test("an answer can make another question irrelevant: it is labelled, says why a
   const threads = await saved(grill.dir);
   const id = (title: string) => threads.find((t) => t.anchor.kind === "grill" && t.anchor.title.startsWith(title))!.id;
   // The options of a question are a list.
-  await expect(page.locator(".grill-question").first().locator(".grill-question-description li")).toHaveText(["Private only", /^Private, with an opt-in "share with team"/]);
+  await expect(page.locator(".grill-question").first().locator(".grill-question-description li")).toHaveText([/^Private only/, /^Private, with an opt-in "share with team"/]);
   // A costly option says so under its text, and why.
-  await expect(page.locator(".grill-question").first().locator(".grill-option-complexity")).toHaveText(["High complexity. Requires a filter_shares table and permission checks on every read."]);
+  await expect(page.locator(".grill-question").first().locator(".grill-option-complexity")).toHaveText(["Requires only a user_id column. No ACL is needed.", "High complexity. Requires a filter_shares table and permission checks on every read."]);
 
   await post(`${grill.url}api/threads/${id("Do we migrate")}/answer`, { text: `No migration.\n\n@answer: No\n@irrelevant ${id("Is there a limit")}: nothing is migrated, so the lists stay short.` });
   const moot = page.locator(".grill-question").last();

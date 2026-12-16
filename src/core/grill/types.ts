@@ -25,7 +25,7 @@ export type GrillThread = Thread & { anchor: GrillAnchor; grill: GrillQuestion }
  * the "Finish" dialog.
  */
 export interface GrillQuestion {
-  /** What is to be decided and why it matters, with the options (each starting with its predicted complexity, `[low]`, `[medium: <why>]` or `[high: <why>]`) and a recommendation; markdown. */
+  /** What is to be decided and why it matters, with the options (each starting with a marker: its predicted complexity and whether it is recommended, `[high: <why>]`, `[low, recommended: <why>]`, see `takeMarker`); markdown. */
   description?: string;
   /** `description` rendered, a medium or high complexity of an option under it, with the reason; filled in by the server. */
   descriptionHtml?: string;

@@ -56,7 +56,8 @@ export interface NewGrillQuestion {
  * A question from its parts, as a line of notes gives them (`@question:
  * title | what is to be decided | option | option | Recommended: ...`): the
  * options become a list, the recommendation a paragraph after it. An option
- * may start with its predicted complexity (see `takeComplexity`).
+ * may start with a marker (see `takeMarker`), which also says which one is
+ * recommended; the paragraph is for a question without options.
  */
 export function composeQuestion(parts: string[]): NewGrillQuestion | null {
   const [title, about, ...rest] = parts.map((p) => p.trim());
@@ -70,15 +71,29 @@ export function composeQuestion(parts: string[]): NewGrillQuestion | null {
 
 export type ComplexityLevel = "low" | "medium" | "high";
 
+/** What the agent says of an option in front of it. */
+export interface OptionMarker {
+  /** The predicted complexity of the change with this option. */
+  level?: ComplexityLevel;
+  /** The option the agent would take. */
+  recommended?: true;
+  /** What makes it complex, or why it is recommended. */
+  why?: string;
+  /** The option without the marker. */
+  text: string;
+}
+
 /**
- * The predicted complexity an option starts with, `[low]`,
- * `[medium: <why>]` or `[high: <why>]`, and the option without it; markdown in, markdown out. Null
- * when it starts with none: also for a marker that is never closed, and for a
- * link that happens to be called "Medium". The reason may have brackets of its
- * own (`app/[id]/page.tsx`), and the marker may stand inside the option's bold.
+ * The marker an option starts with: its predicted complexity, whether it is
+ * the recommended one, or both, with the reason (`[low]`, `[high: <why>]`,
+ * `[low, recommended: <why>]`, `[recommended]`); markdown in, markdown out.
+ * Null when it starts with none: also for a marker that is never closed, and
+ * for a link that happens to be called "Medium". The reason may have brackets
+ * of its own (`app/[id]/page.tsx`), and the marker may stand inside the
+ * option's bold.
  */
-export function takeComplexity(option: string): { level: ComplexityLevel; why?: string; text: string } | null {
-  const m = option.match(/^(\*\*|__)?\[(low|medium|high)\s*(?=[:\]])/i);
+export function takeMarker(option: string): OptionMarker | null {
+  const m = option.match(/^(\*\*|__)?\[((?:low|medium|high|recommended)(?:\s*,\s*(?:low|medium|high|recommended))*)\s*(?=[:\]])/i);
   if (!m) return null;
   let end = m[0].length;
   for (let depth = 1; end < option.length; end++) {
@@ -86,12 +101,14 @@ export function takeComplexity(option: string): { level: ComplexityLevel; why?: 
     else if (option[end] === "]" && --depth === 0) break;
   }
   if (end === option.length || option[end + 1] === "(") return null;
+  const words = m[2].toLowerCase().split(/\s*,\s*/);
+  const level = words.find((w): w is ComplexityLevel => w !== "recommended");
   const why = option.slice(m[0].length, end).replace(/^:/, "").trim();
   const bold = m[1] ?? "";
   const rest = option.slice(end + 1);
   // `**[high]** shared` had only the marker in bold, `**[high] shared**` has the option.
   const text = bold && rest.startsWith(bold) ? rest.slice(bold.length).trimStart() : bold + rest.trimStart();
-  return { level: m[2].toLowerCase() as ComplexityLevel, ...(why ? { why } : {}), text };
+  return { ...(level ? { level } : {}), ...(words.includes("recommended") ? { recommended: true } : {}), ...(why ? { why } : {}), text };
 }
 
 /** What a recommendation starts with, at the start of a line. */
@@ -102,20 +119,31 @@ export function plainRecommendation(description: string): string {
   const m = description.match(RECOMMENDED);
   if (!m) return description;
   const start = m.index! + m[0].length;
-  const marked = takeComplexity(description.slice(start));
+  const marked = takeMarker(description.slice(start));
   return marked ? description.slice(0, start) + marked.text : description;
 }
 
+const oneLine = (text: string) => text.replace(/\s*\n\s*/g, " ").trim();
+
+/** The list items of a description, each with the lines it goes on in. */
+const ITEMS = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(.+(?:\n(?![ \t]*(?:[-*+]|\d+[.)])[ \t]|[ \t]*\n).+)*)/gm;
+
 /**
- * What the agent recommends for a question: the paragraph of its description
- * that starts with `Recommended:`. It is what "Accept recommendation" notes as the answer.
+ * What the agent recommends for a question: the option marked as recommended,
+ * or else the paragraph that starts with `Recommended:` (a question without
+ * options, or one of an earlier version). It is what "Accept recommendation"
+ * notes as the answer.
  */
 export function recommendationOf(description: string | undefined): string | undefined {
   if (!description) return undefined;
+  for (const [, item] of description.matchAll(ITEMS)) {
+    const option = takeMarker(item);
+    if (option?.recommended && option.text) return oneLine(option.text);
+  }
   const plain = plainRecommendation(description);
   const m = plain.match(RECOMMENDED);
   const found = m && plain.slice(m.index! + m[0].length).match(/^.+(?:\n(?!\s*\n).+)*/)?.[0];
-  return found?.replace(/\s*\n\s*/g, " ").trim() || undefined;
+  return (found && oneLine(found)) || undefined;
 }
 
 /**
