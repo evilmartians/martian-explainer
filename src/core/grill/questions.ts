@@ -28,6 +28,7 @@ export function summarize(thread: GrillThread): GrillSummary {
     title: thread.anchor.title,
     status,
     ...(thread.grill.answer && status === "answered" ? { answer: thread.grill.answer } : {}),
+    ...(thread.grill.complexity && status === "answered" ? { complexity: `${thread.grill.complexity.level}: ${thread.grill.complexity.text}` } : {}),
     ...(thread.grill.irrelevant ? { reason: thread.grill.irrelevant.reason } : {}),
     ...(thread.grill.context?.length ? { context: thread.grill.context.map((c) => c.text) } : {}),
   };
@@ -54,7 +55,8 @@ export interface NewGrillQuestion {
 /**
  * A question from its parts, as a line of notes gives them (`@question:
  * title | what is to be decided | option | option | Recommended: ...`): the
- * options become a list, the recommendation a paragraph after it.
+ * options become a list, the recommendation a paragraph after it. An option
+ * may start with its predicted complexity (see `takeComplexity`).
  */
 export function composeQuestion(parts: string[]): NewGrillQuestion | null {
   const [title, about, ...rest] = parts.map((p) => p.trim());
@@ -66,12 +68,53 @@ export function composeQuestion(parts: string[]): NewGrillQuestion | null {
   return description ? { title, description } : { title };
 }
 
+export type ComplexityLevel = "low" | "medium" | "high";
+
+/**
+ * The predicted complexity an option starts with, `[low]`,
+ * `[medium: <why>]` or `[high: <why>]`, and the option without it; markdown in, markdown out. Null
+ * when it starts with none: also for a marker that is never closed, and for a
+ * link that happens to be called "Medium". The reason may have brackets of its
+ * own (`app/[id]/page.tsx`), and the marker may stand inside the option's bold.
+ */
+export function takeComplexity(option: string): { level: ComplexityLevel; why?: string; text: string } | null {
+  const m = option.match(/^(\*\*|__)?\[(low|medium|high)\s*(?=[:\]])/i);
+  if (!m) return null;
+  let end = m[0].length;
+  for (let depth = 1; end < option.length; end++) {
+    if (option[end] === "[") depth++;
+    else if (option[end] === "]" && --depth === 0) break;
+  }
+  if (end === option.length || option[end + 1] === "(") return null;
+  const why = option.slice(m[0].length, end).replace(/^:/, "").trim();
+  const bold = m[1] ?? "";
+  const rest = option.slice(end + 1);
+  // `**[high]** shared` had only the marker in bold, `**[high] shared**` has the option.
+  const text = bold && rest.startsWith(bold) ? rest.slice(bold.length).trimStart() : bold + rest.trimStart();
+  return { level: m[2].toLowerCase() as ComplexityLevel, ...(why ? { why } : {}), text };
+}
+
+/** What a recommendation starts with, at the start of a line. */
+const RECOMMENDED = /^\*{0,2}recommended\*{0,2}\s*:\s*\*{0,2}[ \t]*/im;
+
+/** A description whose recommendation does not repeat the complexity of the option it names. */
+export function plainRecommendation(description: string): string {
+  const m = description.match(RECOMMENDED);
+  if (!m) return description;
+  const start = m.index! + m[0].length;
+  const marked = takeComplexity(description.slice(start));
+  return marked ? description.slice(0, start) + marked.text : description;
+}
+
 /**
  * What the agent recommends for a question: the paragraph of its description
  * that starts with `Recommended:`. It is what "Agree" notes as the answer.
  */
 export function recommendationOf(description: string | undefined): string | undefined {
-  const found = description?.match(/^\*{0,2}recommended\*{0,2}\s*:\s*\*{0,2}[ \t]*(.+(?:\n(?!\s*\n).+)*)/im)?.[1];
+  if (!description) return undefined;
+  const plain = plainRecommendation(description);
+  const m = plain.match(RECOMMENDED);
+  const found = m && plain.slice(m.index! + m[0].length).match(/^.+(?:\n(?!\s*\n).+)*/)?.[0];
   return found?.replace(/\s*\n\s*/g, " ").trim() || undefined;
 }
 
@@ -94,7 +137,7 @@ export function formatGrill(round: string, threads: Thread[], note?: string): st
       const status = grillStatus(t);
       const outcome =
         status === "answered"
-          ? `**answer:** ${t.grill.answer}`
+          ? `**answer:** ${t.grill.answer}${t.grill.complexity ? `\n\n_(adds ${t.grill.complexity.level} complexity: ${t.grill.complexity.text})_` : ""}`
           : status === "irrelevant"
             ? `_(no longer relevant: ${t.grill.irrelevant!.reason})_`
             : status === "skipped"

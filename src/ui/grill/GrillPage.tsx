@@ -20,7 +20,9 @@ import "./grill.css";
  * of their own. An answer
  * may make other questions irrelevant: those are labelled, say why, and move
  * to the end of the list, where "Take up again" brings one back. An answer
- * may also leave a note on a question it bears on: what it means for it.
+ * may also leave a note on a question it bears on: what it means for it. A
+ * decision that makes the change more complex than it had to be says so
+ * under its answer: a warning, or a quiet note when it is not much.
  */
 export function GrillPage() {
   const review = useReview();
@@ -156,6 +158,14 @@ function Question(props: { thread: GrillThread; number: number; open: boolean; o
               Answer
             </div>
             <div innerHTML={html()} />
+          </div>
+        )}
+      </Show>
+      <Show when={status() === "answered" && t().grill.complexity}>
+        {(complexity) => (
+          <div class="grill-question-complexity" classList={{ medium: complexity().level === "medium" }}>
+            <div class="grill-question-complexity-label">{complexity().level === "medium" ? "Adds some complexity" : "Adds significant complexity"}</div>
+            <div innerHTML={complexity().html} />
           </div>
         )}
       </Show>

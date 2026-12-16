@@ -54,3 +54,16 @@ test("the last @answer line holds, also when it takes the decision back", () => 
   assert.equal(splitGrillNotes("Done.\n\n@answer: Private\n@answer: none").answer, null);
   assert.equal(splitGrillNotes("Done.\n\n@answer: none\n@answer: Private").answer, "Private");
 });
+
+test("@complexity is the warning about a decision: the last line holds, none takes it back", () => {
+  const noted = splitGrillNotes("Shared, then.\n\n@answer: Shared\n@complexity: [high: needs an ACL; private would not]");
+  assert.equal(noted.text, "Shared, then.");
+  assert.equal(noted.answer, "Shared");
+  assert.deepEqual(noted.complexity, { level: "high", text: "needs an ACL; private would not" });
+  assert.deepEqual(splitGrillNotes("Fine.\n@complexity: [medium] a second list").complexity, { level: "medium", text: "a second list" });
+  assert.deepEqual(splitGrillNotes("Fine.\n@complexity: needs an ACL").complexity, { level: "high", text: "needs an ACL" }, "without a level it is a warning");
+  assert.equal(splitGrillNotes("Fine.\n@complexity: [low: a flag]").complexity, null);
+  assert.equal(splitGrillNotes("Fine.\n@complexity: none").complexity, null);
+  assert.equal("complexity" in splitGrillNotes("Fine.\n@answer: Private"), false);
+  assert.equal(hideGrillNotes("Shared, then.\n@compl"), "Shared, then.");
+});

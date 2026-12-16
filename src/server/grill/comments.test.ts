@@ -17,14 +17,14 @@ test("a grill's question is a thread from the start; an answer notes the decisio
   const event = await comments.wait(1_000);
   assert.deepEqual((event as { question?: unknown }).question, { description: "**Recommended:** private", status: "open" });
   assert.deepEqual((event as { others?: unknown }).others, []);
-  comments.answer(asked.id, "Private it is.\n\n@answer: Filters are `private`.\n@question: Do admins see them? | It matters for the admin panel. | no | read-only | Recommended: no, until sharing exists\n@question: Private or shared?");
+  comments.answer(asked.id, "Private it is.\n\n@answer: Filters are `private`.\n@question: Do admins see them? | It matters for the admin panel. | [low] no | [medium] read-only | Recommended: no, until sharing exists\n@question: Private or shared?");
   const [first, second, ...rest] = comments.state().threads;
   assert.equal(first.messages.at(-1)!.text, "Private it is.");
   assert.equal(first.grill!.answer, "Filters are `private`.");
   assert.equal(first.grill!.answerHtml, "Filters are <code>private</code>.");
   assert.deepEqual(second.anchor, { kind: "grill", title: "Do admins see them?" });
-  assert.equal(second.grill!.description, "It matters for the admin panel.\n\n- no\n- read-only\n\n**Recommended:** no, until sharing exists");
-  assert.match(second.grill!.descriptionHtml!, /<ul>\s*<li>no<\/li>\s*<li>read-only<\/li>\s*<\/ul>/);
+  assert.equal(second.grill!.description, "It matters for the admin panel.\n\n- [low] no\n- [medium] read-only\n\n**Recommended:** no, until sharing exists");
+  assert.match(second.grill!.descriptionHtml!, /<ul>\s*<li>no<\/li>\s*<li>read-only <span class="grill-costly medium".*<\/span><\/li>\s*<\/ul>/);
   assert.equal(second.grill!.by, "agent");
   assert.equal(rest.length, 0, "a question that is on the list is not asked again");
 
@@ -183,4 +183,38 @@ test("an answer leaves notes on the questions it bears on; they go with the deci
   comments.answer(a.id, "Open again.\n\n@answer: none");
   assert.deepEqual(context(), [undefined, undefined, [["Admins have the same limit", b.id]]]);
   assert.equal(comments.state().threads[2].grill!.irrelevant, undefined, "what it made irrelevant is back too");
+});
+
+test("a decision that adds much complexity carries a warning, until the decision changes", async () => {
+  const comments = new GrillComments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const { id } = comments.ask({ title: "Private or shared?", description: "**Recommended:** shared" }, "agent");
+  const grill = () => comments.state().threads[0].grill!;
+  comments.answer(id, "It depends.\n\n@complexity: needs an ACL");
+  assert.equal(grill().complexity, undefined, "nothing is decided yet");
+
+  // "Agree" notes the answer at once; the reply to it brings the warning without an `@answer` of its own.
+  comments.agree(id);
+  comments.answer(id, "Shared it is.\n\n@complexity: needs an `acl` table; private filters would not");
+  assert.deepEqual(grill().complexity, { level: "high", text: "needs an `acl` table; private filters would not", html: "needs an <code>acl</code> table; private filters would not" });
+  comments.answer(id, "Anything else?");
+  comments.setAnswers({ [id]: "shared" });
+  assert.ok(grill().complexity, "kept while the answer is the same");
+  comments.setAnswers({ [id]: "Shared with the team" });
+  assert.ok(grill().complexity, "kept when the user edits the answer: no reply follows that would warn again");
+  comments.setAnswers({ [id]: "" });
+  assert.equal(grill().complexity, undefined, "gone with the answer");
+  comments.answer(id, "Shared.\n\n@answer: Shared\n@complexity: needs an ACL");
+
+  comments.answer(id, "Private, then.\n\n@answer: Private");
+  assert.equal(grill().complexity, undefined);
+  comments.answer(id, "Shared again.\n\n@answer: Shared\n@complexity: needs an ACL");
+  comments.answer(id, "It exists already.\n\n@complexity: [medium: a second list]");
+  assert.equal(grill().complexity?.level, "medium");
+  comments.answer(id, "Not even that.\n\n@complexity: none");
+  assert.equal(grill().complexity, undefined);
+  comments.answer(id, "It does not.\n\n@complexity: needs an ACL");
+  comments.finish();
+  let event = await comments.wait(1_000);
+  while (event.type === "comment") event = await comments.wait(1_000);
+  assert.equal(event.type === "finished" && event.questions?.[0].complexity, "high: needs an ACL");
 });

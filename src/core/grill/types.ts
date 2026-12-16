@@ -25,9 +25,9 @@ export type GrillThread = Thread & { anchor: GrillAnchor; grill: GrillQuestion }
  * the "Finish" dialog.
  */
 export interface GrillQuestion {
-  /** What is to be decided and why it matters, with the options and a recommendation; markdown. */
+  /** What is to be decided and why it matters, with the options (each starting with its predicted complexity, `[low]`, `[medium: <why>]` or `[high: <why>]`) and a recommendation; markdown. */
   description?: string;
-  /** `description` rendered; filled in by the server. */
+  /** `description` rendered, a medium or high complexity of an option as a warning sign; filled in by the server. */
   descriptionHtml?: string;
   /** Who asked: the agent (at the start, or as a follow-up of an answer) or the user. */
   by: "agent" | "user";
@@ -35,6 +35,13 @@ export interface GrillQuestion {
   answer?: string;
   /** `answer` rendered as inline markdown; filled in by the server. */
   answerHtml?: string;
+  /**
+   * The decision makes the change more complex than it had to be, somewhat
+   * (`medium`) or significantly (`high`): what it adds, shown as a warning under the answer. Whoever answers
+   * the thread writes it (`@complexity`); it goes when a reply changes the
+   * answer, and stays when the user edits the answer in the "Finish" dialog.
+   */
+  complexity?: { level: "medium" | "high"; text: string; /** `text` rendered as inline markdown; filled in by the server. */ html: string };
   /** Left with "No decision": it does not matter, or the agent may decide. */
   skipped?: boolean;
   /**
@@ -69,6 +76,8 @@ export interface GrillSummary {
   title: string;
   status: GrillStatus;
   answer?: string;
+  /** What the answer adds in complexity, as `medium: <what>` or `high: <what>` (`GrillQuestion.complexity`). */
+  complexity?: string;
   /** For an `irrelevant` one: why. */
   reason?: string;
   /** The notes other answers left on it (`GrillQuestion.context`). */

@@ -47,6 +47,15 @@ test("a question is discussed in its chat until the agent notes the answer, whic
   await question.getByRole("button", { name: "Send" }).click();
   await post(`${grill.url}api/threads/${id}/answer`, { text: "Changed.\n\n@answer: Admins see other users' filters read-only." });
   await expect(question.locator(".grill-question-answer")).toContainText("Admins see other users' filters read-only.");
+
+  // A decision that costs a lot says so under the answer, until it changes.
+  await post(`${grill.url}api/threads/${id}/answer`, { text: "Editable, then.\n\n@answer: Admins edit other users' filters.\n@complexity: [high: Needs roles and an audit log; read-only would not.]" });
+  await expect(question.locator(".grill-question-complexity")).toHaveText("Adds significant complexityNeeds roles and an audit log; read-only would not.");
+  await expect(question.locator(".message.agent").last()).toHaveText(/Editable, then\.\s*$/);
+  await post(`${grill.url}api/threads/${id}/answer`, { text: "Names only, then.\n\n@answer: Admins edit the names.\n@complexity: [medium: Needs a second form; read-only would not.]" });
+  await expect(question.locator(".grill-question-complexity.medium")).toHaveText("Adds some complexityNeeds a second form; read-only would not.");
+  await post(`${grill.url}api/threads/${id}/answer`, { text: "Back to read-only.\n\n@answer: Admins see other users' filters read-only." });
+  await expect(question.locator(".grill-question-complexity")).toHaveCount(0);
 });
 
 test("a question can be skipped and taken up again, and the user can add their own", async ({ page, grill }) => {
@@ -130,7 +139,14 @@ test("an answer can make another question irrelevant: it is labelled, says why a
   const threads = await saved(grill.dir);
   const id = (title: string) => threads.find((t) => t.anchor.kind === "grill" && t.anchor.title.startsWith(title))!.id;
   // The options of a question are a list.
-  await expect(page.locator(".grill-question").first().locator(".grill-question-description li")).toHaveText(["private only", 'private, with an opt-in "share with team"']);
+  await expect(page.locator(".grill-question").first().locator(".grill-question-description li")).toHaveText(["private only", /^private, with an opt-in "share with team"/]);
+  // A costly option has a warning sign, which says why.
+  const costly = page.locator(".grill-question").first().locator(".grill-costly");
+  await expect(costly).toHaveCount(1);
+  await expect(costly.getByRole("tooltip")).toHaveCSS("opacity", "0");
+  await costly.hover();
+  await expect(costly.getByRole("tooltip")).toHaveCSS("opacity", "1");
+  await expect(costly.getByRole("tooltip")).toHaveText("High complexity optionneeds a filter_shares table and permission checks on every read");
 
   await post(`${grill.url}api/threads/${id("Do we migrate")}/answer`, { text: `No migration.\n\n@answer: No\n@irrelevant ${id("Is there a limit")}: nothing is migrated, so the lists stay short.` });
   const moot = page.locator(".grill-question").last();

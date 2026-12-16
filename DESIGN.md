@@ -134,6 +134,16 @@ the end on a halo of the body's pink. Hover lifts it a little; a press scales it
 Gravity UI (MIT), copied as paths into `src/ui/icons.tsx`, 16px, filled. No text glyphs as icons (×, ✓,
 ▸, ↕); arrows in running text and file renames stay text.
 
+Where CSS has to draw one, because the element is not a component's (a native select's chevron, the warning
+sign in a grill's saved HTML), the same path goes into the stylesheet as a data URI, with the icon's name in a
+comment.
+
+## Tooltips
+
+A `title` is enough for a hint that repeats or names what is on screen. Text the user needs for a decision gets
+a tooltip of its own (`.grill-costly-tip` in `src/ui/grill/grill.css`): a floating surface (`--bg`,
+`--shadow-menu`, 8px radius, 13px text) that fades in over 150ms on hover and on keyboard focus.
+
 ## Motion
 
 Strong ease-out (`--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`) for everything that enters, leaves or
