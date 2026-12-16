@@ -61,7 +61,7 @@ EOF
 
 The first line is the title; the rest is markdown and shown under it. The options are always a list, one item each, never a sentence that strings them together. Always give a recommendation when you have one: the user starts each discussion themselves, and the description is where they see what you think.
 
-Start every option with how complex the change would be with it, predicted from the code you have read; the page shows a medium or high one as a badge on the option with the reason under it, and a low one not at all:
+Start every option with how complex the change would be with it, predicted from the code you have read; the page shows a medium or high one under the option, with the reason, and a low one not at all:
 
 - `[low]` - a small change in one place, following what exists;
 - `[medium: <why>]` - several places, or some new logic;

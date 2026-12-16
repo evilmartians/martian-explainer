@@ -113,28 +113,33 @@
 .grill-question-description strong {
   font-weight: 500;
 }
-/* The predicted complexity of an option: a badge after its text, and the reason under it. Nothing for a low one. */
+/* The predicted complexity of an option, under its text: a small bar graph with the level, and the reason. Nothing for a low one. */
 .grill-option-complexity {
+  display: block;
+  margin-top: 2px;
   font-size: 13px;
   line-height: 18px;
   color: var(--fg-muted);
 }
-.grill-option-level {
-  display: inline-block;
-  margin-left: 6px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--danger) 12%, var(--bg));
-  color: color-mix(in srgb, var(--danger) 75%, var(--fg));
-  white-space: nowrap;
-}
-.grill-option-level.medium {
-  background: var(--attention-bg);
-  color: color-mix(in srgb, var(--attention) 75%, var(--fg));
+.grill-option-complexity > span {
+  display: block;
 }
 .grill-option-level + span {
-  display: block;
   margin-top: 2px;
+}
+/* Three bars, all of them filled for high and two for medium: the mask has the bars, the background their colours. */
+.grill-option-level::before {
+  content: "";
+  display: inline-block;
+  width: 13px;
+  height: 11px;
+  margin-right: 7px;
+  vertical-align: -1px;
+  background: var(--fg);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 11'%3E%3Crect y='7' width='3' height='4' rx='.75'/%3E%3Crect x='5' y='4' width='3' height='7' rx='.75'/%3E%3Crect x='10' width='3' height='11' rx='.75'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.grill-option-level.medium::before {
+  background: linear-gradient(to right, var(--fg-muted) 9px, var(--border-strong) 9px);
 }
 .grill-option-complexity code {
   color: var(--fg);

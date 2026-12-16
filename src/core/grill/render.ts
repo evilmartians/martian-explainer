@@ -7,8 +7,8 @@ import { plainRecommendation, takeComplexity } from "./questions.ts";
 
 /**
  * The options are list items that may start with their predicted complexity
- * (see `takeComplexity`), shown as a badge after their text, amber for a
- * medium one and red for a high one, with the reason under it.
+ * (see `takeComplexity`), shown under their text as a small bar graph with the
+ * level, and the reason.
  * Nothing for a low one: a mark on every option is clutter, and the ones worth
  * noticing are the costly ones.
  */

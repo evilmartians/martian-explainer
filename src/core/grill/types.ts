@@ -27,7 +27,7 @@ export type GrillThread = Thread & { anchor: GrillAnchor; grill: GrillQuestion }
 export interface GrillQuestion {
   /** What is to be decided and why it matters, with the options (each starting with its predicted complexity, `[low]`, `[medium: <why>]` or `[high: <why>]`) and a recommendation; markdown. */
   description?: string;
-  /** `description` rendered, a medium or high complexity of an option as a badge, with the reason; filled in by the server. */
+  /** `description` rendered, a medium or high complexity of an option under it, with the reason; filled in by the server. */
   descriptionHtml?: string;
   /** Who asked: the agent (at the start, or as a follow-up of an answer) or the user. */
   by: "agent" | "user";
