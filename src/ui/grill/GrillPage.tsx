@@ -39,8 +39,14 @@ export function GrillPage() {
   };
   const finding = () => !!comments.state()?.findingMore;
   const looking = () => (comments.state()?.agent === "working" || finding()) && !comments.state()?.finished;
-  /** Asked for more, and the agent that would look is not there to hear it. */
-  const unheard = () => finding() && (comments.state()?.agent === "gone" || comments.state()?.agent === "silent");
+  /**
+   * Asked for more, and the agent that would look is not there to hear it. One that took the request is at work,
+   * however long it reads before its first question (which the server would call silence), unless its process ended.
+   */
+  const unheard = () => {
+    const state = comments.state();
+    return finding() && (state?.agent === "gone" || (state?.findingMore === "asked" && state.agent === "silent"));
+  };
 
   return (
     <Show when={review()} fallback={<p class="muted">Loading…</p>}>

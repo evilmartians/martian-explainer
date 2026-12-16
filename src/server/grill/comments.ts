@@ -20,7 +20,7 @@ export class GrillComments extends Comments {
   private more: "asked" | "taken" | undefined;
 
   override state(): Omit<ThreadsState, "round" | "agent" | "finishTaken"> {
-    return { ...super.state(), ...(this.more ? { findingMore: true } : {}) };
+    return { ...super.state(), ...(this.more ? { findingMore: this.more } : {}) };
   }
 
   /** A new open question: a thread nobody has said anything in yet. */
@@ -180,7 +180,10 @@ export class GrillComments extends Comments {
       this.changed();
     }
     const event = await super.wait(timeoutMs, signal);
-    if (event.type === "more" && this.more) this.more = "taken";
+    if (event.type === "more" && this.more) {
+      this.more = "taken";
+      this.changed(); // the page stops saying nobody heard it
+    }
     return event;
   }
 

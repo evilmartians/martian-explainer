@@ -96,8 +96,8 @@ export interface GrillMoreEvent {
 
 /** What `/api/threads` tells more in a grill. */
 export interface GrillThreadsInfo {
-  /** The user asked for more questions and the agent has not come back from looking for them. */
-  findingMore?: boolean;
+  /** The user asked for more questions and the agent has not come back from looking for them: `asked` until it takes the request, then `taken`. */
+  findingMore?: "asked" | "taken";
 }
 
 /** `GET /api/grill` */

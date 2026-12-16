@@ -120,10 +120,10 @@ test("\"Find more questions\" reaches the agent with the list so far, and is ove
   comments.answerWith(() => assert.fail("it is not the answerer's to take"));
   comments.findMore();
   comments.findMore(); // asked once at a time
-  assert.equal(comments.state().findingMore, true);
+  assert.equal(comments.state().findingMore, "asked");
   const event = await comments.wait(1_000);
   assert.deepEqual(event, { type: "more", questions: [{ id: a.id, title: "A?", status: "answered", answer: "Yes" }] });
-  assert.equal(comments.state().findingMore, true, "the agent is looking");
+  assert.equal(comments.state().findingMore, "taken", "the agent is looking");
   comments.undeliver(event);
   assert.deepEqual(await comments.wait(1_000), event, "an event that was not delivered is handed out again");
   assert.deepEqual(await comments.wait(10), { type: "timeout" });

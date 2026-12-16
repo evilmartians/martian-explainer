@@ -88,7 +88,7 @@ async function main(argv: string[]) {
       return customize();
 
     default: {
-      const grill = grillCommand(command, rest, { readStdin, fail, requireServer, runningServer: readServerInfo, serve, agents: Object.keys(AGENTS) });
+      const grill = grillCommand(command, rest, { readStdin, fail, requireServer, runningServer: readServerInfo, serve, agentOption });
       if (grill) return grill;
       process.stderr.write(USAGE);
       process.exit(command === undefined || command === "help" ? 0 : 1);

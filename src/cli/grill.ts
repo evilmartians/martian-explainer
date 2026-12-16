@@ -6,7 +6,7 @@ import { grillStatus, parseQuestion, type NewGrillQuestion } from "../core/grill
 
 /** The commands of a grill (`/mex:grill`, experimental), for `mex` with no arguments. */
 export const GRILL_USAGE = `Grill (experimental): the open questions about an idea, answered before it is built
-  mex grill "<subject>" [--name <name>] [--fresh] [--serve [--agent <name>] [--no-open]] < idea
+  mex grill "<subject>" [--name <name>] [--fresh] [--serve [--agent <name|auto>] [--no-open]] < idea
                                             start the grill of an idea (its text, markdown, on stdin), or open the
                                             saved one of that name with its questions and answers (--fresh: start over);
                                             --name: what it is kept under, e.g. a task id (default: the subject)
@@ -24,8 +24,8 @@ export interface Cli {
   runningServer: (reviewDir: string) => Promise<{ url: string } | null>;
   /** `mex serve` with these arguments. */
   serve: (args: string[]) => Promise<void>;
-  /** The names `--agent` takes. */
-  agents: string[];
+  /** The value of `--agent` checked, with `auto` resolved to the agent that runs the command. */
+  agentOption: (command: string, value: string | undefined) => string | undefined;
 }
 
 /** Runs `mex grill` or `mex question`; null for any other command. */
@@ -51,7 +51,7 @@ async function grill(args: string[], cli: Cli) {
   });
   const subject = positionals.join(" ").trim();
   if (!subject) cli.fail("mex grill: the subject (the idea in a line) is required");
-  if (values.agent && !cli.agents.includes(values.agent)) cli.fail(`mex grill: --agent is one of ${cli.agents.join(", ")}`);
+  const agent = cli.agentOption("grill", values.agent);
   if (!values.serve && (values.agent || !values.open)) cli.fail("mex grill: --agent and --no-open go with --serve");
   // A server still running on the grill would write its questions over the new ones at the next click in its page.
   const saved = grillDir({ projectDir: process.cwd(), subject, name: values.name });
@@ -72,7 +72,7 @@ async function grill(args: string[], cli: Cli) {
   if (!values.serve) return;
   // The URL comes last, so it is the line the agent reports to the user.
   process.stdout.write("Grill UI: ");
-  await cli.serve(["--review", result.targetDir, ...(values.agent ? ["--agent", values.agent] : []), ...(values.open ? [] : ["--no-open"])]);
+  await cli.serve(["--review", result.targetDir, ...(agent ? ["--agent", agent] : []), ...(values.open ? [] : ["--no-open"])]);
 }
 
 /** Adds an open question to the running grill, from stdin (see `parseQuestion`). */

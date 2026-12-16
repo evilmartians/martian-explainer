@@ -1,6 +1,6 @@
 ---
 name: grill
-description: Martian Explainer, experimental - grill an idea before it is built: find its open questions and let the user answer them in a local web UI. Use when the user runs /mex:grill with an idea or a pointer to one (a task id, a link, a file).
+description: Martian Explainer, experimental - grill an idea before it is built - find its open questions and let the user answer them in a local web UI. Use when the user runs /mex:grill with an idea or a pointer to one (a task id, a link, a file).
 argument-hint: "<the idea, or where to read it: XXX-123, a link, a file> [fresh]"
 disable-model-invocation: true
 allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/exe/mex *), Read, Grep, Glob
