@@ -1,0 +1,27 @@
+fixtures/grill/01/threads.json
+  s_fd4dfa14c8c721::t_c4045acb698dfc 28,43,76
+src/ui/grill/grill.css
+  s_fd4dfa14c8c721::t_b114bcec96f36e 116
+src/core/grill/render.test.ts
+  s_fd4dfa14c8c721::t_c4045acb698dfc 9
+src/core/grill/render.ts
+  s_fd4dfa14c8c721::t_c4045acb698dfc 27
+e2e/grill.spec.ts
+  s_fd4dfa14c8c721::t_c4045acb698dfc 143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9022bffeba75380cf71b9fa01409737d4bd15aeb",
+  "prompts": {},
+  "sessions": {
+    "s_fd4dfa14c8c721": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dfeb2a97-19d6-48e1-bc56-8fcb690ccf29",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
