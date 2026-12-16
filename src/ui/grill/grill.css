@@ -194,26 +194,38 @@
   border-radius: var(--radius-sm);
   background: var(--add-bg);
 }
-/* Under the answer: the decision makes the change more complex. A warning when much more; a quiet note, without the fill, when somewhat. */
+/* Under the answer: the decision makes the change more complex. A pale amber block when much more; a quiet note, without the fill, when somewhat. */
 .grill-question-complexity {
   margin-top: 8px;
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--attention-bg);
+  padding: 12px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--mark) 6%, var(--bg));
+  font-size: 13px;
+  line-height: 20px;
+  color: color-mix(in srgb, var(--attention) 35%, var(--fg));
 }
 .grill-question-complexity-label {
-  font-size: 12px;
-  line-height: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
   font-weight: 500;
-  color: var(--attention);
-  margin-bottom: 2px;
+  color: color-mix(in srgb, var(--attention) 80%, var(--fg));
+}
+.grill-question-complexity code {
+  color: var(--fg);
 }
 .grill-question-complexity.medium {
-  padding-block: 0;
+  padding: 0 12px;
   background: none;
-  font-size: 13px;
   line-height: 18px;
   color: var(--fg-muted);
+}
+.grill-question-complexity.medium > .grill-question-complexity-label {
+  margin-bottom: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--attention);
 }
 .grill-question-answer-label {
   display: flex;

@@ -4,7 +4,7 @@ import { grillStatus, grillQuestions, recommendationOf } from "../../core/grill/
 import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
 import { CommentThread } from "../components/CommentThread.tsx";
-import { CheckIcon, ChevronRightIcon, PlusIcon, XmarkIcon } from "../icons.tsx";
+import { CheckIcon, ChevronRightIcon, PlusIcon, TriangleExclamationIcon, XmarkIcon } from "../icons.tsx";
 import { agree, askQuestion, findMoreQuestions, skip, useGrillInfo } from "./api.ts";
 import "./grill.css";
 
@@ -164,7 +164,12 @@ function Question(props: { thread: GrillThread; number: number; open: boolean; o
       <Show when={status() === "answered" && t().grill.complexity}>
         {(complexity) => (
           <div class="grill-question-complexity" classList={{ medium: complexity().level === "medium" }}>
-            <div class="grill-question-complexity-label">{complexity().level === "medium" ? "Adds some complexity" : "Adds significant complexity"}</div>
+            <div class="grill-question-complexity-label">
+              <Show when={complexity().level === "high"} fallback="Adds some complexity">
+                <TriangleExclamationIcon />
+                Adds significant complexity
+              </Show>
+            </div>
             <div innerHTML={complexity().html} />
           </div>
         )}
