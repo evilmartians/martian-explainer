@@ -1,0 +1,24 @@
+src/ui/grill/grill.css
+  s_fd4dfa14c8c721::t_e67e7c6a988a42 197,201,203-204,208-211,213-216,219,224-229
+  s_fd4dfa14c8c721::t_d835d453b4fae5 200,202,205
+src/ui/icons.tsx
+  s_fd4dfa14c8c721::t_e67e7c6a988a42 43-47
+src/ui/grill/GrillPage.tsx
+  s_fd4dfa14c8c721::t_e67e7c6a988a42 7,167-172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "130afb69bf49d15ac389fa60a510e4a6f93298cd",
+  "prompts": {},
+  "sessions": {
+    "s_fd4dfa14c8c721": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dfeb2a97-19d6-48e1-bc56-8fcb690ccf29",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
