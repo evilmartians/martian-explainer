@@ -168,10 +168,6 @@
   flex: none;
   white-space: nowrap;
 }
-.grill-question.answered .grill-question-status {
-  color: var(--success);
-  border-color: var(--success);
-}
 /* Under the title, not under the number beside it. */
 .grill-question-description,
 .grill-question-answer,

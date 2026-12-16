@@ -37,7 +37,7 @@ test("a question is discussed in its chat until the agent notes the answer, whic
   });
   await expect(question.locator(".message.agent")).toHaveText(/Noted: admins do not see them\.\s*$/);
   await expect(question.locator(".grill-question-answer")).toContainText("Admins never see other users' filters.");
-  await expect(question.locator(".grill-question-status")).toHaveText("answered");
+  await expect(question).toContainClass("answered");
   await expect(page.locator(".grill-question")).toHaveCount(6);
   await expect(page.locator(".grill-question").last()).toContainText("Should support be able to impersonate a user?");
   await expect(page.getByRole("link", { name: /^Questions/ })).toContainText("3/6");
@@ -73,14 +73,13 @@ test("a question saved with no decision can be taken up again, and the user can 
   const mine = page.locator(".grill-question").last();
   await expect(mine.locator("h2")).toHaveText("Who can rename a filter?");
   await expect(mine.locator(".grill-question-description strong")).toHaveText("owner");
-  await expect(mine.locator(".badge")).toHaveText("yours");
 });
 
 test("\"Accept recommendation\" takes the recommendation as the answer, and says so in the chat", async ({ page, grill }) => {
   await page.goto(grill.url);
   const admins = page.locator(".grill-question", { hasText: "Do admins see other users' filters?" });
   await admins.getByRole("button", { name: "Accept recommendation" }).click();
-  await expect(admins.locator(".grill-question-status")).toHaveText("answered");
+  await expect(admins).toContainClass("answered");
   await expect(admins.locator(".grill-question-answer")).toContainText("no, until sharing exists.");
   await expect(admins.locator(".grill-question-said")).toHaveText("1 message");
   await expect(admins.getByRole("button", { name: "Accept recommendation" })).toHaveCount(0);

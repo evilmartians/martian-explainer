@@ -111,7 +111,8 @@ export function GrillPage() {
   );
 }
 
-const STATUS_LABEL = { open: "", answered: "answered", skipped: "no decision", irrelevant: "no longer relevant" } as const;
+/** An answered question has no label: its answer and its green border say it. */
+const STATUS_LABEL = { open: "", answered: "", skipped: "no decision", irrelevant: "no longer relevant" } as const;
 
 function Question(props: { thread: GrillThread; number: number; open: boolean; onToggle: () => void; /** The title of another question, by its id. */ titleOf: (id: number) => string | undefined }) {
   const comments = useComments();
@@ -123,9 +124,6 @@ function Question(props: { thread: GrillThread; number: number; open: boolean; o
       <header class="grill-question-head">
         <span class="grill-question-number">{props.number}</span>
         <h2>{t().anchor.title}</h2>
-        <Show when={t().grill.by === "user"}>
-          <span class="badge">yours</span>
-        </Show>
         <Show when={STATUS_LABEL[status()]}>{(label) => <span class="badge grill-question-status">{label()}</span>}</Show>
       </header>
       <Show when={t().grill.descriptionHtml}>{(html) => <div class="prose grill-question-description" innerHTML={html()} />}</Show>
