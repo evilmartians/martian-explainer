@@ -1,0 +1,35 @@
+src/core/grill/questions.ts
+  s_fd4dfa14c8c721::t_0cdbe6cd9a5a8f 93-94,97,105,136-137,143-145,153-155,158-160,167-170
+src/core/grill/notes.test.ts
+  s_fd4dfa14c8c721::t_0cdbe6cd9a5a8f 40-48
+src/core/grill/render.test.ts
+  s_fd4dfa14c8c721::t_0cdbe6cd9a5a8f 36-37,52-54
+src/server/grill/comments.test.ts
+  s_fd4dfa14c8c721::t_0cdbe6cd9a5a8f 215-216
+src/core/grill/types.ts
+  s_fd4dfa14c8c721::t_0cdbe6cd9a5a8f 41-42
+src/server/grill/brief.ts
+  s_fd4dfa14c8c721::t_0cdbe6cd9a5a8f 34
+skills/grill/SKILL.md
+  s_fd4dfa14c8c721::t_0cdbe6cd9a5a8f 72,95
+e2e/grill.spec.ts
+  s_fd4dfa14c8c721::t_0cdbe6cd9a5a8f 84
+src/server/grill/comments.ts
+  s_fd4dfa14c8c721::t_0cdbe6cd9a5a8f 124-127,132,157
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "396b84c54589912735076a93c10db3b71b411353",
+  "prompts": {},
+  "sessions": {
+    "s_fd4dfa14c8c721": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dfeb2a97-19d6-48e1-bc56-8fcb690ccf29",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
