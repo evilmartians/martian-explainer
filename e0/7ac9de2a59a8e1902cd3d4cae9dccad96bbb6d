@@ -1,0 +1,32 @@
+evals/container/record.sh
+  s_9b54607b7a5b73::t_cf0346bc8423a0 3
+evals/README.md
+  s_9b54607b7a5b73::t_cf0346bc8423a0 5,7-20,24,34-39,41-47,54-58,63,65,67-69,71,73,80
+  s_9b54607b7a5b73::t_b694748f6bf3c6 22,25-27,29,31-33,40,77
+  s_9b54607b7a5b73::t_4c05b151f4f892 21,23
+evals/container/prepare.sh
+  s_9b54607b7a5b73::t_cf0346bc8423a0 1-10
+evals/evals.ts
+  s_9b54607b7a5b73::t_b694748f6bf3c6 40,101,115,157,161,242,372-379,381-382,386,395
+  s_9b54607b7a5b73::t_cf0346bc8423a0 6,22-27,29,57-63,65,89-100,102-106,108,110,113,125-133,135-143,153,198,203,301-302,304,308-309,399-407
+  s_9b54607b7a5b73::t_73b66b006693ec 107
+  s_9b54607b7a5b73::t_b5d6394b35c8f9 408
+.gitignore
+  s_9b54607b7a5b73::t_b694748f6bf3c6 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e07ac9de2a59a8e1902cd3d4cae9dccad96bbb6d",
+  "prompts": {},
+  "sessions": {
+    "s_9b54607b7a5b73": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "08242324-d2b6-49b1-9da8-69d81a829912",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
