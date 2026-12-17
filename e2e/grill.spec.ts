@@ -37,7 +37,7 @@ test("a question is discussed in its chat until the agent notes the answer, whic
   });
   await expect(question.locator(".message.agent")).toHaveText(/Noted: admins do not see them\.\s*$/);
   await expect(question.locator(".grill-question-answer")).toContainText("Admins never see other users' filters.");
-  await expect(question.locator(".grill-question-status")).toHaveText("answered");
+  await expect(question).toContainClass("answered");
   await expect(page.locator(".grill-question")).toHaveCount(6);
   await expect(page.locator(".grill-question").last()).toContainText("Should support be able to impersonate a user?");
   await expect(page.getByRole("link", { name: /^Questions/ })).toContainText("3/6");
@@ -47,15 +47,24 @@ test("a question is discussed in its chat until the agent notes the answer, whic
   await question.getByRole("button", { name: "Send" }).click();
   await post(`${grill.url}api/threads/${id}/answer`, { text: "Changed.\n\n@answer: Admins see other users' filters read-only." });
   await expect(question.locator(".grill-question-answer")).toContainText("Admins see other users' filters read-only.");
+
+  // A decision that costs a lot says so under the answer, until it changes.
+  await post(`${grill.url}api/threads/${id}/answer`, { text: "Editable, then.\n\n@answer: Admins edit other users' filters.\n@complexity: [high: Needs roles and an audit log; read-only would not.]" });
+  await expect(question.locator(".grill-question-answer .grill-complexity")).toHaveText("High complexity. Needs roles and an audit log; read-only would not.");
+  await expect(question.locator(".message.agent").last()).toHaveText(/Editable, then\.\s*$/);
+  await post(`${grill.url}api/threads/${id}/answer`, { text: "Names only, then.\n\n@answer: Admins edit the names.\n@complexity: [medium: Needs a second form; read-only would not.]" });
+  await expect(question.locator(".grill-question-answer .grill-complexity")).toHaveText("Medium complexity. Needs a second form; read-only would not.");
+  await post(`${grill.url}api/threads/${id}/answer`, { text: "Back to read-only.\n\n@answer: Admins see other users' filters read-only." });
+  await expect(question.locator(".grill-question-answer .grill-complexity")).toHaveCount(0);
 });
 
-test("a question can be skipped and taken up again, and the user can add their own", async ({ page, grill }) => {
+test("a question saved with no decision can be taken up again, and the user can add their own", async ({ page, grill }) => {
   await page.goto(grill.url);
-  const limit = page.locator(".grill-question", { hasText: "Is there a limit on saved filters per user?" });
-  await limit.getByRole("button", { name: "No decision" }).click();
-  await expect(limit.locator(".grill-question-status")).toHaveText("no decision");
-  await limit.getByRole("button", { name: "Take up again" }).click();
-  await expect(limit.locator(".grill-question-status")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "No decision" })).toHaveCount(0);
+  const skipped = page.locator(".grill-question.skipped");
+  await expect(skipped.locator(".grill-question-status")).toHaveText("no decision");
+  await skipped.getByRole("button", { name: "Take up again" }).click();
+  await expect(skipped).toHaveCount(0);
 
   await page.getByRole("button", { name: "Add a question" }).click();
   await page.getByLabel("Your question").fill("Who can rename a filter?");
@@ -64,22 +73,22 @@ test("a question can be skipped and taken up again, and the user can add their o
   const mine = page.locator(".grill-question").last();
   await expect(mine.locator("h2")).toHaveText("Who can rename a filter?");
   await expect(mine.locator(".grill-question-description strong")).toHaveText("owner");
-  await expect(mine.locator(".badge")).toHaveText("yours");
 });
 
-test("\"Agree\" takes the recommendation as the answer, and says so in the chat", async ({ page, grill }) => {
+test("\"Accept recommendation\" takes the recommendation as the answer, and says so in the chat", async ({ page, grill }) => {
   await page.goto(grill.url);
   const admins = page.locator(".grill-question", { hasText: "Do admins see other users' filters?" });
-  await admins.getByRole("button", { name: "Agree" }).click();
-  await expect(admins.locator(".grill-question-status")).toHaveText("answered");
-  await expect(admins.locator(".grill-question-answer")).toContainText("no, until sharing exists.");
+  await expect(admins.locator("li", { hasText: "Recommended" })).toHaveText("No Recommended Nothing to show until sharing exists.");
+  await admins.getByRole("button", { name: "Accept recommendation" }).click();
+  await expect(admins).toContainClass("answered");
+  await expect(admins.locator(".grill-question-answer")).toHaveText("AnswerNo. Nothing to show until sharing exists.");
   await expect(admins.locator(".grill-question-said")).toHaveText("1 message");
-  await expect(admins.getByRole("button", { name: "Agree" })).toHaveCount(0);
+  await expect(admins.getByRole("button", { name: "Accept recommendation" })).toHaveCount(0);
   // A question without a recommendation has nothing to agree with.
   await page.getByRole("button", { name: "Add a question" }).click();
   await page.getByLabel("Your question").fill("Who owns this?");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.locator(".grill-question", { hasText: "Who owns this?" }).getByRole("button", { name: "Agree" })).toHaveCount(0);
+  await expect(page.locator(".grill-question", { hasText: "Who owns this?" }).getByRole("button", { name: "Accept recommendation" })).toHaveCount(0);
 });
 
 test("finishing shows every question with its answer to edit, and the agent gets them with the note", async ({ page, grill }) => {
@@ -130,7 +139,9 @@ test("an answer can make another question irrelevant: it is labelled, says why a
   const threads = await saved(grill.dir);
   const id = (title: string) => threads.find((t) => t.anchor.kind === "grill" && t.anchor.title.startsWith(title))!.id;
   // The options of a question are a list.
-  await expect(page.locator(".grill-question").first().locator(".grill-question-description li")).toHaveText(["private only", 'private, with an opt-in "share with team"']);
+  await expect(page.locator(".grill-question").first().locator(".grill-question-description li")).toHaveText([/^Private only/, /^Private, with an opt-in "share with team"/]);
+  // A costly option says so under its text, and why.
+  await expect(page.locator(".grill-question").first().locator(".grill-complexity")).toHaveText(["Requires only a user_id column. No ACL is needed.", "High complexity. Requires a filter_shares table and permission checks on every read."]);
 
   await post(`${grill.url}api/threads/${id("Do we migrate")}/answer`, { text: `No migration.\n\n@answer: No\n@irrelevant ${id("Is there a limit")}: nothing is migrated, so the lists stay short.` });
   const moot = page.locator(".grill-question").last();

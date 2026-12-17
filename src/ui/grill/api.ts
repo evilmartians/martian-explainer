@@ -18,11 +18,11 @@ export const askQuestion = (title: string, description: string) => postJson("/ap
 /** Asks the agent to look for more questions, with the answers so far in hand. */
 export const findMoreQuestions = () => postJson("/api/grill/questions/more", {});
 
-/** "Agree": takes the agent's recommendation as the answer. */
+/** "Accept recommendation": takes the agent's recommendation as the answer. */
 export const agree = (id: number) => postJson(`/api/grill/questions/${id}/agree`, {});
 
-/** "No decision" on a question; `false` takes it up again. */
-export const skip = (id: number, skipped: boolean) => postJson(`/api/grill/questions/${id}/skip`, { skipped });
+/** "Take up again" on a question that was set aside. */
+export const reopen = (id: number) => postJson(`/api/grill/questions/${id}/reopen`, {});
 
 /** The answers written or edited in the "Finish" dialog, by question id; sent before the grill is finished. */
 export const setAnswers = (answers: Record<number, string>) => postJson("/api/grill/answers", { answers });

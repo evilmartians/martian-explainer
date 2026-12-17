@@ -1,13 +1,13 @@
 // The lines an answer to a grill's question ends with. Shared by the server
 // and the tests; no Node APIs.
 
-import { composeQuestion, type NewGrillQuestion } from "./questions.ts";
+import { composeQuestion, takeMarker, type NewGrillQuestion } from "./questions.ts";
 
-/** A line of a grill's notes: `@answer: …`, `@question: …`, `@irrelevant 3: …`, `@note 3: …`. */
-const GRILL_LINE = /^@(answer|question|irrelevant|note)(?:\s+(\d+))?\s*:(.*)$/i;
+/** A line of a grill's notes: `@answer: …`, `@complexity: …`, `@question: …`, `@irrelevant 3: …`, `@note 3: …`. */
+const GRILL_LINE = /^@(answer|complexity|question|irrelevant|note)(?:\s+(\d+))?\s*:(.*)$/i;
 /** A line the review notes at the end of an answer too (`@change`, see ../threads.ts): it may stand among the grill's. */
 const CHANGE_LINE = /^@change(?:\s+\d+)?\s*:/i;
-const WORDS = ["@answer", "@question", "@irrelevant", "@note", "@change"];
+const WORDS = ["@answer", "@complexity", "@question", "@irrelevant", "@note", "@change"];
 
 /** What the answer to a question notes, and the answer without those lines. */
 export interface GrillNotes {
@@ -15,6 +15,8 @@ export interface GrillNotes {
   text: string;
   /** The user's decision (the last `@answer:` line), null when it is taken back; absent when the answer notes none. */
   answer?: string | null;
+  /** What the decision adds in complexity (the last `@complexity:` line), null when the warning is taken back; absent when the answer notes none. */
+  complexity?: { level: "medium" | "high"; text: string } | null;
   /** The questions this answer opens. */
   questions: NewGrillQuestion[];
   /** The questions, by id, that this answer makes moot, with why; a null reason takes the mark back. */
@@ -23,12 +25,22 @@ export interface GrillNotes {
   context: Array<{ id: number; text: string | null }>;
 }
 
+/** What an `@complexity:` line says, marked like an option; without a marker it is a warning in full, and a low one is none. */
+function addedComplexity(line: string): GrillNotes["complexity"] {
+  const marked = takeMarker(line);
+  if (!marked) return { level: "high", text: line };
+  const text = [marked.why, marked.text].filter(Boolean).join(" ");
+  return marked.level === "low" || !text ? null : { level: marked.level ?? "high", text };
+}
+
 /**
  * An answer as its author wrote it -> what it notes about the grill. The
  * author ends the answer with lines of their own:
  *
  * - `@answer: <the decision>` once the user has decided the thread's question
  *   (`@answer: none` takes the decision back);
+ * - `@complexity: [medium: <what it adds>]` or `[high: <what it adds>]` when
+ *   the decision makes the change more complex than it had to be (`@complexity: none` takes the warning back);
  * - `@question: <title> | <description> | <option> | <option> | Recommended: <which>`
  *   for each new question it opens (see `composeQuestion`);
  * - `@irrelevant 3: <why>` for each question the decision makes moot
@@ -55,8 +67,9 @@ export function splitGrillNotes(answer: string): GrillNotes {
     if (kind === "answer") {
       // Read from the end, so the first one met is the last one written: it is the one that holds.
       if (notes.answer === undefined) notes.answer = none ? null : text;
-    }
-    else if (kind === "question") {
+    } else if (kind === "complexity") {
+      if (notes.complexity === undefined) notes.complexity = none ? null : addedComplexity(text);
+    } else if (kind === "question") {
       const question = none ? null : composeQuestion(text.split("|"));
       if (question) notes.questions.unshift(question);
     } else if (kind === "irrelevant") {

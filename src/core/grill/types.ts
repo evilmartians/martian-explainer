@@ -19,15 +19,15 @@ export type GrillThread = Thread & { anchor: GrillAnchor; grill: GrillQuestion }
 /**
  * An open question about a grilled idea, beyond its title. It is `irrelevant`
  * when another answer made it moot, `answered` once it has an `answer`,
- * `skipped` when the user left it with "No decision", `open` otherwise
- * (see `grillStatus`). Whoever answers the thread notes the answer when the
+ * `skipped` when it was left with no decision (only in a grill of an earlier
+ * version, which had a button for it), `open` otherwise (see `grillStatus`). Whoever answers the thread notes the answer when the
  * user has decided (`@answer:`, see notes.ts); the user can also write it in
  * the "Finish" dialog.
  */
 export interface GrillQuestion {
-  /** What is to be decided and why it matters, with the options and a recommendation; markdown. */
+  /** What is to be decided and why it matters, with the options (each starting with a marker: its predicted complexity and whether it is recommended, `[high: <why>]`, `[low, recommended: <why>]`, see `takeMarker`); markdown. */
   description?: string;
-  /** `description` rendered; filled in by the server. */
+  /** `description` rendered, a medium or high complexity of an option under it, with the reason; filled in by the server. */
   descriptionHtml?: string;
   /** Who asked: the agent (at the start, or as a follow-up of an answer) or the user. */
   by: "agent" | "user";
@@ -35,7 +35,14 @@ export interface GrillQuestion {
   answer?: string;
   /** `answer` rendered as inline markdown; filled in by the server. */
   answerHtml?: string;
-  /** Left with "No decision": it does not matter, or the agent may decide. */
+  /**
+   * The decision makes the change more complex than it had to be, somewhat
+   * (`medium`) or significantly (`high`): what it adds, shown as a warning under the answer. Whoever answers
+   * the thread writes it (`@complexity`); it goes when the
+   * answer changes.
+   */
+  complexity?: { level: "medium" | "high"; text: string; /** `text` rendered as inline markdown; filled in by the server. */ html: string };
+  /** Left with no decision, in a grill of an earlier version: it does not matter, or the agent may decide. Nothing sets it any more. */
   skipped?: boolean;
   /**
    * The answer to another question made this one moot: why, and the id of
@@ -69,6 +76,8 @@ export interface GrillSummary {
   title: string;
   status: GrillStatus;
   answer?: string;
+  /** What the answer adds in complexity, as `medium: <what>` or `high: <what>` (`GrillQuestion.complexity`). */
+  complexity?: string;
   /** For an `irrelevant` one: why. */
   reason?: string;
   /** The notes other answers left on it (`GrillQuestion.context`). */

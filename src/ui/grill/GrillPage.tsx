@@ -5,7 +5,7 @@ import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
 import { CommentThread } from "../components/CommentThread.tsx";
 import { CheckIcon, ChevronRightIcon, PlusIcon, XmarkIcon } from "../icons.tsx";
-import { agree, askQuestion, findMoreQuestions, skip, useGrillInfo } from "./api.ts";
+import { agree, askQuestion, findMoreQuestions, reopen, useGrillInfo } from "./api.ts";
 import "./grill.css";
 
 /**
@@ -15,12 +15,13 @@ import "./grill.css";
  * user has decided; the agent then notes the answer, which shows in the
  * block, and may add the questions the answer opens to the end of the list.
  * The chat stays, so an answer can be changed by saying so. A question can
- * also be answered in one click with "Agree", which takes the agent's
- * recommendation, or left with "No decision", and the user can add questions
- * of their own. An answer
+ * also be answered in one click with "Accept recommendation", which takes the agent's
+ * recommendation, and the user can add questions of their own. An answer
  * may make other questions irrelevant: those are labelled, say why, and move
  * to the end of the list, where "Take up again" brings one back. An answer
- * may also leave a note on a question it bears on: what it means for it.
+ * may also leave a note on a question it bears on: what it means for it. A
+ * decision that makes the change more complex than it had to be says so
+ * under its answer, as the options do.
  */
 export function GrillPage() {
   const review = useReview();
@@ -110,7 +111,8 @@ export function GrillPage() {
   );
 }
 
-const STATUS_LABEL = { open: "", answered: "answered", skipped: "no decision", irrelevant: "no longer relevant" } as const;
+/** An answered question has no label: its answer and its green border say it. */
+const STATUS_LABEL = { open: "", answered: "", skipped: "no decision", irrelevant: "no longer relevant" } as const;
 
 function Question(props: { thread: GrillThread; number: number; open: boolean; onToggle: () => void; /** The title of another question, by its id. */ titleOf: (id: number) => string | undefined }) {
   const comments = useComments();
@@ -122,9 +124,6 @@ function Question(props: { thread: GrillThread; number: number; open: boolean; o
       <header class="grill-question-head">
         <span class="grill-question-number">{props.number}</span>
         <h2>{t().anchor.title}</h2>
-        <Show when={t().grill.by === "user"}>
-          <span class="badge">yours</span>
-        </Show>
         <Show when={STATUS_LABEL[status()]}>{(label) => <span class="badge grill-question-status">{label()}</span>}</Show>
       </header>
       <Show when={t().grill.descriptionHtml}>{(html) => <div class="prose grill-question-description" innerHTML={html()} />}</Show>
@@ -156,6 +155,14 @@ function Question(props: { thread: GrillThread; number: number; open: boolean; o
               Answer
             </div>
             <div innerHTML={html()} />
+            {/* As on an option, see core/grill/render.ts. */}
+            <Show when={status() === "answered" && t().grill.complexity}>
+              {(complexity) => (
+                <div class="grill-complexity">
+                  <span class={`grill-complexity-level ${complexity().level}`}>{complexity().level === "high" ? "High" : "Medium"} complexity.</span> <span innerHTML={complexity().html} />
+                </div>
+              )}
+            </Show>
           </div>
         )}
       </Show>
@@ -180,15 +187,12 @@ function Question(props: { thread: GrillThread; number: number; open: boolean; o
             {/* The server refuses a second click, or one on a question decided meanwhile. */}
             <Show when={recommendationOf(t().grill.description)}>
               <button class="button" title="Take the recommendation as the answer" onClick={() => void agree(t().id).catch(() => {})}>
-                Agree
+                Accept recommendation
               </button>
             </Show>
-            <button class="button" title="Leave it undecided: it does not matter, or the agent may decide" onClick={() => void skip(t().id, true)}>
-              No decision
-            </button>
           </Show>
           <Show when={status() === "skipped" || status() === "irrelevant"}>
-            <button class="button" onClick={() => void skip(t().id, false)}>
+            <button class="button" onClick={() => void reopen(t().id)}>
               Take up again
             </button>
           </Show>

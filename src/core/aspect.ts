@@ -288,7 +288,12 @@ function renderDetails(md: Marked, details: string, diff: DiffFile[], thread: (r
   return blocks;
 }
 
-const plain = new Marked(media(MEDIA_URL));
+/** The markdown of everything outside aspects, with what a caller adds to it. */
+export function markdown(...extensions: MarkedExtension[]): Marked {
+  return new Marked(media(MEDIA_URL), ...extensions);
+}
+
+const plain = markdown();
 
 /** Markdown outside aspects (comments). */
 export function renderMarkdown(text: string): string {

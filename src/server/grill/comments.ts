@@ -1,11 +1,12 @@
-import { renderInline, renderMarkdown } from "../../core/aspect.ts";
+import { renderInline } from "../../core/aspect.ts";
 import { commentInfo, grillQuestions, grillStatus, recommendationOf, summarize, type NewGrillQuestion } from "../../core/grill/questions.ts";
+import { renderDescription } from "../../core/grill/render.ts";
 import { hideGrillNotes, splitGrillNotes } from "../../core/grill/notes.ts";
 import type { GrillQuestion, GrillThread } from "../../core/grill/types.ts";
 import type { AgentEvent, CommentEvent, Thread, ThreadsState } from "../../core/types.ts";
 import { Comments, HttpError } from "../comments.ts";
 
-/** What "Agree" says in the chat of its question. */
+/** What "Accept recommendation" says in the chat of its question. */
 export const AGREED = "I agree with the recommendation.";
 
 /**
@@ -18,6 +19,12 @@ export const AGREED = "I agree with the recommendation.";
 export class GrillComments extends Comments {
   /** "Find more questions": `asked` until a `mex wait` takes the event, `taken` until the agent's next `mex wait`, which means it is done looking. */
   private more: "asked" | "taken" | undefined;
+
+  constructor(roundDir: string) {
+    super(roundDir);
+    // Rendered anew: a grill saved by an earlier version is shown as this one shows it.
+    for (const { grill } of grillQuestions(this.threads)) if (grill.description) grill.descriptionHtml = renderDescription(grill.description);
+  }
 
   override state(): Omit<ThreadsState, "round" | "agent" | "finishTaken"> {
     return { ...super.state(), ...(this.more ? { findingMore: this.more } : {}) };
@@ -37,7 +44,7 @@ export class GrillComments extends Comments {
       id: this.nextId++,
       anchor: { kind: "grill", title },
       messages: [],
-      grill: { ...(description ? { description, descriptionHtml: renderMarkdown(description) } : {}), by },
+      grill: { ...(description ? { description, descriptionHtml: renderDescription(description) } : {}), by },
     };
     this.threads.push(thread);
     return thread;
@@ -57,22 +64,19 @@ export class GrillComments extends Comments {
     this.changed();
   }
 
-  /** "No decision" on a question, or "Take up again": of one left like that, or of one another answer made irrelevant. */
-  skip(threadId: number, skipped: boolean): Thread {
+  /** "Take up again": of a question another answer made irrelevant, or of one saved as left with no decision. */
+  reopen(threadId: number): Thread {
     this.unfinished();
     const thread = this.question(threadId);
-    if (skipped) thread.grill.skipped = true;
-    else {
-      delete thread.grill.skipped;
-      delete thread.grill.irrelevant;
-    }
+    delete thread.grill.skipped;
+    delete thread.grill.irrelevant;
     this.save();
     this.changed();
     return thread;
   }
 
   /**
-   * "Agree": the agent's recommendation becomes the answer at once. It is
+   * "Accept recommendation": the agent's recommendation becomes the answer at once. It is
    * also said in the question's chat, so that whoever answers there looks at
    * what the decision means for the other questions, as after any answer.
    */
@@ -117,10 +121,15 @@ export class GrillComments extends Comments {
    * the reply that changes it says so (`@irrelevant 3: none`, a new
    * `@note`), and the "Finish" dialog shows which questions are irrelevant.
    * Answering a question left with no decision or an irrelevant one takes it
-   * up again.
+   * up again. The warning about its complexity was about the decision as it
+   * was, so any change takes it away: the reply that makes the change warns
+   * again when it still holds, and after an edit in the "Finish" dialog no
+   * warning is better than one about another answer.
    */
-  private decide({ id, grill }: GrillThread, answer: string | null) {
+  private decide(thread: GrillThread, answer: string | null) {
+    const { id, grill } = thread;
     const text = answer?.trim();
+    if (text !== grill.answer || grillStatus(thread) !== "answered") delete grill.complexity;
     if (text) {
       grill.answer = text;
       grill.answerHtml = renderInline(text);
@@ -141,11 +150,14 @@ export class GrillComments extends Comments {
   override answer(threadId: number, reply: string): Thread {
     const thread = grillQuestions(this.threads).find((t) => t.id === threadId);
     if (!thread) return super.answer(threadId, reply);
-    const { text, answer, questions, irrelevant, context } = splitGrillNotes(reply);
+    const { text, answer, complexity, questions, irrelevant, context } = splitGrillNotes(reply);
     // Once finished, the agent has the list as it was then: a reply that comes after is shown, and notes nothing.
     if (this.state().finished) return super.answer(threadId, text);
     const other = (id: number) => grillQuestions(this.threads).find((t) => t.id === id && t !== thread)?.grill;
     if (answer !== undefined) this.decide(thread, answer);
+    // A warning is about a decision: without one there is nothing to warn of.
+    if (complexity && thread.grill.answer) thread.grill.complexity = { ...complexity, html: renderInline(complexity.text) };
+    else if (complexity === null) delete thread.grill.complexity;
     // A question that is already on the list is not asked twice.
     for (const q of questions) if (!grillQuestions(this.threads).some((t) => t.anchor.title === q.title)) this.addQuestion(q, "agent");
     // The questions this decision makes moot; never the one being decided.

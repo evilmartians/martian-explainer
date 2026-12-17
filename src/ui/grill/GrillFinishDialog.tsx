@@ -13,7 +13,7 @@ const [note, setNote] = createSignal("");
  * noted answer it was written over; the rest are shown as noted. What was
  * written survives closing the dialog, but not a newer decision: when the
  * dialog opens again, an edit of a question decided anew meanwhile (in its
- * chat, with "Agree") is dropped, and the newer decision is shown.
+ * chat, with "Accept recommendation") is dropped, and the newer decision is shown.
  */
 const [written, setWritten] = createSignal<Record<number, { text: string; over: string }>>({});
 

@@ -37,6 +37,15 @@ test("parseQuestion reads a title line and an optional description", () => {
   assert.throws(() => parseQuestion("Private or shared?"), /first line must be/);
 });
 
+test("parseQuestion refuses options whose marker would be shown to the user as it is", () => {
+  const ask = (...options: string[]) => () => parseQuestion(`# Q?\n\nWhy.\n\n${options.map((o) => `- ${o}`).join("\n")}`);
+  assert.throws(ask("[low] a", "[hard: a migration] b"), /not understood: "\[hard: a migration\] b"/);
+  assert.throws(ask("**[severe]** a"), /not understood/);
+  assert.throws(ask("[high: needs a migration", "[low] b"), /not understood/);
+  assert.throws(ask("[low, recommended: x] a", "[recommended] b"), /more than one/);
+  for (const fine of ["[low recommended: x] a", "[docs](https://example.com) say so", "[id]/page.tsx moves", "`[beta]` label", "[ ] a task", "[x] done", "plain"]) assert.doesNotThrow(ask(fine, "b"), fine);
+});
+
 test("formatGrill prints a grill's questions with where each ended up", () => {
   const message = (author: "user" | "agent", text: string) => ({ id: 0, author, text, html: "", createdAt: "" });
   const threads: Thread[] = [
@@ -53,4 +62,17 @@ test("formatGrill prints a grill's questions with where each ended up", () => {
 test("the last @answer line holds, also when it takes the decision back", () => {
   assert.equal(splitGrillNotes("Done.\n\n@answer: Private\n@answer: none").answer, null);
   assert.equal(splitGrillNotes("Done.\n\n@answer: none\n@answer: Private").answer, "Private");
+});
+
+test("@complexity is the warning about a decision: the last line holds, none takes it back", () => {
+  const noted = splitGrillNotes("Shared, then.\n\n@answer: Shared\n@complexity: [high: needs an ACL; private would not]");
+  assert.equal(noted.text, "Shared, then.");
+  assert.equal(noted.answer, "Shared");
+  assert.deepEqual(noted.complexity, { level: "high", text: "needs an ACL; private would not" });
+  assert.deepEqual(splitGrillNotes("Fine.\n@complexity: [medium] a second list").complexity, { level: "medium", text: "a second list" });
+  assert.deepEqual(splitGrillNotes("Fine.\n@complexity: needs an ACL").complexity, { level: "high", text: "needs an ACL" }, "without a level it is a warning");
+  assert.equal(splitGrillNotes("Fine.\n@complexity: [low: a flag]").complexity, null);
+  assert.equal(splitGrillNotes("Fine.\n@complexity: none").complexity, null);
+  assert.equal("complexity" in splitGrillNotes("Fine.\n@answer: Private"), false);
+  assert.equal(hideGrillNotes("Shared, then.\n@compl"), "Shared, then.");
 });
