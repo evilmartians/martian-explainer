@@ -3,7 +3,7 @@
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,8 +11,6 @@ import { parseArgs } from "node:util";
 
 const EVALS = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(EVALS);
-const APPS = path.join(EVALS, "apps");
-const SNAPSHOTS = path.join(EVALS, "snapshots");
 const RESULTS = path.join(EVALS, "results");
 const IMAGE = "mex-evals";
 /** The port of mex inside the container; each run gets a free one on the host. */
@@ -21,11 +19,14 @@ const PORT = 3719;
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
 
 const USAGE = `Usage:
-  pnpm evals record <app> <task> [--dir <clone>] [--model <model>]
-                                  implement evals/apps/<app>/tasks/<task>.md in the app and save a snapshot;
-                                  the app is a local git clone, by default <app> next to the mex repository
+  pnpm evals record --dir <clone> --task <prompt file> [options]
+                                  have an agent implement the task in a project and save a snapshot;
+                                  the project is a git repository you have cloned
+    --install <command>           what to run before the agent starts, such as "npm ci"
+    --dockerfile <file>           for a project that needs more than Node and Chromium; see evals/README.md
+    --model <model>               the model that implements the task
   pnpm evals run <snapshot> [options]
-                                  review a snapshot; its name may be cut short (an app, or an app and a task):
+                                  review a snapshot; its name may be cut short (a project, or a project and a task):
                                   the newest match is taken
     --mex <commit or directory>   the mex to use: a branch or commit, or another checkout with its uncommitted
                                   changes (default: this checkout with its uncommitted changes)
@@ -36,15 +37,9 @@ const USAGE = `Usage:
     --no-open                     do not open the browser
   pnpm evals list                 list the snapshots
 
+Snapshots are kept in $MEX_EVALS_SNAPSHOTS, a directory outside the mex repository.
 Claude Code signs in with $CLAUDE_CODE_OAUTH_TOKEN (from \`claude setup-token\`) or $ANTHROPIC_API_KEY.
 `;
-
-/** `evals/apps/<app>/app.json`: how to work with an app, kept out of its repository so that any project can be used as it is. */
-interface AppConfig {
-  /** Runs before the agent starts; empty when there is nothing to install. */
-  install: string;
-  start: string;
-}
 
 /** What the container knows about a recording. */
 interface Recorded {
@@ -59,9 +54,15 @@ interface Recorded {
 /** `snapshot.json`, next to the `files.tar.gz` it describes. */
 interface Snapshot extends Recorded {
   version: 1;
-  app: AppConfig & { name: string };
-  /** The app's own Dockerfile, so that a run needs nothing but the snapshot. */
+  app: {
+    /** The name of the clone's directory. */
+    name: string;
+    /** Ran before the agent started; empty when there was nothing to install. */
+    install: string;
+  };
+  /** The one given with --dockerfile, so that a run needs nothing but the snapshot. */
   dockerfile?: string;
+  /** The name of the prompt file. */
   task: string;
   prompt: string;
   /** The mex checkout the prompt and the breadcrumbs plugin came from. */
@@ -85,25 +86,33 @@ async function main([command, ...args]: string[]) {
 }
 
 async function record(args: string[]) {
-  const { values, positionals } = parseArgs({ args, options: { dir: { type: "string" }, model: { type: "string" } }, allowPositionals: true });
-  const [appName, task] = positionals;
-  if (!task || positionals.length > 2) fail(USAGE);
-  const config = path.join(APPS, appName);
-  if (!existsSync(path.join(config, "app.json"))) fail(`No app ${appName} in evals/apps; there are: ${readdirSync(APPS).join(", ")}`);
-  const promptFile = path.join(config, "tasks", `${task}.md`);
-  if (!existsSync(promptFile)) fail(`No task ${task} for ${appName}; there are: ${readdirSync(path.join(config, "tasks")).map((f) => path.parse(f).name).join(", ")}`);
-  const app: AppConfig = JSON.parse(readFileSync(path.join(config, "app.json"), "utf8"));
-  const dockerfile = existsSync(path.join(config, "Dockerfile")) ? readFileSync(path.join(config, "Dockerfile"), "utf8") : undefined;
-  const source = path.resolve(values.dir ?? path.join(mainCheckout(), "..", appName));
-  if (!existsSync(path.join(source, ".git"))) fail(`No git repository at ${source}. Clone ${appName} there, or say where it is with --dir.`);
+  const { values } = parseArgs({
+    args,
+    options: {
+      dir: { type: "string" },
+      task: { type: "string" },
+      install: { type: "string", default: "" },
+      dockerfile: { type: "string" },
+      model: { type: "string" },
+    },
+  });
+  if (!values.dir) fail("Say which project to record in: --dir <path to your clone of it>");
+  if (!values.task) fail("Say what the agent is to implement: --task <file with the prompt>");
+  const snapshots = snapshotsDir();
+  const source = path.resolve(values.dir);
+  if (!existsSync(path.join(source, ".git"))) fail(`No git repository at ${source}`);
+  const prompt = readText(values.task);
+  if (!prompt.trim()) fail(`${values.task} is empty`);
+  const dockerfile = values.dockerfile === undefined ? undefined : readText(values.dockerfile);
+  const app = { name: nameOf(path.basename(source)), install: values.install };
+  const task = nameOf(path.parse(values.task).name);
   const credentials = credentialArgs();
-  const image = buildImage(appName, dockerfile);
+  const image = buildImage(dockerfile);
   const mex = resolveMex(undefined);
 
-  const name = `${appName}-${task}-${(values.model ?? "default").replace(/[^\w.-]+/g, "_")}-${timestamp()}`;
-  mkdirSync(SNAPSHOTS, { recursive: true });
+  const name = `${app.name}-${task}-${nameOf(values.model ?? "default")}-${timestamp()}`;
   // Only a complete snapshot gets its name.
-  const dir = mkdtempSync(path.join(SNAPSHOTS, ".recording-"));
+  const dir = mkdtempSync(path.join(snapshots, ".recording-"));
   chmodSync(dir, 0o777);
   // What the container gets; not part of the snapshot.
   const input = path.join(dir, "input");
@@ -113,11 +122,25 @@ async function record(args: string[]) {
   process.once("exit", clean);
   buildMex(mex, (built) => cpSync(path.join(built, "plugins/breadcrumbs"), breadcrumbs, { recursive: true }));
   cloneApp(source, path.join(input, "app"));
-  const code = await docker([
-    "run", "--rm", "--init", "--name", `mex-eval-record-${process.pid}`, ...credentials,
-    "-e", `MODEL=${values.model ?? ""}`, "-e", `INSTALL=${app.install}`,
+  writeFileSync(path.join(input, "task.md"), prompt);
+
+  // Carries the app from the container that installs it to the one the agent works in. All of
+  // /work, for pnpm: it keeps its store at the top of the disk, which must not be the app itself.
+  const container = `mex-eval-record-${process.pid}`;
+  process.once("exit", () => spawnSync("docker", ["volume", "rm", "--force", container], { stdio: "ignore" }));
+  const prepared = await docker([
+    "run", "--rm", "--init", "--name", `${container}-prepare`,
+    "-e", `INSTALL=${app.install}`,
     "-v", `${path.join(input, "app")}:/eval/app:ro`,
-    "-v", `${promptFile}:/eval/task.md:ro`,
+    "-v", `${container}:/work`,
+    image, "/eval/bin/prepare.sh",
+  ]);
+  if (prepared !== 0) process.exit(prepared);
+  const code = await docker([
+    "run", "--rm", "--init", "--name", container, ...credentials,
+    "-e", `MODEL=${values.model ?? ""}`,
+    "-v", `${container}:/work`,
+    "-v", `${path.join(input, "task.md")}:/eval/task.md:ro`,
     "-v", `${breadcrumbs}:/eval/breadcrumbs:ro`,
     "-v", `${dir}:/eval/out`,
     image, "/eval/bin/record.sh",
@@ -127,15 +150,15 @@ async function record(args: string[]) {
 
   const recordedFile = path.join(dir, "recorded.json");
   const recorded: Recorded = JSON.parse(readFileSync(recordedFile, "utf8"));
-  const snapshot: Snapshot = { version: 1, app: { name: appName, ...app }, dockerfile, task, prompt: readFileSync(promptFile, "utf8"), mexCommit: mex.commit, recordedAt: new Date().toISOString(), ...recorded };
+  const snapshot: Snapshot = { version: 1, app, dockerfile, task, prompt, mexCommit: mex.commit, recordedAt: new Date().toISOString(), ...recorded };
   writeFileSync(path.join(dir, "snapshot.json"), JSON.stringify(snapshot, null, 2) + "\n");
   rmSync(recordedFile);
   chmodSync(dir, 0o755);
-  renameSync(dir, path.join(SNAPSHOTS, name));
+  renameSync(dir, path.join(snapshots, name));
   process.off("exit", clean);
   const said = recorded.summary?.trim() || "(nothing)";
   console.log(`\nWhat the agent said about its work:\n\n${said.replace(/^(?=.)/gm, "  ")}\n`);
-  console.log(`Snapshot: ${path.join(SNAPSHOTS, name)}`);
+  console.log(`Snapshot: ${path.join(snapshots, name)}`);
   console.log(`Review it: pnpm evals run ${name}`);
 }
 
@@ -152,11 +175,6 @@ function cloneApp(source: string, target: string) {
   if (!git(target, "branch", "--show-current")) git(target, "switch", "--quiet", "-c", "main");
   git(target, "remote", "remove", "origin");
   rmSync(path.join(target, ".git/logs"), { recursive: true, force: true });
-}
-
-/** Where the mex repository itself is checked out, also when this is one of its worktrees. */
-function mainCheckout(): string {
-  return path.dirname(execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: ROOT, encoding: "utf8" }).trim());
 }
 
 async function run(args: string[]) {
@@ -177,12 +195,12 @@ async function run(args: string[]) {
   if (!wanted || positionals.length > 1) fail(USAGE);
   // Claude Code only warns about an unknown one, where nobody would see it.
   if (values.effort && !EFFORTS.includes(values.effort)) fail(`--effort is one of ${EFFORTS.join(", ")}`);
-  if (values.aspects && !existsSync(values.aspects)) fail(`No file ${values.aspects}`);
+  if (values.aspects) readText(values.aspects);
   const name = findSnapshot(wanted);
   const snapshot = readSnapshot(name);
   const credentials = credentialArgs();
   const mex = resolveMex(values.mex);
-  const image = buildImage(snapshot.app.name, snapshot.dockerfile);
+  const image = buildImage(snapshot.dockerfile);
 
   mkdirSync(RESULTS, { recursive: true });
   const dir = mkdtempSync(path.join(RESULTS, `${name}--${timestamp()}-`));
@@ -221,7 +239,7 @@ async function run(args: string[]) {
     // For the sessions mex starts itself, to write the slices and answer comments.
     ...(model ? ["-e", `ANTHROPIC_MODEL=${model}`] : []),
     ...(effort ? ["-e", `CLAUDE_CODE_EFFORT_LEVEL=${effort}`] : []),
-    "-v", `${path.join(SNAPSHOTS, name)}:/eval/snapshot:ro`,
+    "-v", `${path.join(snapshotsDir(), name)}:/eval/snapshot:ro`,
     "-v", `${plugin}:/eval/mex:ro`,
     "-v", `${dir}:/eval/out`,
     "-v", `${reviews}:/work/app/.mex/reviews`,
@@ -280,15 +298,15 @@ function credentialArgs(): string[] {
 }
 
 /**
- * Builds the image and returns its name. An app that needs more than the image
- * has brings a Dockerfile that starts from it.
+ * Builds the image and returns its name. A project that needs more than the
+ * image has brings a Dockerfile that starts from it.
  */
-function buildImage(appName: string, dockerfile: string | undefined): string {
+function buildImage(dockerfile: string | undefined): string {
   console.log("Building the image...");
   quietly("docker", ["build", "-t", IMAGE, "."], EVALS);
   if (!dockerfile) return IMAGE;
-  // Named after its content: snapshots of one app may come with different ones.
-  const image = `${IMAGE}-${appName.toLowerCase()}:${createHash("sha256").update(dockerfile).digest("hex").slice(0, 12)}`;
+  // Named after its content: each snapshot may come with another one.
+  const image = `${IMAGE}-own:${createHash("sha256").update(dockerfile).digest("hex").slice(0, 12)}`;
   quietly("docker", ["build", "-t", image, "-"], EVALS, dockerfile);
   return image;
 }
@@ -351,13 +369,21 @@ function quietly(command: string, args: string[], cwd: string, input?: string) {
   if (status !== 0) fail(`${command} ${args.join(" ")} failed:\n${error?.message ?? stdout + stderr}`);
 }
 
+/** Where the snapshots are: outside this repository, so that all checkouts of mex use the same ones and they can be shared. */
+function snapshotsDir(): string {
+  const dir = process.env.MEX_EVALS_SNAPSHOTS;
+  if (!dir) fail("Say where the snapshots are kept: export MEX_EVALS_SNAPSHOTS=<a directory outside the mex repository>");
+  if (!statSync(dir, { throwIfNoEntry: false })?.isDirectory()) fail(`MEX_EVALS_SNAPSHOTS: no directory ${dir}`);
+  return path.resolve(dir);
+}
+
 function snapshotNames(): string[] {
-  if (!existsSync(SNAPSHOTS)) return [];
-  return readdirSync(SNAPSHOTS).filter((name) => existsSync(path.join(SNAPSHOTS, name, "snapshot.json")) && !name.startsWith(".")).sort();
+  const dir = snapshotsDir();
+  return readdirSync(dir).filter((name) => existsSync(path.join(dir, name, "snapshot.json")) && !name.startsWith(".")).sort();
 }
 
 function readSnapshot(name: string): Snapshot {
-  return JSON.parse(readFileSync(path.join(SNAPSHOTS, name, "snapshot.json"), "utf8"));
+  return JSON.parse(readFileSync(path.join(snapshotsDir(), name, "snapshot.json"), "utf8"));
 }
 
 function findSnapshot(wanted: string): string {
@@ -366,8 +392,18 @@ function findSnapshot(wanted: string): string {
     .map((name) => ({ name, recordedAt: readSnapshot(name).recordedAt }))
     .sort((a, b) => a.recordedAt.localeCompare(b.recordedAt))
     .at(-1);
-  if (!found) fail(`No snapshot ${wanted}. Record one: pnpm evals record <app> <task>`);
+  if (!found) fail(`No snapshot ${wanted} in ${snapshotsDir()}. Record one: pnpm evals record --dir <clone> --task <prompt file>`);
   return found.name;
+}
+
+function readText(file: string): string {
+  if (!statSync(file, { throwIfNoEntry: false })?.isFile()) fail(`No file ${file}`);
+  return readFileSync(file, "utf8");
+}
+
+/** `text` as a part of a snapshot's name. Names that start with a dot are unfinished recordings. */
+function nameOf(text: string): string {
+  return text.replace(/[^\w.-]+/g, "_").replace(/^\.+/, "");
 }
 
 /** Local time, as in 20261216-1504. */

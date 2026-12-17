@@ -1,15 +1,12 @@
 #!/bin/bash
 # Implements a task headless and saves the result as a snapshot. Mounted:
-# /eval/app (a clone of the app), /eval/task.md, /eval/breadcrumbs (the plugin),
+# /work (the app, from prepare.sh), /eval/task.md, /eval/breadcrumbs (the plugin),
 # /eval/out (files.tar.gz and recorded.json are written there).
 set -euo pipefail
 trap 'exit 130' INT TERM
 cd /work/app
 
-cp -R /eval/app/. .
 base=$(git rev-parse HEAD)
-[ -z "$INSTALL" ] || bash -c "$INSTALL"
-
 session=$(cat /proc/sys/kernel/random/uuid)
 echo "Implementing the task..."
 claude -p --session-id "$session" --plugin-dir /eval/breadcrumbs --strict-mcp-config \

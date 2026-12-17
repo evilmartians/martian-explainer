@@ -6,6 +6,5 @@ fixtures/**/viewed.json
 # Playwright
 test-results/
 playwright-report/
-# Local snapshots and runs of the evals; the snapshots are shared in a repository of their own
-evals/snapshots/
+# Local runs of the evals
 evals/results/
