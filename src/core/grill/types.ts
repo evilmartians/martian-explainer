@@ -38,8 +38,8 @@ export interface GrillQuestion {
   /**
    * The decision makes the change more complex than it had to be, somewhat
    * (`medium`) or significantly (`high`): what it adds, shown as a warning under the answer. Whoever answers
-   * the thread writes it (`@complexity`); it goes when a reply changes the
-   * answer, and stays when the user edits the answer in the "Finish" dialog.
+   * the thread writes it (`@complexity`); it goes when the
+   * answer changes.
    */
   complexity?: { level: "medium" | "high"; text: string; /** `text` rendered as inline markdown; filled in by the server. */ html: string };
   /** Left with no decision, in a grill of an earlier version: it does not matter, or the agent may decide. Nothing sets it any more. */

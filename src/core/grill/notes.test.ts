@@ -37,6 +37,15 @@ test("parseQuestion reads a title line and an optional description", () => {
   assert.throws(() => parseQuestion("Private or shared?"), /first line must be/);
 });
 
+test("parseQuestion refuses options whose marker would be shown to the user as it is", () => {
+  const ask = (...options: string[]) => () => parseQuestion(`# Q?\n\nWhy.\n\n${options.map((o) => `- ${o}`).join("\n")}`);
+  assert.throws(ask("[low] a", "[hard: a migration] b"), /not understood: "\[hard: a migration\] b"/);
+  assert.throws(ask("**[severe]** a"), /not understood/);
+  assert.throws(ask("[high: needs a migration", "[low] b"), /not understood/);
+  assert.throws(ask("[low, recommended: x] a", "[recommended] b"), /more than one/);
+  for (const fine of ["[low recommended: x] a", "[docs](https://example.com) say so", "[id]/page.tsx moves", "`[beta]` label", "[ ] a task", "[x] done", "plain"]) assert.doesNotThrow(ask(fine, "b"), fine);
+});
+
 test("formatGrill prints a grill's questions with where each ended up", () => {
   const message = (author: "user" | "agent", text: string) => ({ id: 0, author, text, html: "", createdAt: "" });
   const threads: Thread[] = [

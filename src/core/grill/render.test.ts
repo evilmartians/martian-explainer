@@ -33,7 +33,8 @@ test("the recommended option stands out, with the reason under it", () => {
 });
 
 test("the marked option is the recommendation, before a paragraph that names one", () => {
-  assert.equal(recommendationOf("Which?\n\n- [low] a\n- [medium, recommended: b[0] moves.] b,\n  for `all`\n- c\n\n**Recommended:** c"), "b, for `all`");
+  assert.equal(recommendationOf("Which?\n\n- [low] a\n- [medium, recommended: b[0] moves.] b,\n  for `all`\n- c\n\n**Recommended:** c"), "b, for `all`. b[0] moves.");
+  assert.equal(recommendationOf("- [low, recommended: Nobody asked.] Never!\n- b"), "Never! Nobody asked.");
   assert.equal(recommendationOf("1. [recommended] a\n2. b"), "a");
   assert.equal(recommendationOf("- [low] a\n- b"), undefined);
 });
@@ -48,6 +49,9 @@ test("a marker may stand in the option's bold; a link is not a marker", () => {
   assert.equal(takeMarker("**[high: a new table]** shared")!.text, "shared");
   assert.equal(takeMarker("[Medium](https://medium.com) for publishing"), null);
   assert.equal(takeMarker("[lowest] price"), null);
+  // Slips of the one who writes it by hand.
+  assert.deepEqual(takeMarker("[low recommended: why] a"), { level: "low", recommended: true, why: "why", text: "a" });
+  assert.deepEqual(takeMarker("[Moderate: why] a"), { level: "medium", why: "why", text: "a" });
 });
 
 test("the recommendation, and the answer \"Accept recommendation\" makes of it, carry no marker", () => {

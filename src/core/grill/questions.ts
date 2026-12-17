@@ -90,10 +90,11 @@ export interface OptionMarker {
  * Null when it starts with none: also for a marker that is never closed, and
  * for a link that happens to be called "Medium". The reason may have brackets
  * of its own (`app/[id]/page.tsx`), and the marker may stand inside the
- * option's bold.
+ * option's bold. It is written by hand, so a missing comma and "moderate" are
+ * understood too.
  */
 export function takeMarker(option: string): OptionMarker | null {
-  const m = option.match(/^(\*\*|__)?\[((?:low|medium|high|recommended)(?:\s*,\s*(?:low|medium|high|recommended))*)\s*(?=[:\]])/i);
+  const m = option.match(/^(\*\*|__)?\[((?:low|medium|moderate|high|recommended)(?:[\s,/+]+(?:low|medium|moderate|high|recommended))*)\s*(?=[:\]])/i);
   if (!m) return null;
   let end = m[0].length;
   for (let depth = 1; end < option.length; end++) {
@@ -101,7 +102,7 @@ export function takeMarker(option: string): OptionMarker | null {
     else if (option[end] === "]" && --depth === 0) break;
   }
   if (end === option.length || option[end + 1] === "(") return null;
-  const words = m[2].toLowerCase().split(/\s*,\s*/);
+  const words = m[2].toLowerCase().replaceAll("moderate", "medium").split(/[\s,/+]+/);
   const level = words.find((w): w is ComplexityLevel => w !== "recommended");
   const why = option.slice(m[0].length, end).replace(/^:/, "").trim();
   const bold = m[1] ?? "";
@@ -132,13 +133,16 @@ const ITEMS = /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(.+(?:\n(?![ \t]*(?:[-*+]|\d+[.)])[
  * What the agent recommends for a question: the option marked as recommended,
  * or else the paragraph that starts with `Recommended:` (a question without
  * options, or one of an earlier version). It is what "Accept recommendation"
- * notes as the answer.
+ * notes as the answer, so an option comes with its reason: "No" alone says
+ * little to whoever builds the idea.
  */
 export function recommendationOf(description: string | undefined): string | undefined {
   if (!description) return undefined;
   for (const [, item] of description.matchAll(ITEMS)) {
     const option = takeMarker(item);
-    if (option?.recommended && option.text) return oneLine(option.text);
+    if (!option?.recommended || !option.text) continue;
+    const text = oneLine(option.text);
+    return option.why ? `${text}${/[.!?…]$/.test(text) ? "" : "."} ${oneLine(option.why)}` : text;
   }
   const plain = plainRecommendation(description);
   const m = plain.match(RECOMMENDED);
@@ -146,15 +150,24 @@ export function recommendationOf(description: string | undefined): string | unde
   return (found && oneLine(found)) || undefined;
 }
 
+/** An option that starts with brackets of its own (not a link, a checkbox or a path like `[id]/page.tsx`), or with a marker that is never closed. */
+const MARKER_LIKE = /^(?:\*\*|__)?\[(?:(?![ x]\])[^\]]*\](?:\*\*|__)?(?:\s|$)|(?:low|medium|moderate|high|recommended)\b[^\]]*$)/i;
+
 /**
  * A question as the agent writes it for `mex question`: `# <title>` on the
- * first line, the description (markdown) after it. Throws with what is wrong.
+ * first line, the description (markdown) after it. Throws with what is wrong,
+ * also with the markers of the options: one that is not understood would be
+ * shown to the user in its brackets.
  */
 export function parseQuestion(source: string): NewGrillQuestion {
   const [first, ...rest] = source.trim().split("\n");
   const title = first.match(/^#\s+(.+)$/)?.[1].trim();
   if (!title) throw new Error("the first line must be `# <the question>`");
   const description = rest.join("\n").trim();
+  const options = [...description.matchAll(ITEMS)].map((m) => m[1]);
+  const wrong = options.find((o) => !takeMarker(o) && MARKER_LIKE.test(o));
+  if (wrong) throw new Error(`the marker of an option is not understood: "${oneLine(wrong).slice(0, 80)}"; write [low], [medium: <why>] or [high: <why>], with ", recommended" after the level of the one you recommend ([low, recommended: <why>]), and put text that only looks like a marker in backticks`);
+  if (options.filter((o) => takeMarker(o)?.recommended).length > 1) throw new Error("more than one option is marked as recommended; mark the one you would take");
   return description ? { title, description } : { title };
 }
 

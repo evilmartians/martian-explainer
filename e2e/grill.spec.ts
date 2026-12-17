@@ -81,7 +81,7 @@ test("\"Accept recommendation\" takes the recommendation as the answer, and says
   await expect(admins.locator("li", { hasText: "Recommended" })).toHaveText("No Recommended Nothing to show until sharing exists.");
   await admins.getByRole("button", { name: "Accept recommendation" }).click();
   await expect(admins).toContainClass("answered");
-  await expect(admins.locator(".grill-question-answer")).toHaveText("AnswerNo");
+  await expect(admins.locator(".grill-question-answer")).toHaveText("AnswerNo. Nothing to show until sharing exists.");
   await expect(admins.locator(".grill-question-said")).toHaveText("1 message");
   await expect(admins.getByRole("button", { name: "Accept recommendation" })).toHaveCount(0);
   // A question without a recommendation has nothing to agree with.

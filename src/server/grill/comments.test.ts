@@ -212,7 +212,8 @@ test("a decision that adds much complexity carries a warning, until the decision
   comments.setAnswers({ [id]: "shared" });
   assert.ok(grill().complexity, "kept while the answer is the same");
   comments.setAnswers({ [id]: "Shared with the team" });
-  assert.ok(grill().complexity, "kept when the user edits the answer: no reply follows that would warn again");
+  assert.equal(grill().complexity, undefined, "gone when the user edits the answer: it was about another one");
+  comments.answer(id, "Still.\n\n@complexity: needs an ACL");
   comments.setAnswers({ [id]: "" });
   assert.equal(grill().complexity, undefined, "gone with the answer");
   comments.answer(id, "Shared.\n\n@answer: Shared\n@complexity: needs an ACL");

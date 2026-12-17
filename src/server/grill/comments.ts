@@ -121,14 +121,15 @@ export class GrillComments extends Comments {
    * the reply that changes it says so (`@irrelevant 3: none`, a new
    * `@note`), and the "Finish" dialog shows which questions are irrelevant.
    * Answering a question left with no decision or an irrelevant one takes it
-   * up again. The warning about its complexity goes with a decision that is
-   * taken back or made anew; one that is only edited (the "Finish" dialog,
-   * where no reply follows to warn again) keeps it.
+   * up again. The warning about its complexity was about the decision as it
+   * was, so any change takes it away: the reply that makes the change warns
+   * again when it still holds, and after an edit in the "Finish" dialog no
+   * warning is better than one about another answer.
    */
   private decide(thread: GrillThread, answer: string | null) {
     const { id, grill } = thread;
     const text = answer?.trim();
-    if (!text || grillStatus(thread) !== "answered") delete grill.complexity;
+    if (text !== grill.answer || grillStatus(thread) !== "answered") delete grill.complexity;
     if (text) {
       grill.answer = text;
       grill.answerHtml = renderInline(text);
@@ -153,11 +154,7 @@ export class GrillComments extends Comments {
     // Once finished, the agent has the list as it was then: a reply that comes after is shown, and notes nothing.
     if (this.state().finished) return super.answer(threadId, text);
     const other = (id: number) => grillQuestions(this.threads).find((t) => t.id === id && t !== thread)?.grill;
-    if (answer !== undefined) {
-      // The warning was about the decision as it was: the reply that changes it warns again when it still holds.
-      if (answer !== thread.grill.answer) delete thread.grill.complexity;
-      this.decide(thread, answer);
-    }
+    if (answer !== undefined) this.decide(thread, answer);
     // A warning is about a decision: without one there is nothing to warn of.
     if (complexity && thread.grill.answer) thread.grill.complexity = { ...complexity, html: renderInline(complexity.text) };
     else if (complexity === null) delete thread.grill.complexity;
