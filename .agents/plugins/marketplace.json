@@ -1,0 +1,12 @@
+{
+  "name": "mex",
+  "interface": { "displayName": "Martian Explainer" },
+  "plugins": [
+    {
+      "name": "mex",
+      "source": { "source": "local", "path": "./" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Developer Tools"
+    }
+  ]
+}
