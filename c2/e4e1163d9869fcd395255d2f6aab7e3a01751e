@@ -1,0 +1,14 @@
+evals/README.md
+  h_302e1c44285348 6-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c2e4e1163d9869fcd395255d2f6aab7e3a01751e",
+  "prompts": {},
+  "humans": {
+    "h_302e1c44285348": {
+      "author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
