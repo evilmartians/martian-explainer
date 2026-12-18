@@ -1,0 +1,19 @@
+evals/README.md
+  s_9b54607b7a5b73::t_1bfb58198728f8 31,34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "899cc5bf371706b35eb61affe96c8ad6111a2e54",
+  "prompts": {},
+  "sessions": {
+    "s_9b54607b7a5b73": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "08242324-d2b6-49b1-9da8-69d81a829912",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
