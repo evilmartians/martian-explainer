@@ -1,0 +1,21 @@
+evals/evals.ts
+  s_9b54607b7a5b73::t_ebb27b9578da43 6,204-206,223,257
+evals/README.md
+  s_9b54607b7a5b73::t_ebb27b9578da43 78-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0a13d97c206b9c955511371c66446bcf5bda5b30",
+  "prompts": {},
+  "sessions": {
+    "s_9b54607b7a5b73": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "08242324-d2b6-49b1-9da8-69d81a829912",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
