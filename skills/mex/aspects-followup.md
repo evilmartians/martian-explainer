@@ -5,10 +5,10 @@ Inputs, all in the round directory printed by `mex start`:
 - `previous.md` - the previous round's comment threads (each with its id, e.g. `01/3`, and where it was left) and the summaries of its aspects.
 - `full.patch` - the whole change as it is now, for context only.
 
-For each aspect below write one markdown text in this format:
+Write every heading, including subheadings, in the same language as the review text. For each aspect below write one markdown text in this format:
 
 ```
-# <the aspect question, verbatim>
+# <the aspect question phrased naturally in the review language>
 
 <summary: 1-2 short paragraphs, this is all most readers will see>
 
