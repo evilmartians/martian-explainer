@@ -79,7 +79,7 @@ Limits:
 A small support desk made for these evals, with a database, sign-in and three ready prompts in its `tasks/`: a UI feature, a bugfix and a large feature. It needs no options.
 
 ```
-git clone <helpdesk repository> <any directory>     # TODO: the link, once the helpdesk has been pushed
+git clone https://github.com/11bit/mex-helpdesk <any directory>
 pnpm evals record --dir <path to the clone> --task <path to the clone>/tasks/ui-feature.md
 ```
 
