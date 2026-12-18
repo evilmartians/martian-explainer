@@ -75,6 +75,7 @@ A recording is refused when the credentials turn up in it as plain text, in the 
 ## What is where
 
 - `$MEX_EVALS_SNAPSHOTS/<project>-<task>-<model>-<time>/` - `files.tar.gz` with the repository, uncommitted changes and `.mex/breadcrumbs/` included, and the agent's session; `snapshot.json` with what it was made from and what the agent said about it
-- `results/<snapshot>--<time>-<id>/` (not in git) - `reviews/` (what mex keeps in `.mex/reviews/`), `agent.jsonl` and `agent.err` (the reviewing session), `mex/` (the build that was used), `run.json`
+
+A run keeps nothing. Its files (the review as mex stores it, the agent's log, the mex build) are in a temporary directory that is removed when the run ends, so read the review while it is open.
 
 Both commands work in a container from `Dockerfile`, with the project always at `/work/app`: the recorded session refers to files by that path. Changing it, or the user's home, makes the existing snapshots unusable. A change to a project, to a task or to the breadcrumbs plugin only shows in snapshots recorded after it.

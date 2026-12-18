@@ -6,5 +6,3 @@ fixtures/**/viewed.json
 # Playwright
 test-results/
 playwright-report/
-# Local runs of the evals
-evals/results/

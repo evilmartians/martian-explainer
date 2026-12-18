@@ -3,7 +3,7 @@
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,7 +11,6 @@ import { parseArgs } from "node:util";
 
 const EVALS = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(EVALS);
-const RESULTS = path.join(EVALS, "results");
 const IMAGE = "mex-evals";
 /** The port of mex inside the container; each run gets a free one on the host. */
 const PORT = 3719;
@@ -202,9 +201,9 @@ async function run(args: string[]) {
   const mex = resolveMex(values.mex);
   const image = buildImage(snapshot.dockerfile);
 
-  mkdirSync(RESULTS, { recursive: true });
-  const dir = mkdtempSync(path.join(RESULTS, `${name}--${timestamp()}-`));
-  // A run that could not be started leaves nothing behind.
+  // What the container works with: the plugin, the review's files and the agent's log.
+  // Nothing of a run is kept: its result is the live review.
+  const dir = mkdtempSync(path.join(realpathSync(tmpdir()), "mex-eval-run-"));
   const clean = () => rmSync(dir, { recursive: true, force: true });
   process.once("exit", clean);
   const reviews = path.join(dir, "reviews");
@@ -221,15 +220,13 @@ async function run(args: string[]) {
   if (values.aspects) cpSync(values.aspects, path.join(plugin, "skills/mex/aspects.md"));
   const { model, effort, aspects, "fresh-session": freshSession } = values;
   const settings = { mex: values.mex, model, effort, aspects, freshSession: freshSession || undefined };
-  writeFileSync(path.join(dir, "run.json"), JSON.stringify({ snapshot: name, mexCommit: mex.commit, startedAt: new Date().toISOString(), ...settings }, null, 2) + "\n");
-  // In the title of the review too, to tell the pages of several runs apart.
+  // In the title of the review, to tell the pages of several runs apart.
   const short = { ...settings, mex: values.mex && mex.worktree ? path.basename(mex.dir) : values.mex, aspects: aspects && path.basename(aspects) };
   const label = Object.entries(short).filter(([, value]) => value).map(([key, value]) => (value === true ? "fresh session" : `${key} ${value}`)).join(", ");
 
   const container = `mex-eval-${path.basename(dir).slice(-6).toLowerCase()}-${process.pid}`;
   // The agent may have committed its work or not: the base commit covers both.
   const request = `the change from commit ${snapshot.base} to the working tree (target "eval", base ${snapshot.base}, head WORKTREE, subject "${snapshot.task}${label && ` (${label})`}")`;
-  process.off("exit", clean);
   const ended = docker([
     "run", "--rm", "--init", "--name", container, ...credentials,
     "-p", `127.0.0.1::${PORT}`, "-e", "MEX_HOST=0.0.0.0", "-e", `MEX_PORT=${PORT}`,
@@ -257,9 +254,7 @@ async function run(args: string[]) {
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  await ended;
-  console.log(`Files of the run: ${dir}`);
-  process.exit(code);
+  process.exit(await ended);
 }
 
 /** Runs docker in the foreground; Ctrl+C reaches it through the terminal, and this process stays to clean up. */
