@@ -21,8 +21,10 @@ const USAGE = `Usage:
   pnpm evals record --dir <clone> --task <prompt file> [options]
                                   have an agent implement the task in a project and save a snapshot;
                                   the project is a git repository you have cloned
-    --install <command>           what to run before the agent starts, such as "npm ci"
-    --dockerfile <file>           for a project that needs more than Node and Chromium; see evals/README.md
+    --dockerfile <file>           what must be on the machine, beyond Node and Chromium
+    --install <command>           what prepares the project, once: "npm ci"
+    --start <command>             what must be running, before the agent and again in every review:
+                                  "npm run dev &"
     --model <model>               the model that implements the task
   pnpm evals run <snapshot> [options]
                                   review a snapshot; its name may be cut short (a project, or a project and a task):
@@ -53,11 +55,14 @@ interface Recorded {
 /** `snapshot.json`, next to the `files.tar.gz` it describes. */
 interface Snapshot extends Recorded {
   version: 1;
-  app: {
+  /** Called `app` in snapshots recorded before `start` existed. */
+  project: {
     /** The name of the clone's directory. */
     name: string;
-    /** Ran before the agent started; empty when there was nothing to install. */
+    /** Ran once before the agent started; empty when there was nothing to install. */
     install: string;
+    /** Runs before the agent in the recording and in every review; empty when nothing has to be running. */
+    start: string;
   };
   /** The one given with --dockerfile, so that a run needs nothing but the snapshot. */
   dockerfile?: string;
@@ -91,6 +96,7 @@ async function record(args: string[]) {
       dir: { type: "string" },
       task: { type: "string" },
       install: { type: "string", default: "" },
+      start: { type: "string", default: "" },
       dockerfile: { type: "string" },
       model: { type: "string" },
     },
@@ -103,13 +109,13 @@ async function record(args: string[]) {
   const prompt = readText(values.task);
   if (!prompt.trim()) fail(`${values.task} is empty`);
   const dockerfile = values.dockerfile === undefined ? undefined : readText(values.dockerfile);
-  const app = { name: nameOf(path.basename(source)), install: values.install };
+  const project = { name: nameOf(path.basename(source)), install: values.install, start: values.start };
   const task = nameOf(path.parse(values.task).name);
   const credentials = credentialArgs();
   const image = buildImage(dockerfile);
   const mex = resolveMex(undefined);
 
-  const name = `${app.name}-${task}-${nameOf(values.model ?? "default")}-${timestamp()}`;
+  const name = `${project.name}-${task}-${nameOf(values.model ?? "default")}-${timestamp()}`;
   // Only a complete snapshot gets its name.
   const dir = mkdtempSync(path.join(snapshots, ".recording-"));
   chmodSync(dir, 0o777);
@@ -120,24 +126,24 @@ async function record(args: string[]) {
   const clean = () => rmSync(dir, { recursive: true, force: true });
   process.once("exit", clean);
   buildMex(mex, (built) => cpSync(path.join(built, "plugins/breadcrumbs"), breadcrumbs, { recursive: true }));
-  cloneApp(source, path.join(input, "app"));
+  cloneProject(source, path.join(input, "project"));
   writeFileSync(path.join(input, "task.md"), prompt);
 
-  // Carries the app from the container that installs it to the one the agent works in. All of
-  // /work, for pnpm: it keeps its store at the top of the disk, which must not be the app itself.
+  // Carries the project from the container that installs it to the one the agent works in. All of
+  // /work, for pnpm: it keeps its store at the top of the disk, which must not be the project itself.
   const container = `mex-eval-record-${process.pid}`;
   process.once("exit", () => spawnSync("docker", ["volume", "rm", "--force", container], { stdio: "ignore" }));
   const prepared = await docker([
     "run", "--rm", "--init", "--name", `${container}-prepare`,
-    "-e", `INSTALL=${app.install}`,
-    "-v", `${path.join(input, "app")}:/eval/app:ro`,
+    "-e", `INSTALL=${project.install}`,
+    "-v", `${path.join(input, "project")}:/eval/project:ro`,
     "-v", `${container}:/work`,
     image, "/eval/bin/prepare.sh",
   ]);
   if (prepared !== 0) process.exit(prepared);
   const code = await docker([
     "run", "--rm", "--init", "--name", container, ...credentials,
-    "-e", `MODEL=${values.model ?? ""}`,
+    "-e", `MODEL=${values.model ?? ""}`, "-e", `START=${project.start}`,
     "-v", `${container}:/work`,
     "-v", `${path.join(input, "task.md")}:/eval/task.md:ro`,
     "-v", `${breadcrumbs}:/eval/breadcrumbs:ro`,
@@ -149,7 +155,7 @@ async function record(args: string[]) {
 
   const recordedFile = path.join(dir, "recorded.json");
   const recorded: Recorded = JSON.parse(readFileSync(recordedFile, "utf8"));
-  const snapshot: Snapshot = { version: 1, app, dockerfile, task, prompt, mexCommit: mex.commit, recordedAt: new Date().toISOString(), ...recorded };
+  const snapshot: Snapshot = { version: 1, project, dockerfile, task, prompt, mexCommit: mex.commit, recordedAt: new Date().toISOString(), ...recorded };
   writeFileSync(path.join(dir, "snapshot.json"), JSON.stringify(snapshot, null, 2) + "\n");
   rmSync(recordedFile);
   chmodSync(dir, 0o755);
@@ -166,7 +172,7 @@ async function record(args: string[]) {
  * checked-out branch. A snapshot is shared, so what is not committed stays
  * out, and so do other branches and the paths of this machine.
  */
-function cloneApp(source: string, target: string) {
+function cloneProject(source: string, target: string) {
   const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
   if (git(source, "status", "--porcelain")) console.log(`Note: ${source} has uncommitted changes; they are not part of the recording.`);
   quietly("git", ["clone", "--quiet", "--no-local", "--single-branch", "--no-tags", source, target], EVALS);
@@ -230,7 +236,7 @@ async function run(args: string[]) {
   const ended = docker([
     "run", "--rm", "--init", "--name", container, ...credentials,
     "-p", `127.0.0.1::${PORT}`, "-e", "MEX_HOST=0.0.0.0", "-e", `MEX_PORT=${PORT}`,
-    "-e", `SESSION=${snapshot.session}`, "-e", `REQUEST=${request}`,
+    "-e", `SESSION=${snapshot.session}`, "-e", `REQUEST=${request}`, "-e", `START=${snapshot.project?.start ?? ""}`,
     "-e", `MODEL=${model ?? ""}`, "-e", `EFFORT=${effort ?? ""}`,
     "-e", `OWN_ASPECTS=${aspects ? 1 : ""}`, "-e", `FRESH_SESSION=${freshSession ? 1 : ""}`,
     // For the sessions mex starts itself, to write the slices and answer comments.

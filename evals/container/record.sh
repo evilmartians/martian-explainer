@@ -1,12 +1,13 @@
 #!/bin/bash
 # Implements a task headless and saves the result as a snapshot. Mounted:
-# /work (the app, from prepare.sh), /eval/task.md, /eval/breadcrumbs (the plugin),
+# /work (the project, from prepare.sh), /eval/task.md, /eval/breadcrumbs (the plugin),
 # /eval/out (files.tar.gz and recorded.json are written there).
 set -euo pipefail
 trap 'exit 130' INT TERM
 cd /work/app
 
 base=$(git rev-parse HEAD)
+/eval/bin/start.sh
 session=$(cat /proc/sys/kernel/random/uuid)
 echo "Implementing the task..."
 claude -p --session-id "$session" --plugin-dir /eval/breadcrumbs --strict-mcp-config \
@@ -21,6 +22,10 @@ if [ -z "$(git status --porcelain)" ] && [ "$(git rev-parse HEAD)" = "$base" ]; 
   echo "The agent changed nothing; no snapshot was saved." >&2
   exit 1
 fi
+
+# Whatever is still running, the project's services or what the agent left, ends first:
+# a file that changes while it is packed makes a broken snapshot.
+/eval/bin/stop.sh
 
 # The session: its transcript, and beside it what its subagents and long tool results left.
 project=$(dirname "$(find ~/.claude/projects -name "$session.jsonl")")

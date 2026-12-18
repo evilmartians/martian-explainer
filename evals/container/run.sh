@@ -11,6 +11,7 @@ if [ -n "$OWN_ASPECTS" ] && [ -e .mex/aspects.md ]; then
   echo "The app has its own .mex/aspects.md, which mex would use instead of the one given with --aspects." >&2
   exit 1
 fi
+/eval/bin/start.sh
 resume=(--resume "$SESSION" --fork-session)
 if [ -n "$FRESH_SESSION" ]; then
   # Gone as a whole: the memory Claude Code keeps beside the sessions would tell about the work too.
