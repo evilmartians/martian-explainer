@@ -30,6 +30,7 @@ export function describeAnchor(anchor: Anchor): string {
   // A slice's page is a file too, next to the aspects.
   if (anchor.kind === "text") return isSliceId(anchor.aspect) ? `text of the page ${SLICES_DIR}/${anchor.aspect}.md` : `text of aspect ${anchor.aspect}`;
   if (anchor.kind === "decision") return `decision "${anchor.question}"`;
+  if (anchor.kind === "grill") return `question "${anchor.title}"`;
   const s = rangeStart(anchor);
   if (!isRange(anchor)) return `${anchor.file}:${anchor.line}${anchor.side === "old" ? " (deleted line)" : ""}`;
   if (s.side === anchor.side) return `${anchor.file}:${s.line}-${anchor.line}${anchor.side === "old" ? " (deleted lines)" : ""}`;

@@ -1,6 +1,8 @@
 // Data model shared by the server and the UI. Everything the UI needs for one
 // round of a review is one `Review` object fetched from `/api/review?round=`.
 
+import type { GrillAnchor, GrillCommentInfo, GrillFinishedInfo, GrillMoreEvent, GrillQuestion, GrillThreadsInfo } from "./grill/types.ts";
+
 export interface Review {
   subject: string;
   createdAt: string;
@@ -43,6 +45,8 @@ export interface RoundInfo {
   baseMoved?: boolean;
   /** No aspects are written for this round: it is the diff alone, with its comments. */
   diffOnly?: boolean;
+  /** Not a review of a change but a grill of an idea (`/mex:grill`, see grill/start.ts): no diff, no aspects, its own page. */
+  grill?: boolean;
 }
 
 export interface Aspect {
@@ -188,7 +192,7 @@ export interface DiffLine {
 
 // Comment threads. Saved per round in `threads.json`.
 
-export type Anchor = LineAnchor | FileAnchor | TextAnchor | DecisionAnchor;
+export type Anchor = LineAnchor | FileAnchor | TextAnchor | DecisionAnchor | GrillAnchor;
 
 /**
  * A line of the diff, or a range of lines ending at it. Deleted lines are on
@@ -265,6 +269,8 @@ export interface Thread {
    * review" dialog drafts the final review note from these.
    */
   changes?: RequestedChange[];
+  /** A question of a grill (the thread of a `GrillAnchor`): the rest of it, and where it stands. */
+  grill?: GrillQuestion;
 }
 
 /** One change a thread asks for, as an instruction to the agent that makes it. */
@@ -284,7 +290,7 @@ export interface RequestedChange {
 export type AgentState = "working" | "waiting" | "gone" | "silent";
 
 /** `GET /api/threads` */
-export interface ThreadsState {
+export interface ThreadsState extends GrillThreadsInfo {
   /** The round these threads are of. Thread and message ids are a round's own: every round counts them from 1. */
   round: string;
   threads: Thread[];
@@ -329,8 +335,9 @@ export type InRound<T> = T & { round: string };
 
 /** What `mex wait` prints, one JSON object per call. */
 export type AgentEvent =
-  | { type: "comment"; id: number; anchor: Anchor; text: string; history: Array<{ author: Message["author"]; text: string }>; /** `Thread.changes` as noted so far. */ changes?: RequestedChange[] }
-  | { type: "finished"; note?: string; /** Every change the threads ask for, to tell which ones the note leaves out. */ changes?: Array<{ thread: number; text: string }> }
+  | ({ type: "comment"; id: number; anchor: Anchor; text: string; history: Array<{ author: Message["author"]; text: string }>; /** `Thread.changes` as noted so far. */ changes?: RequestedChange[] } & GrillCommentInfo)
+  | ({ type: "finished"; note?: string; /** Every change the threads ask for, to tell which ones the note leaves out. */ changes?: Array<{ thread: number; text: string }> } & GrillFinishedInfo)
+  | GrillMoreEvent
   | { type: "timeout" };
 
 export type CommentEvent = Extract<AgentEvent, { type: "comment" }>;

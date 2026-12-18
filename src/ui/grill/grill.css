@@ -1,0 +1,311 @@
+/* The page of a grill (`/mex:grill`): GrillPage.tsx and GrillFinishDialog.tsx. Loaded with them; the rest is styles.css. */
+
+/* A grill (/mex:grill): the open questions about an idea, a block each, with its chat under it when opened. */
+.grill {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.grill-header h1 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  line-height: 30px;
+  letter-spacing: -0.5px;
+  font-weight: 600;
+}
+.grill-idea > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg-muted);
+  user-select: none;
+  list-style: none;
+}
+.grill-idea > summary::-webkit-details-marker {
+  display: none;
+}
+.grill-idea .chevron {
+  flex: none;
+  transition: transform 150ms var(--ease-out);
+}
+.grill-idea[open] .chevron {
+  transform: rotate(90deg);
+}
+.grill-idea > .prose {
+  margin-top: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-subtle);
+}
+.grill-idea > .prose > :last-child {
+  margin-bottom: 0;
+}
+.grill-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.grill-questions:empty {
+  display: none;
+}
+.grill-question {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+  background: var(--bg);
+}
+/* A decided or set-aside question steps back, so the open ones are what the eye finds. */
+.grill-question.answered {
+  border-color: color-mix(in srgb, var(--success-emphasis) 45%, var(--border));
+}
+.grill-question.skipped > :not(.grill-question-actions, .grill-question-chat),
+.grill-question.irrelevant > :not(.grill-question-actions, .grill-question-chat, .grill-question-moot) {
+  opacity: 0.55;
+}
+.grill-question.irrelevant {
+  border-style: dashed;
+}
+/* Why the question no longer matters: the one thing in the block that is not dimmed. */
+.grill-question-moot {
+  margin: 8px 0 0 24px;
+  font-size: 14px;
+  line-height: 20px;
+}
+/* What other answers mean for this question: notes set off by a bar, read before answering. */
+.grill-question-context {
+  list-style: none;
+  margin: 10px 0 0 24px;
+  padding: 2px 0 2px 12px;
+  border-left: 2px solid var(--mark);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.grill-question-description ul,
+.grill-question-description ol {
+  margin: 6px 0;
+  padding-left: 20px;
+}
+/* The options: the text to read, darker than what is around it, with room between them. */
+.grill-question-description > ul,
+.grill-question-description > ol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+  padding-left: 18px;
+  color: var(--fg);
+}
+.grill-question-description > ul > li::marker {
+  font-size: 0.75em;
+  color: var(--fg-muted);
+}
+.grill-question-description > ul > li > p,
+.grill-question-description > ol > li > p {
+  margin: 0;
+}
+.grill-question-description strong {
+  font-weight: 500;
+}
+/* The option the agent would take. Not an inline-block: a line may break before one of those, even after a no-break space. */
+.grill-option-recommended {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fg) 8%, var(--bg));
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+/* The complexity of an option, under its text, or of the decision, under the answer: a small bar graph with the level and the reason, on one line. A low one has at most a reason. */
+.grill-complexity {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--fg-muted);
+}
+/* Three bars, all of them filled for high and two for medium: the mask has the bars, the background their colours. */
+.grill-complexity-level::before {
+  content: "";
+  display: inline-block;
+  width: 13px;
+  height: 11px;
+  margin-right: 7px;
+  vertical-align: -1px;
+  background: var(--fg);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 11'%3E%3Crect y='7' width='3' height='4' rx='.75'/%3E%3Crect x='5' y='4' width='3' height='7' rx='.75'/%3E%3Crect x='10' width='3' height='11' rx='.75'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.grill-complexity-level.medium::before {
+  background: linear-gradient(to right, var(--fg-muted) 9px, var(--border-strong) 9px);
+}
+.grill-complexity code {
+  color: var(--fg);
+}
+.grill-question-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.grill-question-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+  letter-spacing: -0.3px;
+  font-weight: 600;
+}
+.grill-question-number {
+  flex: none;
+  min-width: 14px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-muted);
+}
+.grill-question-head .badge {
+  flex: none;
+  white-space: nowrap;
+}
+/* Under the title, not under the number beside it. */
+.grill-question-description,
+.grill-question-answer,
+.grill-question-actions,
+.grill-question-chat {
+  margin-left: 24px;
+}
+.grill-question-description {
+  margin-top: 6px;
+  color: var(--fg-muted);
+}
+.grill-question-description > :last-child {
+  margin-bottom: 0;
+}
+.grill-question-answer {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--add-bg);
+}
+.grill-question-answer-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--success);
+  margin-bottom: 2px;
+}
+.grill-question-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.grill-question-said {
+  font-size: 13px;
+}
+/* The chat of a question: a panel with its name and the cross that hides it, the thread inside without a frame of its own. */
+.grill-question-chat {
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+/* With no button left in the row above, the row takes no room. */
+.grill-question-actions:empty {
+  display: none;
+}
+.grill-question-chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 6px 6px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+.grill-question-chat > .thread {
+  border: 0;
+  max-width: none;
+}
+/* "Add a question" and "Find more questions" side by side; the form "Add a question" opens takes the row. */
+.grill-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+.grill-more .grill-add-question {
+  flex: 1 0 100%;
+}
+.grill-add-question-button {
+  gap: 4px;
+}
+.grill-add-question {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+}
+.grill-add-question input,
+.grill-add-question textarea,
+.grill-answers textarea {
+  width: 100%;
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--fg);
+  resize: vertical;
+}
+.grill-add-question input:focus,
+.grill-add-question textarea:focus,
+.grill-answers textarea:focus {
+  outline: none;
+  border-color: var(--fg-muted);
+  box-shadow: 0 0 0 3px var(--counter-bg);
+}
+.grill-add-question .composer-actions {
+  margin-top: 0;
+}
+.grill-add-question .error {
+  margin: 0;
+}
+
+/* The grill's finish dialog: each question over the box with its answer, then the note. */
+.grill-answers {
+  margin: 0 0 16px;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.grill-answers li::marker {
+  color: var(--fg-muted);
+}
+.grill-answers label,
+.grill-note-label {
+  display: block;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+.grill-note-label {
+  font-size: 14px;
+}
+.finish-note.grill-note {
+  min-height: 88px;
+}

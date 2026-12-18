@@ -7,10 +7,12 @@ import { existsSync, readdirSync } from "node:fs";
 import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { REVIEWS_DIR, aspectSpecs, currentTarget, listRounds, roundInfo, startReview, type StartResult } from "../core/review.ts";
+import { REVIEWS_DIR, aspectSpecs, currentTarget, listRounds, roundInfo, startReview, targetKind, type StartResult } from "../core/review.ts";
 import { checkAspect } from "../core/aspect.ts";
 import { nameSlices, type ProposedSlice } from "../core/proposal.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
+import { formatGrill } from "../core/grill/questions.ts";
+import { GRILL_USAGE, grillCommand } from "./grill.ts";
 import { MAIN, WORKTREE } from "../core/git.ts";
 import { startServer, defaultUiDir, AGENTS, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
 import { SHARED_SKILL_COMMANDS } from "../skills/commands.ts";
@@ -46,6 +48,7 @@ const USAGE = `Usage:
   mex stop  [--review <dir>]
   mex customize                             copy the built-in prompts to .mex/ for editing
 
+${GRILL_USAGE}
 Options:
   --aspects <file>   prompt for full rounds (default: .mex/aspects.md in the project, else the built-in one)
   --followup <file>  prompt for incremental rounds (default: .mex/aspects-followup.md, else the built-in one)
@@ -84,9 +87,12 @@ async function main(argv: string[]) {
     case "customize":
       return customize();
 
-    default:
+    default: {
+      const grill = grillCommand(command, rest, { readStdin, fail, requireServer, runningServer: readServerInfo, serve, agentOption });
+      if (grill) return grill;
       process.stderr.write(USAGE);
       process.exit(command === undefined || command === "help" ? 0 : 1);
+    }
   }
 }
 
@@ -287,7 +293,8 @@ async function threads(args: string[]) {
   const round = values.round?.padStart(2, "0") ?? listRounds(dir).at(-1);
   if (!round || !existsSync(path.join(dir, round))) fail(`mex threads: no round ${values.round ?? ""} in ${dir}`);
   const file = readThreadsFile(path.join(dir, round));
-  process.stdout.write(formatThreads(round, file.threads, file.note));
+  const format = targetKind(dir) === "grill" ? formatGrill : formatThreads;
+  process.stdout.write(format(round, file.threads, file.note));
 }
 
 /** The target directory: `--review`, else the one `mex start` last worked on. */

@@ -23,9 +23,9 @@ const DRAFT_INTERVAL_MS = 80;
  * all of them once the answerer has given up (`stopAnswering`).
  */
 export class Comments {
-  private threads: Thread[];
-  private nextId: number;
-  private queue: AgentEvent[] = [];
+  protected threads: Thread[];
+  protected nextId: number;
+  protected queue: AgentEvent[] = [];
   private waiters: Array<(e: AgentEvent) => void> = [];
   private lastWait = 0;
   private expiry: NodeJS.Timeout | null = null;
@@ -51,7 +51,7 @@ export class Comments {
       const last = t.messages.at(-1);
       if (last?.author !== "user") continue;
       const history = t.messages.slice(0, -1).map((m) => ({ author: m.author, text: m.text }));
-      this.queue.push({ type: "comment", id: t.id, anchor: t.anchor, text: last.text, history, ...noted(t) });
+      this.queue.push({ type: "comment", id: t.id, anchor: t.anchor, text: last.text, history, ...this.noted(t) });
     }
   }
 
@@ -151,7 +151,7 @@ export class Comments {
     }
     const history = thread.messages.map((m) => ({ author: m.author, text: m.text }));
     thread.messages.push(this.message("user", text));
-    this.push({ type: "comment", id: thread.id, anchor: thread.anchor, text, history, ...noted(thread) });
+    this.push({ type: "comment", id: thread.id, anchor: thread.anchor, text, history, ...this.noted(thread) });
     this.save();
     this.changed();
     return thread;
@@ -186,7 +186,7 @@ export class Comments {
     this.finished = true;
     this.note = note?.trim() || undefined;
     const changes = this.threads.flatMap((t) => (t.changes ?? []).map((c) => ({ thread: t.id, text: c.text })));
-    this.push({ type: "finished", ...(this.note ? { note: this.note } : {}), ...(changes.length > 0 ? { changes } : {}) });
+    this.push({ type: "finished", ...(this.note ? { note: this.note } : {}), ...(changes.length > 0 ? { changes } : {}), ...this.finishedInfo() });
     this.save();
     this.changed();
   }
@@ -199,7 +199,7 @@ export class Comments {
   wait(timeoutMs: number, signal?: AbortSignal): Promise<AgentEvent> {
     this.touchAgent();
     const next = this.queue.shift();
-    if (next) return Promise.resolve(next);
+    if (next) return Promise.resolve(this.current(next));
     return new Promise((resolve) => {
       const giveUp = () => {
         clearTimeout(timer);
@@ -211,7 +211,7 @@ export class Comments {
       const waiter = (e: AgentEvent) => {
         clearTimeout(timer);
         signal?.removeEventListener("abort", giveUp);
-        resolve(e);
+        resolve(this.current(e));
       };
       signal?.addEventListener("abort", giveUp);
       this.waiters.push(waiter);
@@ -240,7 +240,7 @@ export class Comments {
     const state = this.drafts.get(threadId);
     const question = this.threads.find((t) => t.id === threadId)?.messages.at(-1);
     if (!state || question?.author !== "user") return; // answered meanwhile
-    const text = hideChanges(state.text);
+    const text = this.hide(state.text);
     const written = text.trim() !== "";
     const draft: Draft = {
       thread: threadId,
@@ -251,12 +251,43 @@ export class Comments {
     this.draftListeners.forEach((l) => l(draft));
   }
 
+  // What a kind of target adds to the review's comments goes through these four. A grill (grill/comments.ts) also
+  // wraps `state`, `answer`, `finish`, `wait` and `undeliver`, and adds threads and queues events of its own.
+
+  /**
+   * An event as it goes out to whoever answers it (`wait`, the answerer),
+   * which may be a while after it was queued: a comment with what its thread
+   * has noted by now, not by then.
+   */
+  current<E extends AgentEvent>(event: E): E {
+    if (event.type !== "comment") return event;
+    const thread = this.threads.find((t) => t.id === event.id);
+    if (!thread) return event;
+    const { changes: _then, ...rest } = event;
+    return { ...rest, ...this.noted(thread) } as E;
+  }
+
+  /** What a thread has noted so far, for the comment event: its changes. */
+  protected noted(thread: Thread): Partial<CommentEvent> {
+    return thread.changes ? { changes: thread.changes } : {};
+  }
+
+  /** An answer being written, without the lines of notes it may be ending with. */
+  protected hide(soFar: string): string {
+    return hideChanges(soFar);
+  }
+
+  /** What the `finished` event tells besides the note and the changes. */
+  protected finishedInfo(): Partial<Extract<AgentEvent, { type: "finished" }>> {
+    return {};
+  }
+
   private push(event: AgentEvent) {
     if (event.type === "comment" && this.answerer) return this.answerer(event);
     this.queueForAgent(event);
   }
 
-  private queueForAgent(event: AgentEvent) {
+  protected queueForAgent(event: AgentEvent) {
     const waiter = this.waiters.shift();
     if (waiter) waiter(event);
     else this.queue.push(event);
@@ -266,18 +297,16 @@ export class Comments {
     return { id: this.nextId++, author, text, html: renderMarkdown(text), createdAt: new Date().toISOString() };
   }
 
-  private save() {
+  protected save() {
     const file: ThreadsFile = { nextId: this.nextId, threads: this.threads, ...(this.note ? { note: this.note } : {}) };
     writeFileSync(path.join(this.roundDir, THREADS_FILE), JSON.stringify(file, null, 2) + "\n");
   }
 
-  private changed() {
+  protected changed() {
     this.listeners.forEach((l) => l());
   }
 }
 
-/** The changes a thread has noted so far, for the comment event. */
-const noted = (thread: Thread) => (thread.changes ? { changes: thread.changes } : {});
 
 export class HttpError extends Error {
   status: number;

@@ -10,6 +10,7 @@ import { serverConnected } from "./events.ts";
 import { useProgress } from "./progress.ts";
 import { FinishDialog, openFinishDialog } from "./components/FinishDialog.tsx";
 import { AskDialog, openAskDialog } from "./components/AskDialog.tsx";
+import { GrillLayout } from "./grill/GrillLayout.tsx";
 import { ThreadsMenu } from "./components/ThreadList.tsx";
 import { ThemePicker } from "./components/ThemePicker.tsx";
 import type { AgentState, DiffFile, RoundInfo } from "../core/types.ts";
@@ -22,12 +23,22 @@ export function App(props: { children?: JSX.Element }) {
         <DecisionsProvider>
           <SlicesProvider>
             <ViewedProvider>
-              <Layout>{props.children}</Layout>
+              <Target>{props.children}</Target>
             </ViewedProvider>
           </SlicesProvider>
         </DecisionsProvider>
       </CommentsProvider>
     </ReviewProvider>
+  );
+}
+
+/** What the target is decides the page around its pages: a grill of an idea (`/mex:grill`) has its own, with one page. */
+function Target(props: { children?: JSX.Element }) {
+  const review = useReview();
+  return (
+    <Show when={review()?.round.grill} fallback={<Layout>{props.children}</Layout>}>
+      <GrillLayout />
+    </Show>
   );
 }
 

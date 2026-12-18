@@ -52,6 +52,8 @@ function groupThreads(threads: Thread[], review: Review | undefined, decisions: 
       const index = decisions?.entries.findIndex((e) => e.id === a.decision) ?? -1;
       return { key: `decision:${a.decision}`, title: `Decision: ${decisions?.entries[index]?.question ?? a.question}`, code: false, base: 2e6, index };
     }
+    // A grill has no such list (its questions are its page); here so that every anchor has a place.
+    if (a.kind === "grill") return { key: "grill", title: "Questions", code: false, base: 0, index: 0 };
     return { key: `file:${a.file}`, title: a.file, code: true, base: 1e6, index: review?.diff.findIndex((f) => f.path === a.file) ?? -1 };
   };
   for (const t of threads) {
@@ -72,6 +74,7 @@ function groupThreads(threads: Thread[], review: Review | undefined, decisions: 
 function threadLabel(t: Thread): string {
   if (t.anchor.kind === "text") return t.anchor.quote;
   if (t.anchor.kind === "decision") return t.anchor.quote ?? "Whole decision";
+  if (t.anchor.kind === "grill") return t.anchor.title;
   return t.anchor.kind === "file" ? "Whole file" : lineLabel(t.anchor);
 }
 
