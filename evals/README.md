@@ -2,9 +2,18 @@
 
 Shows how a build of mex behaves on real work. An agent implements a task in an app once, and the result is kept as a snapshot; then mex reviews that same snapshot as many times as you like.
 
-## Record and review
 
-You need Docker running, pnpm, and a clone of mex where `pnpm install` has been run. Run the commands from its root.
+## Preparation
+
+To record a session, you need 2 env variables:
+```
+export MEX_EVALS_SNAPSHOTS=...        # Where snapshots are kept
+export CLAUDE_CODE_OAUTH_TOKEN=...    # The token from claude setup-token
+```
+
+You need Docker, pnpm, and a clone of mex. Run the commands from its root.
+
+## Record and review
 
 1. Sign in to Claude Code. `ANTHROPIC_API_KEY` works too; with both set, the token is used.
 
