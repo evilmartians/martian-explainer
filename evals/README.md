@@ -28,10 +28,10 @@ You need Docker running, pnpm, and a clone of mex where `pnpm install` has been 
 
    To pass a snapshot to somebody else, give them its directory. The directory can also be a clone of a private repository that you share.
 
-4. Record a session: an agent implements the task, and the result is saved as a snapshot. The task is a file with the prompt. The command is the same for every project; the helpdesk's prompts are in `evals/apps/mex-helpdesk/tasks/`.
+4. Record a session: an agent implements the task, and the result is saved as a snapshot. The task is a file with the prompt. The command is the same for every project; the helpdesk's prompts are in its own repository, in `tasks/`.
 
    ```
-   pnpm evals record --dir <path to the clone> --task evals/apps/mex-helpdesk/tasks/ui-feature.md
+   pnpm evals record --dir <path to the clone> --task <path to the clone>/tasks/ui-feature.md
    pnpm evals record --dir <path to your project> --task my-task.md --install "npm ci"
    ```
 
