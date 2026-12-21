@@ -119,6 +119,11 @@ test("a comment with a deleted line of the whole change says so; one without is 
 
   assert.deepEqual([inView(deleted, false), inView(deleted, true)], [true, false]);
   assert.deepEqual([inView(whole, false), inView(whole, true)], [false, true]);
+  // A range of the new side with deleted lines of the whole change between its ends is of that patch too.
+  const over = { kind: "line", file: "a.ts", side: "new", line: 5, startSide: "new", startLine: 2, patch: "full" } as const;
+  assert.deepEqual(parseAnchor(over), over);
+  assert.equal(describeAnchor(over), "a.ts:2-5 (of the whole change)");
+  assert.deepEqual([inView(over, false), inView(over, true)], [false, true]);
   const added = { kind: "line", file: "a.ts", side: "new", line: 3 } as const;
   assert.deepEqual([inView(added, false), inView(added, true)], [true, true]);
 

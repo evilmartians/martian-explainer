@@ -4,7 +4,7 @@ import { A } from "@solidjs/router";
 import { EXPAND_STEP, layoutSlots, sections, windowsOf, type Extensions, type Slot } from "../../core/expand.ts";
 import { useReview } from "../review.tsx";
 import type { DiffFile, DiffLine, Hunk, LineAnchor, Source, Thread } from "../../core/types.ts";
-import { hasDeletedLine, isRange, lineLabel, rangeStart } from "../../core/anchor.ts";
+import { isRange, lineLabel, rangeStart } from "../../core/anchor.ts";
 import { lineKey, lineOf, useComments, type Conversation } from "../comments.tsx";
 import { useViewed } from "../viewed.tsx";
 import { CommentThread, type FirstComment } from "./CommentThread.tsx";
@@ -391,8 +391,6 @@ function useLineComments(file: () => DiffFile, lines: () => DiffLine[], whole: (
   const comments = useComments();
   const threads = createMemo(() => comments.lineThreads(file().path, whole()));
   const anchorOf = (line: DiffLine): LineAnchor => ({ kind: "line", file: file().path, ...lineOf(line) });
-  /** An anchor made here, marked when its deleted lines are those of the whole change. */
-  const marked = (a: LineAnchor): LineAnchor => (whole() && hasDeletedLine(a) ? { ...a, patch: "full" } : a);
   const keyOf = (line: DiffLine) => lineKey(anchorOf(line));
   const order = createMemo(() => new Map(lines().map((l, i) => [keyOf(l), i])));
   const byKey = createMemo(() => new Map(lines().map((l) => [keyOf(l), l])));
@@ -414,11 +412,13 @@ function useLineComments(file: () => DiffFile, lines: () => DiffLine[], whole: (
   const shown = createMemo(() => spanOf(live() ?? committed()));
   const composed = createMemo(() => spanOf(committed()));
   const selectionAnchor = (): LineAnchor => {
-    const { first, last } = composed()!;
+    const { first, last, lo, hi } = composed()!;
     const end = anchorOf(last);
-    if (first === last) return marked(end);
+    // Deleted lines of the whole change, the ones between the ends too, are not those of the round's own diff.
+    const patch = whole() && lines().slice(lo, hi + 1).some((l) => l.kind === "del") ? ({ patch: "full" } as const) : {};
+    if (first === last) return { ...end, ...patch };
     const start = anchorOf(first);
-    return marked({ ...end, startSide: start.side, startLine: start.line });
+    return { ...end, startSide: start.side, startLine: start.line, ...patch };
   };
   const within = (line: DiffLine, lo: number, hi: number) => {
     const i = order().get(keyOf(line));

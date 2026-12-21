@@ -217,8 +217,9 @@ export interface LineAnchor {
   startSide?: "old" | "new";
   /**
    * Set on a comment made in the whole-change view of an incremental round
-   * that has deleted lines in it: those are numbered as in the round's
-   * `full.patch`, not its `diff.patch`. Lines of the `new` side are lines of
+   * that has deleted lines in it, at an end of its range or between the two:
+   * those are numbered as in the round's `full.patch`, not its `diff.patch`,
+   * and the range is read in that patch. Lines of the `new` side are lines of
    * the file as it is at the round's head in both patches, so an anchor with
    * no deleted line has no `patch` and is the same place in both views.
    */

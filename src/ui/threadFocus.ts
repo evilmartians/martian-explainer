@@ -79,10 +79,22 @@ function findThread(id: number): HTMLElement | undefined {
   return [...document.querySelectorAll<HTMLElement>(`[data-thread-id="${id}"]`)].find((el) => el.getClientRects().length > 0);
 }
 
+/** What the page of a thread is still loading, if anything: the wait for the thread starts over while it says so. */
+let loading: (() => boolean) | undefined;
+
+/** A page tells when what it shows a thread in is on its way (`busy`); returns what takes that back. */
+export function focusWaitsWhile(busy: () => boolean): () => void {
+  loading = busy;
+  return () => {
+    if (loading === busy) loading = undefined;
+  };
+}
+
 function waitFor(thread: Thread, mine: number) {
-  const deadline = performance.now() + WAIT_MS;
+  let deadline = performance.now() + WAIT_MS;
   const look = () => {
     if (mine !== run) return;
+    if (loading?.()) deadline = performance.now() + WAIT_MS;
     const el = findThread(thread.id);
     if (el) {
       setRequest(null);

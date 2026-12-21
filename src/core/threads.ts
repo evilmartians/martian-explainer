@@ -109,7 +109,7 @@ export function formatThreads(round: string, threads: Thread[], note?: string): 
       ? `\n_The final review note is the list of changes to make. A **requested change** of a thread below that the note does not cover, in whatever words, was taken out of the note by the reviewer: ${ask}._\n`
       : `_No final review note is saved for this round, so the reviewer has not confirmed the **requested changes** of the threads below: ${ask}._\n\n`;
   const whole = threads.some((t) => t.anchor.kind === "line" && t.anchor.patch === "full")
-    ? `_Deleted lines "of the whole change" are numbered as in \`full.patch\` of round ${round}, not as in its \`diff.patch\`._\n\n`
+    ? `_A place "of the whole change" is one in \`full.patch\` of round ${round}, not in its \`diff.patch\`: its deleted lines are numbered as there, and a range has the deleted lines that patch has between its ends._\n\n`
     : "";
   const final = note ? `### Final review note\n\n${note}\n${rule}` : rule;
   if (threads.length === 0) return final ? `${final}\nNo comments were left on the code or the text.\n` : "No comments were left.\n";
