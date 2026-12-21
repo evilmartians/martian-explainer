@@ -66,12 +66,38 @@ test("Pi detection matches the Node entry point, not later arguments", { skip: p
   assert.equal(await matches([script]), true);
 });
 
+test("Oh My Pi is found by its entry point, and is not Pi", { skip: process.platform === "win32" }, async (t) => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "mex-agent-watch-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const script = path.join(cwd, "@oh-my-pi/pi-coding-agent/dist/cli.js");
+  const keepAlive = "setInterval(() => {}, 1000)";
+  await mkdir(path.dirname(script), { recursive: true });
+  await writeFile(script, keepAlive);
+
+  const matches = async (agent: string, args: string[]) => {
+    const child = spawn(process.execPath, args, { stdio: "ignore" });
+    await once(child, "spawn");
+    try {
+      return findAgentPid(agent, child.pid) === child.pid;
+    } finally {
+      const exited = once(child, "exit");
+      child.kill();
+      await exited;
+    }
+  };
+
+  assert.equal(await matches("omp", [script]), true);
+  assert.equal(await matches("pi", [script]), false);
+  assert.equal(await matches("omp", ["-e", keepAlive, "prompt", "omp"]), false);
+});
+
 test("the agent is told by the variables it sets, and by the nearest process when they do not decide", () => {
   const unasked = () => assert.fail("the variables are enough");
   assert.equal(detectAgent({ PI_CODING_AGENT: "true", AI_AGENT: "pi" }, unasked), "pi");
   assert.equal(detectAgent({ AI_AGENT: "pi" }, unasked), "pi");
   assert.equal(detectAgent({ OPENCODE: "1", AGENT: "1" }, unasked), "opencode");
   assert.equal(detectAgent({ OPENCODE_TERMINAL: "1" }, unasked), "opencode");
+  assert.equal(detectAgent({ OMPCODE: "1", CLAUDECODE: "1" }, unasked), "omp");
   // One started from the other inherits its variables.
   assert.equal(detectAgent({ PI_CODING_AGENT: "true", OPENCODE: "1" }, () => "opencode"), "opencode");
   assert.equal(detectAgent({ PI_CODING_AGENT: "true", OPENCODE: "1" }, () => undefined), undefined);

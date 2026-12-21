@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { openAcp, opencodeEnv } from "./acpSession.ts";
+import { OMP, openAcp, opencodeEnv } from "./acpSession.ts";
 
 /**
  * An agent of the protocol, as a script for `node -e`. On a prompt it writes
@@ -123,4 +123,11 @@ test("a command that is not there fails the first ask", async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), "mex-acp-"));
   const session = openAcp({ command: "mex-no-such-agent", args: [] })({ cwd, instructions: "", log: path.join(cwd, "log") });
   await assert.rejects(session.ask("first"), /could not start mex-no-such-agent/);
+});
+
+test("Oh My Pi, which has no read-only mode, is started with the reading tools alone", () => {
+  assert.equal(OMP.mode, undefined);
+  // Without `--no-tools` the list in `--tools` is not the whole of it: MCP and extension tools are added.
+  assert.ok(OMP.args.includes("--no-tools"));
+  assert.deepEqual(OMP.args.filter((arg) => arg.startsWith("--tools")), ["--tools=read,grep,glob"]);
 });

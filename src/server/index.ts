@@ -22,7 +22,7 @@ import type { Anchor, Draft, InRound, ProjectFile, SlicePage, SlicesState, Revie
 import { Comments, HttpError } from "./comments.ts";
 import { Answerer } from "./answerer.ts";
 import { Explainer } from "./explainer.ts";
-import { OPENCODE, openAcp } from "./acpSession.ts";
+import { OMP, OPENCODE, openAcp } from "./acpSession.ts";
 import { GRILL_BRIEF } from "./grill/brief.ts";
 import { GrillComments } from "./grill/comments.ts";
 import { grillRoute } from "./grill/routes.ts";
@@ -39,6 +39,7 @@ export const AGENTS: Record<string, OpenSession> = {
   pi: openPi,
   // Over the Agent Client Protocol.
   opencode: openAcp(OPENCODE),
+  omp: openAcp(OMP),
 };
 
 export interface ServerOptions {

@@ -69,14 +69,21 @@ function processAlive(pid: number): boolean {
 const SHELLS = new Set(["sh", "bash", "zsh", "dash", "fish", "ksh"]);
 const RUNTIMES = new Set(["node", "bun", "deno"]);
 
+/** The entry points of the agents whose names are too short to look for in a command line: "prompt" has an "omp" in it. */
+const SCRIPTS: Record<string, RegExp> = {
+  pi: /(?:^|\/)@(?:earendil-works|mariozechner)\/pi-coding-agent\/dist\/(?:bundle\/)?cli\.js$/,
+  omp: /(?:^|\/)@oh-my-pi\/pi-coding-agent\/dist\/cli\.js$/,
+};
+
 /** Whether a process is the agent: its binary, or a JS runtime running it. `command` gives its whole command line. */
 function isAgent(agent: string, name: string, command: () => string): boolean {
-  if (agent !== "pi") return name.includes(agent) || (RUNTIMES.has(name) && command().includes(agent));
-  if (name === "pi") return true;
+  const entry = SCRIPTS[agent];
+  if (!entry) return name.includes(agent) || (RUNTIMES.has(name) && command().includes(agent));
+  if (name === agent) return true;
   if (!RUNTIMES.has(name)) return false;
   // Match the script, not a short substring in a flag or prompt.
   const script = command().split(/\s+/, 2)[1] ?? "";
-  return path.basename(script) === "pi" || /(?:^|\/)@(?:earendil-works|mariozechner)\/pi-coding-agent\/dist\/(?:bundle\/)?cli\.js$/.test(script);
+  return path.basename(script) === agent || entry.test(script);
 }
 
 /**
@@ -115,11 +122,12 @@ export function findAgentPid(agent: string, from = process.ppid): number | undef
  * The agents that share one skill, which therefore cannot name its agent, and
  * how each shows itself to the commands it runs. OpenCode 1 sets `OPENCODE`
  * for itself and all it starts, its next version `OPENCODE_TERMINAL` for the
- * commands only.
+ * commands only. Oh My Pi is a fork of Pi with a mark of its own.
  */
 const MARKS: Record<string, (env: NodeJS.ProcessEnv) => boolean> = {
   pi: (env) => Boolean(env.PI_CODING_AGENT) || env.AI_AGENT === "pi",
   opencode: (env) => Boolean(env.OPENCODE || env.OPENCODE_TERMINAL),
+  omp: (env) => Boolean(env.OMPCODE),
 };
 
 /** The agents `detectAgent` can tell. */

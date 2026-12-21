@@ -6,7 +6,7 @@ An aspect is a question about the change plus the agent's answer to it. Aspects 
 - each `##` heading is one aspect; the heading is the question shown in the UI, the body under it is extra instructions for that aspect (may be empty)
 - order of headings is the order in the UI
 
-The file ships with the skill (`skills/mex/aspects.md`), together with `aspects-followup.md` for follow-up rounds. A project can override them with its own `.mex/aspects.md` and `.mex/aspects-followup.md`: `/mex:customize` (`/mex customize` in OpenCode, `/skill:mex customize` in Pi) copies the built-in files there to start from. Edit it, then `/mex rerun` (or `/mex rerun <aspect>`) to see the result on the last review.
+The file ships with the skill (`skills/mex/aspects.md`), together with `aspects-followup.md` for follow-up rounds. A project can override them with its own `.mex/aspects.md` and `.mex/aspects-followup.md`: `/mex:customize` (`/mex customize` in OpenCode, `/skill:mex customize` in Pi and Oh My Pi) copies the built-in files there to start from. Edit it, then `/mex rerun` (or `/mex rerun <aspect>`) to see the result on the last review.
 
 The initial aspects:
 

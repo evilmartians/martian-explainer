@@ -4,7 +4,7 @@
 
 > **Review agent decisions instead of code.**
 
-A review tool for Claude Code, Codex, Pi, and OpenCode by [Evil Martians](https://evilmartians.com/) for reviewing agent decisions and high-level questions that are hard to control with a harness, like:
+A review tool for Claude Code, Codex, Pi, OpenCode, and Oh My Pi by [Evil Martians](https://evilmartians.com/) for reviewing agent decisions and high-level questions that are hard to control with a harness, like:
 
 - Did the agent fix the **root cause** of the issue **or just the symptom**?
 - Did some harness **rule cause more problems** than it solved in this particular task?
@@ -31,7 +31,7 @@ It is a professional tool for improving software quality on top of other agentic
 _Right now, the tool supports only local development. We plan to fix this soon._
 
 1. Generate changes using your agent.
-2. Run `/mex` (Claude Code or OpenCode), `$mex:mex` (Codex), or `/skill:mex` (Pi) in the agent session _that wrote the code_.
+2. Run `/mex` (Claude Code or OpenCode), `$mex:mex` (Codex), or `/skill:mex` (Pi and Oh My Pi) in the agent session _that wrote the code_.
 3. The review opens automatically in your browser.
 4. Review the agent’s decisions and doubts. Ask for changes.
 5. Press `Finish review`. The agent will fix everything you found.
@@ -117,6 +117,16 @@ If you use the breadcrumbs plugin, update it too:
 claude plugin update mex-breadcrumbs@mex --scope local
 ```
 
+Oh My Pi (OMP):
+
+```sh
+cd ~/.local/share/martian-explainer
+git fetch --depth 1 origin plugin
+git reset --keep FETCH_HEAD
+```
+
+Then start a new OMP session.
+
 ### Commands
 
 In Codex, replace `/` with `$`.
@@ -132,7 +142,7 @@ Running `/mex` again on something that was reviewed before starts a new round: o
 
 ### Other agents
 
-Pi and OpenCode use mex as an [Agent Skill](https://agentskills.io/). Add `-g` to install it for all projects, or add the skill's directory to `.gitignore`.
+Pi, OpenCode, and Oh My Pi use mex as an [Agent Skill](https://agentskills.io/). Add `-g` to install it for all projects, or add the skill's directory to `.gitignore`.
 
 ```sh
 npx skills add https://github.com/evilmartians/martian-explainer/tree/plugin/standalone/mex
@@ -140,6 +150,13 @@ npx skills add https://github.com/evilmartians/martian-explainer/tree/plugin/sta
 
 - **Pi:** `/skill:mex [what]` reviews changes. `/skill:mex customize` copies the prompts into the project. Use Pi 1.10.0 or a compatible release with RPC `agent_settled` support.
 - **OpenCode:** `/mex [what]` reviews changes. `/mex customize` copies the prompts into the project. Use a release that supports `opencode acp` and exposes the configured `mex-answer` mode.
+- **Oh My Pi (OMP):** `/skill:mex [what]` reviews changes. `/skill:mex customize` copies the prompts into the project. The server runs `omp` over ACP with only `read`, `grep`, and `glob` enabled for comments and slices. Install the built skill for all projects and start a new OMP session:
+
+  ```sh
+  git clone --depth 1 --branch plugin https://github.com/evilmartians/martian-explainer.git ~/.local/share/martian-explainer
+  mkdir -p ~/.omp/agent/skills
+  ln -s ~/.local/share/martian-explainer/standalone/mex ~/.omp/agent/skills/
+  ```
 
 Keep the harness CLI on PATH so mex can start its read-only sessions. Stop a running review server before reopening that review in a different harness.
 

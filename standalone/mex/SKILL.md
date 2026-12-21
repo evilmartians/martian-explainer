@@ -9,9 +9,9 @@ Explain the change the user asked for (what they asked to review, called "the re
 
 The `mex` CLI is `dist/cli.js` next to this SKILL.md, run with Node: `node "<this skill's directory>/dist/cli.js"`. Resolve the absolute path of the skill directory once and use that command, written as `mex` below. Run it from the root of the project being reviewed.
 
-If the request is exactly `customize`, follow `customize.md` next to this SKILL.md and stop without starting a review. Use `/mex customize` in OpenCode or `/skill:mex customize` in Pi.
+If the request is exactly `customize`, follow `customize.md` next to this SKILL.md and stop without starting a review. Use `/mex customize` in OpenCode or `/skill:mex customize` in Pi and Oh My Pi.
 
-The server starts a separate read-only session of the agent you run in to stream answers to comments and write slices. `--agent auto` in the commands below finds out whether that is Pi or OpenCode. If a command fails because it could not tell, repeat it with `--agent pi` or `--agent opencode`, whichever you are running in (not the model, nor a binary found on PATH). If you are running in neither, stop and tell the user that this skill supports Pi and OpenCode; Claude Code and Codex have their own plugins.
+The server starts a separate read-only session of the agent you run in to stream answers to comments and write slices. `--agent auto` in the commands below finds out whether that is Pi, OpenCode or Oh My Pi (OMP). If a command fails because it could not tell, repeat it with `--agent pi`, `--agent opencode` or `--agent omp`, whichever you are running in (not the model, nor a binary found on PATH). If you are running in none of them, stop and tell the user that this skill supports Pi, OpenCode and Oh My Pi; Claude Code and Codex have their own plugins.
 
 `mex start --serve` and `mex serve` print how the user runs this skill, as `Review command:` and `Customize command:`. Write these commands to the user where the text below says `<review command>` and `<customize command>`.
 
