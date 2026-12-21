@@ -26,6 +26,8 @@ export const focusRequest = request;
 
 /** How long a thread may take to render after navigating to its page. */
 const WAIT_MS = 3000;
+/** How long at most the wait is put off while the thread's page is loading what it shows the thread in (`focusWaitsWhile`). */
+const LOADING_MS = 20000;
 /** How long the thread stays marked (the `thread-focus` animation in styles.css). */
 const FLASH_MS = 1800;
 /** Room left between the sticky header and a thread scrolled to, off the Code page. */
@@ -92,9 +94,11 @@ export function focusWaitsWhile(busy: () => boolean): () => void {
 
 function waitFor(thread: Thread, mine: number) {
   let deadline = performance.now() + WAIT_MS;
+  // What is loading may never come (the server is gone): the wait is not put off for ever.
+  const last = performance.now() + LOADING_MS;
   const look = () => {
     if (mine !== run) return;
-    if (loading?.()) deadline = performance.now() + WAIT_MS;
+    if (loading?.()) deadline = Math.min(performance.now() + WAIT_MS, last);
     const el = findThread(thread.id);
     if (el) {
       setRequest(null);

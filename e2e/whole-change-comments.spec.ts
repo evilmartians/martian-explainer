@@ -109,3 +109,24 @@ test("a range over deleted lines of the whole change is marked as one, whatever 
   await expect(composer(page)).toHaveCount(0);
   expect((await mex.threads()).map((t) => t.anchor)).toEqual([{ kind: "line", file: FILE, side: "new", line: 12, startSide: "new", startLine: 8, patch: "full" }]);
 });
+
+test("a page opened in the whole change at a file only it has can be left for the round's own diff", async ({ page, mex }) => {
+  await page.goto(`${mex.url}code?diff=full#file-src-ui-legacy-css`);
+  await expect(file(page, ONLY_WHOLE)).toBeVisible();
+  await page.getByRole("button", { name: /^Since round/ }).click();
+  await expect(file(page, ONLY_WHOLE)).toHaveCount(0);
+  await expect(row(page, "old:23")).toBeVisible();
+  await expect(page).not.toHaveURL(/diff=full/);
+});
+
+test("a thread on a deleted line of the round's own diff, opened from the whole change, leads back to that diff", async ({ page, mex }) => {
+  const anchor = { kind: "line", file: FILE, side: "old", line: 23 };
+  const res = await fetch(`${mex.url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text: "Why was this dropped?" }) });
+  expect(res.ok).toBe(true);
+  await openWhole(page, mex);
+  await expect(page.getByText("Why was this dropped?")).toHaveCount(0);
+  await menu(page).click();
+  await page.locator(".threads-popup .threads-item").click();
+  await expect(page).not.toHaveURL(/diff=full/);
+  await expect(below(page, "old:23").locator(".thread")).toBeInViewport();
+});
