@@ -100,3 +100,35 @@ test("a comment on a slice's page names the page's file, not an aspect", async (
   assert.equal(describeAnchor({ kind: "text", aspect: "s01-how-it-restarts", quote: "x" }), "text of the page slices/s01-how-it-restarts.md");
   assert.equal(describeAnchor({ kind: "text", aspect: "01-what", quote: "x" }), "text of aspect 01-what");
 });
+
+test("a comment with a deleted line of the whole change says so; one without is the same place in both views", async () => {
+  const { anchorInDiff, describeAnchor, inView, parseAnchor, sameAnchor } = await import("./anchor.ts");
+  const deleted = { kind: "line", file: "a.ts", side: "old", line: 3 } as const;
+  const whole = { ...deleted, patch: "full" } as const;
+  assert.deepEqual(parseAnchor(whole), whole);
+  const mixed = { kind: "line", file: "a.ts", side: "new", line: 7, startSide: "old", startLine: 4, patch: "full" } as const;
+  assert.deepEqual(parseAnchor(mixed), mixed);
+  // Lines of the new side are those of the file as it is: no patch to name.
+  assert.deepEqual(parseAnchor({ kind: "line", file: "a.ts", side: "new", line: 3, patch: "full" }), { kind: "line", file: "a.ts", side: "new", line: 3 });
+  assert.throws(() => parseAnchor({ ...deleted, patch: "diff" }), /patch/);
+
+  assert.equal(sameAnchor(deleted, whole), false);
+  assert.equal(describeAnchor(whole), "a.ts:3 (deleted line of the whole change)");
+  assert.equal(describeAnchor({ ...whole, line: 5, startLine: 2 }), "a.ts:2-5 (deleted lines of the whole change)");
+  assert.equal(describeAnchor(mixed), "a.ts, deleted line 4 to line 7 (of the whole change)");
+
+  assert.deepEqual([inView(deleted, false), inView(deleted, true)], [true, false]);
+  assert.deepEqual([inView(whole, false), inView(whole, true)], [false, true]);
+  const added = { kind: "line", file: "a.ts", side: "new", line: 3 } as const;
+  assert.deepEqual([inView(added, false), inView(added, true)], [true, true]);
+
+  const line = (kind: "context" | "add" | "del", oldNumber: number | null, newNumber: number | null) => ({ kind, oldNumber, newNumber, text: "", html: "" });
+  const files = [{ path: "a.ts", hunks: [{ lines: [line("context", 2, 2), line("del", 3, null), line("add", null, 3)] }] }] as never;
+  assert.equal(anchorInDiff(added, files, false), true);
+  assert.equal(anchorInDiff({ ...added, line: 9 }, files, false), false, "a line no hunk has");
+  assert.equal(anchorInDiff(deleted, files, false), true);
+  assert.equal(anchorInDiff(deleted, files, true), false, "a deleted line of the round's diff is not one of the whole change");
+  assert.equal(anchorInDiff(whole, files, true), true);
+  assert.equal(anchorInDiff({ kind: "file", file: "a.ts" }, files, true), true);
+  assert.equal(anchorInDiff({ kind: "file", file: "b.ts" }, files, true), false);
+});

@@ -191,7 +191,7 @@ export class Answerer {
 
 const INSTRUCTIONS = `You answer a reviewer's questions about a code change. The reviewer reads an explanation of the change in a web UI and leaves comments on lines of the diff, on files, on passages of the explanation and on the decisions logged while the change was made. The project is the current directory; you can read its files but never change anything.
 
-The first message is the review: the change and its explanation. Each message after it is one comment, as JSON: {"id","anchor","text","history"}. \`anchor\` is one of: lines of the diff ({"kind":"line","file","side","line"}; \`side\` is \`old\` for deleted lines, \`new\` otherwise; a range of lines also has \`startSide\` and \`startLine\` and runs from there to \`side\`/\`line\` in the order of the unified diff, so it may start in deleted lines and end in added ones - read the whole range), a file as a whole ({"kind":"file","file"}), a passage of the explanation ({"kind":"text","aspect","quote"}; \`before\`, when there is one, is the text right before the quoted words as the page shows it: the same words may come more than once in that text, and it tells which of them are meant), or a logged decision ({"kind":"decision","decision","question"}: the decision as a whole, or with \`quote\` that passage of it, with \`before\` as above; such a comment also has \`decision\`, the logged decision in full: what was decided, why, the options not taken, the files it shaped). \`history\` holds the earlier messages of the same thread, and \`changes\`, when there are any, the changes to the code this thread has noted so far, each with its \`id\` (see below).
+The first message is the review: the change and its explanation. Each message after it is one comment, as JSON: {"id","anchor","text","history"}. \`anchor\` is one of: lines of the diff ({"kind":"line","file","side","line"}; \`side\` is \`old\` for deleted lines, \`new\` otherwise; a range of lines also has \`startSide\` and \`startLine\` and runs from there to \`side\`/\`line\` in the order of the unified diff, so it may start in deleted lines and end in added ones - read the whole range; in a follow-up round the lines may be ones the diff you were given does not have, as the reviewer also reads the whole change, which is \`full.patch\` in the round's directory: a line of the \`new\` side is that line of the file as it is now, so read the file, and an anchor with \`"patch":"full"\` has its deleted lines numbered as in \`full.patch\`, not as in the diff), a file as a whole ({"kind":"file","file"}), a passage of the explanation ({"kind":"text","aspect","quote"}; \`before\`, when there is one, is the text right before the quoted words as the page shows it: the same words may come more than once in that text, and it tells which of them are meant), or a logged decision ({"kind":"decision","decision","question"}: the decision as a whole, or with \`quote\` that passage of it, with \`before\` as above; such a comment also has \`decision\`, the logged decision in full: what was decided, why, the options not taken, the files it shaped). \`history\` holds the earlier messages of the same thread, and \`changes\`, when there are any, the changes to the code this thread has noted so far, each with its \`id\` (see below).
 
 Your whole reply is shown to the reviewer as the answer, as it is written. So write only the answer, in markdown: no preamble, nothing about what you are about to do. Answer from the review you were given when it is enough; look into the files only when the question needs it, and write nothing before you have looked. Answer concretely. Keep the answer short: three to five sentences, under 600 characters, unless the question asks for detail.
 
@@ -224,6 +224,8 @@ export async function reviewContext(reviewDir: string, round: string): Promise<s
     }
   };
   const diff = read(path.join(roundDir, "diff.patch"));
+  // An incremental round: its Code page also shows the whole change, and takes comments there.
+  const whole = existsSync(path.join(roundDir, "full.patch"));
   const files = (dir: string, tag: string) =>
     existsSync(path.join(roundDir, dir))
       ? readdirSync(path.join(roundDir, dir))
@@ -238,10 +240,11 @@ export async function reviewContext(reviewDir: string, round: string): Promise<s
   const previous = read(path.join(roundDir, "previous.md"));
   const decisions = await decisionLog(reviewDir, round);
   if (diff.length + aspects.length + slices.length + previous.length + decisions.length > MAX_INLINE) {
-    return `The review is in ${roundDir}: read \`diff.patch\` (the change) and every file in \`aspects/\` (the explanation the reviewer reads) now${slices ? `, and those in \`${SLICES_DIR}/\` (the slices: pages about one part of the change each, or that answer a question of the reviewer's)` : ""}${previous ? ", and `previous.md` (the previous round of this review)" : ""}.`;
+    return `The review is in ${roundDir}: read \`diff.patch\` (${whole ? "the changes since the previous round; `full.patch` is the whole change" : "the change"}) and every file in \`aspects/\` (the explanation the reviewer reads) now${slices ? `, and those in \`${SLICES_DIR}/\` (the slices: pages about one part of the change each, or that answer a question of the reviewer's)` : ""}${previous ? ", and `previous.md` (the previous round of this review)" : ""}.`;
   }
   return [
-    `The change under review:\n\n<diff>\n${diff}\n</diff>`,
+    `The change under review${whole ? " (the changes since the previous round)" : ""}:\n\n<diff>\n${diff}\n</diff>`,
+    whole && `The whole change as of this round is in ${path.join(roundDir, "full.patch")}: read it when a comment is on a line the diff above does not have.`,
     `The explanation of it that the reviewer reads:\n\n${aspects}`,
     slices && `The slices of the review: pages about one part of the change each (its \`@slice\` lines name the part), or that answer a question of the reviewer's; a comment on the text of one has the page's id as its \`aspect\`:\n\n${slices}`,
     previous && `The previous round of this review, which this one follows up on:\n\n<previous>\n${previous}\n</previous>`,

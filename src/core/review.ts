@@ -144,6 +144,7 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
   const diff = await load("diff.patch", newVersions.diff);
   const incremental = meta.kind === "incremental";
   const fullDiff = opts.full && incremental ? await load("full.patch", newVersions.fullDiff) : undefined;
+  const fullFiles = !incremental ? undefined : (fullDiff ?? parseDiff(await readOptional(path.join(dir, "full.patch")))).map((f) => f.path);
 
   const threads = new Map<string, Thread[]>();
   const thread = (ref: ThreadRef): Thread | null => {
@@ -172,6 +173,7 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
     pending,
     declared: specs.length,
     diff,
+    fullFiles,
     fullDiff,
   };
   return { review, newVersions };
@@ -467,6 +469,7 @@ async function previousRound(targetDir: string, id: string): Promise<string> {
     `# Round ${id} (${kind}): ${info.subject}`,
     "",
     `The diff of that round is \`../${id}/diff.patch\`, its aspects are in \`../${id}/aspects/\`.` +
+      (info.kind === "incremental" ? ` The whole change as of that round is \`../${id}/full.patch\`: a comment may be on a line of it that the round's own diff does not have.` : "") +
       (existsSync(path.join(dir, SLICES_DIR)) ? ` The slices (pages about one part of the change each, or written for the reviewer's own questions) are in \`../${id}/${SLICES_DIR}/\`.` : ""),
     "",
     "## Discussion",

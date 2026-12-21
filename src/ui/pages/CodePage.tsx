@@ -13,7 +13,7 @@ import { useSelectionPopover } from "../components/TextComments.tsx";
 import { openFinishDialog } from "../components/FinishDialog.tsx";
 import { focusRequest } from "../threadFocus.ts";
 import type { DiffFile } from "../../core/types.ts";
-import { anchorFile } from "../../core/anchor.ts";
+import { anchorFile, anchorInDiff, inView } from "../../core/anchor.ts";
 import { changeCount } from "../../core/diff.ts";
 import { OTHER_ID } from "../../core/slice.ts";
 import { ArrowDownIcon, ArrowUpIcon, SidebarIcon, SplitIcon, UnifiedIcon, XmarkIcon } from "../icons.tsx";
@@ -84,8 +84,9 @@ export function CodePage() {
       deletions: list.reduce((n, f) => n + f.deletions, 0),
     };
   };
+  // The threads this view shows: not the ones on deleted lines of the other one.
   const threadCount = (path: string) =>
-    whole() ? 0 : (comments.state()?.threads ?? []).filter((t) => anchorFile(t.anchor) === path).length;
+    (comments.state()?.threads ?? []).filter((t) => anchorFile(t.anchor) === path && (t.anchor.kind !== "line" || inView(t.anchor, whole()))).length;
 
   // Collapsed files: generated and viewed ones by default; toggling sets it explicitly.
   const [openState, setOpenState] = createStore<Record<string, boolean>>({});
@@ -416,17 +417,24 @@ export function CodePage() {
     on(allFiles, (list) => {
       const hash = decodeURIComponent(location.hash.slice(1));
       const file = hash && list.find((f) => fileAnchor(f.path) === hash);
-      if (file) requestAnimationFrame(() => select(file));
+      if (file) return void requestAnimationFrame(() => select(file));
+      // A file only the whole change has (a thread left there): this runs again once its files are here.
+      if (hash && incremental() && !wantWhole() && review()?.fullFiles?.some((p) => fileAnchor(p) === hash)) setParams({ diff: "full" }, { replace: true });
     }),
   );
 
-  // A thread being focused (threadFocus.ts) must be on the page: in the round's own diff,
-  // with its file open and not filtered out. The scrolling is done there once it renders.
+  // A thread being focused (threadFocus.ts) must be on the page: in a view that shows it, with its
+  // file open and not filtered out. The scrolling is done there once it renders. The view stays when it
+  // shows the thread's place; otherwise it is the round's own diff, or the whole change when only that
+  // one has the place (a file or a line the follow-up did not touch, a deleted line commented on there).
   createEffect(() => {
     const thread = focusRequest();
     const path = thread && anchorFile(thread.anchor);
     if (!path) return;
-    if (wantWhole()) return void setParams({ diff: undefined });
+    if (!anchorInDiff(thread.anchor, shown().diff, whole())) {
+      const needsWhole = incremental() && !anchorInDiff(thread.anchor, review()?.diff ?? [], false);
+      if (wantWhole() !== needsWhole) return void setParams({ diff: needsWhole ? "full" : undefined });
+    }
     const file = allFiles().find((f) => f.path === path);
     if (!file) return;
     untrack(() => {
@@ -615,9 +623,6 @@ export function CodePage() {
               <p class="muted code-note">
                 This slice has no part of the diff. <A href={review.link(slicePath(route.id!))}>Back to its page</A>
               </p>
-            </Show>
-            <Show when={whole()}>
-              <p class="muted code-note">The whole change as of this round. Comments are made on the changes since round {Number(r().round.since)}.</p>
             </Show>
             <For each={files()} fallback={<Show when={allFiles().length > 0}><p class="muted code-note">No files match the filter.</p></Show>}>
               {(file) => (

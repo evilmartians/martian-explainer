@@ -4,7 +4,7 @@
 
 import { createContext, createMemo, createSignal, onCleanup, useContext, type JSX } from "solid-js";
 import type { Anchor, DiffLine, Draft, InRound, LineAnchor, Thread, ThreadsState } from "../core/types.ts";
-import { sameAnchor } from "../core/anchor.ts";
+import { inView, sameAnchor } from "../core/anchor.ts";
 import { createLiveStore, onServerEvent, postJson } from "./events.ts";
 import { useReview } from "./review.tsx";
 
@@ -25,8 +25,11 @@ export interface CommentsApi {
   threadsForAspect: (aspect: string) => Thread[];
   /** Threads on a logged decision: on a piece of its text or on the whole of it. */
   threadsForDecision: (decision: string) => Thread[];
-  /** Line threads of a file, keyed by `${side}:${line}` of their last line. */
-  lineThreads: (file: string) => Map<string, Thread[]>;
+  /**
+   * Line threads of a file, keyed by `${side}:${line}` of their last line: those of the round's own diff, or
+   * (`whole`) of the whole change of an incremental round. Threads with no deleted line are in both (`inView`).
+   */
+  lineThreads: (file: string, whole?: boolean) => Map<string, Thread[]>;
   /** Threads on a file as a whole. */
   fileThreads: (file: string) => Thread[];
   /** The answer to the last comment of `thread` in progress: what is written of it, or what the answerer is doing before it writes. */
@@ -84,10 +87,10 @@ export function CommentsProvider(props: { children: JSX.Element }) {
     threadsFor: (anchor) => threads().filter((t) => sameAnchor(t.anchor, anchor)),
     threadsForAspect: (aspect) => threads().filter((t) => t.anchor.kind === "text" && t.anchor.aspect === aspect),
     threadsForDecision: (decision) => threads().filter((t) => t.anchor.kind === "decision" && t.anchor.decision === decision),
-    lineThreads: (file) => {
+    lineThreads: (file, whole = false) => {
       const map = new Map<string, Thread[]>();
       for (const t of threads()) {
-        if (t.anchor.kind !== "line" || t.anchor.file !== file) continue;
+        if (t.anchor.kind !== "line" || t.anchor.file !== file || !inView(t.anchor, whole)) continue;
         const key = lineKey(t.anchor);
         map.set(key, [...(map.get(key) ?? []), t]);
       }
