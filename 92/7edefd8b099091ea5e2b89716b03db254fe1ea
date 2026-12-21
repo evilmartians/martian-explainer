@@ -1,0 +1,67 @@
+src/ui/components/Diff.tsx
+  s_afd07cf87d3bcc::t_9b7d6b8ef0ea3c 7,28-30,69,169-170,350,355,359,380-381,390,392,394-395,419,421,475,484,528-529,570-571
+e2e/whole-change-comments.spec.ts
+  s_afd07cf87d3bcc::t_e6e46d8985d493 1-7,9-53,59-62,64-77,79-94
+  s_afd07cf87d3bcc::t_a229438203db60 8,54-56
+  s_afd07cf87d3bcc::t_08a713dde46d1a 57-58,63
+  s_afd07cf87d3bcc::t_8608c6234464b7 78
+src/core/threads.test.ts
+  s_afd07cf87d3bcc::t_e6e46d8985d493 20-27
+e2e/change-nav.spec.ts
+  s_afd07cf87d3bcc::t_a229438203db60 270
+src/core/review.ts
+  s_afd07cf87d3bcc::t_3464ec3c59d5b7 147,176
+  s_afd07cf87d3bcc::t_9b7d6b8ef0ea3c 472
+src/ui/components/Details.tsx
+  s_afd07cf87d3bcc::t_839a73906bc05c 117-119
+codex/skills/mex/SKILL.md
+  s_afd07cf87d3bcc::t_a462ff0a39372b 128
+src/ui/pages/CodePage.tsx
+  s_afd07cf87d3bcc::t_839a73906bc05c 16,87,89,420-422,426-429,434-437
+src/core/types.ts
+  s_afd07cf87d3bcc::t_3464ec3c59d5b7 19-23,218-225
+MVP.md
+  s_afd07cf87d3bcc::t_a462ff0a39372b 115,122
+src/skills/mex.md
+  s_afd07cf87d3bcc::t_a462ff0a39372b 122
+src/core/anchor.ts
+  s_afd07cf87d3bcc::t_3464ec3c59d5b7 18-29,44-45,63-67,74,134,159-163
+  s_afd07cf87d3bcc::t_839a73906bc05c 5,30-43
+src/ui/comments.tsx
+  s_afd07cf87d3bcc::t_9b7d6b8ef0ea3c 7,28-32,90,93
+e2e/thread-list.spec.ts
+  s_afd07cf87d3bcc::t_e6e46d8985d493 68,80-81
+src/core/anchor.test.ts
+  s_afd07cf87d3bcc::t_e6e46d8985d493 103-108,111-117,119-134
+  s_afd07cf87d3bcc::t_093572a5f4edc8 109-110,118
+standalone/mex/SKILL.md
+  s_afd07cf87d3bcc::t_a462ff0a39372b 134
+skills/mex/aspects-followup.md
+  s_afd07cf87d3bcc::t_a462ff0a39372b 6
+src/ui/threadFocus.ts
+  s_afd07cf87d3bcc::t_839a73906bc05c 48-49
+src/server/answerer.ts
+  s_afd07cf87d3bcc::t_a462ff0a39372b 194,227-228,243,246-247
+skills/mex/SKILL.md
+  s_afd07cf87d3bcc::t_a462ff0a39372b 127
+src/core/threads.ts
+  s_afd07cf87d3bcc::t_3464ec3c59d5b7 111-113,127
+src/ui/components/ThreadList.tsx
+  s_afd07cf87d3bcc::t_839a73906bc05c 57-60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "927edefd8b099091ea5e2b89716b03db254fe1ea",
+  "prompts": {},
+  "sessions": {
+    "s_afd07cf87d3bcc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cc527aaa-d49e-49c4-a49d-0a7dce953ea9",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
