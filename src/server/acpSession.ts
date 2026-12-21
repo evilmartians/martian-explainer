@@ -43,6 +43,10 @@ export function opencodeEnv(current: string | undefined = process.env.OPENCODE_C
 
 export const OPENCODE: AcpAgent = { command: "opencode", args: ["acp"], mode: OPENCODE_MODE, env: opencodeEnv };
 
+/**
+ * Oh My Pi has no mode of its own to put the session into. `--no-tools` makes
+ * the list in `--tools` all the tools there are: no MCP, no extensions.
+ */
 export const OMP: AcpAgent = {
   command: "omp",
   args: ["--mode=acp", "--no-session", "--no-tools", "--tools=read,grep,glob", "--no-skills", "--no-context-files", "--no-extensions"],

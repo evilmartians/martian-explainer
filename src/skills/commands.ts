@@ -6,4 +6,5 @@
 export const SHARED_SKILL_COMMANDS: Record<string, { review: string; customize: string }> = {
   pi: { review: "/skill:mex", customize: "/skill:mex customize" },
   opencode: { review: "/mex", customize: "/mex customize" },
+  omp: { review: "/skill:mex", customize: "/skill:mex customize" },
 };
