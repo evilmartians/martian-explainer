@@ -37,18 +37,9 @@ export function GrillLayout() {
           <div class="topbar-status">
             <Show when={!comments.state()?.finished && comments.state()}>
               {(s) => (
-                <>
-                  <Show when={s().streamingOff}>
-                    {(reason) => (
-                      <span class="streaming-off" title={`Answers come from the agent in the terminal, each in one piece. Streaming them failed several times in a row: ${reason()}`}>
-                        answers are not streamed
-                      </span>
-                    )}
-                  </Show>
-                  <span class="agent-status" classList={{ [s().agent]: true }} title={AGENT_STATUS[s().agent].title + (s().agent !== "waiting" && s().agentConnected ? " Your messages are still answered." : "")}>
-                    {AGENT_STATUS[s().agent].label}
-                  </span>
-                </>
+                <span class="agent-status" classList={{ [s().agent]: true }} title={AGENT_STATUS[s().agent].title + (s().agent !== "waiting" && s().agentConnected ? " Your messages are still answered." : "")}>
+                  {AGENT_STATUS[s().agent].label}
+                </span>
               )}
             </Show>
             <ThemePicker />

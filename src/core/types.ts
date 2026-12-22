@@ -283,9 +283,9 @@ export interface RequestedChange {
 /**
  * The agent that runs the review (not the answerer, which is the server's own):
  * - `working`: it is writing the aspects, or was heard of recently;
- * - `waiting`: it is in its `mex wait` loop, done writing;
+ * - `waiting`: it is in `mex wait`, done writing;
  * - `gone`: its process has exited;
- * - `silent`: no sign of it for a long time, or it left the `mex wait` loop - interrupted, most likely.
+ * - `silent`: no sign of it for a long time, or it left `mex wait` - interrupted, most likely.
  */
 export type AgentState = "working" | "waiting" | "gone" | "silent";
 
@@ -294,30 +294,24 @@ export interface ThreadsState extends GrillThreadsInfo {
   /** The round these threads are of. Thread and message ids are a round's own: every round counts them from 1. */
   round: string;
   threads: Thread[];
-  /** Somebody answers comments: the streaming answerer runs, or the agent has called `mex wait` recently. */
+  /** Somebody answers comments: the server has it answered, or the agent has called `mex wait` recently. */
   agentConnected: boolean;
   /** What the agent that runs the review is doing. */
   agent: AgentState;
   /** "Finish review" was pressed. About the review as a whole, whichever round's threads these are. */
   finished: boolean;
-  /** The agent's `mex wait` has taken the `finished` event, so the agent is closing the server. */
+  /** The agent's `mex wait` has taken the `finished` event, so it is making the changes. */
   finishTaken: boolean;
   /** The final review note left when finishing, if any. */
   note?: string;
   /** A past round: its threads can be read but not added to. */
   readOnly: boolean;
-  /**
-   * Threads whose last comment the streaming answerer could not answer, by
-   * thread id, with the reason: the agent's `mex wait` has them, and the
-   * answer arrives whole.
-   */
-  unstreamed?: Record<number, string>;
-  /** The streaming answerer gave up after failing several times in a row: the last reason. */
-  streamingOff?: string;
+  /** Threads whose last comment could not be answered, by thread id, with the reason, until it is asked for again (`threads/<id>/retry`). */
+  failed?: Record<number, string>;
 }
 
 /**
- * An answer being written by the streaming answerer (the server's `draft`
+ * An answer being written (the server's `draft`
  * event); the message replaces it when it is complete.
  */
 export interface Draft {

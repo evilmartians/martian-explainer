@@ -146,7 +146,7 @@ export function SlicePage() {
                     </div>
                     <Show when={slices()?.canAsk}>
                       <button class="button" onClick={() => void retry()} disabled={retrying()}>
-                        Try again
+                        Retry
                       </button>
                     </Show>
                   </div>

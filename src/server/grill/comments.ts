@@ -34,7 +34,7 @@ export class GrillComments extends Comments {
     }
   }
 
-  override state(): Omit<ThreadsState, "round" | "agent" | "finishTaken"> {
+  override state(): Omit<ThreadsState, "round" | "agent" | "finishTaken" | "failed"> {
     return { ...super.state(), ...(this.more ? { findingMore: this.more } : {}) };
   }
 

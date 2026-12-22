@@ -395,11 +395,6 @@ code {
   gap: 8px;
   white-space: nowrap;
 }
-.streaming-off {
-  font-size: 12px;
-  color: var(--attention);
-  cursor: help;
-}
 .agent-status {
   font-size: 12px;
   color: var(--fg-muted);

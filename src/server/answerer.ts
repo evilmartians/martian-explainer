@@ -1,19 +1,14 @@
-import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { loadDecisions } from "../hosts/local/store/decisions.ts";
 import type { CommentEvent } from "../core/types.ts";
+import type { JobRunner, Progress } from "../engine/jobs.ts";
 import type { Comments } from "./comments.ts";
 import { SLICES_DIR } from "../core/slice.ts";
 import { SILENCE_TIMEOUT_MS, askOrHang, type AgentSession, type OpenSession } from "./session.ts";
 
 /** Above this many characters the review is not put into the first message; the agent reads the files itself. */
 const MAX_INLINE = 300_000;
-
-/** After this many failures in a row the answerer gives up. */
-const MAX_FAILURES = 3;
-
-/** A failure's reason is shown to the reviewer: one line of at most this many characters. */
-const MAX_REASON = 200;
 
 /**
  * What the session is told: who it is, what it answers about, and each
@@ -30,6 +25,8 @@ export interface Brief {
 }
 
 export interface AnswererOptions {
+  /** Runs the answers. */
+  jobs: JobRunner;
   /** Opens the headless session: one of `AGENTS`. */
   open: OpenSession;
   /** Target directory with the rounds. */
@@ -37,46 +34,30 @@ export interface AnswererOptions {
   /** The reviewed project; the session runs there. */
   projectDir: string;
   model?: string;
-  /** The session's stderr and the reason of a failure go here. */
+  /** The session's stderr goes here. */
   log: string;
   silenceTimeoutMs?: number;
   /** Default: the brief of a review. */
   brief?: Brief;
 }
 
-interface Job {
-  comments: Comments;
-  round: string;
-  event: CommentEvent;
-}
-
 /**
- * Answers the comments of a review in a headless agent session of its own, so
- * that an answer shows up in the thread while it is being written: the main
- * agent's answer arrives whole, as one `mex answer` call. The session gets the
- * round (the diff, the aspects, the earlier discussion, the logged decisions)
- * once and then every comment as a message; its reply is the answer.
- *
- * When the session cannot be started or fails on a comment, that comment goes
- * back to the main agent's `mex wait` and the next one gets a new session
- * (the failure may be passing: a lapsed login, a rate limit). After
- * `MAX_FAILURES` failures in a row the answerer gives up and all comments go
- * to the main agent. The reviewer is told either way (`Comments.handBack`,
- * `Comments.stopAnswering`).
+ * Answers the comments of a review in headless agent sessions of its own, so
+ * that an answer shows up in the thread while it is being written, and the
+ * agent in the terminal is left to its work. A session gets the round (the
+ * diff, the aspects, the earlier discussion, the logged decisions) once and
+ * then comments as messages; its reply is the answer. Each answer is a job
+ * (engine/jobs.ts): one that fails stays in its thread with the reason, until
+ * the reviewer asks for it again.
  */
 export class Answerer {
   private opts: AnswererOptions;
-  private jobs: Job[] = [];
-  private busy = false;
-  /** Failures since the last answer. */
-  private failures = 0;
-  /** Why it gave up; undefined while it answers. */
-  private off: string | undefined;
-  private stopped = false;
-  private attached = new Set<Comments>();
-  /** The running session and the review it was given. */
-  private session: { agent: AgentSession; review: string } | null = null;
   private brief: Brief;
+  /** The sessions that know a round and have nothing to do. One is kept; more were opened for comments that came at once. */
+  private idle: Array<{ agent: AgentSession; review: string }> = [];
+  /** A session is being told the round ahead of the first comment. */
+  private warming: Promise<void> | null = null;
+  private stopping = new AbortController();
 
   constructor(opts: AnswererOptions) {
     this.opts = opts;
@@ -85,112 +66,82 @@ export class Answerer {
 
   /** The comments of `round` are answered here from now on. */
   attach(comments: Comments, round: string) {
-    if (this.off) return comments.stopAnswering(this.off);
-    if (this.stopped) return;
-    this.attached.add(comments);
     comments.answerWith((event) => {
-      this.jobs.push({ comments, round, event });
-      void this.work();
+      this.opts.jobs.start({
+        kind: "answer",
+        round,
+        subject: String(event.id),
+        write: (progress, signal) => this.write(comments, round, event, progress, signal),
+        accept: (text) => {
+          if (!text.trim()) throw new Error("the answer is empty");
+          comments.answer(event.id, text.trim());
+        },
+      });
     });
   }
 
-  /** Starts the session for `round` ahead of the first comment, so that the comment does not wait for it. */
+  /** Gets a session ready for `round`, so that the first comment does not wait for it. */
   warm(round: string) {
-    void this.work(round);
+    // One that answers now is ready after that.
+    if (this.warming || this.opts.jobs.working("answer")) return;
+    this.warming = this.take(round, this.stopping.signal)
+      .then((session) => this.giveBack(session))
+      // The first comment tries again, and says why when it cannot be answered.
+      .catch((err) => void (this.stopping.signal.aborted || console.error(`mex: no session to answer comments yet: ${(err as Error).message}`)))
+      .finally(() => (this.warming = null));
   }
 
-  /** An answer is being written, or the session gets ready for one. */
+  /** A session gets ready for the comments. */
   working(): boolean {
-    return this.busy;
+    return this.warming !== null;
   }
 
-  /** The review is over. */
+  /** The review is over, or another agent answers from now on. */
   stop() {
-    this.stopped = true;
-    this.jobs = [];
-    this.session?.agent.stop();
-    this.session = null;
+    this.stopping.abort();
+    for (const { agent } of this.idle.splice(0)) agent.stop();
   }
 
-  private async work(warmRound?: string) {
-    if (this.busy || this.off || this.stopped) return;
-    this.busy = true;
+  private async write(comments: Comments, round: string, event: CommentEvent, progress: Progress, signal: AbortSignal): Promise<string> {
+    await this.warming;
+    const session = await this.take(round, signal);
     try {
-      if (warmRound && this.jobs.length === 0) await this.attempt(() => this.sessionFor(warmRound));
-      for (let job = this.jobs[0]; job && !this.stopped && !this.off; job = this.jobs[0]) {
-        const failure = await this.attempt(async () => {
-          const agent = await this.sessionFor(job.round);
-          const text = await this.turn(
-            agent,
-            await this.brief.question(this.opts.reviewDir, job.round, job.comments.current(job.event)),
-            (soFar) => job.comments.draft(job.event.id, soFar),
-            (activity) => job.comments.activity(job.event.id, activity),
-          );
-          if (!text.trim()) throw new Error("the answer is empty");
-          if (this.stopped) return;
-          job.comments.answer(job.event.id, text.trim());
-          // Only an answer counts: a session that starts but cannot answer has not recovered.
-          this.failures = 0;
-        });
-        if (this.stopped) return;
-        this.jobs.shift();
-        if (failure) job.comments.handBack(job.event, failure);
-      }
-      if (this.off) this.giveUp(this.off);
-    } finally {
-      this.busy = false;
-    }
-  }
-
-  /** Runs one step with the session. A failure costs the session (the next step opens a new one) and is returned as its reason. */
-  private async attempt(step: () => Promise<unknown>): Promise<string | undefined> {
-    try {
-      await step();
-      return undefined;
+      const question = await this.brief.question(this.opts.reviewDir, round, comments.current(event));
+      const reply = await this.turn(session.agent, question, signal, progress);
+      this.giveBack(session);
+      return reply;
     } catch (err) {
-      if (this.stopped) return undefined;
-      this.session?.agent.stop();
-      this.session = null;
-      const reason = (err as Error).message.trim().split("\n")[0].slice(0, MAX_REASON);
-      const last = ++this.failures >= MAX_FAILURES;
-      if (last) this.off = reason;
-      this.log(`mex: the streaming answerer failed${last ? " again and gave up, the agent answers the comments from here" : ", the agent answers this comment"}: ${(err as Error).message}`);
-      return reason;
+      // It is of no use after a failure: the next comment gets a new one.
+      session.agent.stop();
+      throw err;
     }
   }
 
-  /** Hands every waiting comment, and all later ones, to the main agent. */
-  private giveUp(reason: string) {
-    const jobs = this.jobs;
-    this.jobs = [];
-    for (const job of jobs) job.comments.handBack(job.event, reason);
-    for (const comments of this.attached) comments.stopAnswering(reason);
-    this.attached.clear();
-  }
-
-  private log(note: string) {
-    console.error(note);
-    try {
-      appendFileSync(this.opts.log, note + "\n");
-    } catch {
-      // the log is a convenience
-    }
-  }
-
-  /** The session that knows `round` as it is now; a new one when the round was written further or is another one. */
-  private async sessionFor(round: string): Promise<AgentSession> {
+  /** A session that knows `round` as it is now: an idle one, or a new one when there is none or the round was written further. */
+  private async take(round: string, signal: AbortSignal) {
     const review = await this.brief.intro(this.opts.reviewDir, round);
-    if (this.stopped) throw new Error("stopped");
-    if (this.session?.review === review) return this.session.agent;
-    this.session?.agent.stop();
+    signal.throwIfAborted();
+    const at = this.idle.findIndex((s) => s.review === review);
+    if (at >= 0) return this.idle.splice(at, 1)[0];
     const agent = this.opts.open({ cwd: this.opts.projectDir, instructions: this.brief.instructions, model: this.opts.model, log: this.opts.log });
-    this.session = { agent, review };
-    await this.turn(agent, review);
-    return agent;
+    try {
+      await this.turn(agent, review, signal);
+      return { agent, review };
+    } catch (err) {
+      agent.stop();
+      throw err;
+    }
   }
 
-  private turn(agent: AgentSession, text: string, onText?: (soFar: string) => void, onActivity?: (activity: string) => void): Promise<string> {
-    return askOrHang(agent, text, this.opts.silenceTimeoutMs ?? SILENCE_TIMEOUT_MS, onText, onActivity);
+  /** The one that was used last is kept: it knows the round as it is now. */
+  private giveBack(session: { agent: AgentSession; review: string }) {
+    for (const { agent } of this.idle.splice(0)) agent.stop();
+    if (this.stopping.signal.aborted) session.agent.stop();
+    else this.idle.push(session);
+  }
+
+  private turn(agent: AgentSession, text: string, signal: AbortSignal, progress?: Progress): Promise<string> {
+    return askOrHang(agent, text, this.opts.silenceTimeoutMs ?? SILENCE_TIMEOUT_MS, progress?.text, progress?.activity, signal);
   }
 }
 

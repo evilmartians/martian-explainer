@@ -51,7 +51,7 @@ export class AgentWatch {
   state(signs: AgentSigns): AgentState {
     if (signs.waiting) return "waiting";
     if (this.exited()) return "gone";
-    // It was in its `mex wait` loop and left it without doing anything since.
+    // It was in its `mex wait` and left it without doing anything since.
     if (signs.lastWait > this.lastWork) return "silent";
     return this.now() - this.lastWork > this.silentMs ? "silent" : "working";
   }
@@ -92,7 +92,7 @@ function isAgent(agent: string, name: string, command: () => string): boolean {
  * platform: the `ps` of Git Bash takes other arguments and does not see the
  * processes outside MSYS.
  */
-function nearestAgent(agents: readonly string[], from = process.ppid): { agent: string; pid: number } | undefined {
+export function nearestAgent(agents: readonly string[], from = process.ppid): { agent: string; pid: number } | undefined {
   if (process.platform === "win32") return undefined;
   const ps = (pid: number, column: string) => execFileSync("ps", ["-o", `${column}=`, "-p", String(pid)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   try {

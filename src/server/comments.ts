@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { renderMarkdown } from "../core/aspect.ts";
 import { applyChangeEdits, hideChanges, splitChanges } from "../core/threads.ts";
@@ -18,10 +18,9 @@ const DRAFT_INTERVAL_MS = 80;
  * change and loaded from it on start; questions left without an answer are
  * queued for the agent again.
  *
- * With a streaming answerer (`answerWith`) the comments go to it instead of
- * the queue, and what it has written so far reaches the UI through `draft`.
- * The agent still gets `finished`, the comments the answerer hands back, and
- * all of them once the answerer has given up (`stopAnswering`).
+ * With an answerer (`answerWith`) the comments go to it instead of the queue,
+ * and what it has written so far reaches the UI through `progress`; the agent
+ * still gets `finished`.
  */
 export class Comments {
   protected threads: Thread[];
@@ -35,9 +34,6 @@ export class Comments {
   private note: string | undefined;
   private listeners: Array<() => void> = [];
   private answerer: ((event: CommentEvent) => void) | null = null;
-  /** Why the answerer handed back the last comment of a thread, by thread id; until it is answered. */
-  private unstreamed = new Map<number, string>();
-  private streamingOff: string | undefined;
   /** Answers in progress, by thread: what is written, or what the answerer is doing before it writes. */
   private drafts = new Map<number, { text: string; activity?: string }>();
   /** The threads whose draft the UI has not been told the latest of. */
@@ -68,43 +64,19 @@ export class Comments {
     this.draftListeners.push(listener);
   }
 
-  /** From now on comments go to `take` (the streaming answerer), the ones already queued first. */
+  /** From now on comments go to `take` (the answerer), the ones already queued first. */
   answerWith(take: (event: CommentEvent) => void) {
     this.answerer = take;
-    this.streamingOff = undefined;
     const queued = this.queue.filter((e) => e.type === "comment");
     this.queue = this.queue.filter((e) => e.type !== "comment");
     queued.forEach(take);
     this.changed();
   }
 
-  /** The answerer could not answer `event` because of `reason`: the agent's `mex wait` gets it. */
-  handBack(event: CommentEvent, reason: string) {
-    this.unstreamed.set(event.id, reason);
-    this.drafts.set(event.id, { text: "" });
-    this.emitDraft(event.id);
-    this.drafts.delete(event.id);
-    this.queueForAgent(event);
-    this.changed();
-  }
-
-  /** The answerer gave up because of `reason`: from now on every comment goes to the agent's `mex wait`. */
-  stopAnswering(reason: string) {
-    this.answerer = null;
-    this.streamingOff = reason;
-    this.changed();
-  }
-
-  /** What the answerer has written so far in reply to thread `threadId`; empty when it starts over. */
-  draft(threadId: number, text: string) {
-    // What it was doing stays on show until there are words to show instead.
-    this.drafts.set(threadId, text.trim() ? { text } : { text, activity: this.drafts.get(threadId)?.activity });
-    this.draftChanged(threadId);
-  }
-
-  /** What the answerer is doing before it writes its reply to thread `threadId`: `Reading src/a.ts`. */
-  activity(threadId: number, activity: string) {
-    this.drafts.set(threadId, { text: this.drafts.get(threadId)?.text ?? "", activity });
+  /** How far the reply to thread `threadId` is; null when it will not come: it failed. */
+  progress(threadId: number, reply: { text: string; activity?: string } | null) {
+    if (reply && !reply.text && !reply.activity && !this.drafts.has(threadId)) return; // nothing to show yet
+    this.drafts.set(threadId, reply ?? { text: "" });
     this.draftChanged(threadId);
   }
 
@@ -117,16 +89,14 @@ export class Comments {
     }, DRAFT_INTERVAL_MS);
   }
 
-  /** Everything but the agent's state, which is the server's to tell (see agentWatch.ts). */
-  state(): Omit<ThreadsState, "round" | "agent" | "finishTaken"> {
+  /** Everything but the agent's state (see agentWatch.ts) and the answers that failed, which are the review's to tell. */
+  state(): Omit<ThreadsState, "round" | "agent" | "finishTaken" | "failed"> {
     return {
       threads: this.threads,
       agentConnected: this.agentConnected(),
       finished: this.finished,
       note: this.note,
       readOnly: false,
-      ...(this.unstreamed.size > 0 ? { unstreamed: Object.fromEntries(this.unstreamed) } : {}),
-      ...(this.streamingOff ? { streamingOff: this.streamingOff } : {}),
     };
   }
 
@@ -134,7 +104,7 @@ export class Comments {
     return this.answerer !== null || this.agentWaiting();
   }
 
-  /** The agent is in its `mex wait` loop, whoever answers the comments. */
+  /** The agent is in its `mex wait`, whoever answers the comments. */
   agentWaiting(): boolean {
     return Date.now() - this.lastWait < AGENT_CONNECTED_MS;
   }
@@ -173,7 +143,6 @@ export class Comments {
     if (!thread) throw new HttpError(404, `no thread ${threadId}`);
     const { text, edits } = splitChanges(reply);
     this.drafts.delete(threadId);
-    this.unstreamed.delete(threadId);
     thread.messages.push(this.message("agent", text));
     const changes = applyChangeEdits(thread.changes ?? [], edits);
     if (changes.length > 0) thread.changes = changes;
@@ -323,7 +292,10 @@ export class Comments {
 
   protected save() {
     const file: ThreadsFile = { nextId: this.nextId, threads: this.threads, ...(this.note ? { note: this.note } : {}) };
-    writeFileSync(path.join(this.roundDir, THREADS_FILE), JSON.stringify(file, null, 2) + "\n");
+    // Written whole: a server that is killed here leaves the comments as they were before the last one, or after it.
+    const to = path.join(this.roundDir, THREADS_FILE);
+    writeFileSync(`${to}.tmp`, JSON.stringify(file, null, 2) + "\n");
+    renameSync(`${to}.tmp`, to);
   }
 
   protected changed() {

@@ -369,7 +369,7 @@ test("a page the agent could not write says why and can be asked for again", asy
   await expect(page.locator(".slice-status")).toContainText("could not write this page");
   await expect(page.locator(".slice-status")).toContainText("out of tokens");
   await expect(tab(page).locator(".slice-title")).toHaveClass(/failed/);
-  await page.getByRole("button", { name: "Try again" }).click();
+  await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.locator(".slice-status")).toContainText("out of tokens");
 });
 

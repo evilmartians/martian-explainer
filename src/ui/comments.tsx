@@ -39,6 +39,8 @@ export interface CommentsApi {
   /** Starts a thread. `as` is the conversation the comment was written in: it becomes that thread. */
   start: (anchor: Anchor, text: string, as?: Conversation) => Promise<void>;
   reply: (threadId: number, text: string) => Promise<void>;
+  /** Asks again for the answer to the last comment of a thread, which could not be written. */
+  retry: (threadId: number) => Promise<void>;
   /** "Finish review" with the final review note. */
   finish: (note: string) => Promise<void>;
 }
@@ -127,6 +129,10 @@ export function CommentsProvider(props: { children: JSX.Element }) {
     },
     reply: async (threadId, text) => {
       await postJson(endpoint(`threads/${threadId}/messages`), { text });
+      await refetch();
+    },
+    retry: async (threadId) => {
+      await postJson(endpoint(`threads/${threadId}/retry`), {});
       await refetch();
     },
     finish: async (note) => {

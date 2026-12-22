@@ -36,8 +36,8 @@ export type OpenSession = (opts: SessionOptions) => AgentSession;
 /** A turn that writes nothing for this long has hung. */
 export const SILENCE_TIMEOUT_MS = 5 * 60_000;
 
-/** One message to a session. Fails when it has neither written nor done anything for `timeoutMs`: a reply that is still coming is never cut off. */
-export function askOrHang(agent: AgentSession, text: string, timeoutMs: number, onText: (soFar: string) => void = () => {}, onActivity: (activity: string) => void = () => {}): Promise<string> {
+/** One message to a session. Fails when it has neither written nor done anything for `timeoutMs`: a reply that is still coming is never cut off, except by `signal`. */
+export function askOrHang(agent: AgentSession, text: string, timeoutMs: number, onText: (soFar: string) => void = () => {}, onActivity: (activity: string) => void = () => {}, signal?: AbortSignal): Promise<string> {
   let timer: NodeJS.Timeout;
   let hung: (err: Error) => void;
   const silence = new Promise<never>((_, reject) => (hung = reject));
@@ -46,6 +46,7 @@ export function askOrHang(agent: AgentSession, text: string, timeoutMs: number, 
     timer = setTimeout(() => hung(new Error("the session went silent")), timeoutMs);
   };
   listen();
+  signal?.addEventListener("abort", () => hung(new Error("stopped")), { once: true });
   const reply = agent.ask(
     text,
     (soFar) => {

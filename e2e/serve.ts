@@ -25,10 +25,12 @@ export interface Served {
  * fixture (`state.json`, `viewed.json`) are not copied. Earlier rounds always keep their comments;
  * the live round keeps them only with `keepThreads`. With `agent` the server
  * has an agent to write the slices: `fake-agent/claude`,
- * found first on its PATH.
+ * found first on its PATH; with `project` too the review is in a project, so
+ * it also answers the comments.
  */
-export async function serveFixture(fixture: string, opts: { keepThreads?: boolean; agent?: boolean } = {}): Promise<Served> {
-  const reviewsDir = await mkdtemp(path.join(tmpdir(), "mex-fixture-"));
+export async function serveFixture(fixture: string, opts: { keepThreads?: boolean; agent?: boolean; project?: boolean } = {}): Promise<Served> {
+  const root = await mkdtemp(path.join(tmpdir(), "mex-fixture-"));
+  const reviewsDir = opts.project ? path.join(root, ".mex/reviews") : root;
   const dir = path.join(reviewsDir, path.basename(fixture));
   await cp(fixture, dir, { recursive: true, filter: (src) => !/(^|\/)(server|viewed|state)\.json$/.test(src) });
   if (!opts.keepThreads) {
@@ -43,7 +45,7 @@ export async function serveFixture(fixture: string, opts: { keepThreads?: boolea
   const stop = async () => {
     // It writes to the directory until it has ended.
     if (server.exitCode === null && server.signalCode === null && server.kill()) await new Promise((resolve) => server.once("exit", resolve));
-    await rm(reviewsDir, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
   };
   try {
     const url = await new Promise<string>((resolve, reject) => {

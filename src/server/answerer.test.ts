@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { JobRunner } from "../engine/jobs.ts";
 import { Answerer } from "./answerer.ts";
 import { Comments } from "./comments.ts";
 import type { AgentSession } from "./session.ts";
@@ -10,7 +11,7 @@ import type { AgentSession } from "./session.ts";
 const anchor = { kind: "line", file: "a.txt", side: "new", line: 1 } as const;
 
 /** A review with one round, an answerer on `reply` sessions, and what those sessions were asked. */
-async function setup(reply: (text: string, onText: (soFar: string) => void, onActivity: (activity: string) => void) => Promise<string>) {
+async function setup(reply: (text: string, onText: (soFar: string) => void, onActivity: (activity: string) => void) => Promise<string>, silenceTimeoutMs = 200) {
   const projectDir = await mkdtemp(path.join(tmpdir(), "mex-"));
   const reviewDir = path.join(projectDir, ".mex", "reviews", "t");
   const roundDir = path.join(reviewDir, "01");
@@ -23,11 +24,17 @@ async function setup(reply: (text: string, onText: (soFar: string) => void, onAc
     asked.push(mine);
     return { ask: (text, onText = () => {}, onActivity = () => {}) => (mine.push(text), reply(text, onText, onActivity)), stop: () => {} };
   };
-  const answerer = new Answerer({ open, reviewDir, projectDir, log: path.join(projectDir, "answerer.log"), silenceTimeoutMs: 200 });
   const comments = new Comments(roundDir);
+  const jobs: JobRunner = new JobRunner({ limits: { answer: 2 }, onChange: (job) => comments.progress(Number(job.subject), job.status === "failed" ? null : job) });
+  const answerer = new Answerer({ jobs, open, reviewDir, projectDir, log: path.join(projectDir, "answerer.log"), silenceTimeoutMs });
   answerer.attach(comments, "01");
   const answered = () => new Promise<void>((resolve) => comments.onChange(() => comments.state().threads.every((t) => t.messages.at(-1)?.author === "agent") && resolve()));
-  return { roundDir, comments, asked, answered, answerer };
+  const failures = () => jobs.list("answer", "01").filter((j) => j.status === "failed").map((j) => [Number(j.subject), j.error]);
+  /** Until nothing is being answered. */
+  const settled = async () => {
+    while (jobs.working("answer")) await new Promise((r) => setTimeout(r, 5));
+  };
+  return { roundDir, comments, asked, answered, answerer, jobs, failures, settled };
 }
 
 test("the session gets the review once, then each comment, and its reply becomes the answer", async () => {
@@ -39,6 +46,7 @@ test("the session gets the review once, then each comment, and its reply becomes
   const drafts: string[] = [];
   comments.onDraft((d) => drafts.push(d.html));
   comments.comment("one", { anchor });
+  await answered();
   comments.comment("two", { anchor });
   await answered();
   assert.equal(asked.length, 1);
@@ -57,6 +65,7 @@ test("a comment on a logged decision carries the decision in full", async () => 
   const entry = { id: "d1", time: "", source: "default", question: "Retry?", answer: "No", reason: "idempotent", alternatives: [{ option: "Three times" }] };
   await writeFile(path.join(log, "main.jsonl"), JSON.stringify(entry) + "\n");
   comments.comment("why not?", { anchor: { kind: "decision", decision: "d1", question: "Retry?", quote: "No" } });
+  await answered();
   comments.comment("and this one?", { anchor: { kind: "decision", decision: "gone", question: "Removed?" } });
   await answered();
   const [first, second] = asked[0].slice(1).map((q) => JSON.parse(q));
@@ -90,26 +99,72 @@ test("a round that was written further gets a new session", async () => {
   assert.match(asked[1][0], /ANOTHER ASPECT/);
 });
 
-const text = async (event: Promise<unknown>) => ((await event) as { text: string }).text;
-
 for (const [name, reply, reason] of [
   ["fails", () => Promise.reject(new Error("boom\nwith details")), "boom"],
   ["goes silent", () => new Promise<string>(() => {}), "the session went silent"],
   ["replies with nothing", () => Promise.resolve(" "), "the answer is empty"],
 ] as const) {
-  test(`when the session ${name}, the agent gets that comment and the next one gets a new session`, async () => {
-    const { comments, asked, answered } = await setup(async (q) => (q.includes("THE DIFF") ? "ready" : JSON.parse(q).text === "one" ? reply() : "answer"));
+  test(`when the session ${name}, the comment says so until it is asked for again, and gets a new session then`, async () => {
+    let broken = true;
+    const { comments, asked, jobs, failures, settled } = await setup(async (q) => (q.includes("THE DIFF") ? "ready" : broken ? reply() : "answer"));
     const one = comments.comment("one", { anchor });
+    await settled();
+    assert.deepEqual(failures(), [[one.id, reason]]);
+    assert.deepEqual(await comments.wait(20), { type: "timeout" }); // the agent in the terminal is not asked instead
+    broken = false;
     comments.comment("two", { anchor });
-    assert.equal(await text(comments.wait(2_000)), "one");
-    assert.deepEqual(comments.state().unstreamed, { [one.id]: reason });
-    comments.answer(one.id, "the agent's answer");
-    await answered();
-    assert.deepEqual(comments.state().threads.map((t) => t.messages.at(-1)!.text), ["the agent's answer", "answer"]);
-    assert.equal(asked.length, 2);
-    assert.equal(comments.state().streamingOff, undefined);
+    await settled();
+    assert.deepEqual(comments.state().threads.map((t) => t.messages.length), [1, 2]);
+    jobs.retry({ kind: "answer", round: "01", subject: String(one.id) });
+    await settled();
+    assert.deepEqual(comments.state().threads.map((t) => t.messages.at(-1)!.text), ["answer", "answer"]);
+    assert.deepEqual(failures(), []);
+    // A session that wrote nothing at all still works; one that failed is replaced.
+    assert.equal(asked.length, reason === "the answer is empty" ? 1 : 2);
   });
 }
+
+test("comments of different threads are answered side by side, those of one thread one after another", async () => {
+  const open: Array<{ text: string; done: () => void }> = [];
+  const { comments, asked, settled } = await setup((q) => (q.includes("THE DIFF") ? Promise.resolve("ready") : new Promise((resolve) => open.push({ text: JSON.parse(q).text, done: () => resolve("answer") }))), 30_000);
+  // Which of two sessions is ready first is not fixed.
+  const running = async (...texts: string[]) => {
+    const now = () => open.map((o) => o.text).sort();
+    for (let i = 0; i < 1_000 && now().join() !== [...texts].sort().join(); i++) await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual(now(), [...texts].sort());
+  };
+  const finish = (text: string) => open.splice(open.findIndex((o) => o.text === text), 1)[0].done();
+  const one = comments.comment("one", { anchor });
+  comments.comment("one, again", { threadId: one.id });
+  comments.comment("two", { anchor });
+  comments.comment("three", { anchor });
+  await running("one", "two");
+  finish("one");
+  await running("two", "one, again");
+  finish("two");
+  await running("one, again", "three");
+  finish("one, again");
+  finish("three");
+  await settled();
+  assert.deepEqual(comments.state().threads.map((t) => t.messages.length), [4, 2, 2]);
+  assert.ok(asked.length <= 3);
+});
+
+test("a session made ready ahead of the first comment answers it, and one that could not be made ready is tried again", async () => {
+  let broken = true;
+  const { comments, asked, answered, answerer, settled } = await setup(async (q) => {
+    if (broken) throw new Error("could not start claude");
+    return q.includes("THE DIFF") ? "ready" : "answer";
+  });
+  answerer.warm("01");
+  while (answerer.working()) await new Promise((r) => setTimeout(r, 5));
+  broken = false;
+  answerer.warm("01");
+  comments.comment("one", { anchor });
+  await answered();
+  await settled();
+  assert.deepEqual(asked.map((a) => a.length), [1, 2]);
+});
 
 test("a session that keeps writing is not cut off, however long the answer takes", async () => {
   const { comments, answered } = await setup(async (q, onText) => {
@@ -123,49 +178,4 @@ test("a session that keeps writing is not cut off, however long the answer takes
   comments.comment("one", { anchor });
   await answered();
   assert.equal(comments.state().threads[0].messages.at(-1)!.text, "a long answer");
-});
-
-test("after three failures in a row the answerer gives up and the agent gets every comment", async () => {
-  const { comments, asked } = await setup(() => Promise.reject(new Error("could not start claude")));
-  for (const q of ["one", "two", "three", "four"]) comments.comment(q, { anchor });
-  for (const q of ["one", "two", "three", "four"]) assert.equal(await text(comments.wait(2_000)), q);
-  assert.equal(asked.length, 3);
-  assert.equal(comments.state().streamingOff, "could not start claude");
-  comments.comment("five", { anchor });
-  assert.equal(await text(comments.wait(2_000)), "five");
-  assert.equal(asked.length, 3);
-});
-
-test("an answer between failures starts the count again", async () => {
-  let n = 0;
-  const { comments, asked, answered } = await setup(async (q) => {
-    if (q.includes("THE DIFF")) return "ready";
-    if (++n % 2) throw new Error("boom");
-    return "answer";
-  });
-  for (let i = 0; i < 3; i++) {
-    const failed = comments.comment("fails", { anchor });
-    comments.comment("works", { anchor });
-    assert.equal(await text(comments.wait(2_000)), "fails");
-    comments.answer(failed.id, "the agent's answer");
-    await answered();
-  }
-  assert.equal(comments.state().streamingOff, undefined);
-  assert.equal(asked.length, 4);
-});
-
-test("a session that starts but answers nothing does not start the count again", async () => {
-  const { comments, asked, answerer } = await setup(async (q) => {
-    if (q.includes("THE DIFF")) return "ready";
-    throw new Error("boom");
-  });
-  for (const q of ["one", "two", "three"]) {
-    comments.comment(q, { anchor });
-    assert.equal(await text(comments.wait(2_000)), q);
-    // The agent's next `mex wait` starts a new session, and that works.
-    answerer.warm("01");
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  assert.equal(comments.state().streamingOff, "boom");
-  assert.equal(asked.length, 3);
 });

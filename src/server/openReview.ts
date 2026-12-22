@@ -1,6 +1,6 @@
 import type http from "node:http";
 import { tmpdir } from "node:os";
-import { statSync } from "node:fs";
+import { appendFileSync, statSync } from "node:fs";
 import path from "node:path";
 import type { WebSocket } from "ws";
 import { parseAnchor } from "../core/anchor.ts";
@@ -17,6 +17,7 @@ import { blobSize, readBlob } from "../hosts/local/code/source.ts";
 import { THREADS_FILE } from "../hosts/local/store/threads.ts";
 import type { AgentEvent, AgentState, Anchor, Draft, InRound, ProjectFile, SlicePage, SlicesState, Thread, ThreadsState } from "../core/types.ts";
 import { readViewed, setViewed, setViewedLines } from "../hosts/local/store/viewed.ts";
+import { JobRunner } from "../engine/jobs.ts";
 import { AgentWatch } from "./agentWatch.ts";
 import { AGENTS } from "./agents.ts";
 import { Answerer } from "./answerer.ts";
@@ -39,6 +40,11 @@ export interface OpenReviewOptions {
 
 /** A slice being written reaches the UI at most this often. */
 const SLICE_DRAFT_INTERVAL_MS = 400;
+/** How many comments are answered at once, each in a session of its own. */
+const ANSWERS_AT_ONCE = 3;
+/** What was not written yet when the review was finished says this instead of waiting for ever. */
+const STOPPED = "The review was finished before this was written.";
+const SESSION_LOGS = { answer: path.join(tmpdir(), `mex-answerer-${process.pid}.log`), slice: path.join(tmpdir(), `mex-explainer-${process.pid}.log`) };
 
 /** The route of the rounds' media. */
 const MEDIA = "/media/";
@@ -72,6 +78,8 @@ export class OpenReview {
   private slicesTimer: NodeJS.Timeout | null = null;
   /** The files of the project that the pages show: highlighted once, and again when they change. */
   private projectFiles: ProjectFiles;
+  /** What is being written for the reviewer: answers and slices. */
+  private jobs!: JobRunner;
   /**
    * The written pages by round as their files have them; anew after any change of the review's files.
    * What they show of the project (the lines of `@code`) is added on every request, so it is never stale.
@@ -132,42 +140,38 @@ export class OpenReview {
    * session of the agent running the review, streamed into the thread (see
    * answerer.ts), and the slices (the ones the agent names and the ones asked
    * for with "+") are each written by another one (see explainer.ts). With no
-   * agent, comments are answered by the agent's own `mex wait` loop, and there
+   * agent, comments are answered by the agent's own `mex wait`, and there
    * are no slices. A finished review needs none of it.
    */
   private startSessions() {
     const { agent, answerModel, explainModel, finished, asked } = this.saved.get();
     const open = agent ? AGENTS[agent] : undefined;
+    this.jobs = this.newJobs();
     if (!open || finished) return;
     const round = listRounds(this.dir).at(-1);
     if (this.projectDir) {
       this.answerer = new Answerer({
+        jobs: this.jobs,
         open,
         reviewDir: this.dir,
         projectDir: this.projectDir,
         model: answerModel,
-        log: path.join(tmpdir(), `mex-answerer-${process.pid}.log`),
+        log: SESSION_LOGS.answer,
         brief: this.grill ? GRILL_BRIEF : undefined,
       });
     }
     this.explainer = new Explainer({
+      jobs: this.jobs,
       open,
       reviewDir: this.dir,
       // A fixture has no project, only the changed files of each round.
       cwd: (round) => roundSource(this.dir, round)?.dir ?? this.dir,
       model: explainModel,
-      log: path.join(tmpdir(), `mex-explainer-${process.pid}.log`),
+      log: SESSION_LOGS.slice,
       // Only of the round being reviewed: a past one is read-only.
       asked: asked?.filter((a) => a.round === round),
       onAsked: (asked) => this.saved.set({ asked: asked.length > 0 ? asked : undefined }),
       onSaved: () => this.slicesChanged(),
-      onChange: () => {
-        if (this.closing.signal.aborted) return;
-        this.slicesTimer ??= setTimeout(() => {
-          this.slicesTimer = null;
-          this.updates.broadcast("slices", {});
-        }, SLICE_DRAFT_INTERVAL_MS);
-      },
     });
     this.writeProposed();
     if (!round) return;
@@ -176,6 +180,34 @@ export class OpenReview {
     // The reviewer may comment on the code while the aspects are still being
     // written, so the answerer gets ready at once and not at the first comment.
     this.answerer?.warm(round);
+  }
+
+  private newJobs(): JobRunner {
+    return new JobRunner({
+      // An answer in a grill may change what the other questions are about: they are answered one by one.
+      limits: { answer: this.grill ? 1 : ANSWERS_AT_ONCE },
+      onChange: (job) => {
+        if (this.closing.signal.aborted) return;
+        if (job.kind === "slice") {
+          this.slicesTimer ??= setTimeout(() => {
+            this.slicesTimer = null;
+            this.updates.broadcast("slices", {});
+          }, SLICE_DRAFT_INTERVAL_MS);
+          return;
+        }
+        this.comments.get(job.round)?.progress(Number(job.subject), job.status === "failed" ? null : job);
+        if (job.status !== "running") this.updates.broadcast("threads", {});
+      },
+      onError: (job, err) => {
+        const note = `mex: writing the ${job.kind} ${job.round}/${job.subject} failed: ${err instanceof Error ? err.message : err}`;
+        console.error(note);
+        try {
+          appendFileSync(SESSION_LOGS[job.kind], note + "\n");
+        } catch {
+          // the log is a convenience
+        }
+      },
+    });
   }
 
   /** The files of a round are not what they were: an aspect was written, or there is a new round. */
@@ -204,8 +236,8 @@ export class OpenReview {
   }
 
   private stopSessions() {
+    this.jobs.stop(STOPPED);
     this.answerer?.stop();
-    this.explainer?.stop();
     this.answerer = this.explainer = null;
   }
 
@@ -214,8 +246,8 @@ export class OpenReview {
     if (this.finished()) return undefined;
     if (this.updates.size > 0) return "a page is open";
     if (listRounds(this.dir).length > 0 && this.live().agentWaiting()) return "the agent is waiting for comments";
-    if (this.answerer?.working()) return "a comment is being answered";
-    if (this.explainer?.working()) return "a slice is being written";
+    if (this.answerer && (this.answerer.working() || this.jobs.working("answer"))) return "a comment is being answered";
+    if (this.jobs.working("slice")) return "a slice is being written";
   }
 
   /** "Finish review" was pressed, and nobody has opened the review since. */
@@ -339,7 +371,7 @@ export class OpenReview {
   /** Answers a request to one of the review's routes, `path` (`/threads`); false when it is not one of them. */
   async handle(req: http.IncomingMessage, res: http.ServerResponse, url: URL, pathname: string): Promise<unknown> {
     const route = `${req.method} ${pathname}`;
-    const threadMatch = pathname.match(/^\/threads\/(\d+)\/(messages|answer)$/);
+    const threadMatch = pathname.match(/^\/threads\/(\d+)\/(messages|answer|retry)$/);
     const retryMatch = pathname.match(/^\/slices\/([^/]+)\/retry$/);
     const full = url.searchParams.get("full") === "1";
 
@@ -382,7 +414,9 @@ export class OpenReview {
       const { source } = await readJson<{ source: unknown }>(req);
       this.agent.work();
       try {
-        const file = saveAspect(this.dir, this.latest(), decodeURIComponent(aspectMatch[1]), typeof source === "string" ? source : "");
+        let file = "";
+        const [round, name] = [this.latest(), decodeURIComponent(aspectMatch[1])];
+        this.jobs.handIn({ kind: "aspect", round, subject: name, accept: (text) => (file = saveAspect(this.dir, round, name, text)) }, typeof source === "string" ? source : "");
         this.contentChanged();
         return json(res, { file });
       } catch (err) {
@@ -427,7 +461,8 @@ export class OpenReview {
       const own = this.commentsOf(round).state();
       const readOnly = round !== this.latest();
       // `finished` is about the review, not the round asked for: it is finished from any round, and a past round's own flag is history.
-      return json(res, { ...own, round, agentConnected: this.live().agentConnected(), agent: this.agentState(), finishTaken: !!this.saved.get().finished?.taken, finished: this.live().state().finished, readOnly } satisfies ThreadsState);
+      const failed = this.jobs.list("answer", round).flatMap((j) => (j.status === "failed" ? [[j.subject, j.error]] : []));
+      return json(res, { ...own, ...(failed.length > 0 ? { failed: Object.fromEntries(failed) } : {}), round, agentConnected: this.live().agentConnected(), agent: this.agentState(), finishTaken: !!this.saved.get().finished?.taken, finished: this.live().state().finished, readOnly } satisfies ThreadsState);
     }
     if (route === "POST /threads") {
       const body = await readJson<{ anchor: unknown; text: string }>(req);
@@ -442,13 +477,17 @@ export class OpenReview {
     }
     if (req.method === "POST" && threadMatch) {
       const id = Number(threadMatch[1]);
+      if (threadMatch[2] === "retry") {
+        if (!this.jobs.retry({ kind: "answer", round: this.latest(), subject: String(id) })) throw new HttpError(404, "nothing to answer again in this thread");
+        return json(res, { ok: true });
+      }
       const body = await readJson<{ text: string }>(req);
-      if (threadMatch[2] === "answer") this.agent.work();
-      const thread =
-        threadMatch[2] === "messages"
-          ? this.live().comment(requireText(body.text), { threadId: id })
-          : this.live().answer(id, requireText(body.text));
-      return json(res, thread);
+      const text = requireText(body.text);
+      if (threadMatch[2] === "messages") return json(res, this.live().comment(text, { threadId: id }));
+      this.agent.work();
+      const comments = this.live();
+      this.jobs.handIn({ kind: "answer", round: this.latest(), subject: String(id), accept: (reply) => comments.answer(id, reply) }, text);
+      return json(res, comments.state().threads.find((t) => t.id === id));
     }
     if (route === "GET /viewed") return json(res, readViewed(path.join(this.dir, this.roundParam(url))));
     if (route === "POST /viewed") {
@@ -474,8 +513,8 @@ export class OpenReview {
       const { finished } = this.saved.get();
       this.saved.set({ finished: { round, at: new Date().toISOString(), taken: !!finished?.taken } });
       this.live().finish(typeof body.note === "string" ? body.note : undefined);
+      this.jobs.stop(STOPPED);
       this.answerer?.stop();
-      this.explainer?.stop();
       this.updates.broadcast("slices", {});
       return json(res, { ok: true });
     }

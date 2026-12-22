@@ -18,7 +18,7 @@ export interface Progress {
 }
 
 /**
- * Null when nothing is missing, and once the agent is in its `mex wait` loop:
+ * Null when nothing is missing, and once the agent is in its `mex wait`:
  * it has finished writing then, so a missing file (e.g. a misnamed one) is
  * not announced as still coming.
  */

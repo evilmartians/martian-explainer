@@ -1,17 +1,16 @@
-import { appendFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { MEDIA_DIR } from "../core/aspect.ts";
 import { nextSliceNumber, readProposal } from "../hosts/local/store/proposal.ts";
 import { type ProposedSlice } from "../core/proposal.ts";
 import { SLICES_DIR, formatSliceFile, sliceId, replyParts } from "../core/slice.ts";
+import type { Job, JobRunner, Progress } from "../engine/jobs.ts";
 import { reviewContext } from "./answerer.ts";
-import { SILENCE_TIMEOUT_MS, askOrHang, type AgentSession, type OpenSession } from "./session.ts";
-
-/** A failure's reason is shown to the reviewer: one line of at most this many characters. */
-const STOPPED = "The review was finished before the page was written.";
-const MAX_REASON = 200;
+import { SILENCE_TIMEOUT_MS, askOrHang, type OpenSession } from "./session.ts";
 
 export interface ExplainerOptions {
+  /** Writes the slices. */
+  jobs: JobRunner;
   /** Opens the headless session: Claude Code or Codex. */
   open: OpenSession;
   /** Target directory with the rounds. */
@@ -19,10 +18,8 @@ export interface ExplainerOptions {
   /** Where the session for a question on `round` runs: the reviewed project. */
   cwd: (round: string) => string;
   model?: string;
-  /** The session's stderr and the reason of a failure go here. */
+  /** The session's stderr goes here. */
   log: string;
-  /** A page being written has changed: more text, what the agent is doing, or it failed. */
-  onChange: () => void;
   /** The slices asked for that an earlier server did not finish: they are written from the start. */
   asked?: AskedSlice[];
   /** The slices asked for that are not saved yet have changed; told before one is started. */
@@ -39,8 +36,7 @@ export interface AskedSlice {
   question: string;
 }
 
-/** A slice that is not a file yet: it is being written, or writing it failed. */
-export interface SliceJob {
+interface Slice {
   id: string;
   round: string;
   question: string;
@@ -48,6 +44,10 @@ export interface SliceJob {
   asked?: boolean;
   /** Of a slice the agent named: what it is called until its writer has given it a title. */
   title?: string;
+}
+
+/** A slice that is not a file yet: it is being written, or writing it failed. */
+export interface SliceJob extends Slice {
   status: "writing" | "failed";
   /** The agent's reply so far. */
   reply: string;
@@ -66,33 +66,37 @@ export interface SliceJob {
  */
 export class Explainer {
   private opts: ExplainerOptions;
-  private jobs = new Map<string, SliceJob>();
-  private sessions = new Map<string, AgentSession>();
-  private stopped = false;
+  /** What is being written, by job: what a `Job` does not say of a slice. */
+  private slices = new Map<string, Slice>();
 
   constructor(opts: ExplainerOptions) {
     this.opts = opts;
     for (const { id, round, question } of opts.asked ?? []) {
-      if (!this.saved(round).includes(id)) this.start({ id, round, question, asked: true, status: "writing", reply: "" });
+      if (!this.saved(round).includes(id)) this.start({ id, round, question, asked: true });
     }
   }
 
-  private start(job: SliceJob) {
-    this.jobs.set(key(job), job);
-    if (job.asked) this.tellAsked();
-    void this.write(job);
+  private start(slice: Slice): SliceJob {
+    this.slices.set(key(slice), slice);
+    if (slice.asked) this.tellAsked();
+    const job = this.opts.jobs.start({
+      kind: "slice",
+      round: slice.round,
+      subject: slice.id,
+      write: (progress, signal) => this.write(slice, progress, signal),
+      accept: (reply) => this.save(slice, reply),
+    });
+    return shown(slice, job);
   }
 
   private tellAsked() {
-    this.opts.onAsked?.([...this.jobs.values()].filter((j) => j.asked).map(({ id, round, question }) => ({ id, round, question })));
+    this.opts.onAsked?.([...this.slices.values()].filter((s) => s.asked).map(({ id, round, question }) => ({ id, round, question })));
   }
 
   /** Starts writing the slice for `question`; it is listed from now on. */
   ask(round: string, question: string): SliceJob {
     const number = nextSliceNumber(path.join(this.opts.reviewDir, round), this.pending(round).map((j) => j.id));
-    const job: SliceJob = { id: sliceId(number, question), round, question, asked: true, status: "writing", reply: "" };
-    this.start(job);
-    return job;
+    return this.start({ id: sliceId(number, question), round, question, asked: true });
   }
 
   /**
@@ -101,11 +105,9 @@ export class Explainer {
    * One that failed here stays failed until it is asked for again.
    */
   propose(round: string) {
-    if (this.stopped) return;
     const saved = this.saved(round);
     for (const { id, title, question } of this.proposed(round)) {
-      if (saved.includes(id) || this.jobs.has(`${round}/${id}`)) continue;
-      this.start({ id, round, question, title, status: "writing", reply: "" });
+      if (!saved.includes(id) && !this.slices.has(key({ round, id }))) this.start({ id, round, question, title });
     }
   }
 
@@ -115,32 +117,17 @@ export class Explainer {
 
   /** Writes a failed page again. */
   retry(round: string, id: string): SliceJob | undefined {
-    const job = this.jobs.get(`${round}/${id}`);
-    if (!job || job.status !== "failed") return job;
-    Object.assign(job, { status: "writing", reply: "", activity: undefined, error: undefined });
-    void this.write(job);
-    return job;
+    const job = this.opts.jobs.retry({ kind: "slice", round, subject: id });
+    const slice = this.slices.get(key({ round, id }));
+    return job && slice && shown(slice, job);
   }
 
   /** The pages of `round` that are not files yet, in the order they were asked for. */
   pending(round: string): SliceJob[] {
-    return [...this.jobs.values()].filter((j) => j.round === round);
-  }
-
-  working(): boolean {
-    return this.sessions.size > 0;
-  }
-
-  /** The review is over. */
-  stop() {
-    this.stopped = true;
-    for (const session of this.sessions.values()) session.stop();
-    this.sessions.clear();
-    // What was being written will not be: its page says so instead of waiting for ever.
-    for (const job of this.jobs.values()) {
-      if (job.status === "writing") Object.assign(job, { status: "failed", activity: undefined, error: STOPPED });
-    }
-    this.opts.onChange();
+    return this.opts.jobs.list("slice", round).flatMap((job) => {
+      const slice = this.slices.get(key({ round, id: job.subject }));
+      return slice ? [shown(slice, job)] : [];
+    });
   }
 
   private saved(round: string): string[] {
@@ -148,54 +135,33 @@ export class Explainer {
     return existsSync(dir) ? readdirSync(dir).map((f) => f.replace(/\.md$/, "")) : [];
   }
 
-  private async write(job: SliceJob) {
-    if (this.stopped) return this.fail(job, STOPPED);
-    let session: AgentSession | undefined;
+  /** Each page has a session of its own. */
+  private async write(slice: Slice, progress: Progress, signal: AbortSignal): Promise<string> {
+    const message = await this.message(slice);
+    signal.throwIfAborted();
+    const session = this.opts.open({ cwd: this.opts.cwd(slice.round), instructions: INSTRUCTIONS, model: this.opts.model, log: this.opts.log });
     try {
-      session = this.opts.open({ cwd: this.opts.cwd(job.round), instructions: INSTRUCTIONS, model: this.opts.model, log: this.opts.log });
-      this.sessions.set(key(job), session);
-      const reply = await askOrHang(
-        session,
-        await this.message(job),
-        this.opts.silenceTimeoutMs ?? SILENCE_TIMEOUT_MS,
-        (soFar) => {
-          // An empty text: the agent went to look something up, and what it wrote before was not the page.
-          job.reply = soFar;
-          if (soFar.trim()) job.activity = undefined;
-          this.opts.onChange();
-        },
-        (activity) => {
-          job.activity = activity;
-          this.opts.onChange();
-        },
-      );
-      if (this.stopped) return;
-      const { title, refs, body } = replyParts(reply);
-      if (!body.trim()) throw new Error("the page is empty");
-      const dir = path.join(this.opts.reviewDir, job.round, SLICES_DIR);
-      mkdirSync(dir, { recursive: true });
-      // The file is the page from here on.
-      writeFileSync(path.join(dir, `${job.id}.md`), formatSliceFile({ title: title || job.title || "", question: job.question, refs, body }));
-      this.jobs.delete(key(job));
-      if (job.asked) this.tellAsked();
-      this.opts.onSaved?.();
-    } catch (err) {
-      if (this.stopped) return;
-      const message = err instanceof Error ? err.message : String(err);
-      this.fail(job, message.trim().split("\n")[0].slice(0, MAX_REASON));
-      this.log(`mex: writing the slice ${job.id} failed: ${message}`);
+      return await askOrHang(session, message, this.opts.silenceTimeoutMs ?? SILENCE_TIMEOUT_MS, progress.text, progress.activity, signal);
     } finally {
-      session?.stop();
-      this.sessions.delete(key(job));
-      this.opts.onChange();
+      session.stop();
     }
   }
 
-  private fail(job: SliceJob, error: string) {
-    Object.assign(job, { status: "failed", activity: undefined, error });
+  private save(slice: Slice, reply: string) {
+    const { title, refs, body } = replyParts(reply);
+    if (!body.trim()) throw new Error("the page is empty");
+    const dir = path.join(this.opts.reviewDir, slice.round, SLICES_DIR);
+    mkdirSync(dir, { recursive: true });
+    // The file is the page from here on. Written whole: a server that is killed here leaves no half of it.
+    const file = path.join(dir, `${slice.id}.md`);
+    writeFileSync(`${file}.tmp`, formatSliceFile({ title: title || slice.title || "", question: slice.question, refs, body }));
+    renameSync(`${file}.tmp`, file);
+    this.slices.delete(key(slice));
+    if (slice.asked) this.tellAsked();
+    this.opts.onSaved?.();
   }
 
-  private async message(job: SliceJob): Promise<string> {
+  private async message(job: Slice): Promise<string> {
     const mediaDir = path.join(this.opts.reviewDir, job.round, MEDIA_DIR);
     const media = existsSync(mediaDir) ? readdirSync(mediaDir) : [];
     const proposed = this.proposed(job.round);
@@ -212,17 +178,11 @@ export class Explainer {
       .join("\n\n");
   }
 
-  private log(note: string) {
-    console.error(note);
-    try {
-      appendFileSync(this.opts.log, note + "\n");
-    } catch {
-      // the log is a convenience
-    }
-  }
 }
 
-const key = (job: SliceJob) => `${job.round}/${job.id}`;
+const key = (slice: { round: string; id: string }) => `${slice.round}/${slice.id}`;
+
+const shown = (slice: Slice, { status, text, activity, error }: Job): SliceJob => ({ ...slice, status: status === "failed" ? "failed" : "writing", reply: text, activity, error });
 
 const INSTRUCTIONS = `You write one page of a code review tool. A reviewer is reading a code change and its explanation in a web UI and has asked a question; your reply is a new page of that UI which answers it. The project is the current directory; you can read its files but never change anything.
 
