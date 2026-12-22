@@ -1,0 +1,21 @@
+docs/service/ARCHITECTURE.md
+  s_f78bbf7740b1dc::t_4bd21e7f31cc09 182-202,211
+docs/service/SERVICE.md
+  s_f78bbf7740b1dc::t_4bd21e7f31cc09 52-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6adb0fce256c7c288a80c411d35b9066f7960a7b",
+  "prompts": {},
+  "sessions": {
+    "s_f78bbf7740b1dc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21b85dd5-e2ed-4231-b086-47117671821a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
