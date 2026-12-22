@@ -122,7 +122,7 @@ Both hosts serve the same UI. It learns from the API what the actor may do and w
 | "Finish review" | A note | A note and a verdict |
 | "Review new changes" | No, run `/mex` again | Yes |
 | State of the terminal agent | Yes | No |
-| Grill | Yes | No _(proposed)_ |
+| Grill | Yes | No |
 
 ## Untrusted text
 
@@ -237,7 +237,7 @@ In the private repository _(proposed)_:
 4. **The review is ready.** The check gets the link, and a comment with the link appears on the PR.
 5. **People discuss it.** Every comment is saved and becomes an answer job. The agent answers or stays silent.
 6. **Someone finishes.** The app submits a GitHub review in their name, for the commit of their round.
-7. **New commits arrive.** The page says that the PR has moved on, and the new commit gets a neutral check. "Review new changes" starts the next round.
+7. **New commits arrive.** The page says that the PR has moved on, and the new commit gets a neutral check. "Review new changes", open to anyone who can comment, starts the next round.
 
 ## Web and worker
 
@@ -260,6 +260,8 @@ The loop sends the instructions, the round and the question to the Anthropic API
 
 The tools ask git for the content of one repository at one commit. There is no checked-out copy, so there are no links to follow out of the repository and no other files to reach. The repository and commit come from the job; the model cannot name others.
 
+A PR of any size is reviewed. When the diff is too large for one message, the model gets a list of the changed files and reads their diffs with a fourth tool, `diff` _(proposed)_.
+
 The conversation is saved after each answer, so a follow-up can continue it in any worker.
 
 ## Access
@@ -280,7 +282,7 @@ The conversation is saved after each answer, so a follow-up can continue it in a
 
 The API keys and people's authorizations are encrypted in the database _(proposed)_. The model never sees any of these: they are neither in its messages nor within reach of its tools.
 
-A hostile PR can therefore at worst make the agent write a misleading text. The prompts come from the base branch _(proposed)_, so a PR cannot rewrite them.
+A hostile PR can therefore at worst make the agent write a misleading text. The prompts come from the base branch, so a PR cannot rewrite them.
 
 ## What the app needs on GitHub
 
@@ -289,7 +291,7 @@ A hostile PR can therefore at worst make the agent write a misleading text. The 
 | Contents: read | Fetch the code |
 | Pull requests: write | Comments, PR reviews, reading artifacts |
 | Checks: write | The "mex" check |
-| Members: read | Recognize the owners of an organization |
+| Members: read | Recognize the owners of an organization; a personal account has one owner, the account itself |
 
 ## When something breaks
 
@@ -319,5 +321,5 @@ Screenshots and test runs come with a separate service, the runner. It starts a 
 | `src/server/*Session.ts`, `src/server/agentWatch.ts` | The local host |
 | `src/cli/index.ts`, `src/cli/grill.ts` | The local host, as clients of the API |
 | `src/cli/breadcrumbs.ts` and its plugin | Stays a plugin of its own, and gains `publish` |
-| Grill: `src/core/grill/`, `src/server/grill/`, `src/ui/grill/` | Beside the review in each part, turned on by the local host _(proposed)_ |
+| Grill: `src/core/grill/`, `src/server/grill/`, `src/ui/grill/` | Beside the review in each part, turned on by the local host |
 | `src/ui/` | `src/ui/` |

@@ -11,18 +11,6 @@ Mex becomes one engine with two hosts: the local tool, and a GitHub App where se
 - **Discussion stays in mex.** GitHub gets a check, a comment with the link, and a PR review from each person who finishes.
 - **It is built as if anyone can install it.** The same containers run on premise or hosted by Evil Martians; how it is distributed is decided later.
 
-## Still to decide
-
-These gaps were found while writing the decisions down and were not discussed. Each has a suggested default.
-
-| Gap | Suggested default |
-| --- | --- |
-| Who can press "Review new changes"? | Anyone who can comment in the review |
-| Who enters the API key for a repository in a personal account? | The account's owner |
-| Which version of `.mex/aspects.md` does the app use? | The base branch's, so a PR cannot change its own reviewer's instructions |
-| What about a PR too large to review automatically? | A size limit; the check says so and offers to start the review anyway |
-| Does the app include grill? | No, it stays in local mex |
-
 ## Architecture
 
 Everything that makes a review a review lives in one shared package. A host adds only what differs between a laptop and a service. [ARCHITECTURE.md](ARCHITECTURE.md) describes the parts in detail.
@@ -96,6 +84,8 @@ To test on a throwaway PR before building: the size limit, who can see an artifa
 - A review starts by itself when a PR is opened as ready or leaves draft.
 - PRs from forks and bots wait until someone with write access comments `/mex`. Bots are recognized by GitHub's `user.type`; automation under an ordinary account is not, and gets automatic reviews.
 - The app writes the aspects and both kinds of slices: those the agent names, and those people ask for with "+".
+- There is no size limit: every PR is reviewed. On a very large one the agent reads the parts it needs, so cost and quality are harder to predict.
+- The prompts, such as `.mex/aspects.md`, come from the base branch, so a PR cannot change the instructions of its own reviewer. New prompts take effect once they are merged.
 
 ### Access
 
@@ -114,7 +104,7 @@ The author of a PR from a fork of a public repository therefore cannot open its 
 
 ### New commits
 
-- A push starts nothing. The page says that the PR has moved on, and "Review new changes" starts the next round.
+- A push starts nothing. The page says that the PR has moved on, and "Review new changes" starts the next round. Anyone who can comment can press it.
 - The earlier round then takes no new comments, for anyone. The new round's text covers how its comments were addressed.
 - People can still finish the earlier round. Their verdict goes to GitHub for the commit they read.
 
@@ -134,7 +124,7 @@ The author of a PR from a fork of a public repository therefore cannot open its 
 - **Agent:** the worker runs our own loop against the Anthropic API. Many jobs run in parallel and answers are streamed.
 - **Isolation:** the agent can only read, search and list files of one repository at one commit. It has no shell, no network, and no access to keys or tokens.
 - **Organizations are kept apart by our own code**, not by a container each, so the file tools and access checks need thorough tests.
-- **Settings:** one page for the owners of the GitHub organization, with one field for the API key. Repositories are chosen on GitHub at installation.
+- **Settings:** one page for the owners of the GitHub organization, with one field for the API key. On a personal account, its owner enters the key. Repositories are chosen on GitHub at installation.
 - **Retention:** reviews stay until the organization deletes them or uninstalls the app. A mirror is deleted when the app loses access to its repository.
 - **Untrusted text:** model output and comments are sanitized before they are shown. Today mex inserts rendered Markdown into the page as it is.
 
@@ -147,6 +137,7 @@ The author of a PR from a fork of a public repository therefore cannot open its 
 - Agents other than Claude in the app.
 - Saving tokens in the app.
 - A switch for automatic reviews per repository.
+- Grill in the app. It stays in local mex; its code is in the shared package, so the app can add it later.
 
 ## Order of work
 
