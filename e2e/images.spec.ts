@@ -1,7 +1,7 @@
 import { test as base, expect, type Page } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { ROOT, serveFixture } from "./serve.ts";
+import { ROOT, serveFixture, reopen } from "./serve.ts";
 
 // Images on the Code page. fixtures/images is a round whose diff changes one
 // image (240x160 -> 320x160), adds one and deletes one; their content is in
@@ -103,6 +103,7 @@ test("a file that takes the place of an image in the diff shows nothing of that 
 
   // The review is refetched and merged in place: the same `Diff` now has an added image.
   await writeFile(patch, text.replace("index 0163c6a..1840da8 100644", "new file mode 100644\nindex 0000000..1840da8"));
+  await reopen(served);
   const card = file(page, "web/img/card.png");
   await expect(card.locator(".badge-added")).toBeVisible();
   await expect(shown(page, "web/img/card.png")).toHaveCount(1);
@@ -111,6 +112,7 @@ test("a file that takes the place of an image in the diff shows nothing of that 
 
   // And then a file that is no image.
   await writeFile(patch, text.replaceAll("web/img/card.png", "web/img/card.woff2"));
+  await reopen(served);
   await expect(file(page, "web/img/card.woff2")).toContainText("Binary file not shown.");
   await expect(shown(page, "web/img/card.woff2")).toHaveCount(0);
 });

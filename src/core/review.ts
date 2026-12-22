@@ -1,10 +1,10 @@
 import { SLICES_DIR } from "./slice.ts";
-import { readFile, readdir, writeFile, mkdir, rm, copyFile } from "node:fs/promises";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readFile, readdir, writeFile, mkdir, rename, rm, copyFile } from "node:fs/promises";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseDiff } from "./diff.ts";
 import { highlightDiff } from "./highlight.ts";
-import { MEDIA_DIR, aspectParts, isSkipped, parseAspect } from "./aspect.ts";
+import { MEDIA_DIR, aspectParts, checkAspect, isSkipped, parseAspect } from "./aspect.ts";
 import { readSource } from "./source.ts";
 import * as git from "./git.ts";
 import { formatThreads, readThreadsFile } from "./threads.ts";
@@ -227,6 +227,31 @@ export function aspectSpecs(aspectsMd: string): AspectSpec[] {
   }));
 }
 
+/**
+ * Saves an aspect of the round, `name` being its number or its file's name.
+ * Throws with what is wrong, for whoever wrote it, and saves nothing when the
+ * text breaks the format (`checkAspect`), so the page never shows a malformed
+ * aspect that could have been fixed. Returns the file.
+ */
+export function saveAspect(targetDir: string, round: string, name: string, source: string): string {
+  const roundDir = path.join(targetDir, round);
+  const prompt = path.join(roundDir, "aspects.md");
+  const specs = existsSync(prompt) ? aspectSpecs(readFileSync(prompt, "utf8")) : [];
+  const wanted = name.replace(/\.md$/, "");
+  const spec = /^\d+$/.test(wanted) ? specs[Number(wanted) - 1] : specs.find((s) => s.file === `${wanted}.md`);
+  if (!spec) throw new Error(`round ${round} has no aspect ${name}; its aspects are:\n${specs.map((s) => `  ${s.file}`).join("\n")}`);
+  if (!source.trim()) throw new Error("the text is empty");
+  const problems = checkAspect(source);
+  if (problems.length > 0) throw new Error(`${spec.file} was not saved. Fix this and run the command again:\n${problems.map((p) => `- ${p}`).join("\n")}`);
+  const file = path.join(roundDir, "aspects", spec.file);
+  mkdirSync(path.dirname(file), { recursive: true });
+  // Written whole: a server that is killed here leaves the old text or the new one.
+  const tmp = path.join(path.dirname(file), `.${spec.file}.tmp`);
+  writeFileSync(tmp, source.endsWith("\n") ? source : source + "\n");
+  renameSync(tmp, file);
+  return file;
+}
+
 /** Lower-case words joined by `-`, cut at a word boundary at about 40 characters. */
 export function slugify(s: string): string {
   const words = s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
@@ -366,7 +391,9 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   }
 
   const id = String(Number(prevId ?? 0) + 1).padStart(2, "0");
-  const dir = path.join(targetDir, id);
+  // Made under another name, so that the server, or a page, never finds half a round.
+  const dir = path.join(targetDir, `.${id}.tmp`);
+  await rm(dir, { recursive: true, force: true });
   await mkdir(path.join(dir, "aspects"), { recursive: true });
   await mkdir(path.join(dir, MEDIA_DIR), { recursive: true });
   await writeFile(path.join(dir, "diff.patch"), patch);
@@ -376,6 +403,7 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   }
   await writeFile(path.join(dir, "review.json"), JSON.stringify(meta, null, 2) + "\n");
   if (!meta.diffOnly) await copyFile(promptFor(meta, opts), path.join(dir, "aspects.md"));
+  await rename(dir, path.join(targetDir, id));
   if (head) await git.pin(opts.projectDir, refs + id, head);
   await writeCurrent(opts.projectDir, name);
   return { ...(await describeRound(targetDir, id, opts)), baseNotCarriedOver: baseNotCarriedOver || undefined };

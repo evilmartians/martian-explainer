@@ -12,6 +12,7 @@ import { HttpError } from "./comments.ts";
 import { fromAnotherSite, json, readJson, serveStatic } from "./http.ts";
 import { OpenReview } from "./openReview.ts";
 import type { OpenedBy } from "./reviewState.ts";
+import { watchDecisions } from "./watchDecisions.ts";
 import { readServerInfo, writeServerInfo, type ServerInfo, type ServerStatus } from "./serverInfo.ts";
 
 export { AGENTS } from "./agents.ts";
@@ -93,6 +94,9 @@ export class ProjectServer {
     const { port } = this.http.address() as { port: number };
     this.info = { port, host: this.opts.host, pid: process.pid, url: `http://localhost:${port}/` };
     writeServerInfo(this.reviewsDir, this.info);
+    watchDecisions(projectDirOf(path.join(this.reviewsDir, "any")), () => {
+      for (const { review } of this.reviews.values()) review.decisionsChanged();
+    });
     process.on("SIGTERM", () => this.stop());
     process.on("SIGINT", () => this.stop());
     const { idleTimeoutMs } = this.opts;
@@ -156,6 +160,7 @@ export class ProjectServer {
     const current = start.reuse ? currentTarget(projectDir) : null;
     const review = current ? path.basename(current) : reviewTarget(start);
     const result = await this.exclusive(review, start.fresh, () => startReview({ ...start, projectDir }));
+    this.reviews.get(review)?.review.roundStarted();
     if (openedBy) await this.open(review, openedBy);
     return { ...result, review };
   }

@@ -173,7 +173,7 @@ export class Explainer {
       if (!body.trim()) throw new Error("the page is empty");
       const dir = path.join(this.opts.reviewDir, job.round, SLICES_DIR);
       mkdirSync(dir, { recursive: true });
-      // The file is the page from here on: the server's watch tells the UI.
+      // The file is the page from here on.
       writeFileSync(path.join(dir, `${job.id}.md`), formatSliceFile({ title: title || job.title || "", question: job.question, refs, body }));
       this.jobs.delete(key(job));
       if (job.asked) this.tellAsked();

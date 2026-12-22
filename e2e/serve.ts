@@ -69,3 +69,9 @@ export async function serveFixture(fixture: string, opts: { keepThreads?: boolea
     throw err;
   }
 }
+
+/** Opens the review again, as `mex serve` does: what was edited in its files by hand shows from then on. */
+export async function reopen(mex: { api: string }): Promise<void> {
+  const res = await fetch(`${mex.api}open`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  if (!res.ok) throw new Error(await res.text());
+}

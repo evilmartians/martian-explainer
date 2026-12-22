@@ -1,16 +1,15 @@
 import type http from "node:http";
 import { tmpdir } from "node:os";
-import { statSync, watch, type FSWatcher } from "node:fs";
+import { statSync } from "node:fs";
 import path from "node:path";
 import type { WebSocket } from "ws";
 import { parseAnchor } from "../core/anchor.ts";
 import { MEDIA_DIR } from "../core/aspect.ts";
-import { BREADCRUMBS_DIR } from "../core/breadcrumbs.ts";
 import { loadDecisions } from "../core/decisions.ts";
 import { imageType } from "../core/image.ts";
 import { ProjectFiles } from "../core/projectFiles.ts";
 import { nameSlices, readProposal } from "../core/proposal.ts";
-import { listRounds, projectDirOf, roundSource, targetKind } from "../core/review.ts";
+import { listRounds, projectDirOf, roundSource, saveAspect, targetKind } from "../core/review.ts";
 import { replyParts, sliceNumber } from "../core/slice.ts";
 import { SliceRenderer, type ParsedPage } from "../core/slicePages.ts";
 import { blobSize, readBlob } from "../core/source.ts";
@@ -77,11 +76,9 @@ export class OpenReview {
    * What they show of the project (the lines of `@code`) is added on every request, so it is never stale.
    */
   private savedSlices = new Map<string, { stamp: number; pages: Promise<ParsedPage[]> }>();
-  // Any change of the review's files is the agent's doing: comments and viewed marks are not watched.
   private agent: AgentWatch;
   private shownAgentState: AgentState;
   private ticker: NodeJS.Timeout;
-  private decisions: { close: () => void } | null;
   private closing = new AbortController();
 
   constructor(opts: OpenReviewOptions) {
@@ -94,16 +91,6 @@ export class OpenReview {
     if (opts.openedBy) this.saved.set(reopened(this.saved.get(), opts.openedBy));
     this.agent = new AgentWatch({ pid: this.saved.get().agentPid });
     this.startSessions();
-    this.target.onChange(() => {
-      this.agent.work();
-      this.savedSlices.clear();
-      this.updates.broadcast("reload", {});
-    });
-    this.target.onSlices(() => {
-      this.savedSlices.clear();
-      this.writeProposed();
-      this.updates.broadcast("slices", {});
-    });
     // Nothing tells the server that the agent has exited or gone silent, so it looks.
     this.shownAgentState = this.agentState();
     this.ticker = setInterval(() => {
@@ -113,7 +100,6 @@ export class OpenReview {
       this.updates.broadcast("threads", {});
     }, 2_000);
     this.ticker.unref();
-    this.decisions = watchDecisions(this.projectDir, () => this.updates.broadcast("decisions", {}));
   }
 
   /**
@@ -125,6 +111,8 @@ export class OpenReview {
     const before = this.saved.get();
     this.saved.set(reopened(before, by));
     this.agent.register(this.saved.get().agentPid);
+    // Whoever opens it may have edited its files by hand.
+    this.contentChanged();
     if (before.finished || SESSION_OPTIONS.some((o) => before[o] !== this.saved.get()[o])) {
       this.stopSessions();
       // Loaded again: the questions left without an answer go to the new sessions.
@@ -132,6 +120,8 @@ export class OpenReview {
       this.comments.clear();
       this.startSessions();
       this.updates.broadcast("slices", {});
+    } else {
+      this.writeProposed();
     }
     this.updates.broadcast("threads", {});
   }
@@ -169,7 +159,7 @@ export class OpenReview {
       // Only of the round being reviewed: a past one is read-only.
       asked: asked?.filter((a) => a.round === round),
       onAsked: (asked) => this.saved.set({ asked: asked.length > 0 ? asked : undefined }),
-      onSaved: () => this.savedSlices.clear(),
+      onSaved: () => this.slicesChanged(),
       onChange: () => {
         if (this.closing.signal.aborted) return;
         this.slicesTimer ??= setTimeout(() => {
@@ -185,6 +175,31 @@ export class OpenReview {
     // The reviewer may comment on the code while the aspects are still being
     // written, so the answerer gets ready at once and not at the first comment.
     this.answerer?.warm(round);
+  }
+
+  /** The files of a round are not what they were: an aspect was written, or there is a new round. */
+  private contentChanged() {
+    this.target.changed();
+    this.savedSlices.clear();
+    this.updates.broadcast("reload", {});
+  }
+
+  /** The slices were named, or one was written. */
+  private slicesChanged() {
+    this.savedSlices.clear();
+    this.updates.broadcast("slices", {});
+  }
+
+  /** A round was started, or its prompt was changed, by the agent. */
+  roundStarted() {
+    this.agent.work();
+    this.contentChanged();
+    this.updates.broadcast("threads", {});
+  }
+
+  /** The decision log was written to. */
+  decisionsChanged() {
+    this.updates.broadcast("decisions", {});
   }
 
   private stopSessions() {
@@ -217,8 +232,6 @@ export class OpenReview {
   close() {
     this.closing.abort();
     this.stopSessions();
-    this.target.close();
-    this.decisions?.close();
     clearInterval(this.ticker);
     if (this.slicesTimer) clearTimeout(this.slicesTimer);
     for (const c of this.comments.values()) c.close();
@@ -358,9 +371,22 @@ export class OpenReview {
       } catch (err) {
         throw new HttpError(409, (err as Error).message);
       }
+      this.agent.work();
       this.writeProposed();
-      this.updates.broadcast("slices", {});
+      this.slicesChanged();
       return json(res, { round, slices: named.slices, unwritten: this.unwritten() });
+    }
+    const aspectMatch = pathname.match(/^\/aspects\/([^/]+)$/);
+    if (req.method === "POST" && aspectMatch) {
+      const { source } = await readJson<{ source: unknown }>(req);
+      this.agent.work();
+      try {
+        const file = saveAspect(this.dir, this.latest(), decodeURIComponent(aspectMatch[1]), typeof source === "string" ? source : "");
+        this.contentChanged();
+        return json(res, { file });
+      } catch (err) {
+        throw err instanceof HttpError ? err : new HttpError(409, (err as Error).message);
+      }
     }
     if (route === "GET /file") {
       // A file of the project, for the pane beside a slice's page; `ProjectFiles` says which may be shown.
@@ -487,29 +513,4 @@ export class OpenReview {
     }
     return false;
   }
-}
-
-/**
- * The agent appends to the decision log while the review is open, and its
- * first decision creates the log directory. So the watch is on `.mex/`, which
- * holds the reviews and always exists here, and reacts only to changes under
- * `breadcrumbs/`. The fixtures' snapshot never changes.
- */
-function watchDecisions(projectDir: string | null, listener: () => void): { close: () => void } | null {
-  if (!projectDir) return null;
-  const mexDir = path.join(projectDir, path.dirname(BREADCRUMBS_DIR));
-  const prefix = path.basename(BREADCRUMBS_DIR);
-  let debounce: NodeJS.Timeout | null = null;
-  const watcher: FSWatcher = watch(mexDir, { recursive: true }, (_event, file) => {
-    // No file name (some platforms): it may be the log, so refetch anyway.
-    if (file && file.toString().split(path.sep)[0] !== prefix) return;
-    if (debounce) clearTimeout(debounce);
-    debounce = setTimeout(listener, 150);
-  });
-  return {
-    close: () => {
-      watcher.close();
-      if (debounce) clearTimeout(debounce);
-    },
-  };
 }

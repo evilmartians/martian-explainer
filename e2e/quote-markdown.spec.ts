@@ -2,6 +2,7 @@ import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
+import { reopen } from "./serve.ts";
 
 // A comment on a passage is on exactly the words selected, whatever markdown they are written in and however
 // often they come in the text. Checked with selections picked at random (from a fixed seed, so a run can be
@@ -167,6 +168,7 @@ async function commentAtRandom(page: Page, holder: ReturnType<Page["locator"]>, 
 test("a comment is on the selected words, whatever markdown they are written in", async ({ page, mex }) => {
   test.setTimeout(120_000);
   await writeFile(path.join(mex.dir, "02/aspects/05-markdown.md"), ASPECT);
+  await reopen(mex);
 
   // The summary, on the main page.
   await page.goto(mex.url);

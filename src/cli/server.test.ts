@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -190,6 +190,40 @@ describe("one server for a project", { concurrency: 4, timeout: 60_000 }, () => 
     assert.deepEqual(await p.wait("one"), { type: "timeout" });
     const nothing = await p.mex(["start", "none"], "");
     assert.deepEqual([nothing.code, /empty diff/.test(nothing.err)], [1, true]);
+  });
+
+  test("aspects and slices are saved by the server, which says what is wrong with them and tells the page", async (t) => {
+    const p = await project();
+    await p.start("one");
+    const { token } = await p.get("server");
+    const page = new WebSocket(`${p.info().url.replace("http", "ws")}api/reviews/one/updates?token=${token}`);
+    t.after(() => page.terminate());
+    const told: string[] = [];
+    page.on("message", (m) => told.push(JSON.parse(String(m)).event));
+    await new Promise((resolve) => page.on("open", resolve));
+
+    const saved = await p.mex(["aspect", "1", "--review", "one"], "# The gist\n\n> It says two.\n\n---\n\nIt said one before.\n");
+    assert.equal(saved.code, 0, saved.err);
+    const file = saved.out.match(/saved (.*\.md)/)![1];
+    assert.match(readFileSync(file, "utf8"), /It said one before/);
+    await until("the news of the aspect", () => told.includes("reload"));
+    const { aspects } = await p.get("reviews/one/review");
+    assert.match(JSON.stringify(aspects), /It said one before/);
+
+    const refused = await p.mex(["aspect", "1", "--review", "one"], "no title\n");
+    assert.equal(refused.code, 1);
+    assert.match(refused.err, /was not saved\. Fix this/);
+    assert.match(readFileSync(file, "utf8"), /It said one before/);
+    assert.match((await p.mex(["aspect", "99", "--review", "one"], "# A\n")).err, /has no aspect 99; its aspects are/);
+    // Several at once, as an agent sends them.
+    const all = await Promise.all(["2", "3", "4"].map((n) => p.mex(["aspect", n, "--review", "one"], `# Title ${n}\n\n> A summary.\n\n---\n\nText ${n}.\n`)));
+    assert.deepEqual(all.map((a) => a.err), ["", "", ""]);
+    assert.deepEqual(readdirSync(path.dirname(file)).filter((f) => f.startsWith(".")), []);
+
+    const named = await p.mex(["slices", "--review", "one"], "# The text\nWhat it says.\n@slice a.txt\n\n# The rest\nWhat else.\n@slice a.txt\n");
+    assert.equal(named.code, 0, named.err);
+    assert.match(named.out, /named 2 slices of round 01/);
+    await until("the news of the slices", () => told.includes("slices"));
   });
 
   test("it stops when no review is used: not while a page is open, and a finished one does not count", async (t) => {

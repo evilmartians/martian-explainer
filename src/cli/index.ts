@@ -4,11 +4,10 @@
 import { parseArgs } from "node:util";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { REVIEWS_DIR, aspectSpecs, currentTarget, listRounds, roundInfo, targetKind, type StartResult } from "../core/review.ts";
-import { checkAspect } from "../core/aspect.ts";
+import { REVIEWS_DIR, currentTarget, listRounds, roundInfo, targetKind, type StartResult } from "../core/review.ts";
 import type { ProposedSlice } from "../core/proposal.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { formatGrill } from "../core/grill/questions.ts";
@@ -236,49 +235,22 @@ async function customize() {
   for (const file of copied) console.log(`Prompt file: ${file}`);
 }
 
-/**
- * Saves an aspect of the latest round from stdin into `aspects/`, after
- * `checkAspect`. Nothing is written when the text breaks the format, so the
- * page never shows a malformed aspect the agent could have fixed.
- */
+/** Saves an aspect of the latest round from stdin (see `saveAspect`). */
 async function aspect(args: string[]) {
   const { values, positionals } = parseArgs({ args, options: { review: { type: "string" } }, allowPositionals: true });
   const [name] = positionals;
   if (!name || positionals.length > 1) fail("mex aspect: the aspect number is required, its text goes to stdin");
-  const dir = reviewDir(values.review);
-  const round = listRounds(dir).at(-1);
-  if (!round) fail(`mex aspect: no round in ${dir} (run \`mex start\` first)`);
-  const roundDir = path.join(dir, round);
-  const specs = aspectSpecs(await readFile(path.join(roundDir, "aspects.md"), "utf8").catch(() => ""));
-  const wanted = name.replace(/\.md$/, "");
-  const spec = /^\d+$/.test(wanted) ? specs[Number(wanted) - 1] : specs.find((s) => s.file === `${wanted}.md`);
-  if (!spec) fail(`mex aspect: round ${round} has no aspect ${name}; its aspects are:\n${specs.map((s) => `  ${s.file}`).join("\n")}`);
-  const source = await readStdin();
-  if (!source.trim()) fail("mex aspect: empty text on stdin");
-  const problems = checkAspect(source);
-  if (problems.length > 0) {
-    fail(`mex aspect: ${spec.file} was not saved. Fix this and run the command again:\n${problems.map((p) => `- ${p}`).join("\n")}`);
-  }
-  const target = path.join(roundDir, "aspects", spec.file);
-  await mkdir(path.dirname(target), { recursive: true });
-  // Written whole, so the page never picks up half an aspect.
-  const tmp = path.join(path.dirname(target), `.${spec.file}.tmp`);
-  await writeFile(tmp, source.endsWith("\n") ? source : source + "\n");
-  await rename(tmp, target);
-  console.log(`mex: saved ${target}`);
+  const { file } = await send<{ file: string }>(values.review, `/aspects/${encodeURIComponent(name)}`, { source: await readStdin() }).catch((err) => fail(`mex aspect: ${err.message}`));
+  console.log(`mex: saved ${file}`);
 }
 
 /**
- * Names the slices of the latest round, from stdin (see `parseProposal`), into its `slices.json`:
- * the server sees the file and has each slice written. Once per round: the slices are being
- * written from that moment, and the reviewer may be reading them.
+ * Names the slices of the latest round, from stdin (see `parseProposal`): the server has each of them
+ * written from that moment, and the reviewer may be reading them, so it is done once per round.
  */
 async function slices(args: string[]) {
   const { values } = parseArgs({ args, options: { review: { type: "string" } } });
-  const dir = reviewDir(values.review);
-  const round = listRounds(dir).at(-1);
-  if (!round) fail(`mex slices: no round in ${dir} (run \`mex start\` first)`);
-  const { slices: named, unwritten } = await send<{ slices: ProposedSlice[]; unwritten?: string }>(values.review, "/slices/named", { source: await readStdin() }).catch((err) =>
+  const { round, slices: named, unwritten } = await send<{ round: string; slices: ProposedSlice[]; unwritten?: string }>(values.review, "/slices/named", { source: await readStdin() }).catch((err) =>
     fail(`mex slices: nothing was saved. ${err.message}`),
   );
   console.log(`mex: named ${named.length} slices of round ${round}:`);

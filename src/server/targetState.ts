@@ -1,13 +1,6 @@
-import { watch, type FSWatcher } from "node:fs";
-import path from "node:path";
-import { PROPOSAL_FILE } from "../core/proposal.ts";
 import { loadRound, type LoadedRound } from "../core/review.ts";
-import { SLICES_DIR } from "../core/slice.ts";
 import { highlightFile } from "../core/highlight.ts";
-import { THREADS_FILE } from "../core/threads.ts";
-import { VIEWED_FILE } from "../core/viewed.ts";
 import type { Review, Source } from "../core/types.ts";
-import { STATE_FILE } from "./reviewState.ts";
 
 /** A loaded round and the highlighted new versions of its files shown so far, by diff and path. */
 interface CachedRound extends LoadedRound {
@@ -15,43 +8,20 @@ interface CachedRound extends LoadedRound {
 }
 
 /**
- * Caches parsed rounds, with the new versions of their files, and
- * invalidates them when anything in the target directory changes (a new
- * round included). Thread and viewed files are not content: their changes
- * reach the UI as `threads` and `viewed` events; the slices have listeners
- * of their own.
+ * Caches parsed rounds, with the new versions of their files, until the
+ * content of one changes (`changed`). Threads, viewed marks and slices are
+ * not part of a `Review`.
  */
 export class TargetState {
   private cached = new Map<string, Promise<CachedRound>>();
-  private listeners: Array<() => void> = [];
-  private sliceListeners: Array<() => void> = [];
-  private debounce: NodeJS.Timeout | null = null;
-  private slicesDebounce: NodeJS.Timeout | null = null;
   private dir: string;
-  private watcher: FSWatcher;
 
   constructor(dir: string) {
     this.dir = dir;
-    // Recursive watch is supported on macOS and on Linux since Node 20.
-    this.watcher = watch(dir, { recursive: true }, (_event, file) => {
-      const name = file ? path.basename(file.toString()) : "";
-      if (name.startsWith(STATE_FILE) || name === THREADS_FILE || name === VIEWED_FILE) return;
-      // The slices are not part of the `Review`: naming them or writing one loads nothing again.
-      if (file?.toString().split(path.sep)[1] === SLICES_DIR || name === PROPOSAL_FILE) {
-        if (this.slicesDebounce) clearTimeout(this.slicesDebounce);
-        this.slicesDebounce = setTimeout(() => this.sliceListeners.forEach((l) => l()), 150);
-        return;
-      }
-      this.cached.clear();
-      if (this.debounce) clearTimeout(this.debounce);
-      this.debounce = setTimeout(() => this.listeners.forEach((l) => l()), 150);
-    });
   }
 
-  close() {
-    this.watcher.close();
-    if (this.debounce) clearTimeout(this.debounce);
-    if (this.slicesDebounce) clearTimeout(this.slicesDebounce);
+  changed() {
+    this.cached.clear();
   }
 
   async get(round: string, full: boolean): Promise<Review> {
@@ -86,16 +56,8 @@ export class TargetState {
     if (!loaded) {
       loaded = loadRound(this.dir, round, { full }).then((r) => ({ ...r, highlighted: new Map() }));
       this.cached.set(key, loaded);
+      loaded.catch(() => this.cached.delete(key));
     }
     return loaded;
-  }
-
-  onChange(listener: () => void) {
-    this.listeners.push(listener);
-  }
-
-  /** The slices were named, or one was written, edited or removed. */
-  onSlices(listener: () => void) {
-    this.sliceListeners.push(listener);
   }
 }

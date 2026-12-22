@@ -1,7 +1,7 @@
 import path from "node:path";
 import { readFile, writeFile } from "node:fs/promises";
 import { test as base, expect } from "@playwright/test";
-import { ROOT, serveFixture, type Served } from "./serve.ts";
+import { ROOT, serveFixture, type Served, reopen } from "./serve.ts";
 
 // Slices: the change is reviewed in full or by parts of it. "+" opens a dialog for a
 // question, and the agent answers it with a slice: a page of its own, shown while it is
@@ -70,10 +70,11 @@ test("a question asked with + gets a page, shown while it is written, with the c
   await page.locator(".aspect-text a", { hasText: "the rest" }).click();
   await expect(page).toHaveURL(new RegExp(`/slices/${ID}#the-row$`));
 
-  // The page is a file of the round: edited by hand, it changes in the browser.
+  // The page is a file of the round: edited by hand, it changes in the browser when the review is opened again.
   const file = path.join(mex.dir, "02", "slices", `${ID}.md`);
   expect(await readFile(file, "utf8")).toMatch(/^# Cancelling orders\n\n> How is an order cancelled\?\n\n@slice src\/api\/orders\.ts\n\nAn order is cancelled/);
   await writeFile(file, "# Edited\n\n> How is an order cancelled?\n\nBy hand.\n");
+  await reopen(mex);
   await expect(page.locator("h1")).toHaveText("Edited");
   await expect(page.locator(".aspect-text")).toHaveText("By hand.");
   // Without `@slice` lines it is its text alone: the Code tab is there, and leads nowhere.
@@ -114,6 +115,7 @@ test("the slices the agent named are written, and what they leave out of the cha
     { id: "s02-the-row", title: "The row", question: "The button.\n@slice src/ui/OrderRow.tsx:6-7" },
   ];
   await writeFile(path.join(mex.dir, "02", "slices.json"), JSON.stringify({ slices }));
+  await reopen(mex);
   await expect(tab(page).locator(".slice-title")).toHaveText(["The API", "The row", "Other"]);
   await expect(ribbon(page).locator(".slice-done")).toHaveCount(0);
 
@@ -185,6 +187,7 @@ test("mex slices names them through the server: after a slice that is being writ
   expect((await refused.json()).error).toMatch(/follow-up round/);
   const meta = path.join(mex.dir, "02", "review.json");
   await writeFile(meta, JSON.stringify({ ...JSON.parse(await readFile(meta, "utf8")), kind: "full", since: undefined }));
+  await reopen(mex);
   const named = await post("slices/named", { source });
   expect((await named.json()).slices.map((s: { id: string }) => s.id)).toEqual(["s02-the-row", "s03-the-rest-of-the-row"]);
   const again = await post("slices/named", { source });

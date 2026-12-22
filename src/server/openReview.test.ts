@@ -56,13 +56,13 @@ test("closing a review answers the `mex wait` that waits on it", async () => {
   stop();
 });
 
-test("a closed review leaves no watch and no timer behind", async () => {
+test("an open review holds no watch on its files, and a closed one no timer", async () => {
   const dir = await reviewDir("a");
-  // Unref'd timers are not in this list; a watch is, and it is what would keep reading the disk.
+  // Unref'd timers are not in this list; a watch is.
   const running = () => process.getActiveResourcesInfo().filter((r) => /FSEvent|Timeout/.test(r)).length;
   const before = running();
   const review = new OpenReview({ reviewDir: dir });
-  assert.ok(running() > before);
+  assert.equal(running(), before);
   review.close();
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(running(), before);

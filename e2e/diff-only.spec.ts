@@ -1,6 +1,7 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test } from "./fixtures.ts";
+import { reopen } from "./serve.ts";
 
 // A diff-only round (`mex start --diff-only`) has no aspects: the review is
 // its Code page. The fixture's live round is made one after the server has
@@ -12,6 +13,7 @@ test("a diff-only round has a disabled Review tab and its main page leads to the
   await rm(path.join(round, "aspects"), { recursive: true });
   await rm(path.join(round, "aspects.md"));
   await writeFile(path.join(round, "review.json"), JSON.stringify({ ...meta, diffOnly: true }));
+  await reopen(mex);
 
   await page.goto(mex.url);
   const tab = page.locator(".topbar-nav > *").first();
