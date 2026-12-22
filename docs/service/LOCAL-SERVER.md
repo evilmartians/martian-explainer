@@ -1,0 +1,136 @@
+# Plan: one server for local mex
+
+The first part of the [order of work](SERVICE.md#order-of-work): local mex gets one server per project folder that serves all its reviews and is the only writer of their files. What it should become is in [ARCHITECTURE.md](ARCHITECTURE.md#local-mex); this is how to get there from today's code.
+
+**Done when:**
+
+- Two reviews and a grill in one project are open at the same time, on one port, and finishing one leaves the others alone.
+- Killing the server at any moment loses no comment, no question for a slice and no final note; the next `mex` command brings everything back at the same address.
+- No `mex` command writes a file of a review itself.
+- `mex start` from another build replaces the server, and the old session is told to restart.
+
+**Not in this part:** splitting `src/core` from the disk and git, the `Host` interface, one job runner with "Retry" for answers, `mex wait` without polling, names on comments. Files stay in `src/server` and `src/cli` until the engine is split out.
+
+This changes the proposed order in one point: `core` is separated from the disk after the server, not before. The server decides who writes what, and splitting first would mean cutting the same functions twice.
+
+## What in today's code shapes the plan
+
+| Today | Why it matters |
+| --- | --- |
+| `startServer` (`src/server/index.ts`) is one closure over one review: comments, answerer, explainer, timers, routes | It has to become an object, one per open review, before a server can hold several |
+| "Finished" is only in memory (`Comments.finished`, `finish`); `threads.json` has just the note | The server used to end with the review. Now a restart would reopen a finished review and lose the event for the agent |
+| Questions asked with "+" are only in memory (`Explainer.jobs`) until their slice is written | A restart loses them. Named slices are safe: they are in `slices.json` |
+| Which agent runs the review, its process, and the models from `MEX_ANSWER_MODEL` and `MEX_EXPLAIN_MODEL` belong to the server process | They belong to a review: one may be run by Claude and another by Codex |
+| `finish()` stops the answerer and explainer for good | A review that is opened again needs new ones |
+| `mex aspect` and `mex wait` without `--review` use the last started review (`.mex/reviews/current`) | With two reviews open, the first session would save its aspects into the second review. It can happen today too |
+| Pages use absolute addresses: `/api/...`, `/code`, `MEDIA_URL`, the file links from `slicePages.ts` | All of them need the review in front |
+| `evals/container/run.sh` ends when the server goes away | The server no longer goes away at the finish |
+| End-to-end tests, `dev:server` and the screenshots serve a folder outside `.mex/reviews` | They need a way to point the server at another folder of reviews |
+| Every open page holds a connection for live updates (`EventSource`), and browsers allow about six connections to one address over plain HTTP | Reviews would share the six. With six pages open, every tab stops responding |
+| Aspects and comments become HTML with nothing sanitized | One script in one review could reach every review and the project's files |
+
+## Files and addresses
+
+All under `.mex/reviews/`, which git already ignores:
+
+| File | Holds |
+| --- | --- |
+| `server.json` | `port`, `pid`, `url`, `build`. Kept after the server stops, so the next one takes the same port |
+| `server.lock` | Held while a server is being started or replaced |
+| `<review>/state.json` | The agent and its process, the models, whether the review is finished and whether the agent has taken it, questions waiting for a slice, a grill's "Find more questions" |
+
+`threads.json`, `viewed.json`, the rounds and `current` stay as they are, so existing reviews still open.
+
+| Address | What |
+| --- | --- |
+| `/reviews/<review>/…` | The pages of a review: today's paths behind a prefix, `?round=` included |
+| `/api/reviews/<review>/…` | Today's routes behind a prefix, with their names unchanged for now |
+| `POST /api/reviews`, `POST /api/grills` | Start a round, start a grill |
+| `GET /api/server`, `POST /api/server/stop` | Build, project folder and open reviews; stop |
+| `/api/reviews/<review>/updates` | Live updates, over a WebSocket from step 5 on |
+| `/` | Goes to the review started last. A list of all reviews can come later |
+
+## Steps
+
+Each step is one branch that leaves mex working. Steps 1 to 4 can be released one by one; 5 to 7 go out together.
+
+### 1. Sanitize HTML
+
+- In `src/core/aspect.ts`, for aspects, slices, comments and grills alike: raw HTML in Markdown is shown as text, except `<br>`; links keep only `http`, `https`, `mailto`, `#` and relative addresses, images only `http`, `https` and relative ones. No new dependency: the HTML that mex adds itself comes from our own renderers and is not affected.
+- The server refuses a `POST` that the browser marks as coming from another site (`Sec-Fetch-Site` is present and is neither `same-origin` nor `none`). Comparing `Origin` with `Host` would break forwarded ports in dev containers.
+
+**Tests:** scripts, event attributes and `javascript:` links in each kind of text; item lists, likelihood marks, tables, diagrams and media unchanged; a cross-site `POST` gets 403 and the CLI's still works.
+
+### 2. A review becomes an object
+
+- Move everything `startServer` keeps for one review into a class `OpenReview` (`src/server/openReview.ts`): `TargetState`, comments by round, the answerer, the explainer, `AgentWatch`, the timers, the updates and the routes.
+- It gets `handle(req, res, path)`, `close()`, which also ends its file watches and timers, and `inUse()`, which says why the server must stay.
+- `startServer` keeps the port, the static files and signals, and holds one `OpenReview`.
+
+No behaviour changes. **Tests:** all existing ones pass untouched; new: two `OpenReview`s in one process do not see each other's comments, and a closed one leaves no timer or watch.
+
+### 3. Nothing important only in memory
+
+- Add `state.json`, written whole through a temporary file and a rename.
+- `mex wait` on a finished review returns the `finished` event every time, so an agent that was cut off can ask again.
+- Questions asked with "+" are saved before writing starts and removed when the slice is saved. After a restart they are written again, like the named ones.
+- Opening a finished review again (`mex start`, also when nothing changed) clears "finished" and starts a new answerer and explainer.
+
+**Tests:** kill the server with `SIGKILL` while an answer and a slice are being written, after a comment, after "Finish review" before and after the agent took it, and after "Find more questions"; start it again and compare.
+
+### 4. The review in the address
+
+- The server routes `/api/reviews/<review>/…`; an unknown review gets 404.
+- The UI reads the review from the address, gives the router its `base`, and builds every request with one helper. Code that looks at `location.pathname` (`App.tsx`, `slices.tsx`, `threadFocus.ts`, `Details.tsx`) uses the path without the base.
+- `core` takes the prefix for media and file links as an argument instead of the constant `MEDIA_URL`, for comments too.
+- `mex start` prints the new address. The server still serves one review.
+
+**Tests:** the end-to-end tests run on the new addresses; reloading each kind of page, links to files, sections and images, and past rounds.
+
+### 5. One server for the project
+
+- **Finding it:** the CLI reads `server.json` and asks `GET /api/server`. It counts as ours only when it answers with this project's folder, since a process id or a port may belong to something else by now. Without one, the CLI takes the lock, starts a server and waits for the answer. A lock whose owner is gone is taken over.
+- **The port:** `--port` or `MEX_PORT`, else the one in `server.json`, else a free one. A remembered port that is taken is replaced; a requested one fails.
+- **Opening:** reviews open on first use. `mex start` and `mex grill` go through the API from this step on, because `--fresh` deletes a folder whose threads the server holds in memory. The server closes that review, runs `startReview` or `startGrill` as they are, and opens it again. A piped diff travels in the request.
+- **Stopping:** after 30 minutes with no page open on an unfinished review, no `mex wait` in the last 90 seconds, and no slice or answer being written. The five-minute stop after the finish is gone, and `mex stop` stops the whole server and names the reviews that were open.
+- **Live updates over a WebSocket,** which has a separate and much higher limit. Each page keeps a connection of its own, so the server still knows which reviews have a page open. The events stay the same; only `src/ui/events.ts` and `SseHub` change. The server side uses the `ws` package, bundled into `dist/cli.js`. The page reconnects by itself, waiting longer after each failure, and loads its data again once connected, since it may have missed events. Vite's proxy has to pass WebSockets on for `pnpm run dev`.
+- **Who may connect:** browsers let any website open a WebSocket to localhost, so the server refuses one that comes from another site, by the rule of step 1. Otherwise a website could read the reviews.
+- **Which review:** `--review` takes the name or the folder. `mex start` prints the name, and the skills pass `--review` in every command, as the grill already does. `current` is left for typing commands by hand.
+- **Skills:** no `mex stop` after the finish, in `src/skills/mex.md`, the grill and the sandbox notes; then `pnpm run build:skills`.
+- **Page texts:** a finished review no longer says that the server is closing. After a restart the page reconnects and loads its data again.
+- **Around it:** `--reviews-dir`, for tests, `dev:server` and screenshots; `evals/container/run.sh` ends when the agent does.
+
+**Tests:** two reviews and a grill at once; finishing one; two `mex start` at the same moment give one server; a stale `server.json`, a taken port and a stale lock; `--fresh` with the page open; each reason to stay alive, with a short timeout; eight pages open and a comment posted from the last one; a page that missed events while the server was replaced; a WebSocket from another site is refused.
+
+### 6. The CLI writes nothing
+
+- `mex aspect`, `mex slices` and `mex threads` go through the API. `checkAspect` runs in the server, and its problems reach the agent in the same words as today.
+- Changes to one review run one after another, so a new round cannot appear in the middle of saving an aspect.
+- The server knows its own writes and announces them itself. The watch on a review's folder goes; the one on `.mex/breadcrumbs` stays, once for the project.
+- One exception: the agent still puts screenshots into `media/` itself. They show up with the aspect that uses them, which is saved after them.
+
+**Tests:** a rejected aspect saves nothing; "agent is working" follows the API calls; no write to `.mex/reviews` is left in `src/cli`, apart from `server.json` and the lock.
+
+### 7. Different builds
+
+- The build is a hash of `dist/cli.js` and `dist/ui/index.html`, whose asset names change with the UI. It needs no build step and also tells uncommitted builds apart. Run from source, it is `source`.
+- The server takes its hash once, when it starts. Every CLI request carries the CLI's.
+- `mex start`, `mex grill` and `mex serve` replace a server of another build, under the lock and on the same port. Other commands get a refusal: "mex was updated, restart your agent session". A `mex wait` whose connection breaks checks the build before it says anything else.
+- A page that reconnects to another build reloads itself, but not while a comment is being typed.
+
+**Tests:** two builds in one project; an old `mex wait` running during the replacement; the port stays.
+
+## Checking the whole
+
+Besides `pnpm run typecheck`, `pnpm test` and `pnpm run test:e2e` at every step, before the release:
+
+- A real review from start to made changes in Claude Code and in Codex, both at once in one project.
+- A pull request review with `--fresh`, a second round, and a rerun.
+- A dev container with a fixed `MEX_PORT`.
+- Windows: starting, stopping and replacing the server. It has no signals to rely on, which is why stopping goes through the API.
+
+## Risks
+
+- **The server inherits the environment of whoever starts it.** Sessions for a later review run with the first terminal's `PATH` and login. Models are saved with the review, but credentials are not, and will not be written to disk.
+- **Servers of the previous version** keep running until they time out, and write the same files. Reviews should be finished before updating; the release notes say so.
+- **One crash now takes down every open review.** Step 3 makes that a reconnect instead of a loss, so it must not be cut short.

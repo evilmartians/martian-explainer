@@ -102,7 +102,7 @@ One server serves many reviews, so the review is part of every address _(propose
 | Address | Purpose |
 | --- | --- |
 | `GET /api/reviews/:review` | The review and a round of it: pages, diff, rounds |
-| `GET /api/reviews/:review/updates` | Live updates (server-sent events) |
+| `GET /api/reviews/:review/updates` | Live updates (WebSocket) |
 | `…/threads`, `…/threads/:id/messages` | Read, start and continue threads |
 | `…/jobs`, `…/jobs/:id/retry`, `…/jobs/:id/result` | Ask for a slice, retry, hand in a text from outside |
 | `…/viewed` | The viewed marks of the current actor |

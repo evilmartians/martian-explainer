@@ -129,8 +129,8 @@ Decided: local mex ships first, in several releases, and the app follows on the 
 
 ### Local mex
 
-1. Separate `core` from disk and git, and sanitize rendered HTML.
-2. Move to one server per project that is the only writer, with the CLI going through its API.
+1. Sanitize rendered HTML and move to one server per project that is the only writer, with the CLI going through its API. The steps are in [LOCAL-SERVER.md](LOCAL-SERVER.md).
+2. Separate `core` from disk and git.
 3. Put aspects, slices and answers on one job runner, with "Retry".
 4. Replace the polling in `mex wait`.
 5. Publish `core`, `engine` and `ui` as a versioned package.
