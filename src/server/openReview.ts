@@ -2,6 +2,7 @@ import type http from "node:http";
 import { tmpdir } from "node:os";
 import { statSync, watch, type FSWatcher } from "node:fs";
 import path from "node:path";
+import type { WebSocket } from "ws";
 import { parseAnchor } from "../core/anchor.ts";
 import { MEDIA_DIR } from "../core/aspect.ts";
 import { BREADCRUMBS_DIR } from "../core/breadcrumbs.ts";
@@ -27,26 +28,14 @@ import { grillRoute } from "./grill/routes.ts";
 import { json, readJson, requireText, serveMedia } from "./http.ts";
 import { SavedState, type OpenedBy, type ReviewState } from "./reviewState.ts";
 import { TargetState } from "./targetState.ts";
-import { SseHub } from "./updates.ts";
+import { Updates } from "./updates.ts";
 
 export interface OpenReviewOptions {
   /** Target directory: the rounds of one review (`.mex/reviews/<target>`). */
   reviewDir: string;
   /** Somebody opens the review (see `open`). Absent: it goes on as `state.json` has it. */
   openedBy?: OpenedBy;
-  /** See `FINISH_GRACE_MS`; shorter in tests. */
-  finishGraceMs?: number;
-  /** The review is finished and the agent will not come to stop the server. */
-  onAbandoned?: () => void;
 }
-
-/**
- * After "Finish review" the agent takes the `finished` event and runs `mex stop`.
- * When no `mex wait` has taken the event for this long, nobody will, and the
- * server closes itself. Long enough for an agent that is in the middle of
- * answering a comment or of writing an aspect to come back to `mex wait`.
- */
-const FINISH_GRACE_MS = 5 * 60_000;
 
 /** A slice being written reaches the UI at most this often. */
 const SLICE_DRAFT_INTERVAL_MS = 400;
@@ -74,7 +63,7 @@ export class OpenReview {
   /** A target is a review or a grill (`/mex:grill`, see server/grill/) for good. */
   private grill: boolean;
   private target: TargetState;
-  private updates = new SseHub();
+  private updates = new Updates();
   private comments = new Map<string, Comments>();
   private saved: SavedState;
   private answerer: Answerer | null = null;
@@ -117,15 +106,8 @@ export class OpenReview {
     });
     // Nothing tells the server that the agent has exited or gone silent, so it looks.
     this.shownAgentState = this.agentState();
-    /** When the review was last seen unfinished, or loaded. */
-    let since = Date.now();
     this.ticker = setInterval(() => {
       const now = this.agentState();
-      // The agent that would run `mex stop` has exited, or never came for the event. Looked at
-      // on every tick and not once at the finish: the agent may exit, or prove to be alive, after it.
-      const { finished } = this.saved.get();
-      if (finished && (this.agent.exited() || (!finished.taken && Date.now() - since > (opts.finishGraceMs ?? FINISH_GRACE_MS)))) return opts.onAbandoned?.();
-      if (!finished) since = Date.now();
       if (now === this.shownAgentState) return;
       this.shownAgentState = now;
       this.updates.broadcast("threads", {});
@@ -211,9 +193,24 @@ export class OpenReview {
     this.answerer = this.explainer = null;
   }
 
-  /** Why the server has to stay up for this review; undefined when nobody needs it. */
+  /** Why the review has to stay open; undefined when nobody needs it. */
   inUse(): string | undefined {
-    return this.updates.size > 0 ? "a page is open" : undefined;
+    if (this.finished()) return undefined;
+    if (this.updates.size > 0) return "a page is open";
+    if (listRounds(this.dir).length > 0 && this.live().agentWaiting()) return "the agent is waiting for comments";
+    if (this.answerer?.working()) return "a comment is being answered";
+    if (this.explainer?.working()) return "a slice is being written";
+  }
+
+  /** "Finish review" was pressed, and nobody has opened the review since. */
+  finished(): boolean {
+    return !!this.saved.get().finished;
+  }
+
+  /** A page of the review is open: it hears of every change. */
+  connect(page: WebSocket) {
+    if (this.closing.signal.aborted) return page.close(1001);
+    this.updates.add(page);
   }
 
   /** Ends all that runs for the review: sessions, watches, timers, and the requests that wait. */
@@ -339,7 +336,6 @@ export class OpenReview {
       if (result !== undefined) return json(res, result);
     }
     if (route === "GET /review") return json(res, await this.target.get(this.roundParam(url), full));
-    if (route === "GET /updates") return this.updates.subscribe(req, res);
     if (route === "GET /decisions") return json(res, await loadDecisions(this.dir, this.roundParam(url)));
     if (route === "GET /slices") return json(res, await this.slices(this.roundParam(url)));
     if (route === "POST /slices" || (req.method === "POST" && retryMatch)) {
@@ -454,11 +450,9 @@ export class OpenReview {
       this.answerer?.stop();
       this.explainer?.stop();
       this.updates.broadcast("slices", {});
-      // The agent that takes the `finished` event runs `mex stop`; the interval above closes the server when there is none.
       return json(res, { ok: true });
     }
-    if (route === "POST /agent") {
-      // `mex serve` found this server running.
+    if (route === "POST /open") {
       this.open(await readJson<OpenedBy>(req));
       return json(res, { ok: true });
     }

@@ -1,8 +1,10 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { IDEA_FILE, grillDir, startGrill } from "../core/grill/start.ts";
-import { targetKind } from "../core/review.ts";
+import { IDEA_FILE, type GrillStart } from "../core/grill/start.ts";
 import { grillStatus, parseQuestion, type NewGrillQuestion } from "../core/grill/questions.ts";
+import type { OpenedBy, StartGrillRequest, Started } from "../server/index.ts";
+import type { ServerInfo } from "../server/serverInfo.ts";
+import { ask } from "./server.ts";
 
 /** The commands of a grill (`/mex:grill`, experimental), for `mex` with no arguments. */
 export const GRILL_USAGE = `Grill (experimental): the open questions about an idea, answered before it is built
@@ -18,12 +20,14 @@ export const GRILL_USAGE = `Grill (experimental): the open questions about an id
 export interface Cli {
   readStdin: () => Promise<string>;
   fail: (message: string) => never;
-  /** The running server of the current target, or of `--review`. */
-  requireServer: (review: string | undefined) => Promise<{ api: string }>;
-  /** The running server of a target directory, if there is one. */
-  runningServer: (reviewDir: string) => Promise<{ url: string } | null>;
-  /** `mex serve` with these arguments. */
-  serve: (args: string[]) => Promise<void>;
+  /** Asks the server for a route of a review; throws with the reason when it says no. */
+  send: <T>(review: string | undefined, route: string, body?: unknown) => Promise<T>;
+  /** The server of the project, started when it is not running. */
+  projectServer: () => Promise<ServerInfo>;
+  /** What the server is told of who opens the grill. */
+  openedBy: (agent: string | undefined) => OpenedBy;
+  /** Prints where the page is, after `label`, and opens it. */
+  show: (server: ServerInfo, dir: string, open: boolean, label?: string) => void;
   /** The value of `--agent` checked, with `auto` resolved to the agent that runs the command. */
   agentOption: (command: string, value: string | undefined) => string | undefined;
 }
@@ -53,13 +57,9 @@ async function grill(args: string[], cli: Cli) {
   if (!subject) cli.fail("mex grill: the subject (the idea in a line) is required");
   const agent = cli.agentOption("grill", values.agent);
   if (!values.serve && (values.agent || !values.open)) cli.fail("mex grill: --agent and --no-open go with --serve");
-  // A server still running on the grill would write its questions over the new ones at the next click in its page.
-  const saved = grillDir({ projectDir: process.cwd(), subject, name: values.name });
-  if (targetKind(saved) === "review") cli.fail(`mex grill: ${saved} is a review, not a grill`);
-  if (values.fresh && (await cli.runningServer(saved))) cli.fail(`mex grill: this grill is open in a running server. Stop it first (\`mex stop --review ${saved}\`), then start over.`);
-  const result = await startGrill({ projectDir: process.cwd(), subject, name: values.name, idea: await cli.readStdin(), fresh: values.fresh }).catch((err) =>
-    cli.fail(`mex grill: ${err.message}`),
-  );
+  const project = await cli.projectServer();
+  const request: StartGrillRequest = { subject, name: values.name, idea: await cli.readStdin(), fresh: values.fresh, openedBy: values.serve ? cli.openedBy(agent) : undefined };
+  const result = await ask<Started<GrillStart>>(project, "/api/grills", request).catch((err) => cli.fail(`mex grill: ${err.message}`));
   // What every later command takes as `--review`: a grill is not the project's current target, a review may be open next to it.
   console.log(`Grill directory: ${result.targetDir}`);
   if (result.reopened) {
@@ -70,9 +70,7 @@ async function grill(args: string[], cli: Cli) {
     console.log("New: no questions yet. Add each with `mex question`.");
   }
   if (!values.serve) return;
-  // The URL comes last, so it is the line the agent reports to the user.
-  process.stdout.write("Grill UI: ");
-  await cli.serve(["--review", result.targetDir, ...(agent ? ["--agent", agent] : []), ...(values.open ? [] : ["--no-open"])]);
+  cli.show(project, result.targetDir, values.open, "Grill UI: ");
 }
 
 /** Adds an open question to the running grill, from stdin (see `parseQuestion`). */
@@ -84,12 +82,6 @@ async function question(args: string[], cli: Cli) {
   } catch (err) {
     cli.fail(`mex question: not added, ${(err as Error).message}`);
   }
-  const { api } = await cli.requireServer(values.review);
-  const res = await fetch(`${api}/grill/questions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...parsed, by: "agent" }),
-  });
-  if (!res.ok) cli.fail(`mex question: ${(await res.json()).error ?? res.status}`);
-  console.log(`mex: added question ${(await res.json()).id}`);
+  const { id } = await cli.send<{ id: number }>(values.review, "/grill/questions", { ...parsed, by: "agent" }).catch((err) => cli.fail(`mex question: ${err.message}`));
+  console.log(`mex: added question ${id}`);
 }

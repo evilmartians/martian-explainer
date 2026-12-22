@@ -1,35 +1,49 @@
-import type http from "node:http";
+import type { WebSocket } from "ws";
 
-/** The open pages of a review, told of every change (server-sent events). */
-export class SseHub {
-  private clients = new Set<http.ServerResponse>();
+/** A page that has not answered for this long is gone. */
+const PING_MS = 25_000;
+
+/** The open pages of a review, each told of every change over a WebSocket of its own. */
+export class Updates {
+  private pages = new Map<WebSocket, { answered: boolean }>();
+  private ping: NodeJS.Timeout | null = null;
 
   get size() {
-    return this.clients.size;
+    return this.pages.size;
   }
 
-  subscribe(req: http.IncomingMessage, res: http.ServerResponse) {
-    res.writeHead(200, {
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
-      Connection: "keep-alive",
-    });
-    res.write("event: hello\ndata: {}\n\n");
-    this.clients.add(res);
-    const ping = setInterval(() => res.write(": ping\n\n"), 25_000);
-    req.on("close", () => {
-      clearInterval(ping);
-      this.clients.delete(res);
-    });
+  add(page: WebSocket) {
+    const state = { answered: true };
+    this.pages.set(page, state);
+    page.on("pong", () => (state.answered = true));
+    page.on("close", () => this.remove(page));
+    page.on("error", () => page.terminate());
+    this.ping ??= setInterval(() => {
+      for (const [p, s] of this.pages) {
+        if (!s.answered) p.terminate();
+        s.answered = false;
+        p.ping();
+      }
+    }, PING_MS);
   }
 
-  /** Ends the pages' connections. */
-  close() {
-    for (const c of this.clients) c.end();
+  private remove(page: WebSocket) {
+    this.pages.delete(page);
+    if (this.pages.size > 0 || !this.ping) return;
+    clearInterval(this.ping);
+    this.ping = null;
   }
 
   broadcast(event: string, data: unknown) {
-    const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-    for (const c of this.clients) c.write(payload);
+    const message = JSON.stringify({ event, data });
+    for (const page of this.pages.keys()) page.send(message);
+  }
+
+  /** Lets the pages go; they connect again on their own. */
+  close() {
+    for (const page of this.pages.keys()) {
+      page.close(1001);
+      this.remove(page);
+    }
   }
 }

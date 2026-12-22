@@ -20,28 +20,30 @@ export interface Served {
 
 /**
  * Starts the built `mex serve` on a copy of a fixture directory, so nothing
- * the server writes lands in the repository. Files a running server leaves in
- * a fixture (`server.json` would make `serve` think it is already running,
- * `viewed.json`) are not copied. Earlier rounds always keep their comments;
+ * the server writes lands in the repository. The copy has a directory of
+ * reviews to itself, and so a server of its own. Files a server leaves in a
+ * fixture (`state.json`, `viewed.json`) are not copied. Earlier rounds always keep their comments;
  * the live round keeps them only with `keepThreads`. With `agent` the server
  * has an agent to write the slices: `fake-agent/claude`,
  * found first on its PATH.
  */
 export async function serveFixture(fixture: string, opts: { keepThreads?: boolean; agent?: boolean } = {}): Promise<Served> {
-  const dir = await mkdtemp(path.join(tmpdir(), "mex-fixture-"));
-  await cp(fixture, dir, { recursive: true, filter: (src) => !/(^|\/)(server|viewed)\.json$/.test(src) });
+  const reviewsDir = await mkdtemp(path.join(tmpdir(), "mex-fixture-"));
+  const dir = path.join(reviewsDir, path.basename(fixture));
+  await cp(fixture, dir, { recursive: true, filter: (src) => !/(^|\/)(server|viewed|state)\.json$/.test(src) });
   if (!opts.keepThreads) {
     const rounds = (await readdir(dir)).filter((name) => /^\d+$/.test(name)).sort();
     await rm(path.join(dir, rounds.at(-1)!, "threads.json"), { force: true });
   }
 
-  const server = spawn(process.execPath, [CLI, "serve", "--foreground", "--no-open", "--review", dir, "--port", "0", ...(opts.agent ? ["--agent", "claude"] : [])], {
+  const server = spawn(process.execPath, [CLI, "serve", "--foreground", "--no-open", "--review", dir, ...(opts.agent ? ["--agent", "claude"] : [])], {
     stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, PATH: `${path.join(ROOT, "e2e/fake-agent")}${path.delimiter}${process.env.PATH}` },
+    env: { ...process.env, MEX_PORT: "", PATH: `${path.join(ROOT, "e2e/fake-agent")}${path.delimiter}${process.env.PATH}` },
   });
   const stop = async () => {
-    server.kill();
-    await rm(dir, { recursive: true, force: true });
+    // It writes to the directory until it has ended.
+    if (server.exitCode === null && server.signalCode === null && server.kill()) await new Promise((resolve) => server.once("exit", resolve));
+    await rm(reviewsDir, { recursive: true, force: true });
   };
   try {
     const url = await new Promise<string>((resolve, reject) => {

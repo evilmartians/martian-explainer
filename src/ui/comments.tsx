@@ -56,8 +56,7 @@ export function CommentsProvider(props: { children: JSX.Element }) {
   // The latest draft of each thread. An answered thread's draft stays here, unused.
   const [drafts, setDrafts] = createSignal<Record<string, Draft>>({});
   onCleanup(
-    onServerEvent("draft", (e) => {
-      const draft = JSON.parse(e.data) as InRound<Draft>;
+    onServerEvent<InRound<Draft>>("draft", (draft) => {
       setDrafts((prev) => ({ ...prev, [keyOf(draft.round, draft.thread)]: draft }));
     }),
   );

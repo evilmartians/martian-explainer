@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -15,12 +15,16 @@ async function reviewDir(name: string): Promise<string> {
   return dir;
 }
 
+const servers: http.Server[] = [];
+afterEach(() => servers.splice(0).forEach((s) => (s.closeAllConnections(), s.close())));
+
 /** The review behind a server of its own, and `call`, which sends a request to it. */
 async function serve(review: OpenReview) {
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url!, "http://localhost");
     if ((await review.handle(req, res, url, url.pathname)) === false) res.writeHead(404).end("{}");
   });
+  servers.push(server);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
   const call = async (route: string, body?: unknown) =>
@@ -83,7 +87,7 @@ test("a finished review is finished after a restart, and gives the agent its eve
   const c = await serve(third);
   assert.equal((await c.call("threads")).finishTaken, true);
   // Opened by somebody, on the running server or a new one, it goes on.
-  await c.call("agent", {});
+  await c.call("open", {});
   assert.deepEqual(await c.call("wait?timeout=50"), { type: "timeout" });
   await c.call("finish", {});
   const fourth = new OpenReview({ reviewDir: dir, openedBy: {} });

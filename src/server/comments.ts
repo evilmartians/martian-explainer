@@ -52,7 +52,8 @@ export class Comments {
     ({ threads: this.threads, nextId: this.nextId, note: this.note } = readThreadsFile(roundDir));
     for (const t of this.threads) {
       const last = t.messages.at(-1);
-      if (last?.author !== "user") continue;
+      // Once the review is finished nobody waits for an answer: the agent is to hear of the end first.
+      if (last?.author !== "user" || this.finished) continue;
       const history = t.messages.slice(0, -1).map((m) => ({ author: m.author, text: m.text }));
       this.queue.push({ type: "comment", id: t.id, anchor: t.anchor, text: last.text, history, ...this.noted(t) });
     }

@@ -63,17 +63,12 @@ export function GrillLayout() {
         <Show when={comments.state()?.finished}>
           <div class="banner finished">
             <CircleCheckFillIcon class="finished-icon" />
-            {/* Only what is known: whether the agent took the event, and whether the server still answers. */}
-            {!serverConnected()
-              ? "Grill finished and saved. The server is closed; this page will not update any more."
-              : comments.state()?.finishTaken
-                ? "Grill finished. The agent is closing the server; this page will stop updating."
-                : "Grill finished and saved. The agent has not picked it up yet; if it does not, the server closes itself."}
+            {comments.state()?.finishTaken ? "Grill finished. The agent has it." : "Grill finished and saved. The agent has not picked it up yet."}
           </div>
         </Show>
       </div>
       <Show when={!serverConnected() && !comments.state()?.finished}>
-        <div class="banner warning">Lost the connection to the mex server. It was closed or timed out; run /mex:grill again to open it with its answers.</div>
+        <div class="banner warning">Lost the connection to the mex server. This page goes on by itself when the server is back; run /mex:grill again if it was stopped.</div>
       </Show>
       <GrillFinishDialog />
       <main class="page">

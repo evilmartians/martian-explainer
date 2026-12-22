@@ -26,7 +26,7 @@ BROWSER=true claude -p "/mex:mex $REQUEST" "${resume[@]}" --plugin-dir /eval/mex
   --permission-mode bypassPermissions --output-format stream-json --verbose > /eval/out/agent.jsonl 2> /eval/out/agent.err &
 agent=$!
 
-until curl -sf -o /dev/null "$server/"; do
+until curl -sf -o /dev/null -L "$server/"; do
   if ! kill -0 $agent 2> /dev/null; then
     cat /eval/out/agent.err >&2
     tail -n 1 /eval/out/agent.jsonl | jq -r '.result // empty' >&2 || true
@@ -36,9 +36,9 @@ until curl -sf -o /dev/null "$server/"; do
   sleep 0.5
 done
 
-# An open connection to the updates counts as an open page, so the server never
-# stops for being idle. It ends when the server does: after "Finish review".
-while curl -sf -o /dev/null "$server/"; do
-  curl -sN -o /dev/null "$server/api/updates" || true
+# The agent stays until the review is finished and it has made the changes asked for.
+wait $agent || true
+# One that ended earlier leaves the review to the reviewer: until it is finished, or nobody has it open for long.
+while curl -sf "$server/api/server" | jq -e 'any(.reviews[]; .finished | not)' > /dev/null; do
   sleep 1
 done

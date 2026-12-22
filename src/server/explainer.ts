@@ -126,6 +126,10 @@ export class Explainer {
     return [...this.jobs.values()].filter((j) => j.round === round);
   }
 
+  working(): boolean {
+    return this.sessions.size > 0;
+  }
+
   /** The review is over. */
   stop() {
     this.stopped = true;

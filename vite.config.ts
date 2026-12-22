@@ -12,7 +12,7 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      "/api": "http://localhost:3719",
+      "/api": { target: "http://localhost:3719", ws: true },
       // Leads to the review that is served.
       "^/$": "http://localhost:3719",
     },

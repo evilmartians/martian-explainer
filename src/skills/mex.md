@@ -48,7 +48,7 @@ If the request ends with `full` (or asks for the whole change, a full review), a
 
 If the request contains the word `diff-only`, add `--diff-only`; the rest of the request says what to review. The round then has no aspects: the reviewer gets the code diff alone (by slices, when the change has parts) and asks questions on it. Nothing else turns this on: the word `diff` by itself is a part of the description (`review the main vs current branch diff` is a normal review of this branch).
 
-`mex start` prints the round directory (e.g. `.mex/reviews/branch-iterate/02`), what kind of round it is, the prompt file it copied there, the exact list of aspects to write, and last, as `Review UI: <url>`, where the review is open. Rounds of the same target build on each other:
+`mex start` prints the name of the review as `Review: <name>`. **Pass it as `--review <name>` to every `mex` command that follows**: another review may be started in the same project meanwhile, and a command without it would go to that one. Then come the round directory (e.g. `.mex/reviews/branch-iterate/02`), what kind of round it is, the prompt file it copied there, the exact list of aspects to write, and last, as `Review UI: <url>`, where the review is open. Rounds of the same target build on each other:
 
 - `Round NN: reviews the whole change` - the first review of this target, or `--full`. Also when the base of the change moved since the previous round (a rebase) and git could not separate the base's changes from the new work; the output then says so, and the round is written like a first review.
 - `Round NN: incremental` - the target was reviewed before and has changed since. `diff.patch` holds only the changes since the previous round, `previous.md` the previous round's comments and summaries, and the prompt is a follow-up prompt that asks how the comments were addressed. When the output says the base of the change moved, `diff.patch` leaves out what came with the new base; in a file it lists as conflicted, conflict markers in the removed lines are the conflict as git left it (between the previous round's version and the new base) and the added lines are how it was resolved.
@@ -59,10 +59,10 @@ It fails on an empty diff, and then opens nothing; in that case tell the user th
 
 ## 2. Name the slices and write the aspects
 
-The UI is open by now: `--serve` started the server in the background (or reused a running one) and opened the browser. If you started the round without it, run this before reading anything:
+The UI is open by now: `--serve` started the server in the background (or used the one that runs for the project already; it has all the reviews of the project) and opened the browser. If you started the round without it, run this before reading anything:
 
 ```
-{{mex}} serve --agent {{agent}}
+{{mex}} serve --review <name> --agent {{agent}}
 ```
 
 The reviewer gets the code diff at once and reads it while you write; the page shows how many aspects are ready and picks up each one as soon as it is saved. With `--agent` the server answers the reviewer's comments itself, in a separate read-only session of the agent, so that an answer appears in the thread while it is being written.
@@ -78,7 +78,7 @@ Do it in a round that reviews the whole change (with aspects or `--diff-only`), 
 Name slices only when the change has two or more parts that can be reviewed separately, each making sense without the others: the backend and the frontend of a feature, a bug fix and a new feature that came together, a refactoring and the behaviour change built on it, the mechanism and its use in several places. The size of the change does not decide it: a big change with one purpose has no slices, a small one with two unrelated purposes has two. When in doubt, name none: the reviewer can ask for a slice themselves.
 
 ```
-{{mex}} slices <<'EOF'
+{{mex}} slices --review <name> <<'EOF'
 # <title of the part, two to four words>
 <one or two lines: what belongs to this part and what its page should explain>
 # <title of the next part>
@@ -93,7 +93,7 @@ Two to six parts that together cover the whole change: say in each one's lines w
 Write the aspects in the order `mex start` printed them, one at a time, and save each through the CLI, never by writing the file yourself:
 
 ```
-{{mex}} aspect NN <<'EOF'
+{{mex}} aspect NN --review <name> <<'EOF'
 # <question>
 ...
 EOF
@@ -114,7 +114,7 @@ Format reminders (the full rules are in `aspects.md`):
 Tell the user in one line that the review is open at the `Review UI` URL and that you are waiting for comments. Then loop, without ending your turn:
 
 ```
-{{mex}} wait
+{{mex}} wait --review <name>
 ```
 
 It blocks up to 50 seconds and prints one JSON event. Give the command a timeout of at least 60 seconds; if your shell tool returns while it is still running, keep reading its output until the event arrives.
@@ -123,18 +123,20 @@ It blocks up to 50 seconds and prints one JSON event. Give the command a timeout
 - `{"type":"comment","id":N,"anchor":{...},"text":"...","history":[...]}` - the user asked something and the server could not answer it itself, so it is yours to answer (rare: normally you never see comments). `anchor` is one of: lines of the diff (`{"kind":"line","file","side","line"}`; `side` is `old` for deleted lines, `new` otherwise; a range of lines also has `startSide` and `startLine` and runs from there to `side`/`line` in the order of the unified diff, so it may start in deleted lines and end in added ones - read the whole range), a file as a whole (`{"kind":"file","file"}`), a passage of an aspect (`{"kind":"text","aspect","quote"}`; `before`, when there is one, is the text right before the quoted words as the page shows it: the same words may come more than once in that text, and it tells which of them are meant; when `aspect` starts with `s`, as in `s01-how-it-restarts`, the passage is of `slices/<aspect>.md` in the round, the page of a slice: one you named, or one the server wrote to answer a question of the user's), or a decision of the Decisions page (`{"kind":"decision","decision","question"}`: the logged decision with that id and question as a whole, or with `quote` that passage of it, with `before` as above; the log is the branch's `.jsonl` file in `.mex/breadcrumbs/`). `history` holds the earlier messages of the same thread, and `changes`, when there are any, the changes to the code the thread has noted so far, each with its `id`. Answer it from the code (read whatever you need), briefly and concretely, in markdown, then:
 
   ```
-  {{mex}} answer N <<'EOF'
+  {{mex}} answer N --review <name> <<'EOF'
   <your answer>
   EOF
   ```
 
   and call `mex wait` again. If the user asks for a change to the code, do not make it: changes are made after the review, from the final note. Say in a sentence what would change, and end the answer with a line of its own for each change asked for, `@change: <the change as an instruction that stands on its own: what to do and where, on one line>`. These lines are not shown in the thread: each becomes an item in the draft of the user's final review note. Write one only for a change the user asks for, not for a question or an idea of yours. The comment's `changes` are already noted, so do not repeat them: `@change 2: <the change as it is now>` rewords the one with `id` 2 when the user adjusts it, `@change 2: none` takes it back.
-- `{"type":"finished","note":"...","changes":[...]}` - the user pressed "Finish review". Run `{{mex}} stop`. `note` is their final review note (absent when they left none): the overall verdict and what they want done, which outranks the individual threads when they conflict. It is also the list of changes to make: its draft starts with the changes noted in the threads, and the user edits it. `changes` (absent when there are none) holds every change the threads asked for, as `{"thread","text"}`. Then, in the same turn:
+- `{"type":"finished","note":"...","changes":[...]}` - the user pressed "Finish review". `note` is their final review note (absent when they left none): the overall verdict and what they want done, which outranks the individual threads when they conflict. It is also the list of changes to make: its draft starts with the changes noted in the threads, and the user edits it. `changes` (absent when there are none) holds every change the threads asked for, as `{"thread","text"}`. Then, in the same turn:
 
   1. Reply briefly: the review is closed, the final note quoted in full if there is one, and the questions asked (if any) as a short list so the user has a record.
-  2. Make the changes the note asks for, starting at once. Finishing the review with that note is the user's instruction to make them, so do not ask whether to go ahead and do not end your turn to wait for one. `mex threads` prints the saved threads with the final note as markdown, for when an item needs the discussion behind it. When there is no note, or the note asks for no change, there is nothing to make.
+  2. Make the changes the note asks for, starting at once. Finishing the review with that note is the user's instruction to make them, so do not ask whether to go ahead and do not end your turn to wait for one. `mex threads --review <name>` prints the saved threads with the final note as markdown, for when an item needs the discussion behind it. When there is no note, or the note asks for no change, there is nothing to make.
   3. The one thing that needs the user's confirmation is a change in `changes` that the note does not cover, in whatever words: the user took it out of the note (with no note, that is all of them). Never make such a change on your own. This holds back those changes alone, not the ones the note asks for.
 
   End with a short message: what you changed, the requested changes the note leaves out (if any) with a line that they will not be made unless the user confirms, and that running the same `{{review}}` again reviews only what changed and how the comments were addressed. For the record, `{{review}} <what> full` reviews the whole change again, `{{review}} <what> diff-only` shows only the diff, without the aspects, `{{review}} rerun` regenerates the aspects of the latest round, and `{{customize}}` copies the prompts into the project for editing; mention these only when the user asks what else they can do.
+
+Never stop the server (`mex stop`): other reviews of the project may be open in it, and it stops by itself when none is used.
 
 While looping, the only things you write to the chat are answers that could not be delivered (because `mex answer` failed). The loop ends with the `finished` event.

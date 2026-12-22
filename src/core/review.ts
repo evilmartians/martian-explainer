@@ -15,7 +15,7 @@ import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts"
  * Reviews live in `.mex/reviews/<target>/` (see MVP.md, "Review directory"),
  * one directory per round:
  *
- *   <target>/server.json     the running server, if any
+ *   <target>/state.json      what the server keeps of it besides the rounds (see server/reviewState.ts)
  *   <target>/NN/review.json  {subject, createdAt, kind, since?, base?, head?, rebased?, baseMoved?}
  *   <target>/NN/diff.patch   what this round reviews
  *   <target>/NN/full.patch   incremental rounds: the whole change
@@ -31,7 +31,9 @@ import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts"
  *   <target>/NN/source/      optional: the changed files as of this round, used instead
  *                            of the reviewed project (the fixtures have no project)
  *
- * `.mex/reviews/current` names the target the other `mex` commands work on.
+ * `.mex/reviews/current` names the target started last: the other `mex`
+ * commands work on it when they are not given one. `.mex/reviews/server.json`
+ * is the project's server (see server/serverInfo.ts).
  */
 
 export const REVIEWS_DIR = git.REVIEWS_DIR;
@@ -287,6 +289,11 @@ export interface StartResult {
   baseNotCarriedOver?: boolean;
 }
 
+/** The name of the target a round is started for: what its review is kept under, and its address. */
+export function reviewTarget(opts: Pick<StartOptions, "target" | "subject">): string {
+  return slugify(opts.target ?? opts.subject) || "review";
+}
+
 /**
  * Starts a round. A target's first round, a round with `full`, and a round
  * without a git snapshot on either side review the whole change; otherwise
@@ -304,7 +311,7 @@ export interface StartResult {
  */
 export async function startReview(opts: StartOptions): Promise<StartResult> {
   if (opts.reuse) return reuseRound(opts);
-  const name = slugify(opts.target ?? opts.subject) || "review";
+  const name = reviewTarget(opts);
   const targetDir = path.join(opts.projectDir, REVIEWS_DIR, name);
   const refs = `refs/mex/${name}/`;
   const inGit = await git.excludeFromGit(opts.projectDir, `${REVIEWS_DIR}/`);

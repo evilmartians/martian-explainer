@@ -60,7 +60,7 @@ const VARIANTS: Variant[] = [
     cli: "The `mex` CLI is `exe/mex` in the plugin root, three directories above this SKILL.md (`<this skill's directory>/../../../exe/mex`). Resolve it once with `realpath <this skill's directory>/../../../exe/mex` (the skill directory may be a symlink, so do not shorten the `..` by hand) and use that absolute path, written as `mex` below.",
     setup: `## Sandbox
 
-\`mex serve\` runs a server on localhost and \`mex wait\`, \`mex answer\` and \`mex stop\` talk to it; the sandbox blocks both, as it blocks the network for \`git fetch\` and \`gh\`. Run every \`mex\` command outside the sandbox (request escalated permissions, with a justification like "mex talks to its local review server"), so the user can approve the \`mex\` prefix once for the whole review. Do not try them inside the sandbox first.
+\`mex serve\` runs a server on localhost and the other \`mex\` commands talk to it; the sandbox blocks both, as it blocks the network for \`git fetch\` and \`gh\`. Run every \`mex\` command outside the sandbox (request escalated permissions, with a justification like "mex talks to its local review server"), so the user can approve the \`mex\` prefix once for the whole review. Do not try them inside the sandbox first.
 
 `,
     mex: "mex",
@@ -82,7 +82,7 @@ The server starts a separate read-only session of the agent you run in to stream
 
 ## Sandbox
 
-\`mex serve\` runs a server on localhost and \`mex wait\`, \`mex answer\` and \`mex stop\` talk to it; a sandbox blocks both, as it blocks the network for \`git fetch\` and \`gh\`. If your commands run in a sandbox, run every \`mex\` command outside it (request escalated permissions, with a justification like "mex talks to its local review server"), so the user can approve the \`mex\` prefix once for the whole review. Do not try them inside the sandbox first.
+\`mex serve\` runs a server on localhost and the other \`mex\` commands talk to it; a sandbox blocks both, as it blocks the network for \`git fetch\` and \`gh\`. If your commands run in a sandbox, run every \`mex\` command outside it (request escalated permissions, with a justification like "mex talks to its local review server"), so the user can approve the \`mex\` prefix once for the whole review. Do not try them inside the sandbox first.
 
 `,
     mex: "mex",

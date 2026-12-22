@@ -1,0 +1,229 @@
+import { after, describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { execFile, spawn } from "node:child_process";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { WebSocket } from "ws";
+import type { ServerInfo } from "../server/serverInfo.ts";
+
+// The commands as they are run, each a process of its own, on projects made for the test.
+
+const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), "index.ts");
+const PATCH = "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-one\n+two\n";
+const projects: Project[] = [];
+
+class Project {
+  dir: string;
+  constructor(dir: string) {
+    this.dir = dir;
+    projects.push(this);
+  }
+
+  get reviews() {
+    return path.join(this.dir, ".mex", "reviews");
+  }
+
+  /** Runs `mex` and resolves with what it printed, whether it failed or not. */
+  mex(args: string[], input = "", env: Record<string, string> = {}): Promise<{ code: number; out: string; err: string }> {
+    return new Promise((resolve) => {
+      const child = execFile(process.execPath, ["--experimental-strip-types", "--no-warnings", CLI, ...args], { cwd: this.dir, env: { ...process.env, MEX_PORT: "", MEX_HOST: "", ...env } }, (err, out, stderr) =>
+        resolve({ code: err ? Number(err.code) || 1 : 0, out, err: stderr }),
+      );
+      child.stdin!.end(input);
+    });
+  }
+
+  async start(name: string, ...args: string[]) {
+    const done = await this.mex(["start", name, "--serve", "--no-open", ...args], PATCH);
+    assert.equal(done.code, 0, done.err);
+    return done;
+  }
+
+  async wait(review: string, seconds = "0.05") {
+    const { out, err } = await this.mex(["wait", "--review", review, "--timeout", seconds]);
+    return out ? JSON.parse(out) : { failed: err.trim() };
+  }
+
+  info(): ServerInfo {
+    return JSON.parse(readFileSync(path.join(this.reviews, "server.json"), "utf8"));
+  }
+
+  async post(route: string, body: unknown = {}, headers: Record<string, string> = {}) {
+    return fetch(new URL(`/api/${route}`, this.info().url), { method: "POST", headers, body: JSON.stringify(body) });
+  }
+
+  async get(route: string) {
+    return (await fetch(new URL(`/api/${route}`, this.info().url))).json();
+  }
+
+  comment(review: string, text: string) {
+    return this.post(`reviews/${review}/threads`, { anchor: { kind: "file", file: "a.txt" }, text });
+  }
+
+  async kill() {
+    process.kill(this.info().pid, "SIGKILL");
+    await gone(this.info().pid);
+  }
+}
+
+const project = async () => new Project(await mkdtemp(path.join(tmpdir(), "mex-cli-")));
+const alive = (pid: number) => {
+  try {
+    return process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+};
+/** Looks until it is so; says what was waited for when it does not come. */
+async function until(what: string, so: () => unknown) {
+  for (const end = Date.now() + 10_000; !(await so()); await new Promise((r) => setTimeout(r, 20))) if (Date.now() > end) throw new Error(`waited in vain: ${what}`);
+}
+const gone = (pid: number) => until(`the end of ${pid}`, () => !alive(pid));
+
+after(async () => {
+  for (const p of projects) if (existsSync(path.join(p.reviews, "server.json"))) await p.mex(["stop"]);
+});
+
+describe("one server for a project", { concurrency: 4, timeout: 60_000 }, () => {
+  test("two reviews and a grill are open in it at once, and finishing one leaves the others", async () => {
+    const p = await project();
+    assert.match((await p.start("one")).out, /^Review: one$/m);
+    const { pid, port } = p.info();
+    assert.match((await p.start("two")).out, new RegExp(`Review UI: http://localhost:${port}/reviews/two/`));
+    const grill = await p.mex(["grill", "An idea", "--name", "g", "--serve", "--no-open"], "The idea.");
+    assert.match(grill.out, new RegExp(`Grill UI: http://localhost:${port}/reviews/grill-g/`));
+    assert.equal(p.info().pid, pid);
+
+    await p.comment("one", "to one");
+    await p.comment("two", "to two");
+    assert.equal((await p.wait("one")).text, "to one");
+    await p.post("reviews/one/finish", { note: "Done." });
+    assert.deepEqual(await p.wait("one"), { type: "finished", note: "Done." });
+    assert.equal((await p.wait("two")).text, "to two");
+    // The one started last is the default, and where the bare address leads. A review is found by its directory too.
+    assert.equal((await p.mex(["answer", "1", "Yes."])).code, 0);
+    assert.equal((await p.get("reviews/two/threads")).threads[0].messages[1].text, "Yes.");
+    assert.equal((await p.wait(path.join(p.reviews, "grill-g"))).type, "timeout");
+    assert.match((await fetch(p.info().url, { redirect: "manual" })).headers.get("location")!, /^\/reviews\/two\/$/);
+    assert.match((await p.wait("three")).failed, /no review three/);
+  });
+
+  test("starts at the same moment make one server", async () => {
+    const p = await project();
+    const urls = (await Promise.all(["a", "b", "c", "d"].map((name) => p.start(name)))).map(({ out }) => out.match(/http:\/\/localhost:(\d+)/)![1]);
+    assert.equal(new Set(urls).size, 1);
+    assert.deepEqual((await p.get("server")).reviews.map((r: { name: string }) => r.name).sort(), ["a", "b", "c", "d"]);
+    assert.equal(existsSync(path.join(p.reviews, "server.lock")), false);
+  });
+
+  test("a killed server is brought back by the next command, at the same address and with everything", async () => {
+    const p = await project();
+    await p.start("one");
+    const { port } = p.info();
+    await p.comment("one", "why?");
+    await p.kill();
+    assert.equal((await p.wait("one")).text, "why?");
+    assert.equal(p.info().port, port);
+    assert.equal((await p.mex(["answer", "1", "--review", "one", "Because."])).code, 0);
+    await p.post("reviews/one/finish", { note: "Rename it." });
+    await p.kill();
+    assert.deepEqual(await p.wait("one"), { type: "finished", note: "Rename it." });
+    // It dies under a `mex wait`: the same command goes on with the next server.
+    await p.start("one");
+    const waiting = p.wait("one", "20");
+    await until("the agent", async () => (await p.get("reviews/one/threads")).agentConnected);
+    await p.kill();
+    await until("the next server", () => p.get("reviews/one/threads").catch(() => null));
+    await p.comment("one", "still there?");
+    assert.equal((await waiting).text, "still there?");
+  });
+
+  test("a stopped server stays stopped until a review is opened, and says what was open", async () => {
+    const p = await project();
+    await p.start("one");
+    const { pid, port } = p.info();
+    await p.wait("one");
+    assert.match((await p.mex(["stop"])).out, /were open and are saved.*: one/);
+    assert.equal(alive(pid), false);
+    assert.match((await p.wait("one")).failed, /no server running/);
+    assert.match((await p.mex(["serve", "--review", "one", "--no-open"])).out, new RegExp(`:${port}/reviews/one/`));
+  });
+
+  test("what an earlier server left does not lead astray: its port taken, its process id another's, a lock nobody holds", async (t) => {
+    const p = await project();
+    // Another program answers on the port, with the process id of this one.
+    const other = http.createServer((_req, res) => res.end("{}"));
+    await new Promise<void>((resolve) => other.listen(0, "127.0.0.1", resolve));
+    t.after(() => (other.closeAllConnections(), other.close()));
+    const { port } = other.address() as AddressInfo;
+    await mkdir(p.reviews, { recursive: true });
+    writeFileSync(path.join(p.reviews, "server.json"), JSON.stringify({ port, host: "127.0.0.1", pid: process.pid, url: `http://localhost:${port}/` }));
+    const dead = spawn(process.execPath, ["-e", ""]);
+    await new Promise((resolve) => dead.on("exit", resolve));
+    writeFileSync(path.join(p.reviews, "server.lock"), String(dead.pid));
+    await p.start("one");
+    assert.notEqual(p.info().port, port);
+    // A port that is asked for is not replaced by another.
+    await p.mex(["stop"]);
+    const refused = await p.mex(["serve", "--review", "one", "--no-open", "--port", String(port)]);
+    assert.deepEqual([refused.code, /port \d+ is taken/.test(refused.err)], [1, true], refused.err);
+  });
+
+  test("--fresh starts over under an open page, and a new round leaves the finished one behind", async () => {
+    const p = await project();
+    await p.start("one");
+    await p.comment("one", "old");
+    await p.post("reviews/one/finish", {});
+    await p.start("one", "--fresh");
+    const state = await p.get("reviews/one/threads");
+    assert.deepEqual([state.threads, state.finished], [[], false]);
+    await p.comment("one", "new");
+    await p.post("reviews/one/finish", {});
+    const { out } = await p.mex(["start", "one", "--serve", "--no-open"], PATCH.replace("two", "three"));
+    assert.match(out, /Round 02/);
+    assert.equal((await p.get("reviews/one/threads")).finished, false);
+    assert.deepEqual(await p.wait("one"), { type: "timeout" });
+    const nothing = await p.mex(["start", "none"], "");
+    assert.deepEqual([nothing.code, /empty diff/.test(nothing.err)], [1, true]);
+  });
+
+  test("it stops when no review is used: not while a page is open, and a finished one does not count", async (t) => {
+    const p = await project();
+    await p.start("one");
+    await p.mex(["stop"]);
+    await p.mex(["serve", "--review", "one", "--no-open", "--idle-timeout", "0.02"]);
+    const { pid, url } = p.info();
+    const { token } = await p.get("server");
+    const page = new WebSocket(`${url.replace("http", "ws")}api/reviews/one/updates?token=${token}`);
+    t.after(() => page.terminate());
+    const told: string[] = [];
+    page.on("message", (m) => told.push(JSON.parse(String(m)).event));
+    await new Promise((resolve) => page.on("open", resolve));
+    await new Promise((r) => setTimeout(r, 2_500));
+    assert.equal(alive(pid), true, "a page is open");
+    await p.post("reviews/one/finish", {});
+    await gone(pid);
+    assert.ok(told.includes("threads"));
+    assert.equal(p.info().stopped, true);
+  });
+
+  test("another site can neither send anything nor listen", async (t) => {
+    const p = await project();
+    await p.start("one");
+    assert.equal((await p.post("reviews/one/finish", {}, { "Sec-Fetch-Site": "cross-site" })).status, 403);
+    const refused = async (query: string, headers = {}) => {
+      const page = new WebSocket(`${p.info().url.replace("http", "ws")}api/reviews/one/updates${query}`, { headers });
+      t.after(() => page.terminate());
+      return new Promise((resolve) => (page.on("open", () => resolve("open")), page.on("error", (err) => resolve(err.message))));
+    };
+    const { token } = await p.get("server");
+    assert.match(String(await refused("")), /403/);
+    assert.match(String(await refused(`?token=${token}`, { "Sec-Fetch-Site": "same-site" })), /403/);
+    assert.equal(await refused(`?token=${token}`, { "Sec-Fetch-Site": "same-origin" }), "open");
+  });
+});

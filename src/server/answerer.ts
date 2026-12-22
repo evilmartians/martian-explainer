@@ -99,6 +99,11 @@ export class Answerer {
     void this.work(round);
   }
 
+  /** An answer is being written, or the session gets ready for one. */
+  working(): boolean {
+    return this.busy;
+  }
+
   /** The review is over. */
   stop() {
     this.stopped = true;
