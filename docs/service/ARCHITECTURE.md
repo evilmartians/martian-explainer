@@ -17,7 +17,7 @@ It describes the target, not the code as it is today; for that see [docs/ARCHITE
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-The two hosts never talk to each other. The one thing both can read is what an author publishes to a PR: the `mex-decisions` artifact.
+The two hosts never talk to each other.
 
 # What they share
 
@@ -60,7 +60,7 @@ interface Host {
 
 **`Store`** saves rounds, pages, threads, viewed marks and jobs. A change to a review is one transaction, so two people commenting at once cannot overwrite each other.
 
-**`CodeAccess`** gives the diff between two commits, a file or an image at a commit, a search, and the decisions logged for the change. Both hosts need the same git work (merge bases, carrying a round over a rebase, pinning commits), so those functions live in `src/engine/git/` _(proposed)_ and each host points them at its own repository.
+**`CodeAccess`** gives the diff between two commits, a file or an image at a commit, a search, and the decisions logged for the change, which only the local host has. Both hosts need the same git work (merge bases, carrying a round over a rebase, pinning commits), so those functions live in `src/engine/git/` _(proposed)_ and each host points them at its own repository.
 
 **`AgentRunner`** opens a session: `ask` sends a message and streams the reply, `stop` ends it. This is today's `OpenSession` from `src/server/session.ts`, with one change: a session gets a round to read, not a folder.
 
@@ -122,11 +122,12 @@ Both hosts serve the same UI. It learns from the API what the actor may do and w
 | "Finish review" | A note | A note and a verdict |
 | "Review new changes" | No, run `/mex` again | Yes |
 | State of the terminal agent | Yes | No |
+| Decisions tab | Yes | No |
 | Grill | Yes | No |
 
 ## Untrusted text
 
-All Markdown, whoever wrote it, is sanitized in `core` before it becomes HTML. The PR, the comments, the model's output and published decisions can all carry hostile text. Local mex needs this too, because it reviews other people's PRs.
+All Markdown, whoever wrote it, is sanitized in `core` before it becomes HTML. The PR, the comments and the model's output can all carry hostile text. Local mex needs this too, because it reviews other people's PRs.
 
 ## The package
 
@@ -190,7 +191,7 @@ Waking up on exit works in Claude Code through background commands. For the othe
 
 ## Decisions
 
-The breadcrumbs plugin keeps logging to `.mex/breadcrumbs/`, and the Decisions tab reads it from there. `breadcrumbs publish` sends the log of the branch to its PR as the `mex-decisions` artifact. For a PR that somebody else wrote, the tab reads that artifact.
+The breadcrumbs plugin keeps logging to `.mex/breadcrumbs/`, and the Decisions tab reads it from there. Publishing them to a PR is a [future plan](PR-DECISIONS.md).
 
 # The GitHub App
 
@@ -214,7 +215,7 @@ One Docker Compose file runs the web server, the worker, Postgres and the volume
 
 In the private repository _(proposed)_:
 
-- `github/`: webhooks, checks, comments, PR reviews, artifacts and access tokens.
+- `github/`: webhooks, checks, comments, PR reviews and access tokens.
 - `auth/`: GitHub login and permissions.
 - `store/`: the Postgres store and the job queue.
 - `mirrors/`: one bare mirror for each repository.
@@ -232,7 +233,7 @@ In the private repository _(proposed)_:
 ## A review, step by step
 
 1. **A PR becomes ready.** GitHub sends a webhook. The web server verifies its signature, saves a "start round" task and answers at once. For a fork or a bot, this waits for a `/mex` comment by someone with write access.
-2. **The round is made.** The worker updates the mirror, computes the diff and reads the `mex-decisions` artifact. The "mex" check shows "in progress".
+2. **The round is made.** The worker updates the mirror and computes the diff. The "mex" check shows "in progress".
 3. **The pages are written.** Each aspect is a job, and many run in parallel. A separate job names the slices _(proposed)_, and each slice is then a job of its own.
 4. **The review is ready.** The check gets the link, and a comment with the link appears on the PR.
 5. **People discuss it.** Every comment is saved and becomes an answer job. The agent answers or stays silent.
@@ -289,7 +290,7 @@ A hostile PR can therefore at worst make the agent write a misleading text. The 
 | Permission _(proposed)_ | Why |
 | --- | --- |
 | Contents: read | Fetch the code |
-| Pull requests: write | Comments, PR reviews, reading artifacts |
+| Pull requests: write | Comments and PR reviews |
 | Checks: write | The "mex" check |
 | Members: read | Recognize the owners of an organization; a personal account has one owner, the account itself |
 
@@ -320,6 +321,6 @@ Screenshots and test runs come with a separate service, the runner. It starts a 
 | `src/server/answerer.ts`, `src/server/explainer.ts` | The one job runner in `src/engine/` |
 | `src/server/*Session.ts`, `src/server/agentWatch.ts` | The local host |
 | `src/cli/index.ts`, `src/cli/grill.ts` | The local host, as clients of the API |
-| `src/cli/breadcrumbs.ts` and its plugin | Stays a plugin of its own, and gains `publish` |
+| `src/cli/breadcrumbs.ts` and its plugin | Stays a plugin of its own |
 | Grill: `src/core/grill/`, `src/server/grill/`, `src/ui/grill/` | Beside the review in each part, turned on by the local host |
 | `src/ui/` | `src/ui/` |
