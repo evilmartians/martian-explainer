@@ -1,5 +1,5 @@
 // Client-side source of truth: the Review object of the selected round from
-// `/api/review`, refetched whenever the server reports that the review
+// `review`, refetched whenever the server reports that the review
 // directory changed. The round is the `?round=` search parameter; without it
 // the latest (live) round is shown.
 
@@ -7,6 +7,7 @@ import { createContext, useContext, type JSX } from "solid-js";
 import { useSearchParams } from "@solidjs/router";
 import type { Review } from "../core/types.ts";
 import { createLiveStore } from "./events.ts";
+import { endpoint } from "./address.ts";
 
 export interface ReviewApi {
   (): Review | undefined;
@@ -27,7 +28,7 @@ export function ReviewProvider(props: { children: JSX.Element }) {
     const q = new URLSearchParams();
     if (params.round) q.set("round", params.round);
     if (params.diff === "full") q.set("full", "1");
-    return `/api/review?${q}`;
+    return endpoint(`review?${q}`);
   };
   const store = createLiveStore<Review>(url, "reload", "id");
   const latestId = () => store.get()?.rounds.at(-1)?.id;

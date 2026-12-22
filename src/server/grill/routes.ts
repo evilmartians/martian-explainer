@@ -15,39 +15,39 @@ export interface GrillContext {
 }
 
 /**
- * The routes of a grill, all under `/api/grill`: what the page shows besides
+ * The routes of a grill, all under `/grill`: what the page shows besides
  * the threads, and what it does to the questions. Returns the response's
  * body, or undefined for a route that is not one of these.
  *
- *   GET  /api/grill                        the idea (`GrillInfo`)
- *   POST /api/grill/questions              a new question: the agent's (`mex question`) or the user's own
- *   POST /api/grill/questions/more         "Find more questions"
- *   POST /api/grill/questions/<id>/agree   "Accept recommendation": the recommendation is the answer
- *   POST /api/grill/questions/<id>/reopen  "Take up again"
- *   POST /api/grill/answers                the answers edited in the "Finish" dialog, before `/api/finish`
+ *   GET  /grill                        the idea (`GrillInfo`)
+ *   POST /grill/questions              a new question: the agent's (`mex question`) or the user's own
+ *   POST /grill/questions/more         "Find more questions"
+ *   POST /grill/questions/<id>/agree   "Accept recommendation": the recommendation is the answer
+ *   POST /grill/questions/<id>/reopen  "Take up again"
+ *   POST /grill/answers                the answers edited in the "Finish" dialog, before `/finish`
  */
 export async function grillRoute(route: string, body: () => Promise<Record<string, unknown>>, { comments, roundDir, agentWorks }: GrillContext): Promise<unknown | undefined> {
-  if (route === "GET /api/grill") {
+  if (route === "GET /grill") {
     const file = path.join(roundDir, IDEA_FILE);
     return { ideaHtml: existsSync(file) ? renderMarkdown(readFileSync(file, "utf8")) : "" } satisfies GrillInfo;
   }
-  if (route === "POST /api/grill/questions") {
+  if (route === "POST /grill/questions") {
     const { title, description, by } = await body();
     if (typeof title !== "string" || !title.trim()) throw new HttpError(400, "the question is required");
     if (by === "agent") agentWorks();
     return comments.ask({ title: title.trim(), ...(typeof description === "string" && description.trim() ? { description: description.trim() } : {}) }, by === "agent" ? "agent" : "user");
   }
-  if (route === "POST /api/grill/questions/more") {
+  if (route === "POST /grill/questions/more") {
     comments.findMore();
     return { ok: true };
   }
-  if (route === "POST /api/grill/answers") {
+  if (route === "POST /grill/answers") {
     const { answers } = await body();
     const edited = Object.entries(answers && typeof answers === "object" ? answers : {}).filter((e): e is [string, string] => typeof e[1] === "string");
     comments.setAnswers(Object.fromEntries(edited));
     return { ok: true };
   }
-  const question = route.match(/^POST \/api\/grill\/questions\/(\d+)\/(agree|reopen)$/);
+  const question = route.match(/^POST \/grill\/questions\/(\d+)\/(agree|reopen)$/);
   if (question?.[2] === "agree") return comments.agree(Number(question[1]));
   if (question) return comments.reopen(Number(question[1]));
   return undefined;

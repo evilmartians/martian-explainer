@@ -191,7 +191,7 @@ test("the reply box of a line comment takes text", async ({ page, mex }) => {
 
 test("the box stays when the server's event about the new thread gets here before the response", async ({ page, mex }) => {
   // With an agent answering, the `threads` event and the response to the comment arrive together, in either order.
-  await page.route("**/api/threads", async (route) => {
+  await page.route("**/api/reviews/*/threads", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
     const response = await route.fetch();
     await new Promise((done) => setTimeout(done, 400));

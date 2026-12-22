@@ -10,8 +10,10 @@ const CLI = path.join(ROOT, "dist/cli.js");
 export interface Served {
   /** The served copy of the fixture (the target directory). */
   dir: string;
-  /** Base URL of the server, ending in `/`. */
+  /** Where the review's pages are, ending in `/`. */
   url: string;
+  /** Where its routes are, ending in `/`. */
+  api: string;
   /** Stops the server and removes the copy. */
   stop: () => Promise<void>;
 }
@@ -57,7 +59,9 @@ export async function serveFixture(fixture: string, opts: { keepThreads?: boolea
       server.stderr.on("data", read);
       server.on("exit", (code) => reject(new Error(`mex serve exited with ${code}:\n${output}`)));
     });
-    return { dir, url, stop };
+    const name = path.basename(dir);
+    // A diff-only round is served at its Code page.
+    return { dir, url: new URL(`/reviews/${name}/`, url).href, api: new URL(`/api/reviews/${name}/`, url).href, stop };
   } catch (err) {
     await stop();
     throw err;

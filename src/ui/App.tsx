@@ -1,5 +1,6 @@
 import { For, Show, createEffect, type JSX } from "solid-js";
-import { A, useLocation, useNavigate } from "@solidjs/router";
+import { A, useNavigate } from "@solidjs/router";
+import { usePath } from "./address.ts";
 import { ReviewProvider, useReview } from "./review.tsx";
 import { CommentsProvider, useComments } from "./comments.tsx";
 import { DecisionsProvider, useDecisions } from "./decisions.tsx";
@@ -53,9 +54,9 @@ function Layout(props: { children?: JSX.Element }) {
     const p = progress();
     document.title = p ? `[${p.done}/${p.total}${p.stopped ? " stopped" : ""}] ${TITLE}` : TITLE;
   });
-  const location = useLocation();
+  const path = usePath();
   // Inside a slice the tabs are the slice's own: its page and its part of the diff.
-  const scope = () => sliceOf(location.pathname);
+  const scope = () => sliceOf(path());
   const scoped = () => (scope() === undefined ? undefined : (slices.item(scope()!) ?? { id: scope()!, title: "", diff: [] }));
   return (
     <>
@@ -247,9 +248,9 @@ function SliceRibbon() {
   // The whole change is being written too while its aspects are: in a slice the "Review" tab does not say so.
   const progress = useProgress();
   const writing = () => !!progress() && !progress()!.stopped;
-  const location = useLocation();
-  const scope = () => sliceOf(location.pathname);
-  const onCode = () => /^\/code$|^\/slices\/[^/]+\/code$/.test(location.pathname);
+  const path = usePath();
+  const scope = () => sliceOf(path());
+  const onCode = () => /^\/code$|^\/slices\/[^/]+\/code$/.test(path());
   const done = (diff: DiffFile[]) => diff.length > 0 && diff.every(viewed.isViewed);
   return (
     <Show when={slices.items().length > 0}>
@@ -308,10 +309,10 @@ const AGENT_STATUS: Record<AgentState, { label: string; title: string }> = {
 
 function RoundPicker() {
   const review = useReview();
-  const location = useLocation();
+  const path = usePath();
   const navigate = useNavigate();
   // Aspects differ between rounds, so switching keeps only the page kind.
-  const page = () => ["/code", "/decisions"].find((p) => location.pathname.startsWith(p)) ?? "/";
+  const page = () => ["/code", "/decisions"].find((p) => path().startsWith(p)) ?? "/";
   const go = (id: string) => navigate(review.link(page(), id));
   return (
     <Show when={(review()?.rounds.length ?? 0) > 1 && review()}>

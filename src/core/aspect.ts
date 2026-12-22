@@ -5,8 +5,8 @@ import type { Aspect, DetailsBlock, DiffFile, Thread, ThreadRef } from "./types.
 
 /** Screenshots and recordings the agent saved next to the review (see MVP.md, "Review directory"). */
 export const MEDIA_DIR = "media";
-/** Where the server serves `MEDIA_DIR`; a round's own media are under `MEDIA_URL + "<round>/"`. */
-export const MEDIA_URL = "/api/media/";
+/** Without an address for the media, a reference stays as it is written. */
+const AS_WRITTEN = `${MEDIA_DIR}/`;
 const VIDEO = /\.(mp4|webm|mov)$/i;
 
 /**
@@ -61,7 +61,7 @@ function media(mediaUrl: string): MarkedExtension {
  * point at the aspect page (with `query`, e.g. `?round=01` on a past round),
  * so a summary can link into the details from the main page too.
  */
-function aspectMarked(aspectId: string, mediaUrl: string, query: string, part: { summary: boolean }, linkBase = "/aspects/"): Marked {
+function aspectMarked(aspectId: string, mediaUrl: string, query: string, part: { summary: boolean }, linkBase: string): Marked {
   const seen = new Map<string, number>();
   /** The links into this aspect's own sections, written `#section`; `walkTokens` rewrites their address. */
   const sections = new WeakSet<Token>();
@@ -153,19 +153,20 @@ function escapeHtml(s: string): string {
  * its `problems` and no summary, so its text never lands on the main page.
  *
  * `thread` looks up a thread of an earlier round for `@thread`; `mediaUrl` is
- * where the round's `media/` is served; `linkQuery` is kept in `#section` links.
+ * where the round's `media/` is served, `pagesUrl` what the addresses of the
+ * review's pages start with; `linkQuery` is kept in `#section` links.
  */
 export function parseAspect(
   id: string,
   source: string,
   diff: DiffFile[],
-  opts: { thread?: (ref: ThreadRef) => Thread | null; mediaUrl?: string; linkQuery?: string } = {},
+  opts: { thread?: (ref: ThreadRef) => Thread | null; mediaUrl?: string; pagesUrl?: string; linkQuery?: string } = {},
 ): Aspect {
   const { question, body } = splitHeading(source);
   const { summary, details, separator } = splitSummary(body);
   const problems = checkAspect(source);
   const part = { summary: true };
-  const md = aspectMarked(id, opts.mediaUrl ?? MEDIA_URL, opts.linkQuery ?? "", part);
+  const md = aspectMarked(id, opts.mediaUrl ?? AS_WRITTEN, opts.linkQuery ?? "", part, `${opts.pagesUrl ?? ""}/aspects/`);
   const summaryHtml = separator ? render(md, summary) : "";
   part.summary = false;
   const aspect: Aspect = {
@@ -266,9 +267,9 @@ export function renderPageBody(
   id: string,
   body: string,
   diff: DiffFile[],
-  opts: { thread?: (ref: ThreadRef) => Thread | null; mediaUrl?: string; linkQuery?: string } = {},
+  opts: { thread?: (ref: ThreadRef) => Thread | null; mediaUrl?: string; pagesUrl?: string; linkQuery?: string } = {},
 ): DetailsBlock[] {
-  const md = aspectMarked(id, opts.mediaUrl ?? MEDIA_URL, opts.linkQuery ?? "", { summary: false }, "/slices/");
+  const md = aspectMarked(id, opts.mediaUrl ?? AS_WRITTEN, opts.linkQuery ?? "", { summary: false }, `${opts.pagesUrl ?? ""}/slices/`);
   return renderDetails(md, body, diff, opts.thread ?? (() => null), true);
 }
 
@@ -314,14 +315,14 @@ function renderDetails(md: Marked, details: string, diff: DiffFile[], thread: (r
 
 /** The markdown of everything outside aspects, with what a caller adds to it. */
 export function markdown(...extensions: MarkedExtension[]): Marked {
-  return new Marked(media(MEDIA_URL), ...extensions);
+  return new Marked(media(AS_WRITTEN), ...extensions);
 }
 
 const plain = markdown();
 
-/** Markdown outside aspects (comments). */
-export function renderMarkdown(text: string): string {
-  return render(plain, text);
+/** Markdown outside aspects (comments); `mediaUrl` is where the round's `media/` is served. */
+export function renderMarkdown(text: string, mediaUrl?: string): string {
+  return render(mediaUrl ? new Marked(media(mediaUrl)) : plain, text);
 }
 
 /** Inline markdown (code spans, emphasis, links) of a one-line text, without a wrapping paragraph. */

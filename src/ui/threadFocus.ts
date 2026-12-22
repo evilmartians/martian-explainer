@@ -11,7 +11,8 @@
 // uncover the thread's decision.
 
 import { createSignal } from "solid-js";
-import { useLocation, useNavigate } from "@solidjs/router";
+import { useNavigate } from "@solidjs/router";
+import { usePath } from "./address.ts";
 import type { Decisions, SlicePage, Review, Thread } from "../core/types.ts";
 import { isSliceId } from "../core/slice.ts";
 import { anchorFile, describeAnchor } from "../core/anchor.ts";
@@ -52,19 +53,19 @@ export function canLocate(thread: Thread, review: Review | undefined, decisions:
 export function useThreadFocus(): (thread: Thread) => void {
   const review = useReview();
   const navigate = useNavigate();
-  const location = useLocation();
+  const here = usePath();
   return (thread) => {
     // A collapsed margin card does not render its thread.
     if (thread.anchor.kind === "text" || thread.anchor.kind === "decision") expandThread(thread.id);
-    const here = findThread(thread.id);
+    const shown = findThread(thread.id);
     // A thread on a decision is on show beside it even while the decision is collapsed;
     // the Decisions page opens it on request, so that the quoted passage shows too.
-    if (here && thread.anchor.kind !== "decision") {
+    if (shown && thread.anchor.kind !== "decision") {
       setRequest(null);
-      return reveal(here, ++run);
+      return reveal(shown, ++run);
     }
     const path = thread.anchor.kind === "text" ? `${isSliceId(thread.anchor.aspect) ? "/slices" : "/aspects"}/${thread.anchor.aspect}` : thread.anchor.kind === "decision" ? "/decisions" : thread.anchor.kind === "grill" ? "/" : "/code";
-    if (location.pathname !== path) navigate(review.link(path));
+    if (here() !== path) navigate(review.link(path));
     setRequest(thread);
     waitFor(thread, ++run);
   };

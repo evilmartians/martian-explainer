@@ -19,7 +19,7 @@ export interface Cli {
   readStdin: () => Promise<string>;
   fail: (message: string) => never;
   /** The running server of the current target, or of `--review`. */
-  requireServer: (review: string | undefined) => Promise<{ url: string }>;
+  requireServer: (review: string | undefined) => Promise<{ api: string }>;
   /** The running server of a target directory, if there is one. */
   runningServer: (reviewDir: string) => Promise<{ url: string } | null>;
   /** `mex serve` with these arguments. */
@@ -84,8 +84,8 @@ async function question(args: string[], cli: Cli) {
   } catch (err) {
     cli.fail(`mex question: not added, ${(err as Error).message}`);
   }
-  const info = await cli.requireServer(values.review);
-  const res = await fetch(`${info.url}api/grill/questions`, {
+  const { api } = await cli.requireServer(values.review);
+  const res = await fetch(`${api}/grill/questions`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...parsed, by: "agent" }),

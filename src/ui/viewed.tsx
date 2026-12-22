@@ -1,4 +1,4 @@
-// What the reviewer has been through: the `ViewedState` from `/api/viewed`,
+// What the reviewer has been through: the `ViewedState` from `viewed`,
 // refetched on the server's `viewed` event, with changes shown right away and
 // sent to the server in the background. "Viewed" is one mark at two sizes: a
 // whole file on the Code page, or the changed lines of one hunk, in the
@@ -10,6 +10,7 @@ import type { DiffFile, DiffLine, ViewedState } from "../core/types.ts";
 import { changeKey } from "../core/diff.ts";
 import { createLiveStore, postJson } from "./events.ts";
 import { useReview } from "./review.tsx";
+import { endpoint } from "./address.ts";
 
 export interface ViewedApi {
   /** Marked as viewed, or every changed line of it is. */
@@ -33,7 +34,7 @@ const ViewedContext = createContext<ViewedApi>();
 export function ViewedProvider(props: { children: JSX.Element }) {
   const review = useReview();
   const query = () => (review.round() ? `?round=${review.round()}` : "");
-  const store = createLiveStore<ViewedState>(() => `/api/viewed${query()}`, "viewed", "id");
+  const store = createLiveStore<ViewedState>(() => endpoint(`viewed${query()}`), "viewed", "id");
   // Changes made here and not yet confirmed by a refetch, by key (of a file, or `<file key> <line key>` of a
   // line). Each holds the change that set it, so an earlier change finishing does not take a later one's away.
   const [pending, setPending] = createSignal(new Map<string, { value: boolean }>());
@@ -55,7 +56,7 @@ export function ViewedProvider(props: { children: JSX.Element }) {
   const isMarked = (key: string, mark: string) => pending().get(`${key} ${mark}`)?.value ?? !!lines().get(key)?.has(mark);
   // `round`: the round the marks are of, as it was when the change was asked for; a change made of several requests is all of one round.
   const setMarks = (key: string, marks: string[], viewed: boolean, round = query()) =>
-    change(marks.map((m) => `${key} ${m}`), viewed, () => postJson(`/api/viewed/lines${round}`, { file: key, lines: marks, viewed }));
+    change(marks.map((m) => `${key} ${m}`), viewed, () => postJson(endpoint(`viewed/lines${round}`), { file: key, lines: marks, viewed }));
 
   const api: ViewedApi = {
     isViewed: (file) => {
@@ -72,7 +73,7 @@ export function ViewedProvider(props: { children: JSX.Element }) {
     },
     set: async (list, viewed) => {
       const keys = list.map((f) => f.key);
-      const work = [change(keys, viewed, () => postJson(`/api/viewed${query()}`, { keys, viewed }))];
+      const work = [change(keys, viewed, () => postJson(endpoint(`viewed${query()}`), { keys, viewed }))];
       if (!viewed) {
         for (const file of list) {
           const marks = changeKeys(file).filter((m) => isMarked(file.key, m));
@@ -91,7 +92,7 @@ export function ViewedProvider(props: { children: JSX.Element }) {
       if (pending().get(file.key)?.value ?? files().has(file.key)) {
         const rest = changeKeys(file).filter((m) => !marks.includes(m));
         if (rest.length > 0) await setMarks(file.key, rest, true, round);
-        await change([file.key], false, () => postJson(`/api/viewed${round}`, { keys: [file.key], viewed: false }));
+        await change([file.key], false, () => postJson(endpoint(`viewed${round}`), { keys: [file.key], viewed: false }));
       }
       const marked = marks.filter((m) => isMarked(file.key, m));
       if (marked.length > 0) await setMarks(file.key, marked, false, round);

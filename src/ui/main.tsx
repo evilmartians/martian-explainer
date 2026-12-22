@@ -7,11 +7,12 @@ import { AspectPage } from "./pages/AspectPage.tsx";
 import { CodePage } from "./pages/CodePage.tsx";
 import { DecisionsPage } from "./pages/DecisionsPage.tsx";
 import { SlicePage } from "./pages/SlicePage.tsx";
+import { BASE } from "./address.ts";
 import { watchDiagrams } from "./diagrams.ts";
 
 render(
   () => (
-    <Router root={App}>
+    <Router base={BASE} root={App}>
       <Route path="/" component={MainPage} />
       <Route path="/aspects/:id" component={AspectPage} />
       <Route path="/code" component={CodePage} />

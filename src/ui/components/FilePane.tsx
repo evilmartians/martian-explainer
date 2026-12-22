@@ -4,6 +4,7 @@ import type { ProjectFile } from "../../core/types.ts";
 import { useReview } from "../review.tsx";
 import { fileAnchor } from "./Diff.tsx";
 import { ChevronRightIcon, XmarkIcon } from "../icons.tsx";
+import { endpoint } from "../address.ts";
 
 /**
  * A file of the project beside a slice's page, opened by a file name in the
@@ -23,7 +24,7 @@ export function FilePane(props: { file: string; lines?: string; folded?: boolean
   const load = async () => {
     const mine = ++loads;
     const { file, round } = wanted();
-    const answer = await fetch(`/api/file?${new URLSearchParams({ path: file, ...(round ? { round } : {}) })}`)
+    const answer = await fetch(endpoint(`file?${new URLSearchParams({ path: file, ...(round ? { round } : {}) })}`))
       .then(async (res) => (res.ok ? ((await res.json()) as ProjectFile) : res.status === 404 ? null : undefined))
       .catch(() => undefined);
     // Only the answer to the last request counts: an earlier one that comes later holds an older file.

@@ -133,9 +133,9 @@ test("a page shows the change with @diff and the code as it is with @code", asyn
   assert.deepEqual([page.refs, page.proposed], [[{ path: "a.txt", from: 2, to: 2 }], false]);
   const [text, change, code, heading, noLines, outside] = page.details;
   const html = text.type === "html" ? text.html : "";
-  assert.match(html, /href="\/slices\/s01-how#more"/);
+  assert.match(html, /href="\/reviews\/t\/slices\/s01-how#more"/);
   // A name of a file that exists opens it beside the page; other code stays code.
-  assert.match(html, /<a class="file-link" href="\/slices\/s01-how\?file=a.txt&amp;lines=2-3" noscroll><code>a.txt:2-3<\/code><\/a>, not <code>b.txt<\/code> or <code>x.y<\/code>/);
+  assert.match(html, /<a class="file-link" href="\/reviews\/t\/slices\/s01-how\?file=a.txt&amp;lines=2-3" noscroll><code>a.txt:2-3<\/code><\/a>, not <code>b.txt<\/code> or <code>x.y<\/code>/);
   assert.match(html, /<pre><code>a.txt\n<\/code><\/pre>/);
   assert.equal(change.type === "diff" && change.file?.path, "a.txt");
   assert.deepEqual(code.type === "code" && code.lines, [

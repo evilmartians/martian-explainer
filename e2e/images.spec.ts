@@ -8,10 +8,10 @@ import { ROOT, serveFixture } from "./serve.ts";
 // the round's blobs/. It also has an image the server has no content for and
 // a binary file that is not an image.
 
-const test = base.extend<{ served: { dir: string; url: string }; url: string }>({
+const test = base.extend<{ served: { dir: string; url: string; api: string }; url: string }>({
   served: async ({}, use) => {
-    const { dir, url, stop } = await serveFixture(path.join(ROOT, "fixtures/images"));
-    await use({ dir, url: new URL("/", url).href }); // a diff-only round is served at its Code page
+    const { dir, url, api, stop } = await serveFixture(path.join(ROOT, "fixtures/images"));
+    await use({ dir, url, api });
     await stop();
   },
   url: async ({ served }, use) => use(served.url),
@@ -127,13 +127,13 @@ test("the header of a binary file keeps its actions at the right end", async ({ 
   expect(await right("web/fonts/inter.woff2")).toBe(await right("web/card.css"));
 });
 
-test("only the images the diff names are served", async ({ url }) => {
-  const get = (query: string) => fetch(`${url}api/blob?${query}`);
+test("only the images the diff names are served", async ({ served: { api } }) => {
+  const get = (query: string) => fetch(`${api}blob?${query}`);
   const ok = await get("path=web/img/card.png&side=new");
   expect([ok.status, ok.headers.get("content-type"), ok.headers.get("content-security-policy")]).toEqual([200, "image/png", "sandbox"]);
   expect(ok.headers.get("cache-control")).toBe("no-cache");
   // The page asks by content, which never changes, and for the size alone.
-  const head = await fetch(`${url}api/blob?path=web/img/card.png&side=new&v=1840da8`, { method: "HEAD" });
+  const head = await fetch(`${api}blob?path=web/img/card.png&side=new&v=1840da8`, { method: "HEAD" });
   expect([head.status, head.headers.get("content-length"), head.headers.get("cache-control")]).toEqual([200, "771", "private, max-age=31536000, immutable"]);
   expect(await head.text()).toBe("");
   expect((await get("path=web/img/card.png&side=old&full=1")).status).toBe(200); // a full round has no other diff

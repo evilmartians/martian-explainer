@@ -147,7 +147,7 @@ test("a selected piece of a decision is commented on or explained", async ({ pag
 
 test("Conversations lists a thread on a decision and leads to it, through the filter", async ({ page, mex }) => {
   const anchor = { kind: "decision", decision: RELOAD.id, question: RELOAD.question, quote: "one source of truth" };
-  const res = await fetch(`${mex.url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text: "For which list?" }) });
+  const res = await fetch(`${mex.api}threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text: "For which list?" }) });
   expect(res.ok).toBe(true);
 
   await page.goto(`${mex.url}decisions`);

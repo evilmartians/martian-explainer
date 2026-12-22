@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { renderMarkdown } from "../core/aspect.ts";
-import { applyChangeEdits, hideChanges, readThreadsFile, splitChanges, THREADS_FILE, type ThreadsFile } from "../core/threads.ts";
+import { applyChangeEdits, hideChanges, readThreadsFile, roundMediaUrl, splitChanges, THREADS_FILE, type ThreadsFile } from "../core/threads.ts";
 import type { AgentEvent, Anchor, CommentEvent, Draft, Message, Thread, ThreadsState } from "../core/types.ts";
 
 /** How long after its last `mex wait` the agent still counts as connected. */
@@ -257,7 +257,7 @@ export class Comments {
     const draft: Draft = {
       thread: threadId,
       question: question.id,
-      html: written ? renderMarkdown(text) : "",
+      html: written ? renderMarkdown(text, roundMediaUrl(this.roundDir)) : "",
       ...(!written && state.activity ? { activity: state.activity } : {}),
     };
     this.draftListeners.forEach((l) => l(draft));
@@ -316,7 +316,7 @@ export class Comments {
   }
 
   private message(author: Message["author"], text: string): Message {
-    return { id: this.nextId++, author, text, html: renderMarkdown(text), createdAt: new Date().toISOString() };
+    return { id: this.nextId++, author, text, html: renderMarkdown(text, roundMediaUrl(this.roundDir)), createdAt: new Date().toISOString() };
   }
 
   protected save() {

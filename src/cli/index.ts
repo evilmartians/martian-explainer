@@ -13,6 +13,7 @@ import { nameSlices, type ProposedSlice } from "../core/proposal.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { formatGrill } from "../core/grill/questions.ts";
 import { GRILL_USAGE, grillCommand } from "./grill.ts";
+import { apiUrl, pagesUrl } from "../core/urls.ts";
 import { MAIN, WORKTREE } from "../core/git.ts";
 import { startServer, defaultUiDir, AGENTS, SERVER_INFO_FILE, type OpenedBy, type ServerInfo } from "../server/index.ts";
 import { SHARED_SKILL_COMMANDS } from "../skills/commands.ts";
@@ -263,7 +264,7 @@ async function slices(args: string[]) {
   let unwritten: string | undefined;
   if (server) {
     // The server names them: a slice the reviewer asked for may be being written, and only it knows.
-    const res = await fetch(`${server.url}api/slices/named`, {
+    const res = await fetch(`${apiOf(dir, server)}/slices/named`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ source }),
@@ -340,8 +341,8 @@ async function serve(args: string[], label = "") {
       idleTimeoutMs: Number(values["idle-timeout"]) * 60_000,
       openedBy: openedBy(agent, Number(values["agent-pid"]) || undefined),
     });
-    console.log(`mex: serving ${dir} at ${startPage(dir, info.url)}`);
-    if (open) openBrowser(startPage(dir, info.url));
+    console.log(`mex: serving ${dir} at ${startPage(dir, info)}`);
+    if (open) openBrowser(startPage(dir, info));
     return;
   }
 
@@ -350,13 +351,13 @@ async function serve(args: string[], label = "") {
   const existing = await readServerInfo(dir);
   if (existing) {
     // The review may have been left by another session of the agent: this one runs it now.
-    await fetch(`${existing.url}api/agent`, {
+    await fetch(`${apiOf(dir, existing)}/agent`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(openedBy(agent, agentPid)),
     }).catch(() => {});
-    console.log(label + startPage(dir, existing.url));
-    if (open) openBrowser(startPage(dir, existing.url));
+    console.log(label + startPage(dir, existing));
+    if (open) openBrowser(startPage(dir, existing));
     return;
   }
   const childArgs = [
@@ -376,8 +377,8 @@ async function serve(args: string[], label = "") {
   child.unref();
   const info = await waitFor(() => readServerInfo(dir), 10_000);
   if (!info) fail("mex serve: server did not start");
-  console.log(label + startPage(dir, info.url));
-  if (open) openBrowser(startPage(dir, info.url));
+  console.log(label + startPage(dir, info));
+  if (open) openBrowser(startPage(dir, info));
 }
 
 /** What the server is told of who opens the review; the models are those of the terminal this command runs in. */
@@ -386,9 +387,9 @@ function openedBy(agent: string | undefined, agentPid: number | undefined): Open
 }
 
 /** Where the review opens: a diff-only round has nothing on the main page, so it opens on its diff. */
-function startPage(dir: string, url: string): string {
+function startPage(dir: string, info: ServerInfo): string {
   const round = listRounds(dir).at(-1);
-  return round && roundInfo(dir, round).diffOnly ? `${url}code` : url;
+  return at(info, `${pagesUrl(nameOf(dir))}/${round && roundInfo(dir, round).diffOnly ? "code" : ""}`);
 }
 
 async function stop(args: string[]) {
@@ -408,8 +409,8 @@ async function wait(args: string[]) {
     args,
     options: { review: { type: "string" }, timeout: { type: "string", default: "50" } },
   });
-  const info = await requireServer(values.review);
-  const res = await fetch(`${info.url}api/wait?timeout=${Number(values.timeout) * 1000}`);
+  const { api } = await requireServer(values.review);
+  const res = await fetch(`${api}/wait?timeout=${Number(values.timeout) * 1000}`);
   console.log(JSON.stringify(await res.json()));
 }
 
@@ -423,8 +424,8 @@ async function answer(args: string[]) {
   if (!id || !/^\d+$/.test(id)) fail("mex answer: thread id is required");
   const text = rest.length > 0 ? rest.join(" ") : await readStdin();
   if (!text.trim()) fail("mex answer: empty text");
-  const info = await requireServer(values.review);
-  const res = await fetch(`${info.url}api/threads/${id}/answer`, {
+  const { api } = await requireServer(values.review);
+  const res = await fetch(`${api}/threads/${id}/answer`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text }),
@@ -433,11 +434,17 @@ async function answer(args: string[]) {
   console.log(`mex: answered thread ${id}`);
 }
 
-async function requireServer(review: string | undefined): Promise<ServerInfo> {
-  const info = await readServerInfo(reviewDir(review));
+/** The running server of the review, and where it has the review's routes. */
+async function requireServer(review: string | undefined): Promise<{ api: string }> {
+  const dir = reviewDir(review);
+  const info = await readServerInfo(dir);
   if (!info) fail("mex: no server running (run `mex serve` first)");
-  return info;
+  return { api: apiOf(dir, info) };
 }
+
+const nameOf = (reviewDir: string) => path.basename(path.resolve(reviewDir));
+const at = (info: ServerInfo, pathname: string) => new URL(pathname, info.url).href;
+const apiOf = (reviewDir: string, info: ServerInfo) => at(info, apiUrl(nameOf(reviewDir)));
 
 async function readServerInfo(reviewDir: string): Promise<ServerInfo | null> {
   const file = path.join(reviewDir, SERVER_INFO_FILE);

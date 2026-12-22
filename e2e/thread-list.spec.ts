@@ -15,7 +15,7 @@ const popup = (page: Page) => page.locator(".threads-popup");
 const thread = (page: Page, id: number) => page.locator(`[data-thread-id="${id}"]`);
 
 async function comment(mex: Mex, anchor: Anchor, text: string) {
-  const res = await fetch(`${mex.url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text }) });
+  const res = await fetch(`${mex.api}threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text }) });
   expect(res.ok).toBe(true);
 }
 
@@ -62,7 +62,7 @@ test("a thread visible on the current page is focused without leaving it", async
   await menu(page).click();
   await popup(page).locator(".threads-item", { hasText: "What does this mean?" }).click();
   await expect(page.locator(".margin-card.thread-focus")).toBeVisible();
-  expect(new URL(page.url()).pathname).toBe("/");
+  await expect(page).toHaveURL(mex.url);
 });
 
 test("focusing a thread uncovers its file: collapsed, filtered out, in the whole-change view", async ({ page, mex }) => {
@@ -108,7 +108,7 @@ test("Finish review holds the threads in a collapsed block and leads to them", a
 
 test("Finish review drafts the note from the changes asked for in the conversations", async ({ page, mex }) => {
   const answer = async (id: number, text: string) => {
-    const res = await fetch(`${mex.url}api/threads/${id}/answer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    const res = await fetch(`${mex.api}threads/${id}/answer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
     expect(res.ok).toBe(true);
   };
   await comment(mex, { kind: "line", file: "src/api/orders.ts", side: "new", line: 24 }, "Drop this doc comment.");
@@ -156,5 +156,5 @@ test("a past round has Finish review too, with the conversations of the latest r
 
 /** The first aspect of the live round. */
 async function aspectId(mex: Mex): Promise<string> {
-  return (await (await fetch(`${mex.url}api/review`)).json()).aspects[0].id;
+  return (await (await fetch(`${mex.api}review`)).json()).aspects[0].id;
 }

@@ -4,10 +4,11 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseDiff } from "./diff.ts";
 import { highlightDiff } from "./highlight.ts";
-import { MEDIA_DIR, MEDIA_URL, aspectParts, isSkipped, parseAspect } from "./aspect.ts";
+import { MEDIA_DIR, aspectParts, isSkipped, parseAspect } from "./aspect.ts";
 import { readSource } from "./source.ts";
 import * as git from "./git.ts";
 import { formatThreads, readThreadsFile } from "./threads.ts";
+import { mediaUrl, pagesUrl } from "./urls.ts";
 import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts";
 
 /**
@@ -155,9 +156,10 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
   // Links on a past round keep it; the latest round has no `?round` in its URLs.
   const linkQuery = round === listRounds(targetDir).at(-1) ? "" : `?round=${round}`;
   const sources = await Promise.all(names.map(async (name) => ({ name, source: await readFile(path.join(aspectsDir, name), "utf8") })));
+  const name = path.basename(path.resolve(targetDir));
   const aspects = sources
     .filter(({ source }) => !isSkipped(source))
-    .map(({ name, source }) => parseAspect(name.replace(/\.md$/, ""), source, diff, { thread, mediaUrl: `${MEDIA_URL}${round}/`, linkQuery }));
+    .map(({ name: file, source }) => parseAspect(file.replace(/\.md$/, ""), source, diff, { thread, mediaUrl: mediaUrl(name, round), pagesUrl: pagesUrl(name), linkQuery }));
   const specs = aspectSpecs(await readOptional(path.join(dir, "aspects.md")));
   const pending = specs
     .filter((spec) => !names.includes(spec.file))

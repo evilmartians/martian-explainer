@@ -64,10 +64,10 @@ test("marks unresolved references instead of failing", () => {
   assert.deepEqual(a.details, [{ type: "diff", ref: { path: "missing.ts", from: 1, to: 2 }, file: null }]);
 });
 
-test("points media references at the server and renders videos as players", () => {
+test("makes a media reference a link to the full image and renders videos as players", () => {
   const a = parseAspect("01-x", "# Q\n\n![The new button](media/button.png)\n\n![Cancelling](media/cancel.mp4)\n\n![ext](https://e.com/x.png)\n\n---\n", diff);
-  assert.match(a.summaryHtml, /<a href="\/api\/media\/button\.png"[^>]*><img class="media" src="\/api\/media\/button\.png" alt="The new button"><\/a>/);
-  assert.match(a.summaryHtml, /<video class="media" src="\/api\/media\/cancel\.mp4" controls/);
+  assert.match(a.summaryHtml, /<a href="media\/button\.png"[^>]*><img class="media" src="media\/button\.png" alt="The new button"><\/a>/);
+  assert.match(a.summaryHtml, /<video class="media" src="media\/cancel\.mp4" controls/);
   assert.match(a.summaryHtml, /<img class="media" src="https:\/\/e\.com\/x\.png" alt="ext">/);
 });
 

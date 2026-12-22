@@ -63,7 +63,7 @@ test("HTML is shown as it was written; a line break is one, a comment is dropped
 
 test("ordinary addresses stay links", () => {
   for (const href of ["https://a.b/c?d=e&f=g", "http://a.b", "mailto:a@b.c", "#section", "/code", "docs/a.md", "?round=01&x=1"]) assert.match(renderMarkdown(`[x](${href})`), /<a href="/, href);
-  assert.match(renderMarkdown("![x](media/a.png)"), /<img class="media" src="\/api\/media\/a\.png"/);
+  assert.match(renderMarkdown("![x](media/a.png)"), /<img class="media" src="media\/a\.png"/);
   assert.match(renderMarkdown("- [x] done"), /<input[^>]*checkbox/);
 });
 

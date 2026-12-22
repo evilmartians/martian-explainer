@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { mediaUrl } from "./urls.ts";
 import type { Anchor, RequestedChange, Thread } from "./types.ts";
 import { anchorQuote, describeAnchor } from "./anchor.ts";
 import { renderMarkdown } from "./aspect.ts";
@@ -21,8 +22,14 @@ export function readThreadsFile(roundDir: string): ThreadsFile {
   if (!existsSync(file)) return { nextId: 1, threads: [] };
   const saved = JSON.parse(readFileSync(file, "utf8")) as ThreadsFile;
   // Rendered anew: the HTML in the file is from the version that saved it, which may have let more through.
-  for (const t of saved.threads) for (const m of t.messages) m.html = renderMarkdown(m.text);
+  for (const t of saved.threads) for (const m of t.messages) m.html = renderMarkdown(m.text, roundMediaUrl(roundDir));
   return saved;
+}
+
+/** Where the server has the media of the round in this directory, `<review>/<round>`. */
+export function roundMediaUrl(roundDir: string): string {
+  const [review, round] = path.resolve(roundDir).split(path.sep).slice(-2);
+  return mediaUrl(review, round);
 }
 
 /** A line that notes a change at the end of an answer: `@change: …`, or `@change 2: …` about the noted change 2. */

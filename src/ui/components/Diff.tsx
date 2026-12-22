@@ -12,6 +12,7 @@ import { isThreadCollapsed, threadSummary, toggleThreadCollapsed } from "./TextC
 import { ChevronDownIcon, ExpandAllIcon, ExpandDownIcon, ExpandUpIcon, PlusIcon } from "../icons.tsx";
 import { createSlide } from "../slide.ts";
 import { ImageDiff } from "./ImageDiff.tsx";
+import { endpoint } from "../address.ts";
 
 export type DiffMode = "unified" | "split";
 
@@ -62,7 +63,7 @@ export function Diff(props: {
     const round = review()?.round.id;
     if (round) q.set("round", round);
     if (props.wholeChange) q.set("full", "1");
-    return `/api/source?${q}`;
+    return endpoint(`source?${q}`);
   };
   const expansion = useExpansion(full, () => props.file.hunks, sourceUrl, () => !!props.wholeFile && open());
   const fc = useFileComments(() => props.file.path, () => !!props.wholeChange);

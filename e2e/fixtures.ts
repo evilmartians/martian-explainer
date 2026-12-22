@@ -6,8 +6,10 @@ import { ROOT, serveFixture } from "./serve.ts";
 export interface Mex {
   /** The served copy of the fixture (the target directory). */
   dir: string;
-  /** Base URL of the server, ending in `/`. */
+  /** Where the review's pages are, ending in `/`. */
   url: string;
+  /** Where its routes are, ending in `/`. */
+  api: string;
   /** Threads of the live round, as the server stores them. */
   threads: () => Promise<Thread[]>;
 }
@@ -19,11 +21,12 @@ export interface Mex {
  */
 export const test = base.extend<{ mex: Mex }>({
   mex: async ({}, use) => {
-    const { dir, url, stop } = await serveFixture(path.join(ROOT, "fixtures/sample"));
+    const { dir, url, api, stop } = await serveFixture(path.join(ROOT, "fixtures/sample"));
     await use({
       dir,
       url,
-      threads: async () => (await (await fetch(`${url}api/threads`)).json()).threads,
+      api,
+      threads: async () => (await (await fetch(`${api}threads`)).json()).threads,
     });
     await stop();
   },

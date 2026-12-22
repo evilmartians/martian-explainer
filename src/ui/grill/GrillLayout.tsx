@@ -8,6 +8,7 @@ import { ThemePicker } from "../components/ThemePicker.tsx";
 import { ArrowRightIcon, CircleCheckFillIcon } from "../icons.tsx";
 import { GrillPage } from "./GrillPage.tsx";
 import { GrillFinishDialog, openGrillFinishDialog } from "./GrillFinishDialog.tsx";
+import { BASE } from "../address.ts";
 
 /**
  * The whole page of a grill (`/mex:grill`), in place of a review's layout
@@ -25,7 +26,7 @@ export function GrillLayout() {
       <div class="masthead" classList={{ finished: comments.state()?.finished }}>
         <header class="topbar">
           <nav class="topbar-nav">
-            <a href="/" class="active">
+            <a href={`${BASE}/`} class="active">
               Questions
               <span class="count" title="Answered, left with no decision or no longer relevant, of all questions">
                 {questions().filter((t) => grillStatus(t) !== "open").length}/{questions().length}

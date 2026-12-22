@@ -5,6 +5,7 @@ import { useReview } from "../review.tsx";
 import { changeItem, draftNote } from "../finalNote.ts";
 import { ThreadsInFull } from "./ThreadList.tsx";
 import { ChevronRightIcon, XmarkIcon } from "../icons.tsx";
+import { endpoint } from "../address.ts";
 
 // Module-level so that any "Finish review" button can open the one dialog
 // rendered by the layout, and a draft survives closing and reopening it.
@@ -41,7 +42,7 @@ export function FinishDialog() {
   const past = () => !review.isLatest();
   const [latest] = createResource(
     () => open() && past(),
-    async () => ((await (await fetch("/api/threads")).json()) as ThreadsState).threads,
+    async () => ((await (await fetch(endpoint("threads"))).json()) as ThreadsState).threads,
   );
   const threads = () => (past() ? latest() : comments.state()?.threads) ?? [];
   const unanswered = () => threads().filter((t) => t.messages.at(-1)?.author === "user").length;

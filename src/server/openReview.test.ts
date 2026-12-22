@@ -18,12 +18,13 @@ async function reviewDir(name: string): Promise<string> {
 /** The review behind a server of its own, and `call`, which sends a request to it. */
 async function serve(review: OpenReview) {
   const server = http.createServer(async (req, res) => {
-    if ((await review.handle(req, res, new URL(req.url!, "http://localhost"))) === false) res.writeHead(404).end("{}");
+    const url = new URL(req.url!, "http://localhost");
+    if ((await review.handle(req, res, url, url.pathname)) === false) res.writeHead(404).end("{}");
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
   const call = async (route: string, body?: unknown) =>
-    (await fetch(`http://127.0.0.1:${port}/api/${route}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) })).json();
+    (await fetch(`http://127.0.0.1:${port}/${route}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) })).json();
   return { call, stop: () => (server.closeAllConnections(), server.close()) };
 }
 

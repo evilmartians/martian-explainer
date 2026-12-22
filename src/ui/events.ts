@@ -6,8 +6,9 @@
 
 import { createEffect, createSignal, onCleanup } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
+import { endpoint } from "./address.ts";
 
-const source = new EventSource("/api/updates");
+const source = new EventSource(endpoint("updates"));
 
 const [connected, setConnected] = createSignal(true);
 source.addEventListener("hello", () => setConnected(true));

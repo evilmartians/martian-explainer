@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { statSync, watch, type FSWatcher } from "node:fs";
 import path from "node:path";
 import { parseAnchor } from "../core/anchor.ts";
-import { MEDIA_DIR, MEDIA_URL } from "../core/aspect.ts";
+import { MEDIA_DIR } from "../core/aspect.ts";
 import { BREADCRUMBS_DIR } from "../core/breadcrumbs.ts";
 import { loadDecisions } from "../core/decisions.ts";
 import { imageType } from "../core/image.ts";
@@ -50,6 +50,9 @@ const FINISH_GRACE_MS = 5 * 60_000;
 
 /** A slice being written reaches the UI at most this often. */
 const SLICE_DRAFT_INTERVAL_MS = 400;
+
+/** The route of the rounds' media. */
+const MEDIA = "/media/";
 
 /** Another value of one of these needs new sessions. */
 const SESSION_OPTIONS = ["agent", "answerModel", "explainModel"] as const;
@@ -322,24 +325,24 @@ export class OpenReview {
     return { round, canAsk: this.canAsk(round), pages };
   }
 
-  /** Answers a request to one of the review's routes; false when it is not one of them. */
-  async handle(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<unknown> {
-    const route = `${req.method} ${url.pathname}`;
-    const threadMatch = url.pathname.match(/^\/api\/threads\/(\d+)\/(messages|answer)$/);
-    const retryMatch = url.pathname.match(/^\/api\/slices\/([^/]+)\/retry$/);
+  /** Answers a request to one of the review's routes, `path` (`/threads`); false when it is not one of them. */
+  async handle(req: http.IncomingMessage, res: http.ServerResponse, url: URL, pathname: string): Promise<unknown> {
+    const route = `${req.method} ${pathname}`;
+    const threadMatch = pathname.match(/^\/threads\/(\d+)\/(messages|answer)$/);
+    const retryMatch = pathname.match(/^\/slices\/([^/]+)\/retry$/);
     const full = url.searchParams.get("full") === "1";
 
-    if (url.pathname.startsWith("/api/grill")) {
+    if (pathname.startsWith("/grill")) {
       const grilled = this.live();
       if (!(grilled instanceof GrillComments)) throw new HttpError(400, "not a grill: one is started with `mex grill`");
       const result = await grillRoute(route, () => readJson(req), { comments: grilled, roundDir: path.join(this.dir, this.latest()), agentWorks: () => this.agent.work() });
       if (result !== undefined) return json(res, result);
     }
-    if (route === "GET /api/review") return json(res, await this.target.get(this.roundParam(url), full));
-    if (route === "GET /api/updates") return this.updates.subscribe(req, res);
-    if (route === "GET /api/decisions") return json(res, await loadDecisions(this.dir, this.roundParam(url)));
-    if (route === "GET /api/slices") return json(res, await this.slices(this.roundParam(url)));
-    if (route === "POST /api/slices" || (req.method === "POST" && retryMatch)) {
+    if (route === "GET /review") return json(res, await this.target.get(this.roundParam(url), full));
+    if (route === "GET /updates") return this.updates.subscribe(req, res);
+    if (route === "GET /decisions") return json(res, await loadDecisions(this.dir, this.roundParam(url)));
+    if (route === "GET /slices") return json(res, await this.slices(this.roundParam(url)));
+    if (route === "POST /slices" || (req.method === "POST" && retryMatch)) {
       // The body first: the checks below then hold at the moment the slice is started, with nothing awaited between.
       const question = retryMatch ? "" : requireText((await readJson<{ question: string }>(req)).question);
       const reason = this.unwritten();
@@ -349,7 +352,7 @@ export class OpenReview {
       this.updates.broadcast("slices", {});
       return json(res, { id: job.id });
     }
-    if (route === "POST /api/slices/named") {
+    if (route === "POST /slices/named") {
       // `mex slices`: named here, not by the CLI, so a named slice gets a number after the ones being written.
       const { source } = await readJson<{ source: unknown }>(req);
       const round = this.latest();
@@ -363,20 +366,20 @@ export class OpenReview {
       this.updates.broadcast("slices", {});
       return json(res, { round, slices: named.slices, unwritten: this.unwritten() });
     }
-    if (route === "GET /api/file") {
+    if (route === "GET /file") {
       // A file of the project, for the pane beside a slice's page; `ProjectFiles` says which may be shown.
       const file = url.searchParams.get("path") ?? "";
       const lines = await this.projectFiles.lines(this.roundParam(url), file);
       if (!lines) return json(res, { error: "no such file in the project" }, 404);
       return json(res, { path: file, lines } satisfies ProjectFile);
     }
-    if (route === "GET /api/source") {
+    if (route === "GET /source") {
       const source = await this.target.source(this.roundParam(url), full, url.searchParams.get("path") ?? "");
       if (source === "not in the diff") return json(res, { error: source }, 404);
       if (!source) return json(res, { error: "the file no longer matches the diff" }, 409);
       return json(res, source);
     }
-    if (route === "GET /api/blob" || route === "HEAD /api/blob") {
+    if (route === "GET /blob" || route === "HEAD /blob") {
       // An image of the diff, before (`side=old`) or after the change. Only what the diff itself names is served.
       // HEAD tells the page the file's size, which an <img> cannot.
       const round = this.roundParam(url);
@@ -396,14 +399,14 @@ export class OpenReview {
       res.writeHead(200, { "Content-Type": type!, "Content-Length": size, "Cache-Control": cache, "Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff" });
       return res.end(blob ?? undefined);
     }
-    if (route === "GET /api/threads") {
+    if (route === "GET /threads") {
       const round = this.roundParam(url);
       const own = this.commentsOf(round).state();
       const readOnly = round !== this.latest();
       // `finished` is about the review, not the round asked for: it is finished from any round, and a past round's own flag is history.
       return json(res, { ...own, round, agentConnected: this.live().agentConnected(), agent: this.agentState(), finishTaken: !!this.saved.get().finished?.taken, finished: this.live().state().finished, readOnly } satisfies ThreadsState);
     }
-    if (route === "POST /api/threads") {
+    if (route === "POST /threads") {
       const body = await readJson<{ anchor: unknown; text: string }>(req);
       let anchor: Anchor;
       try {
@@ -424,8 +427,8 @@ export class OpenReview {
           : this.live().answer(id, requireText(body.text));
       return json(res, thread);
     }
-    if (route === "GET /api/viewed") return json(res, readViewed(path.join(this.dir, this.roundParam(url))));
-    if (route === "POST /api/viewed") {
+    if (route === "GET /viewed") return json(res, readViewed(path.join(this.dir, this.roundParam(url))));
+    if (route === "POST /viewed") {
       const body = await readJson<{ keys: unknown; viewed: unknown }>(req);
       const keys = Array.isArray(body.keys) ? body.keys.filter((k): k is string => typeof k === "string" && !!k) : [];
       if (keys.length === 0) throw new HttpError(400, "keys are required");
@@ -433,7 +436,7 @@ export class OpenReview {
       this.updates.broadcast("viewed", {});
       return json(res, viewed);
     }
-    if (route === "POST /api/viewed/lines") {
+    if (route === "POST /viewed/lines") {
       const body = await readJson<{ file: unknown; lines: unknown; viewed: unknown }>(req);
       const lines = Array.isArray(body.lines) ? body.lines.filter((l): l is string => typeof l === "string" && /^(old|new):\d+$/.test(l)) : [];
       if (typeof body.file !== "string" || !body.file || lines.length === 0) throw new HttpError(400, "file and lines are required");
@@ -441,7 +444,7 @@ export class OpenReview {
       this.updates.broadcast("viewed", {});
       return json(res, viewed);
     }
-    if (route === "POST /api/finish") {
+    if (route === "POST /finish") {
       const body = await readJson<{ note?: unknown }>(req);
       const round = this.latest();
       // Before the agent hears of it, which may be at once. What it has taken it is not asked to take again.
@@ -454,12 +457,12 @@ export class OpenReview {
       // The agent that takes the `finished` event runs `mex stop`; the interval above closes the server when there is none.
       return json(res, { ok: true });
     }
-    if (route === "POST /api/agent") {
+    if (route === "POST /agent") {
       // `mex serve` found this server running.
       this.open(await readJson<OpenedBy>(req));
       return json(res, { ok: true });
     }
-    if (route === "GET /api/wait") {
+    if (route === "GET /wait") {
       const timeout = Number(url.searchParams.get("timeout") ?? 50_000);
       const comments = this.live();
       // The agent has written the aspects and listens: the answerer gets a session that knows them.
@@ -482,9 +485,9 @@ export class OpenReview {
       }
       return json(res, event);
     }
-    if (req.method === "GET" && url.pathname.startsWith(MEDIA_URL)) {
-      // /api/media/<round>/<name>: the media of that round
-      const [round, ...name] = decodeURIComponent(url.pathname.slice(MEDIA_URL.length)).split("/");
+    if (req.method === "GET" && pathname.startsWith(MEDIA)) {
+      // /media/<round>/<name>: the media of that round
+      const [round, ...name] = decodeURIComponent(pathname.slice(MEDIA.length)).split("/");
       if (!listRounds(this.dir).includes(round)) return json(res, { error: `no round ${round}` }, 404);
       return serveMedia(path.join(this.dir, round, MEDIA_DIR), name.join("/"), req, res);
     }

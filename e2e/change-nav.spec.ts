@@ -23,7 +23,7 @@ async function openCode(page: Page, mex: Mex, query = "") {
 }
 
 async function comment(mex: Mex, anchor: Anchor, text: string) {
-  const res = await fetch(`${mex.url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text }) });
+  const res = await fetch(`${mex.api}threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text }) });
   expect(res.ok).toBe(true);
 }
 

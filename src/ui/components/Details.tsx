@@ -1,5 +1,6 @@
 import { For, Match, Show, Switch } from "solid-js";
 import { A, useLocation } from "@solidjs/router";
+import { usePath } from "../address.ts";
 import { useReview } from "../review.tsx";
 import { Diff, fileAnchor } from "./Diff.tsx";
 import { CommentThread } from "./CommentThread.tsx";
@@ -38,12 +39,13 @@ export function Details(props: { blocks: DetailsBlock[] }) {
 /** `?file=` (and `?lines=`) of the current page: on a slice's page it opens the file beside the text (see SlicePage). */
 export function FileLink(props: { file: string; lines?: string; class?: string }) {
   const location = useLocation();
+  const path = usePath();
   const href = () => {
     const q = new URLSearchParams(location.search);
     q.set("file", props.file);
     if (props.lines) q.set("lines", props.lines);
     else q.delete("lines");
-    return `${location.pathname}?${q}`;
+    return `${path()}?${q}`;
   };
   return (
     <A class={`file-link ${props.class ?? ""}`} href={href()} noScroll title="Open the file beside the page">

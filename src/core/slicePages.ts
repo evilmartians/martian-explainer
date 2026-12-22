@@ -1,12 +1,13 @@
 import { readFile, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { MEDIA_URL, renderPageBody } from "./aspect.ts";
+import { renderPageBody } from "./aspect.ts";
 import { ProjectFiles } from "./projectFiles.ts";
 import { readProposal } from "./proposal.ts";
 import { SLICES_DIR, isSliceId, oneLine, parseSliceFile } from "./slice.ts";
 import { listRounds } from "./review.ts";
 import { readThreadsFile } from "./threads.ts";
+import { mediaUrl, pagesUrl } from "./urls.ts";
 import type { CodeLine, DetailsBlock, DiffFile, DiffRef, SlicePage, Thread, ThreadRef } from "./types.ts";
 
 /** Inline code of rendered markdown: a code block's `<code>` is inside a `<pre>`, and a link's is left to its link. */
@@ -25,6 +26,8 @@ export type ParsedPage = Omit<SlicePage, "status" | "activity" | "error">;
  */
 export class SliceRenderer {
   private targetDir: string;
+  /** The review, as its addresses have it. */
+  private name: string;
   private round: string;
   private diff: DiffFile[];
   private files: ProjectFiles;
@@ -32,6 +35,7 @@ export class SliceRenderer {
 
   constructor(targetDir: string, round: string, diff: DiffFile[], files: ProjectFiles = new ProjectFiles(targetDir)) {
     this.targetDir = targetDir;
+    this.name = path.basename(path.resolve(targetDir));
     this.round = round;
     this.diff = diff;
     this.files = files;
@@ -77,7 +81,7 @@ export class SliceRenderer {
       if (!this.threads.has(ref.round)) this.threads.set(ref.round, readThreadsFile(path.join(this.targetDir, ref.round)).threads);
       return this.threads.get(ref.round)!.find((t) => t.id === ref.id) ?? null;
     };
-    return renderPageBody(id, body, this.diff, { thread, mediaUrl: `${MEDIA_URL}${this.round}/`, linkQuery: this.linkQuery() });
+    return renderPageBody(id, body, this.diff, { thread, mediaUrl: mediaUrl(this.name, this.round), pagesUrl: pagesUrl(this.name), linkQuery: this.linkQuery() });
   }
 
   /** New blocks: the parsed ones are kept as they are. */
@@ -85,7 +89,7 @@ export class SliceRenderer {
     const blocks = await Promise.all(parsed.map(async (b) => (b.type === "code" ? { ...b, lines: await this.code(b.ref) } : b)));
     // A short name (`OrderRow.tsx`) is of a file the page shows or the change touches, when only one ends so.
     const known = [...new Set([...this.diff.map((f) => f.path), ...blocks.flatMap((b) => ((b.type === "code" && b.lines) || (b.type === "diff" && b.file) ? [b.type === "diff" ? b.file!.path : b.ref.path] : []))])];
-    const href = (file: string, lines?: string) => `/slices/${id}?${new URLSearchParams({ ...(this.linkQuery() ? { round: this.round } : {}), file, ...(lines ? { lines } : {}) })}`;
+    const href = (file: string, lines?: string) => `${pagesUrl(this.name)}/slices/${id}?${new URLSearchParams({ ...(this.linkQuery() ? { round: this.round } : {}), file, ...(lines ? { lines } : {}) })}`;
     return Promise.all(blocks.map(async (b) => (b.type === "html" ? { ...b, html: await this.linkFiles(b.html, known, href) } : b)));
   }
 

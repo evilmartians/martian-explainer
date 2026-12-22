@@ -82,7 +82,7 @@ test("a question asked with + gets a page, shown while it is written, with the c
 });
 
 test("a slice has its part of the diff as a Code page of its own; Full brings the whole change back", async ({ page, mex }) => {
-  await fetch(`${mex.url}api/slices`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
+  await fetch(`${mex.api}slices`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
   await page.goto(`${mex.url}slices/${ID}`);
   await expect(page.locator(".aspect-text")).toContainText("That is all.");
   await navTab(page, "Code").click();
@@ -130,7 +130,7 @@ test("the slices the agent named are written, and what they leave out of the cha
   await page.keyboard.press("f");
   await expect(row.locator('tr.line[data-line-key="new:13"]')).toHaveCount(0);
   // "Viewed" on the file there marks what the slice shows of it: in the whole change the file is not viewed yet.
-  const saved = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname.startsWith("/api/viewed"));
+  const saved = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname.includes("/viewed"));
   await row.locator(".diff-actions").getByRole("checkbox", { name: "Viewed", exact: true }).check();
   await saved;
   // The slice is read, the review is not: what is offered is the next slice with something left, not "Finish review".
@@ -175,19 +175,19 @@ test("the slices the agent named are written, and what they leave out of the cha
 });
 
 test("mex slices names them through the server: after a slice that is being written, once, and reading one is left alone meanwhile", async ({ page, mex }) => {
-  const post = (url: string, body: unknown) => fetch(`${mex.url}${url}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const post = (url: string, body: unknown) => fetch(`${mex.api}${url}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   // A slice the reviewer asked for is being written: it has no file yet, and the named ones are numbered after it.
-  await post("api/slices", { question: "How is an order cancelled?" });
+  await post("slices", { question: "How is an order cancelled?" });
   const source = "# The row\nThe button.\n@slice src/ui/OrderRow.tsx:6-7\n# The rest of the row\nThe label.\n@slice src/ui/OrderRow.tsx:13\n";
   // The fixture's round is a follow-up one, which has no named slices; as a round of the whole change it has.
-  const refused = await post("api/slices/named", { source });
+  const refused = await post("slices/named", { source });
   expect(refused.status).toBe(409);
   expect((await refused.json()).error).toMatch(/follow-up round/);
   const meta = path.join(mex.dir, "02", "review.json");
   await writeFile(meta, JSON.stringify({ ...JSON.parse(await readFile(meta, "utf8")), kind: "full", since: undefined }));
-  const named = await post("api/slices/named", { source });
+  const named = await post("slices/named", { source });
   expect((await named.json()).slices.map((s: { id: string }) => s.id)).toEqual(["s02-the-row", "s03-the-rest-of-the-row"]);
-  const again = await post("api/slices/named", { source });
+  const again = await post("slices/named", { source });
   expect(again.status).toBe(409);
   expect((await again.json()).error).toMatch(/named already/);
 
@@ -211,7 +211,7 @@ test("mex slices names them through the server: after a slice that is being writ
 });
 
 test("a file name on a page opens the file in the other half of the page", async ({ page, mex }) => {
-  await fetch(`${mex.url}api/slices`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
+  await fetch(`${mex.api}slices`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
   await page.goto(`${mex.url}slices/${ID}`);
   await expect(page.locator(".aspect-text")).toContainText("That is all.");
   const pane = page.locator(".file-pane");
@@ -254,7 +254,7 @@ test("a file name on a page opens the file in the other half of the page", async
 });
 
 test("in a narrow window the text and the file are stacked, one of them folded to its bar", async ({ page, mex }) => {
-  await fetch(`${mex.url}api/slices`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
+  await fetch(`${mex.api}slices`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
   await page.setViewportSize({ width: 900, height: 700 });
   await page.goto(`${mex.url}slices/${ID}`);
   await expect(page.locator(".aspect-text")).toContainText("That is all.");
@@ -303,7 +303,7 @@ test("in a narrow window the text and the file are stacked, one of them folded t
 });
 
 test("commenting on the text closes the open file, so the comment is in sight", async ({ page, mex }) => {
-  await fetch(`${mex.url}api/slices`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
+  await fetch(`${mex.api}slices`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
   await page.goto(`${mex.url}slices/${ID}?file=src/api/orders.ts`);
   await expect(page.locator(".file-pane")).toBeVisible();
   await expect(page.locator(".aspect-text")).toContainText("That is all.");
@@ -339,10 +339,10 @@ test("commenting on the text closes the open file, so the comment is in sight", 
 });
 
 test("the text of a page is discussed like the review's, and the thread leads back to it", async ({ page, mex }) => {
-  await fetch(`${mex.url}api/slices`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
+  await fetch(`${mex.api}slices`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: "How is an order cancelled?" }) });
   await page.goto(`${mex.url}slices/${ID}`);
   await expect(page.locator(".aspect-text")).toContainText("That is all.");
-  const res = await fetch(`${mex.url}api/threads`, {
+  const res = await fetch(`${mex.api}threads`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ anchor: { kind: "text", aspect: ID, quote: "That is all." }, text: "Is it?" }),
@@ -387,6 +387,6 @@ test("a past round and a finished review take no questions", async ({ page, mex 
   await expect(plus(page)).toHaveCount(0);
   await page.goto(mex.url);
   await expect(plus(page)).toBeVisible();
-  await fetch(`${mex.url}api/finish`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  await fetch(`${mex.api}finish`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
   await expect(plus(page)).toHaveCount(0);
 });

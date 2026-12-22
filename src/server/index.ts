@@ -2,6 +2,7 @@ import http from "node:http";
 import { rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { pagesUrl, splitReviewUrl } from "../core/urls.ts";
 import { HttpError } from "./comments.ts";
 import { fromAnotherSite, json, serveStatic } from "./http.ts";
 import { OpenReview, type OpenReviewOptions } from "./openReview.ts";
@@ -32,12 +33,17 @@ export function defaultUiDir(): string {
 export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
   const review = new OpenReview({ ...opts, onAbandoned: () => void shutdown() });
 
+  const name = path.basename(path.resolve(opts.reviewDir));
+
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
       if (req.method !== "GET" && req.method !== "HEAD" && fromAnotherSite(req)) throw new HttpError(403, "not from this page");
+      if (url.pathname === "/") return void res.writeHead(302, { Location: `${pagesUrl(name)}/${url.search}`, "Cache-Control": "no-store" }).end();
       if (!url.pathname.startsWith("/api/")) return await serveStatic(opts.uiDir, url.pathname, res);
-      if ((await review.handle(req, res, url)) === false) json(res, { error: "not found" }, 404);
+      const to = splitReviewUrl("/api/reviews/", url.pathname);
+      if (to && to.review !== name) throw new HttpError(404, `no review ${to.review}`);
+      if (!to || (await review.handle(req, res, url, to.rest)) === false) json(res, { error: "not found" }, 404);
     } catch (err) {
       if (err instanceof HttpError) return json(res, { error: err.message }, err.status);
       console.error(err);
