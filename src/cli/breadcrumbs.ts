@@ -5,8 +5,9 @@
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { appendBreadcrumbs, breadcrumbsLocation, readBreadcrumbs, validateBreadcrumb, type BreadcrumbInput } from "../core/breadcrumbs.ts";
-import { runHook } from "../core/hooks.ts";
+import { appendBreadcrumbs, breadcrumbsLocation, readBreadcrumbs } from "../hosts/local/store/breadcrumbs.ts";
+import { validateBreadcrumb, type BreadcrumbInput } from "../core/breadcrumbs.ts";
+import { runHook } from "./hooks.ts";
 
 const USAGE = `Usage:
   breadcrumbs log < entry.json    log a decision (a JSON object or array) for the current branch

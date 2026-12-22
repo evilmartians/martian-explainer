@@ -5,17 +5,18 @@ import path from "node:path";
 import type { WebSocket } from "ws";
 import { parseAnchor } from "../core/anchor.ts";
 import { MEDIA_DIR } from "../core/aspect.ts";
-import { loadDecisions } from "../core/decisions.ts";
+import { loadDecisions } from "../hosts/local/store/decisions.ts";
 import { imageType } from "../core/image.ts";
-import { ProjectFiles } from "../core/projectFiles.ts";
-import { nameSlices, readProposal } from "../core/proposal.ts";
-import { listRounds, projectDirOf, roundSource, saveAspect, targetKind } from "../core/review.ts";
+import { ProjectFiles } from "../hosts/local/code/projectFiles.ts";
+import { nameSlices, readProposal } from "../hosts/local/store/proposal.ts";
+import { listRounds, projectDirOf, roundSource, saveAspect, targetKind } from "../hosts/local/store/rounds.ts";
 import { replyParts, sliceNumber } from "../core/slice.ts";
-import { SliceRenderer, type ParsedPage } from "../core/slicePages.ts";
-import { blobSize, readBlob } from "../core/source.ts";
-import { THREADS_FILE } from "../core/threads.ts";
+import type { ParsedPage } from "../core/slicePages.ts";
+import { readSlicePages, sliceRenderer } from "../hosts/local/store/slicePages.ts";
+import { blobSize, readBlob } from "../hosts/local/code/source.ts";
+import { THREADS_FILE } from "../hosts/local/store/threads.ts";
 import type { AgentEvent, AgentState, Anchor, Draft, InRound, ProjectFile, SlicePage, SlicesState, Thread, ThreadsState } from "../core/types.ts";
-import { readViewed, setViewed, setViewedLines } from "../core/viewed.ts";
+import { readViewed, setViewed, setViewedLines } from "../hosts/local/store/viewed.ts";
 import { AgentWatch } from "./agentWatch.ts";
 import { AGENTS } from "./agents.ts";
 import { Answerer } from "./answerer.ts";
@@ -297,7 +298,7 @@ export class OpenReview {
   }
 
   private async slices(round: string): Promise<SlicesState> {
-    const renderer = new SliceRenderer(this.dir, round, (await this.target.get(round, false)).diff, this.projectFiles);
+    const renderer = sliceRenderer(this.dir, round, (await this.target.get(round, false)).diff, this.projectFiles);
     // The jobs first: one that is saved and dropped while the files are read is then in neither list
     // only if it is taken out of this one, which happens when the files have it.
     const jobs = this.explainer?.pending(round) ?? [];
@@ -306,7 +307,7 @@ export class OpenReview {
     const stamp = statSync(path.join(this.dir, round, THREADS_FILE), { throwIfNoEntry: false })?.mtimeMs ?? 0;
     let parsed = this.savedSlices.get(round);
     if (parsed?.stamp !== stamp) {
-      const pages = renderer.parsed();
+      const pages = readSlicePages(this.dir, round, renderer);
       this.savedSlices.set(round, (parsed = { stamp, pages }));
       pages.catch(() => this.savedSlices.delete(round));
     }

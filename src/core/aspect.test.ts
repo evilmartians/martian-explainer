@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkAspect, isSkipped, parseAspect, renderMarkdown } from "./aspect.ts";
 import { parseDiff } from "./diff.ts";
-import { aspectSpecs } from "./review.ts";
+import { aspectSpecs } from "./round.ts";
 
 const diff = parseDiff(
   ["diff --git a/a.ts b/a.ts", "--- a/a.ts", "+++ b/a.ts", "@@ -1,2 +1,3 @@", " one", "+two", " three", ""].join("\n"),

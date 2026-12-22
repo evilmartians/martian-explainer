@@ -1,4 +1,6 @@
-import { appendBreadcrumbs, breadcrumbsLocation, type Alternative, type BreadcrumbInput } from "./breadcrumbs.ts";
+import { appendBreadcrumbs, breadcrumbsLocation } from "../hosts/local/store/breadcrumbs.ts";
+import { type Alternative } from "../core/types.ts";
+import { type BreadcrumbInput } from "../core/breadcrumbs.ts";
 
 /**
  * Claude Code hooks of the mex-breadcrumbs plugin (plugins/breadcrumbs/hooks/hooks.json

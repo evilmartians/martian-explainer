@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import * as git from "../git.ts";
-import { REVIEWS_DIR, slugify, targetKind, type ReviewMeta } from "../review.ts";
-import { readThreadsFile } from "../threads.ts";
-import { grillQuestions } from "./questions.ts";
-import type { GrillThread } from "./types.ts";
+import * as git from "../../../engine/git/git.ts";
+import { REVIEWS_DIR } from "../../../engine/git/git.ts";
+import { slugify, type ReviewMeta } from "../../../core/round.ts";
+import { targetKind } from "./rounds.ts";
+import { readThreadsFile } from "./threads.ts";
+import { grillQuestions } from "../../../core/grill/questions.ts";
+import type { GrillThread } from "../../../core/grill/types.ts";
 
 /**
  * A grill (`/mex:grill`, experimental): an idea is taken apart into its open

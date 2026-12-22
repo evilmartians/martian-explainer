@@ -1,6 +1,6 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { IDEA_FILE, type GrillStart } from "../core/grill/start.ts";
+import { IDEA_FILE, type GrillStart } from "../hosts/local/store/grill.ts";
 import { grillStatus, parseQuestion, type NewGrillQuestion } from "../core/grill/questions.ts";
 import type { OpenedBy, StartGrillRequest, Started } from "../server/index.ts";
 import type { ServerInfo } from "../server/serverInfo.ts";
@@ -39,7 +39,7 @@ export function grillCommand(command: string | undefined, args: string[], cli: C
   return null;
 }
 
-/** Starts or reopens a grill (see core/grill/start.ts) and, with `--serve`, opens its page. */
+/** Starts or reopens a grill (see hosts/local/store/grill.ts) and, with `--serve`, opens its page. */
 async function grill(args: string[], cli: Cli) {
   const { values, positionals } = parseArgs({
     args,

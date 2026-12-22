@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { PROPOSAL_FILE, nameSlices, nextSliceNumber, parseProposal, readProposal } from "./proposal.ts";
+import { PROPOSAL_FILE, nameSlices, nextSliceNumber, readProposal } from "./proposal.ts";
+import { parseProposal } from "../../../core/proposal.ts";
 
 test("mex slices takes a title and what to explain for each of at least two slices", () => {
   assert.deepEqual(parseProposal("# The API\nHow orders are cancelled\non the server.\n\n# The UI\n\nThe cancel button.\n", 3).slices, [

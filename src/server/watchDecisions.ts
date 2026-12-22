@@ -1,6 +1,6 @@
 import { watch, type FSWatcher } from "node:fs";
 import path from "node:path";
-import { BREADCRUMBS_DIR } from "../core/breadcrumbs.ts";
+import { BREADCRUMBS_DIR } from "../hosts/local/store/breadcrumbs.ts";
 
 /**
  * The agent appends to the decision log while its reviews are open, and its

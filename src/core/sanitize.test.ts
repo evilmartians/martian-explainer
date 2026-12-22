@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseAspect, renderInline, renderMarkdown, renderPageBody } from "./aspect.ts";
 import { renderDescription } from "./grill/render.ts";
-import { readThreadsFile } from "./threads.ts";
+import { readThreadsFile } from "../hosts/local/store/threads.ts";
 
 const HOSTILE = [
   "<script>alert(1)</script>",

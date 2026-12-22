@@ -1,7 +1,8 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { MEDIA_DIR } from "../core/aspect.ts";
-import { nextSliceNumber, readProposal, type ProposedSlice } from "../core/proposal.ts";
+import { nextSliceNumber, readProposal } from "../hosts/local/store/proposal.ts";
+import { type ProposedSlice } from "../core/proposal.ts";
 import { SLICES_DIR, formatSliceFile, sliceId, replyParts } from "../core/slice.ts";
 import { reviewContext } from "./answerer.ts";
 import { SILENCE_TIMEOUT_MS, askOrHang, type AgentSession, type OpenSession } from "./session.ts";

@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { loadReview } from "./review.ts";
-import { readThreadsFile } from "./threads.ts";
+import { loadReview } from "../hosts/local/store/rounds.ts";
+import { readThreadsFile } from "../hosts/local/store/threads.ts";
 import { apiUrl, pagesUrl, splitReviewUrl } from "./urls.ts";
 
 test("an address says which review it is of, whatever its name", () => {

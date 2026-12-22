@@ -1,7 +1,8 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { renderMarkdown } from "../core/aspect.ts";
-import { applyChangeEdits, hideChanges, readThreadsFile, roundMediaUrl, splitChanges, THREADS_FILE, type ThreadsFile } from "../core/threads.ts";
+import { applyChangeEdits, hideChanges, splitChanges } from "../core/threads.ts";
+import { readThreadsFile, roundMediaUrl, THREADS_FILE, type ThreadsFile } from "../hosts/local/store/threads.ts";
 import type { AgentEvent, Anchor, CommentEvent, Draft, Message, Thread, ThreadsState } from "../core/types.ts";
 
 /** How long after its last `mex wait` the agent still counts as connected. */

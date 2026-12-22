@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { loadDecisions } from "../core/decisions.ts";
+import { loadDecisions } from "../hosts/local/store/decisions.ts";
 import type { CommentEvent } from "../core/types.ts";
 import type { Comments } from "./comments.ts";
 import { SLICES_DIR } from "../core/slice.ts";

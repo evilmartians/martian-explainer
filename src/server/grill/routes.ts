@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { renderMarkdown } from "../../core/aspect.ts";
-import { IDEA_FILE } from "../../core/grill/start.ts";
+import { IDEA_FILE } from "../../hosts/local/store/grill.ts";
 import type { GrillInfo } from "../../core/grill/types.ts";
 import { HttpError } from "../comments.ts";
 import type { GrillComments } from "./comments.ts";

@@ -4,8 +4,9 @@ import { mkdir, mkdtemp, readFile, readdir, utimes, writeFile } from "node:fs/pr
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { git } from "./git.ts";
-import { currentTarget, listRounds, loadReview, loadRound, startReview } from "./review.ts";
+import { git } from "../../../engine/git/git.ts";
+import { currentTarget, listRounds, loadReview, loadRound } from "./rounds.ts";
+import { startReview } from "./startReview.ts";
 import { THREADS_FILE } from "./threads.ts";
 
 async function project() {

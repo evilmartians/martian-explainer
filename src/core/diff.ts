@@ -145,7 +145,7 @@ function unquote(quoted: string): string {
   const s = quoted.slice(1, -1);
   for (let i = 0; i < s.length; i++) {
     if (s[i] !== "\\") {
-      bytes.push(...Buffer.from(s[i], "utf8"));
+      bytes.push(...new TextEncoder().encode(s[i]));
       continue;
     }
     const next = s[++i];
@@ -158,7 +158,7 @@ function unquote(quoted: string): string {
       bytes.push(map[next] ?? next.charCodeAt(0));
     }
   }
-  return Buffer.from(bytes).toString("utf8");
+  return new TextDecoder().decode(new Uint8Array(bytes));
 }
 
 function parseHunkHeader(line: string): Hunk {
@@ -291,4 +291,16 @@ export function sliceHunk(hunk: Hunk, start: number, end: number): Hunk {
     newLines: lines.filter((l) => l.kind !== "del").length,
     lines,
   };
+}
+
+/** The lines of a file, without the empty one after its last line break. */
+export function splitLines(text: string): string[] {
+  const lines = text.split("\n");
+  if (lines[lines.length - 1] === "") lines.pop();
+  return lines;
+}
+
+/** Whether these are the lines of the file as the diff left it. */
+export function matchesDiff(file: DiffFile, lines: string[]): boolean {
+  return file.hunks.every((h) => h.lines.every((l) => l.newNumber === null || lines[l.newNumber - 1] === l.text));
 }

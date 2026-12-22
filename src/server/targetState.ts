@@ -1,4 +1,4 @@
-import { loadRound, type LoadedRound } from "../core/review.ts";
+import { loadRound, type LoadedRound } from "../hosts/local/store/rounds.ts";
 import { highlightFile } from "../core/highlight.ts";
 import type { Review, Source } from "../core/types.ts";
 
