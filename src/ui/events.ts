@@ -32,6 +32,16 @@ const tried = new Promise<void>((resolve) => (settle = resolve));
 
 let away = false;
 
+/** The build this page is of (server/build.ts): that of the first server it finds. */
+let build: string | undefined;
+
+/** Loads the page of the new build, once no text that was typed would be lost. */
+function reload() {
+  const typed = [...document.querySelectorAll("textarea")].some((t) => t.value.trim() !== "");
+  if (typed) setTimeout(reload, 1_000);
+  else location.reload();
+}
+
 async function connect(retryMs = RETRY_MS) {
   let opened = false;
   const again = () => {
@@ -49,6 +59,8 @@ async function connect(retryMs = RETRY_MS) {
   } catch {
     return again();
   }
+  if (build !== undefined && build !== status.build) reload();
+  build = status.build;
   const url = new URL(endpoint(`updates?token=${status.token}`), location.href);
   url.protocol = url.protocol.replace("http", "ws");
   const socket = new WebSocket(url);

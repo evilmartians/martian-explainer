@@ -79,7 +79,7 @@ How it is built: a grill is kept like a review with one round and no diff, and a
 The feature lives in folders of its own, and the review's code only names it:
 
 - `src/core/grill/`: the types (`types.ts`), starting and reopening a grill (`start.ts`), the questions (`questions.ts`), how their descriptions are rendered, with the complexity of the options (`render.ts`), and the lines of notes (`notes.ts`);
-- `src/server/grill/`: `GrillComments` (`comments.ts`), the review's `Comments` plus the questions; the routes under `/api/grill` (`routes.ts`); the prompt of the session that runs the discussions (`brief.ts`);
+- `src/server/grill/`: `GrillComments` (`comments.ts`), the review's `Comments` plus the questions; the routes under `/api/reviews/<name>/grill` (`routes.ts`); the prompt of the session that runs the discussions (`brief.ts`);
 - `src/cli/grill.ts`: `mex grill` and `mex question`;
 - `src/ui/grill/`: the page with its own layout, finish dialog and stylesheet;
 - `skills/grill/SKILL.md`: the prompt of the agent that finds the questions.
@@ -90,7 +90,7 @@ What the review's code knows of it:
 - `src/core/review.ts`: `ReviewMeta.grill`, which `roundInfo` passes on; `targetKind`, by which the server picks what to run, `mex start` refuses to make a round in a grill and `mex grill` refuses a review. `src/core/anchor.ts` describes the `grill` anchor.
 - `src/server/comments.ts`: `GrillComments` subclasses `Comments`. It fills in four hooks (`noted`, `hide`, `finishedInfo`, `current`), wraps `state`, `answer`, `finish`, `wait` and `undeliver`, and for that uses the threads, the id counter and the queue, with `queueForAgent`, `save` and `changed`, which are `protected` for it. A change to how `Comments` keeps its threads or its queue has to be checked against it.
 - `src/server/answerer.ts`: the `Brief`. (It also asks `Comments.current` for a comment as it is when its turn comes; that holds for a review too.)
-- `src/server/index.ts`: the target's kind picks the brief and the class of its comments, and `/api/grill` goes to the grill's routes.
+- `src/server/openReview.ts`: the target's kind picks the brief and the class of its comments, and `/grill` goes to the grill's routes. `src/server/index.ts` starts one (`POST /api/grills`).
 - `src/cli/index.ts`: the grill's commands, and `mex threads` prints a grill with `formatGrill`.
 - `src/ui`: `App.tsx` picks the layout; `CommentThread` takes the wording of its reply box as props; `ThreadList`, `Details` and `threadFocus.ts` each have a case for the `grill` anchor.
 

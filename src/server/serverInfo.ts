@@ -8,6 +8,8 @@ export interface ServerInfo {
   host: string;
   pid: number;
   url: string;
+  /** See build.ts. */
+  build: string;
   /** It was stopped or had nothing to do, as opposed to having died: only `mex start` and `mex serve` start another one. */
   stopped?: boolean;
 }
@@ -33,6 +35,8 @@ export function writeServerInfo(reviewsDir: string, info: ServerInfo) {
 export interface ServerStatus {
   /** Whose reviews it has: another program, or another project's server, may answer on the port. */
   reviewsDir: string;
+  /** A page of another build loads itself anew. */
+  build: string;
   /** What a page shows to get the updates (see `ProjectServer`). */
   token: string;
   /** The reviews that are open. */

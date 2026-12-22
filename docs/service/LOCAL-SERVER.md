@@ -2,6 +2,8 @@
 
 The first part of the [order of work](SERVICE.md#order-of-work): local mex gets one server per project folder that serves all its reviews and is the only writer of their files. What it should become is in [ARCHITECTURE.md](ARCHITECTURE.md#local-mex); this is how to get there from today's code.
 
+**Status:** done, all seven steps. Where the result differs from the first version of this plan, the text below says what was built.
+
 **Done when:**
 
 - Two reviews and a grill in one project are open at the same time, on one port, and finishing one leaves the others alone.
@@ -35,7 +37,8 @@ All under `.mex/reviews/`, which git already ignores:
 
 | File | Holds |
 | --- | --- |
-| `server.json` | `port`, `pid`, `url`, `build`. Kept after the server stops, so the next one takes the same port |
+| `server.json` | `port`, `host`, `pid`, `url`, `build`. Kept after the server stops, so the next one takes the same port; `stopped` tells one that was stopped, or had nothing to do, from one that died |
+| `server.log` | The errors of the server that runs in the background |
 | `server.lock` | Held while a server is being started or replaced |
 | `<review>/state.json` | The agent and its process, the models, whether the review is finished and whether the agent has taken it, questions waiting for a slice, a grill's "Find more questions" |
 
@@ -89,24 +92,24 @@ No behaviour changes. **Tests:** all existing ones pass untouched; new: two `Ope
 
 ### 5. One server for the project
 
-- **Finding it:** the CLI reads `server.json` and asks `GET /api/server`. It counts as ours only when it answers with this project's folder, since a process id or a port may belong to something else by now. Without one, the CLI takes the lock, starts a server and waits for the answer. A lock whose owner is gone is taken over.
+- **Finding it:** the CLI reads `server.json` and asks `GET /api/server`. It counts as ours only when it answers with this project's folder, since a process id or a port may belong to something else by now. Without one, the CLI takes the lock, starts a server and waits for the answer. A lock whose owner is gone is taken over. A server that died is started again by any command; one that was stopped, or stopped by itself, only by `mex start`, `mex grill` and `mex serve`, so a forgotten `mex wait` does not bring it back.
 - **The port:** `--port` or `MEX_PORT`, else the one in `server.json`, else a free one. A remembered port that is taken is replaced; a requested one fails.
 - **Opening:** reviews open on first use. `mex start` and `mex grill` go through the API from this step on, because `--fresh` deletes a folder whose threads the server holds in memory. The server closes that review, runs `startReview` or `startGrill` as they are, and opens it again. A piped diff travels in the request.
-- **Stopping:** after 30 minutes with no page open on an unfinished review, no `mex wait` in the last 90 seconds, and no slice or answer being written. The five-minute stop after the finish is gone, and `mex stop` stops the whole server and names the reviews that were open.
+- **Stopping:** after 30 minutes with no page open on an unfinished review, no `mex wait` in the last 90 seconds, and no slice or answer being written. A review that nobody uses for that long is closed by itself, with its agent sessions, and opens again on the next request. The five-minute stop after the finish is gone, and `mex stop` stops the whole server and names the reviews that were open.
 - **Live updates over a WebSocket,** which has a separate and much higher limit. Each page keeps a connection of its own, so the server still knows which reviews have a page open. The events stay the same; only `src/ui/events.ts` and `SseHub` change. The server side uses the `ws` package, bundled into `dist/cli.js`. The page reconnects by itself, waiting longer after each failure, and loads its data again once connected, since it may have missed events. Vite's proxy has to pass WebSockets on for `pnpm run dev`.
-- **Who may connect:** browsers let any website open a WebSocket to localhost, so the server refuses one that comes from another site, by the rule of step 1. Otherwise a website could read the reviews.
+- **Who may connect:** browsers let any website open a WebSocket to localhost, and not every browser is known to say where one comes from, so the rule of step 1 is not enough. A page has to show a random token that it reads from `GET /api/server`, which another site cannot read. Otherwise a website could read the reviews.
 - **Which review:** `--review` takes the name or the folder. `mex start` prints the name, and the skills pass `--review` in every command, as the grill already does. `current` is left for typing commands by hand.
 - **Skills:** no `mex stop` after the finish, in `src/skills/mex.md`, the grill and the sandbox notes; then `pnpm run build:skills`.
 - **Page texts:** a finished review no longer says that the server is closing. After a restart the page reconnects and loads its data again.
-- **Around it:** `--reviews-dir`, for tests, `dev:server` and screenshots; `evals/container/run.sh` ends when the agent does.
+- **Around it:** for tests, `dev:server` and screenshots `--review <folder>` is enough: the folder around it is the folder of reviews, with a server of its own; `evals/container/run.sh` ends when the agent has and every review is finished.
 
 **Tests:** two reviews and a grill at once; finishing one; two `mex start` at the same moment give one server; a stale `server.json`, a taken port and a stale lock; `--fresh` with the page open; each reason to stay alive, with a short timeout; eight pages open and a comment posted from the last one; a page that missed events while the server was replaced; a WebSocket from another site is refused.
 
 ### 6. The CLI writes nothing
 
-- `mex aspect`, `mex slices` and `mex threads` go through the API. `checkAspect` runs in the server, and its problems reach the agent in the same words as today.
+- `mex aspect` and `mex slices` go through the API. `mex threads` only reads, and goes on reading the files, so it works with no server too. `checkAspect` runs in the server, and its problems reach the agent in the same words as today.
 - Changes to one review run one after another, so a new round cannot appear in the middle of saving an aspect.
-- The server knows its own writes and announces them itself. The watch on a review's folder goes; the one on `.mex/breadcrumbs` stays, once for the project.
+- The server knows its own writes and announces them itself. The watch on a review's folder goes; the one on `.mex/breadcrumbs` stays, once for the project. So a file edited by hand shows only when the review is opened again (`mex serve`).
 - One exception: the agent still puts screenshots into `media/` itself. They show up with the aspect that uses them, which is saved after them.
 
 **Tests:** a rejected aspect saves nothing; "agent is working" follows the API calls; no write to `.mex/reviews` is left in `src/cli`, apart from `server.json` and the lock.
@@ -115,7 +118,7 @@ No behaviour changes. **Tests:** all existing ones pass untouched; new: two `Ope
 
 - The build is a hash of `dist/cli.js` and `dist/ui/index.html`, whose asset names change with the UI. It needs no build step and also tells uncommitted builds apart. Run from source, it is `source`.
 - The server takes its hash once, when it starts. Every CLI request carries the CLI's.
-- `mex start`, `mex grill` and `mex serve` replace a server of another build, under the lock and on the same port. Other commands get a refusal: "mex was updated, restart your agent session". A `mex wait` whose connection breaks checks the build before it says anything else.
+- `mex start`, `mex grill` and `mex serve` replace a server of another build, under the lock and on the same port. A server that is replaced does not count as stopped, so a command that comes at that moment waits for the new one. Other commands get a refusal: "mex was updated, restart your agent session". A `mex wait` whose connection breaks checks the build before it says anything else.
 - A page that reconnects to another build reloads itself, but not while a comment is being typed.
 
 **Tests:** two builds in one project; an old `mex wait` running during the replacement; the port stays.

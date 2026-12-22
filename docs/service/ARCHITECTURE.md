@@ -207,7 +207,8 @@ Only starting or opening a review replaces a server, so an agent session that st
 | A headless session fails | The thread or slice shows the error and "Retry" |
 | The terminal agent stops while writing | The page says which aspects are missing; `/mex rerun` writes them |
 | The terminal is closed before the review is finished | The final note is saved, and the next `/mex` picks it up |
-| The server stops | The next `mex` command starts it again; nothing saved is lost |
+| The server dies | The next `mex` command starts it again; nothing saved is lost |
+| The server was stopped, or had nothing to do for 30 minutes | `mex start` or `mex serve` starts it again; other commands say that it is not running |
 | Mex is updated during a review | The next `mex start` or `mex serve` replaces the server; the old agent session has to be restarted |
 | A review has a format that this version cannot read | Mex says so and starts over; old files stay on disk |
 

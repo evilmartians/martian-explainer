@@ -4,6 +4,7 @@
 import { spawn } from "node:child_process";
 import { closeSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { BUILD, BUILD_HEADER, OTHER_BUILD } from "../server/build.ts";
 import { readServerInfo, type ServerInfo, type ServerStatus } from "../server/serverInfo.ts";
 
 const LOCK_FILE = "server.lock";
@@ -17,6 +18,8 @@ export interface ServerWish {
   port?: number;
   /** In minutes. */
   idleTimeout?: string;
+  /** A server of another build makes place for one of this build. Without it, the command is refused. */
+  replace?: boolean;
 }
 
 export const hostFor = (reviewsDir: string, wish: ServerWish) => wish.host ?? (process.env.MEX_HOST || readServerInfo(reviewsDir)?.host || "127.0.0.1");
@@ -32,7 +35,7 @@ export async function findServer(reviewsDir: string): Promise<ServerInfo | null>
       const res = await fetch(new URL("/api/server", info.url), { signal: AbortSignal.timeout(5_000) });
       const status = (await res.json()) as Partial<ServerStatus>;
       // The port, or the process id, may be another program's by now.
-      return status.reviewsDir === realpathSync(reviewsDir) ? info : null;
+      return status.reviewsDir === realpathSync(reviewsDir) ? { ...info, build: status.build ?? "" } : null;
     } catch (err) {
       // Nobody listens there, or whoever does is not a mex server.
       if ((err as Error).name !== "TimeoutError" || !alive(info.pid)) return null;
@@ -45,9 +48,17 @@ export async function findServer(reviewsDir: string): Promise<ServerInfo | null>
 /** The running server of the project, started when there is none. */
 export async function ensureServer(reviewsDir: string, wish: ServerWish = {}): Promise<ServerInfo> {
   const running = await findServer(reviewsDir);
-  if (running) return running;
+  if (running?.build === BUILD) return running;
+  if (running && !wish.replace) throw new Error(OTHER_BUILD);
   mkdirSync(reviewsDir, { recursive: true });
-  return withLock(reviewsDir, async () => (await findServer(reviewsDir)) ?? (await spawnServer(reviewsDir, wish)));
+  return withLock(reviewsDir, async () => {
+    // Another command may have been faster.
+    const found = await findServer(reviewsDir);
+    if (found?.build === BUILD) return found;
+    if (found && !wish.replace) throw new Error(OTHER_BUILD);
+    if (found) await stopServer(found, true);
+    return spawnServer(reviewsDir, wish);
+  });
 }
 
 async function spawnServer(reviewsDir: string, wish: ServerWish): Promise<ServerInfo> {
@@ -139,7 +150,7 @@ export async function ask<T>(server: ServerInfo, route: string, body?: unknown):
   let res: Response;
   let answer: unknown;
   try {
-    res = await fetch(new URL(route, server.url), body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    res = await fetch(new URL(route, server.url), body === undefined ? { headers: { [BUILD_HEADER]: BUILD } } : { method: "POST", headers: { "Content-Type": "application/json", [BUILD_HEADER]: BUILD }, body: JSON.stringify(body) });
     answer = await res.json();
   } catch {
     throw new Unreachable("the mex server went away before it answered");
@@ -149,8 +160,8 @@ export async function ask<T>(server: ServerInfo, route: string, body?: unknown):
 }
 
 /** Stops the server and waits until its port is free. Returns the reviews that somebody was using. */
-export async function stopServer(server: ServerInfo): Promise<string[]> {
-  const { open } = await ask<{ open: string[] }>(server, "/api/server/stop", {});
+export async function stopServer(server: ServerInfo, replaced = false): Promise<string[]> {
+  const { open } = await ask<{ open: string[] }>(server, "/api/server/stop", { replaced });
   const deadline = Date.now() + PATIENCE_MS;
   while (alive(server.pid)) {
     if (Date.now() > deadline) throw new Error(`the server (process ${server.pid}) does not stop`);

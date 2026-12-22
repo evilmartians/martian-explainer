@@ -8,6 +8,7 @@ import { WebSocketServer } from "ws";
 import { grillTarget, startGrill, type GrillOptions, type GrillStart } from "../core/grill/start.ts";
 import { currentTarget, projectDirOf, reviewTarget, startReview, type StartOptions, type StartResult } from "../core/review.ts";
 import { pagesUrl, splitReviewUrl } from "../core/urls.ts";
+import { BUILD, BUILD_HEADER, OTHER_BUILD } from "./build.ts";
 import { HttpError } from "./comments.ts";
 import { fromAnotherSite, json, readJson, serveStatic } from "./http.ts";
 import { OpenReview } from "./openReview.ts";
@@ -92,7 +93,7 @@ export class ProjectServer {
       await this.listenOn(0);
     }
     const { port } = this.http.address() as { port: number };
-    this.info = { port, host: this.opts.host, pid: process.pid, url: `http://localhost:${port}/` };
+    this.info = { port, host: this.opts.host, pid: process.pid, url: `http://localhost:${port}/`, build: BUILD };
     writeServerInfo(this.reviewsDir, this.info);
     watchDecisions(projectDirOf(path.join(this.reviewsDir, "any")), () => {
       for (const { review } of this.reviews.values()) review.decisionsChanged();
@@ -175,6 +176,7 @@ export class ProjectServer {
   private status(): ServerStatus {
     return {
       reviewsDir: this.reviewsDir,
+      build: BUILD,
       token: this.token,
       reviews: [...this.reviews].map(([name, { review }]) => ({ name, finished: review.finished(), inUse: review.inUse() })),
     };
@@ -189,9 +191,12 @@ export class ProjectServer {
       if (route === "GET /api/server") return json(res, this.status());
       if (route === "POST /api/server/stop") {
         const open = this.status().reviews.filter((r) => !r.finished && r.inUse).map((r) => r.name);
-        res.on("finish", () => this.stop());
+        const { replaced } = await readJson<{ replaced?: boolean }>(req);
+        res.on("finish", () => this.stop(replaced));
         return json(res, { open });
       }
+      const build = req.headers[BUILD_HEADER]; // of a command; a page has none
+      if (build && build !== BUILD) throw new HttpError(409, OTHER_BUILD);
       if (route === "POST /api/reviews") return json(res, await this.startReview(await readJson(req)));
       if (route === "POST /api/grills") return json(res, await this.startGrill(await readJson(req)));
       if (!url.pathname.startsWith("/api/")) return await serveStatic(this.opts.uiDir, url.pathname, res);
@@ -242,9 +247,10 @@ export class ProjectServer {
     this.stop();
   }
 
-  stop() {
+  /** `replaced`: by a server of another build, at once. To the commands that wait it is as if this one had died. */
+  stop(replaced = false) {
     for (const name of [...this.reviews.keys()]) this.close(name);
-    writeServerInfo(this.reviewsDir, { ...this.info, stopped: true });
+    if (!replaced) writeServerInfo(this.reviewsDir, { ...this.info, stopped: true });
     // The answers to the commands that were waiting, and the goodbyes to the pages, go out first.
     this.http.close();
     this.http.closeIdleConnections();

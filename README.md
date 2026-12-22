@@ -158,7 +158,7 @@ npx skills add https://github.com/evilmartians/martian-explainer/tree/plugin/sta
   ln -s ~/.local/share/martian-explainer/standalone/mex ~/.omp/agent/skills/
   ```
 
-Keep the harness CLI on PATH so mex can start its read-only sessions. Stop a running review server before reopening that review in a different harness.
+Keep the harness CLI on PATH so mex can start its read-only sessions. A review can be opened again from another harness: that one takes it over.
 
 ## License
 

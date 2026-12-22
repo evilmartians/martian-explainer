@@ -164,8 +164,8 @@ async function start(args: string[]) {
 }
 
 /** The server of the project this command runs in, started when it is not running. */
-async function projectServer(wish: ServerWish = {}): Promise<ServerInfo> {
-  return ensureServer(path.join(process.cwd(), REVIEWS_DIR), wish).catch((err) => fail(`mex: ${err.message}`));
+async function projectServer(): Promise<ServerInfo> {
+  return ensureServer(path.join(process.cwd(), REVIEWS_DIR), { replace: true }).catch((err) => fail(`mex: ${err.message}`));
 }
 
 /** The value of `--agent`, with `auto` resolved to the agent that runs this command. */
@@ -306,7 +306,7 @@ async function serve(args: string[]) {
     show(running.info, dir, values.open, `mex: serving ${dir} at `);
     return;
   }
-  const project = await ensureServer(reviewsDir, wish).catch((err) => fail(`mex serve: ${err.message}`));
+  const project = await ensureServer(reviewsDir, { ...wish, replace: true }).catch((err) => fail(`mex serve: ${err.message}`));
   if (wish.port && wish.port !== project.port) console.error(`mex: the project's server is running on port ${project.port} already; \`mex stop\` it first to have it on ${wish.port}`);
   // The review may have been left by another session of the agent: this one runs it now.
   await ask(project, `${apiUrl(path.basename(dir))}/open`, openedBy(agent)).catch((err) => fail(`mex serve: ${err.message}`));
