@@ -1,0 +1,71 @@
+src/server/session.ts
+  s_f78bbf7740b1dc::t_a7ba7b152f0483 39-40,49
+src/server/agentWatch.ts
+  s_f78bbf7740b1dc::t_a25c89783a8054 95
+  s_f78bbf7740b1dc::t_b9cfdca119a4c7 54
+src/server/comments.ts
+  s_f78bbf7740b1dc::t_a7ba7b152f0483 1,21-23,67,76-79,92-93,107,295-298
+src/ui/comments.tsx
+  s_f78bbf7740b1dc::t_5f0243f64fe628 42-43,134-135
+  s_f78bbf7740b1dc::t_a9118610e11aa0 136-137
+src/server/explainer.test.ts
+  s_f78bbf7740b1dc::t_f77437793b69ed 7,23-24,30,83,86-88,122,126
+src/ui/components/CommentThread.tsx
+  s_f78bbf7740b1dc::t_a7ba7b152f0483 41-42,101-111,119,126
+src/ui/App.tsx
+  s_f78bbf7740b1dc::t_a7ba7b152f0483 151-153
+src/server/explainer.ts
+  s_f78bbf7740b1dc::t_a7ba7b152f0483 1,7,9,12-13,21,39,47-50,69-70,75,79-89,93,99,110,120-122,127-130,138-142,144,146,150-161,164,183-185
+src/core/types.ts
+  s_f78bbf7740b1dc::t_a7ba7b152f0483 297,303,309-310,314
+  s_f78bbf7740b1dc::t_85b0603def3341 286,288
+src/server/answerer.test.ts
+  s_f78bbf7740b1dc::t_5f0243f64fe628 6,28,32-37,49,68,107-109,111-114,116-123,127-128,131,135,137-141,143,145,148-167
+  s_f78bbf7740b1dc::t_e7e57b2e795da5 14,29,129
+  s_f78bbf7740b1dc::t_1570df32bd130d 130,132-134,136,142,144,146-147
+  s_f78bbf7740b1dc::t_7eb55871636275 168
+e2e/serve.ts
+  s_f78bbf7740b1dc::t_f77437793b69ed 28-29,31-33,48
+src/server/grill/comments.ts
+  s_f78bbf7740b1dc::t_a7ba7b152f0483 37
+src/ui/pages/SlicePage.tsx
+  s_f78bbf7740b1dc::t_f77437793b69ed 149
+src/server/openReview.ts
+  s_f78bbf7740b1dc::t_a7ba7b152f0483 3,20,43-47,81-82,143,149,154,159,164,170,185-212,239,249-250,374,417-419,464-465,480-483,485-490,516
+src/ui/grill/GrillLayout.tsx
+  s_f78bbf7740b1dc::t_a7ba7b152f0483 40-42
+src/engine/jobs.ts
+  s_f78bbf7740b1dc::t_a7ba7b152f0483 148
+  s_f78bbf7740b1dc::t_493e8460e07c88 1-147,149-188
+e2e/slices.spec.ts
+  s_f78bbf7740b1dc::t_16f1b8c2fbd2d9 372
+e2e/answers.spec.ts
+  s_f78bbf7740b1dc::t_f77437793b69ed 1-46
+src/server/comments.test.ts
+  s_f78bbf7740b1dc::t_5f0243f64fe628 64-65,68,81,83,85,128,142-154
+  s_f78bbf7740b1dc::t_40ff09cb048f68 155
+e2e/fake-agent/claude
+  s_f78bbf7740b1dc::t_f77437793b69ed 3,6,22-33
+src/server/answerer.ts
+  s_f78bbf7740b1dc::t_a7ba7b152f0483 1,5,28-29,37,45-51,56-60,70-79,83,85-91,94,96,99,101-102,105-107,109-112,114-116,120-126,128-132,136-140,143-144
+src/engine/jobs.test.ts
+  s_f78bbf7740b1dc::t_5c289e2eb2035a 1-103
+src/ui/progress.ts
+  s_f78bbf7740b1dc::t_234143e470e774 21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "85678c6229323d9054522ee70560aae82acefb9e",
+  "prompts": {},
+  "sessions": {
+    "s_f78bbf7740b1dc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21b85dd5-e2ed-4231-b086-47117671821a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
