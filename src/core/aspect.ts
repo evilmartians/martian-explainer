@@ -9,13 +9,37 @@ export const MEDIA_DIR = "media";
 export const MEDIA_URL = "/api/media/";
 const VIDEO = /\.(mp4|webm|mov)$/i;
 
+/**
+ * Whether a link or an image may have this address: http, https, mail, or one within the page's own site.
+ * An `&` before the path could be an entity that the browser turns into the `:` of a scheme.
+ */
+function safeUrl(href: string): boolean {
+  return /^(https?|mailto):/i.test(href) || !/[:&]/.test(href.split(/[/?#]/, 1)[0]);
+}
+
+/**
+ * What all markdown has in common, whoever wrote it. The text is not trusted: a pull request, a comment or
+ * the agent's words may carry HTML meant to run on the page. So HTML in it is never taken for HTML (the
+ * tokenizer leaves it to be text, which is escaped), but for a line break and for comments, which are dropped.
+ */
 function media(mediaUrl: string): MarkedExtension {
   return {
     gfm: true,
+    tokenizer: {
+      html: () => undefined,
+      tag(src) {
+        const m = src.match(/^<br *\/?>/i) ?? src.match(/^<!--[^]*?-->/);
+        return m ? { type: "html", raw: m[0], text: m[0].startsWith("<!") ? "" : "<br>", block: false, inLink: false, inRawBlock: false } : undefined;
+      },
+    },
     renderer: {
+      link({ href, tokens }) {
+        return safeUrl(href) ? false : this.parser.parseInline(tokens);
+      },
       // `![caption](media/x.png)` points into the review directory: rewrite it to
       // the server URL, and render video files as a player instead of an <img>.
       image({ href, title, text }) {
+        if (!safeUrl(href)) return escapeHtml(text);
         const local = href.startsWith(`${MEDIA_DIR}/`);
         const src = local ? mediaUrl + href.slice(MEDIA_DIR.length + 1) : href;
         const alt = escapeHtml(text);

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { Anchor, RequestedChange, Thread } from "./types.ts";
 import { anchorQuote, describeAnchor } from "./anchor.ts";
+import { renderMarkdown } from "./aspect.ts";
 
 export { describeAnchor };
 
@@ -18,7 +19,10 @@ export interface ThreadsFile {
 export function readThreadsFile(roundDir: string): ThreadsFile {
   const file = path.join(roundDir, THREADS_FILE);
   if (!existsSync(file)) return { nextId: 1, threads: [] };
-  return JSON.parse(readFileSync(file, "utf8"));
+  const saved = JSON.parse(readFileSync(file, "utf8")) as ThreadsFile;
+  // Rendered anew: the HTML in the file is from the version that saved it, which may have let more through.
+  for (const t of saved.threads) for (const m of t.messages) m.html = renderMarkdown(m.text);
+  return saved;
 }
 
 /** A line that notes a change at the end of an answer: `@change: …`, or `@change 2: …` about the noted change 2. */

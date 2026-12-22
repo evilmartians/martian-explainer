@@ -258,6 +258,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       const threadMatch = url.pathname.match(/^\/api\/threads\/(\d+)\/(messages|answer)$/);
       const retryMatch = url.pathname.match(/^\/api\/slices\/([^/]+)\/retry$/);
       const full = url.searchParams.get("full") === "1";
+      if (req.method !== "GET" && req.method !== "HEAD" && fromAnotherSite(req)) throw new HttpError(403, "not from this page");
 
       if (url.pathname.startsWith("/api/grill")) {
         const grilled = live();
@@ -594,6 +595,16 @@ async function readJson<T>(req: http.IncomingMessage): Promise<T> {
   }
 }
 
+/**
+ * Whether a page of another site made the browser send this: any website may send requests to localhost. The
+ * browser says where a request comes from; the CLI, which is not one, says nothing. (`Origin` and `Host` are
+ * not compared: behind a forwarded port they differ for our own page too.)
+ */
+function fromAnotherSite(req: http.IncomingMessage): boolean {
+  const site = req.headers["sec-fetch-site"];
+  return site !== undefined && site !== "same-origin" && site !== "none";
+}
+
 function requireText(text: unknown): string {
   if (typeof text !== "string" || !text.trim()) throw new HttpError(400, "text is required");
   return text.trim();
@@ -638,6 +649,9 @@ async function serveMedia(mediaDir: string, name: string, req: http.IncomingMess
     "Content-Type": MIME[path.extname(file).toLowerCase()] ?? "application/octet-stream",
     "Accept-Ranges": "bytes",
     "Cache-Control": "no-cache",
+    // An SVG opened by its URL is a document: no script in it runs on this origin.
+    "Content-Security-Policy": "sandbox",
+    "X-Content-Type-Options": "nosniff",
   };
   const range = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
   if (range && (range[1] || range[2])) {

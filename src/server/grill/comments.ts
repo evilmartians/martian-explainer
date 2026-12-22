@@ -23,7 +23,12 @@ export class GrillComments extends Comments {
   constructor(roundDir: string) {
     super(roundDir);
     // Rendered anew: a grill saved by an earlier version is shown as this one shows it.
-    for (const { grill } of grillQuestions(this.threads)) if (grill.description) grill.descriptionHtml = renderDescription(grill.description);
+    for (const { grill } of grillQuestions(this.threads)) {
+      if (grill.description) grill.descriptionHtml = renderDescription(grill.description);
+      if (grill.answer) grill.answerHtml = renderInline(grill.answer);
+      if (grill.complexity) grill.complexity.html = renderInline(grill.complexity.text);
+      for (const note of grill.context ?? []) note.html = renderInline(note.text);
+    }
   }
 
   override state(): Omit<ThreadsState, "round" | "agent" | "finishTaken"> {
