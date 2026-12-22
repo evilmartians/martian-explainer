@@ -179,6 +179,27 @@ There is one server for a project folder. A git worktree is a folder of its own,
 
 Waking up on exit works in Claude Code through background commands. For the other agents it still has to be checked; where it does not work, `mex wait` blocks for as long as their shell allows and is then run again.
 
+## How long the server lives
+
+Finishing a review ends that review, not the server, because other reviews may be open on it. The agent no longer runs `mex stop` after "Finish review"; the command stays for stopping the server by hand.
+
+The server stops itself after 30 minutes in which all of this is true:
+
+- no page is open on an unfinished review. A tab left open on a finished one does not count;
+- no agent is connected through `mex wait`;
+- no job is running.
+
+It keeps its port in the project and takes the same one again when it is free, so open pages reconnect after a restart. Starting takes a lock, so two commands run at once do not start two servers.
+
+### When the CLI and the server are different versions
+
+Versions are compared by exact build, commit included, because builds of the plugin can differ under one version number. There is no compatibility between builds:
+
+- `mex start` and `mex serve` replace a server of any other build. Jobs that were running start again.
+- Every other command fails and says "mex was updated, restart your agent session". This includes a `mex wait` that lost its connection because the server was replaced.
+
+Only starting or opening a review replaces a server, so an agent session that still uses an old build cannot fight with a new one in the background. The price is that updating mex in the middle of a review interrupts it: the old agent session has to be restarted, and if the storage format changed, the review starts over.
+
 ## When something breaks
 
 | What happens | Result |
@@ -187,6 +208,7 @@ Waking up on exit works in Claude Code through background commands. For the othe
 | The terminal agent stops while writing | The page says which aspects are missing; `/mex rerun` writes them |
 | The terminal is closed before the review is finished | The final note is saved, and the next `/mex` picks it up |
 | The server stops | The next `mex` command starts it again; nothing saved is lost |
+| Mex is updated during a review | The next `mex start` or `mex serve` replaces the server; the old agent session has to be restarted |
 | A review has a format that this version cannot read | Mex says so and starts over; old files stay on disk |
 
 ## Decisions

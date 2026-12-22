@@ -49,6 +49,8 @@ The app's code stays in a private repository for now. This keeps the choice of d
 The agent in your terminal keeps writing the aspects, with everything it knows and its own screenshots. What changes is the structure around it.
 
 - **One server per project.** It serves all reviews, with the review in the URL. Today each review has its own server.
+- **Finishing a review does not stop the server.** It stops after 30 minutes with no page open on an unfinished review, no agent waiting and no job running. `mex stop` is only for stopping it by hand.
+- **No compatibility between versions of the CLI and the server.** `mex start` and `mex serve` replace a server of another build; every other command fails and asks to restart the agent session.
 - **The server is the only writer.** CLI commands go through its API; `mex aspect` hands in a finished job instead of writing a file.
 - **One job runner.** Aspects, slices and answers share streaming, retry and failure handling.
 - **Failed answers get a "Retry" button.** The thread shows the error. The terminal agent no longer answers in its place.
