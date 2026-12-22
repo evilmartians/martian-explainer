@@ -6,7 +6,7 @@ _As of 2026-12-22._
 
 Mex becomes one engine with two hosts: the local tool, and a GitHub App where several people review a PR together. The two are separate ways of using mex. They share code, but no review, comment or decision log moves between them.
 
-- **Local mex comes first.** It is restructured and released in steps, then the app is built on the released engine.
+- **Local mex comes first.** It is restructured and released in steps, then the app is built on the same code.
 - **The app reviews PRs by itself.** It runs Claude on the organization's own Anthropic API key and never executes code from a PR.
 - **Discussion stays in mex.** GitHub gets a check, a comment with the link, and a PR review from each person who finishes.
 - **It is built as if anyone can install it.** The same containers run on premise or hosted by Evil Martians; how it is distributed is decided later.
@@ -125,7 +125,7 @@ The author of a PR from a fork of a public repository therefore cannot open its 
 
 ## Order of work
 
-Decided: local mex ships first, in several releases, and the app follows on the released engine. The steps inside each part are a proposal.
+Decided: local mex ships first, in several releases, and the app follows on the same code. The steps inside each part are a proposal.
 
 ### Local mex
 
@@ -133,14 +133,14 @@ Decided: local mex ships first, in several releases, and the app follows on the 
 2. Separate `core` from disk and git.
 3. Put aspects, slices and answers on one job runner, with "Retry".
 4. Replace the polling in `mex wait`.
-5. Publish `core`, `engine` and `ui` as a versioned package.
 
 ### GitHub App
 
 1. Run our agent loop against the real API on a few PRs. Its prompt and tools are [already checked](#check-of-the-agents-prompt-and-tools); the loop itself is not.
-2. Build the thin path: webhook, worker, aspects, a read-only page behind GitHub login, the check and the comment.
-3. Add comments, streamed answers and finishing with a GitHub review.
-4. Add new rounds, then slices.
+2. Publish `core`, `engine` and `ui` as a versioned package, so the app can depend on a version of it.
+3. Build the thin path: webhook, worker, aspects, a read-only page behind GitHub login, the check and the comment.
+4. Add comments, streamed answers and finishing with a GitHub review.
+5. Add new rounds, then slices.
 
 ## Check of the agent's prompt and tools
 
