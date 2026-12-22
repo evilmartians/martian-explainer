@@ -1,0 +1,125 @@
+src/core/review.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 7,11,159,162
+src/ui/components/Diff.tsx
+  s_f78bbf7740b1dc::t_a2132199a638cc 15,66
+src/core/threads.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 3,25,29-32
+  s_f78bbf7740b1dc::t_723f2aa88728f6 33-34
+src/ui/components/ImageDiff.tsx
+  s_f78bbf7740b1dc::t_a2132199a638cc 4,44
+src/ui/grill/GrillLayout.tsx
+  s_f78bbf7740b1dc::t_f5e47445785661 11,29
+src/server/openReview.test.ts
+  s_f78bbf7740b1dc::t_a2132199a638cc 21-22,27
+src/ui/components/FinishDialog.tsx
+  s_f78bbf7740b1dc::t_a2132199a638cc 8,45
+e2e/slices.spec.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 85,133,178,214,257,306,342,345,390
+  s_f78bbf7740b1dc::t_a2132199a638cc 180,183,188,190
+src/core/urls.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 1-21
+src/core/slicePages.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 4,10,29-30,38,84,92
+src/ui/components/Details.tsx
+  s_f78bbf7740b1dc::t_f5e47445785661 3,42,48
+e2e/viewed-hunks.spec.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 17,93
+e2e/line-comments.spec.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 194
+src/cli/index.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 16,267,344-345,354,359-360,380-381,390,392,412-413,427-428,437-440,442,445-447
+  s_f78bbf7740b1dc::t_6b9c92971dbee9 448
+src/ui/review.tsx
+  s_f78bbf7740b1dc::t_b7faa799e2dc36 2
+  s_f78bbf7740b1dc::t_a2132199a638cc 10,31
+src/ui/viewed.tsx
+  s_f78bbf7740b1dc::t_a2132199a638cc 13,37,59,76,95
+  s_f78bbf7740b1dc::t_b7faa799e2dc36 1
+src/ui/events.ts
+  s_f78bbf7740b1dc::t_a2132199a638cc 9,11
+scripts/screenshots.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 93
+src/core/review.test.ts
+  s_f78bbf7740b1dc::t_425fbf2ac1d231 59,66,70
+e2e/decisions.spec.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 150
+e2e/grill.spec.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 35,48,52,55,57,108,120,126,129,132,146,155
+src/core/sanitize.test.ts
+  s_f78bbf7740b1dc::t_425fbf2ac1d231 66
+e2e/change-nav.spec.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 26
+src/server/openReview.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 6,54-56,328-332,335,341-345,355,369,376,382,402,409,430-431,439,447,460,465,488-490
+e2e/images.spec.ts
+  s_f78bbf7740b1dc::t_b7faa799e2dc36 130
+  s_f78bbf7740b1dc::t_a2132199a638cc 11,13-14
+  s_f78bbf7740b1dc::t_f5e47445785661 131,136
+src/core/urls.test.ts
+  s_f78bbf7740b1dc::t_b7faa799e2dc36 1-31
+e2e/thread-list.spec.ts
+  s_f78bbf7740b1dc::t_425fbf2ac1d231 65
+  s_f78bbf7740b1dc::t_f5e47445785661 18,111,159
+src/ui/grill/api.ts
+  s_f78bbf7740b1dc::t_a2132199a638cc 8,12,17,20,23,26,29
+src/core/slice.test.ts
+  s_f78bbf7740b1dc::t_425fbf2ac1d231 136,138
+src/ui/threadFocus.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 14-15,56,60,63,65,68
+vite.config.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 16-17
+src/core/aspect.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 8-9,64,156-157,163,169,270,272,318,323-325
+src/ui/address.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 1-10,13-18
+  s_f78bbf7740b1dc::t_a2132199a638cc 11-12
+src/ui/App.tsx
+  s_f78bbf7740b1dc::t_f5e47445785661 2-3,57,59,251-253,312,315
+src/ui/slices.tsx
+  s_f78bbf7740b1dc::t_b7faa799e2dc36 1
+  s_f78bbf7740b1dc::t_a2132199a638cc 11,39,86,91
+src/ui/main.tsx
+  s_f78bbf7740b1dc::t_f5e47445785661 10,15
+e2e/fixtures.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 9,11-12,24,28-29
+e2e/whole-file.spec.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 43,57,76
+src/server/comments.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 4,260,319
+src/ui/comments.tsx
+  s_f78bbf7740b1dc::t_a2132199a638cc 10,50,118,130,134
+  s_f78bbf7740b1dc::t_b7faa799e2dc36 1
+src/ui/components/FilePane.tsx
+  s_f78bbf7740b1dc::t_a2132199a638cc 7,27
+e2e/addresses.spec.ts
+  s_f78bbf7740b1dc::t_b7faa799e2dc36 1-29
+src/core/aspect.test.ts
+  s_f78bbf7740b1dc::t_425fbf2ac1d231 67,69-70
+src/ui/decisions.tsx
+  s_f78bbf7740b1dc::t_a2132199a638cc 10,16
+  s_f78bbf7740b1dc::t_b7faa799e2dc36 1
+src/cli/grill.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 22,87-88
+e2e/serve.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 13,15-16,62-64
+src/server/grill/routes.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 18,22-27,30,34,40,44,50
+src/server/index.ts
+  s_f78bbf7740b1dc::t_f5e47445785661 5,36-37,42,44-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "339d2778679d370e0aabe1d1bedd42f9574a4105",
+  "prompts": {},
+  "sessions": {
+    "s_f78bbf7740b1dc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21b85dd5-e2ed-4231-b086-47117671821a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
