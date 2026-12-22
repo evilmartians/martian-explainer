@@ -282,6 +282,14 @@ export class Comments {
     return {};
   }
 
+  /** No timer is left behind, and nobody is told of anything any more. */
+  close() {
+    if (this.expiry) clearTimeout(this.expiry);
+    if (this.draftTimer) clearTimeout(this.draftTimer);
+    this.listeners = [];
+    this.draftListeners = [];
+  }
+
   private push(event: AgentEvent) {
     if (event.type === "comment" && this.answerer) return this.answerer(event);
     this.queueForAgent(event);
