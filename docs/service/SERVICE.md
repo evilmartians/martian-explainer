@@ -137,7 +137,30 @@ Decided: local mex ships first, in several releases, and the app follows on the 
 
 ### GitHub App
 
-1. Compare reviews from our agent loop with those of the Claude CLI on a few real PRs. This tests the main quality risk before the rest is built.
+1. Run our agent loop against the real API on a few PRs. Its prompt and tools are [already checked](#check-of-the-agents-prompt-and-tools); the loop itself is not.
 2. Build the thin path: webhook, worker, aspects, a read-only page behind GitHub login, the check and the comment.
 3. Add comments, streamed answers and finishing with a GitHub review.
 4. Add new rounds, then slices.
+
+## Check of the agent's prompt and tools
+
+Done in December 2026, before building anything: can an agent with only `read`, `search`, `list` and `diff` over a git mirror explain a PR as well as Claude Code with a checkout? Three merged PRs of this repository (#38, #40, #48) were each reviewed once by both, with the same model (Opus 5.6, medium effort) and the same aspect prompts. Two blind judges with swapped labels checked each pair against the code.
+
+| | Claude Code | Our prompt and tools |
+| --- | --- | --- |
+| Judged better, of six verdicts | 1 | 5 |
+| False or misleading claims | 15 of 235 checked | 15 of 255 checked |
+| Texts that broke the format | 0 of 27 | 0 of 27 |
+| Time for a PR | 2.6–3.1 min | 2.8–4.2 min |
+| Estimated API cost for a PR | $0.90–1.27 | $1.29–2.13 |
+
+**Result:** go on with our own loop and these four tools.
+
+What it does not show:
+
+- Our loop was not part of it: both sides ran in Claude Code, ours limited to our prompt and tools. The loop has only run against a stub of the API.
+- It is one run for each PR, in one fairly small TypeScript repository, and the judges are the same model as the writers. Large repositories and other languages are still to be tried.
+- The prompt and the tools changed together, so the gain may come from the prompt.
+- Answering comments, very long reviews, API failures and hostile text in a PR were not tried.
+
+If our loop disappoints, Claude Code limited to these tools is a fallback that is known to work, behind the same interface.
