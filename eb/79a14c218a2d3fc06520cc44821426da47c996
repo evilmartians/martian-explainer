@@ -1,0 +1,24 @@
+docs/service/LOCAL-SERVER.md
+  s_f78bbf7740b1dc::t_fabc649359f67b 1-132
+  s_f78bbf7740b1dc::t_add223891bb343 133-136
+docs/service/SERVICE.md
+  s_f78bbf7740b1dc::t_fabc649359f67b 132-133
+docs/service/ARCHITECTURE.md
+  s_f78bbf7740b1dc::t_c765d69dbae8cc 105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eb79a14c218a2d3fc06520cc44821426da47c996",
+  "prompts": {},
+  "sessions": {
+    "s_f78bbf7740b1dc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21b85dd5-e2ed-4231-b086-47117671821a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
