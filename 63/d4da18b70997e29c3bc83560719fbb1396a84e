@@ -1,0 +1,41 @@
+src/server/reviewState.ts
+  s_f78bbf7740b1dc::t_812d310c5948f3 1-64
+src/server/openReview.test.ts
+  s_f78bbf7740b1dc::t_812d310c5948f3 65-116
+src/server/openReview.ts
+  s_f78bbf7740b1dc::t_812d310c5948f3 28,35-36,54-62,76-77,79,101-104,117-118,123-125,132-199,202-208,219,238-245,270,404,446-449,458-459,478-480
+src/server/grill/comments.ts
+  s_f78bbf7740b1dc::t_812d310c5948f3 23-27
+src/server/index.ts
+  s_f78bbf7740b1dc::t_812d310c5948f3 11
+src/server/grill/comments.test.ts
+  s_f78bbf7740b1dc::t_812d310c5948f3 234-243
+src/server/comments.ts
+  s_f78bbf7740b1dc::t_812d310c5948f3 32-33,48-49,51,72,193,197-201,205-206,212-213,234-235,297,299-300
+src/server/explainer.test.ts
+  s_f78bbf7740b1dc::t_812d310c5948f3 7,116-133
+  s_f78bbf7740b1dc::t_f510d518aecc65 134
+src/server/targetState.ts
+  s_f78bbf7740b1dc::t_812d310c5948f3 10,39
+src/cli/index.ts
+  s_f78bbf7740b1dc::t_812d310c5948f3 17,341,356,383-385
+  s_f78bbf7740b1dc::t_ba366001686443 386-387
+src/server/explainer.ts
+  s_f78bbf7740b1dc::t_812d310c5948f3 25-28,34-40,46-47,74-86,92-93,107,175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "63d4da18b70997e29c3bc83560719fbb1396a84e",
+  "prompts": {},
+  "sessions": {
+    "s_f78bbf7740b1dc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21b85dd5-e2ed-4231-b086-47117671821a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
