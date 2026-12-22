@@ -29,7 +29,8 @@ export class Comments {
   private waiters: Array<(e: AgentEvent) => void> = [];
   private lastWait = 0;
   private expiry: NodeJS.Timeout | null = null;
-  private finished = false;
+  private finished: boolean;
+  private closed = false;
   private note: string | undefined;
   private listeners: Array<() => void> = [];
   private answerer: ((event: CommentEvent) => void) | null = null;
@@ -44,8 +45,10 @@ export class Comments {
   private draftListeners: Array<(draft: Draft) => void> = [];
   private roundDir: string;
 
-  constructor(roundDir: string) {
+  /** `finished`: the review was finished in this round, by an earlier server or before the round was loaded again. */
+  constructor(roundDir: string, opts: { finished?: boolean } = {}) {
     this.roundDir = roundDir;
+    this.finished = !!opts.finished;
     ({ threads: this.threads, nextId: this.nextId, note: this.note } = readThreadsFile(roundDir));
     for (const t of this.threads) {
       const last = t.messages.at(-1);
@@ -66,6 +69,7 @@ export class Comments {
   /** From now on comments go to `take` (the streaming answerer), the ones already queued first. */
   answerWith(take: (event: CommentEvent) => void) {
     this.answerer = take;
+    this.streamingOff = undefined;
     const queued = this.queue.filter((e) => e.type === "comment");
     this.queue = this.queue.filter((e) => e.type !== "comment");
     queued.forEach(take);
@@ -185,21 +189,28 @@ export class Comments {
   finish(note?: string) {
     this.finished = true;
     this.note = note?.trim() || undefined;
-    const changes = this.threads.flatMap((t) => (t.changes ?? []).map((c) => ({ thread: t.id, text: c.text })));
-    this.push({ type: "finished", ...(this.note ? { note: this.note } : {}), ...(changes.length > 0 ? { changes } : {}), ...this.finishedInfo() });
     this.save();
+    for (const waiter of this.waiters.splice(0)) waiter(this.finishedEvent());
     this.changed();
+  }
+
+  private finishedEvent(): AgentEvent {
+    const changes = this.threads.flatMap((t) => (t.changes ?? []).map((c) => ({ thread: t.id, text: c.text })));
+    return { type: "finished", ...(this.note ? { note: this.note } : {}), ...(changes.length > 0 ? { changes } : {}), ...this.finishedInfo() };
   }
 
   /**
    * Resolves with the next event, or `timeout` after `timeoutMs` or once
    * `signal` aborts (the `mex wait` that asked is gone, so an event handed to
-   * it would be lost).
+   * it would be lost). Once the review is finished and nothing else is queued,
+   * every call gets the `finished` event: an agent that was cut off asks again.
    */
   wait(timeoutMs: number, signal?: AbortSignal): Promise<AgentEvent> {
     this.touchAgent();
     const next = this.queue.shift();
     if (next) return Promise.resolve(this.current(next));
+    if (this.finished) return Promise.resolve(this.finishedEvent());
+    if (this.closed) return Promise.resolve({ type: "timeout" });
     return new Promise((resolve) => {
       const giveUp = () => {
         clearTimeout(timer);
@@ -220,7 +231,8 @@ export class Comments {
 
   /** Puts back an event `wait` returned but could not deliver; it is handed out first. */
   undeliver(event: AgentEvent) {
-    if (event.type === "timeout") return;
+    // `finished` is not queued: every `wait` gets it.
+    if (event.type === "timeout" || event.type === "finished") return;
     const waiter = this.waiters.shift();
     if (waiter) waiter(event);
     else this.queue.unshift(event);
@@ -282,8 +294,10 @@ export class Comments {
     return {};
   }
 
-  /** No timer is left behind, and nobody is told of anything any more. */
+  /** No timer is left behind, nobody is told of anything any more, and whoever waits is let go. */
   close() {
+    this.closed = true;
+    for (const waiter of this.waiters.splice(0)) waiter({ type: "timeout" });
     if (this.expiry) clearTimeout(this.expiry);
     if (this.draftTimer) clearTimeout(this.draftTimer);
     this.listeners = [];

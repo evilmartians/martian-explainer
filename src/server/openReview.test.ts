@@ -62,3 +62,55 @@ test("a closed review leaves no watch and no timer behind", async () => {
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(running(), before);
 });
+
+/** A review whose server was killed: nothing of it was closed or told, a new one is made from the files. */
+const afterKill = (dir: string) => new OpenReview({ reviewDir: dir });
+
+test("a finished review is finished after a restart, and gives the agent its event as often as it asks", async () => {
+  const dir = await reviewDir("a");
+  const first = new OpenReview({ reviewDir: dir, openedBy: {} });
+  const a = await serve(first);
+  await a.call("finish", { note: "Rename it." });
+
+  const second = afterKill(dir);
+  const b = await serve(second);
+  assert.deepEqual([(await b.call("threads")).finished, (await b.call("threads")).finishTaken], [true, false]);
+  assert.deepEqual(await b.call("wait?timeout=50"), { type: "finished", note: "Rename it." });
+  assert.deepEqual(await b.call("wait?timeout=50"), { type: "finished", note: "Rename it." });
+
+  const third = afterKill(dir);
+  const c = await serve(third);
+  assert.equal((await c.call("threads")).finishTaken, true);
+  // Opened by somebody, on the running server or a new one, it goes on.
+  await c.call("agent", {});
+  assert.deepEqual(await c.call("wait?timeout=50"), { type: "timeout" });
+  await c.call("finish", {});
+  const fourth = new OpenReview({ reviewDir: dir, openedBy: {} });
+  const d = await serve(fourth);
+  assert.equal((await d.call("threads")).finished, false);
+  [first, second, third, fourth].forEach((r) => r.close());
+  [a, b, c, d].forEach((s) => s.stop());
+});
+
+test("a comment without an answer goes to the agent after a restart", async () => {
+  const dir = await reviewDir("a");
+  const first = new OpenReview({ reviewDir: dir });
+  const a = await serve(first);
+  await a.call("threads", { anchor: { kind: "file", file: "a.ts" }, text: "why?" });
+  assert.equal((await a.call("wait?timeout=50")).text, "why?");
+  const second = afterKill(dir);
+  const b = await serve(second);
+  assert.equal((await b.call("wait?timeout=50")).text, "why?");
+  [first, second].forEach((r) => r.close());
+  [a, b].forEach((s) => s.stop());
+});
+
+test("a damaged state file does not keep the review from opening", async () => {
+  const dir = await reviewDir("a");
+  await writeFile(path.join(dir, "state.json"), "{");
+  const review = new OpenReview({ reviewDir: dir });
+  const { call, stop } = await serve(review);
+  assert.equal((await call("threads")).finished, false);
+  review.close();
+  stop();
+});

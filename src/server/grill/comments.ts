@@ -20,8 +20,11 @@ export class GrillComments extends Comments {
   /** "Find more questions": `asked` until a `mex wait` takes the event, `taken` until the agent's next `mex wait`, which means it is done looking. */
   private more: "asked" | "taken" | undefined;
 
-  constructor(roundDir: string) {
-    super(roundDir);
+  /** `more`: how far "Find more questions" was when an earlier server stopped. */
+  constructor(roundDir: string, opts: { finished?: boolean; more?: "asked" | "taken" } = {}) {
+    super(roundDir, opts);
+    this.more = opts.more;
+    if (this.more === "asked") this.queueForAgent({ type: "more", questions: grillQuestions(this.threads).map(summarize) });
     // Rendered anew: a grill saved by an earlier version is shown as this one shows it.
     for (const { grill } of grillQuestions(this.threads)) {
       if (grill.description) grill.descriptionHtml = renderDescription(grill.description);

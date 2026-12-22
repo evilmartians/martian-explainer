@@ -8,6 +8,7 @@ import { OpenReview, type OpenReviewOptions } from "./openReview.ts";
 import { SERVER_INFO_FILE, type ServerInfo } from "./serverInfo.ts";
 
 export { AGENTS } from "./agents.ts";
+export type { OpenedBy } from "./reviewState.ts";
 export { SERVER_INFO_FILE, type ServerInfo };
 
 export interface ServerOptions extends Omit<OpenReviewOptions, "onAbandoned"> {

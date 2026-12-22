@@ -14,7 +14,7 @@ import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { formatGrill } from "../core/grill/questions.ts";
 import { GRILL_USAGE, grillCommand } from "./grill.ts";
 import { MAIN, WORKTREE } from "../core/git.ts";
-import { startServer, defaultUiDir, AGENTS, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
+import { startServer, defaultUiDir, AGENTS, SERVER_INFO_FILE, type OpenedBy, type ServerInfo } from "../server/index.ts";
 import { SHARED_SKILL_COMMANDS } from "../skills/commands.ts";
 import { DETECTED_AGENTS, detectAgent, findAgentPid } from "../server/agentWatch.ts";
 
@@ -338,8 +338,7 @@ async function serve(args: string[], label = "") {
       host: values.host,
       uiDir: defaultUiDir(),
       idleTimeoutMs: Number(values["idle-timeout"]) * 60_000,
-      agent,
-      agentPid: Number(values["agent-pid"]) || undefined,
+      openedBy: openedBy(agent, Number(values["agent-pid"]) || undefined),
     });
     console.log(`mex: serving ${dir} at ${startPage(dir, info.url)}`);
     if (open) openBrowser(startPage(dir, info.url));
@@ -354,7 +353,7 @@ async function serve(args: string[], label = "") {
     await fetch(`${existing.url}api/agent`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pid: agentPid }),
+      body: JSON.stringify(openedBy(agent, agentPid)),
     }).catch(() => {});
     console.log(label + startPage(dir, existing.url));
     if (open) openBrowser(startPage(dir, existing.url));
@@ -379,6 +378,11 @@ async function serve(args: string[], label = "") {
   if (!info) fail("mex serve: server did not start");
   console.log(label + startPage(dir, info.url));
   if (open) openBrowser(startPage(dir, info.url));
+}
+
+/** What the server is told of who opens the review; the models are those of the terminal this command runs in. */
+function openedBy(agent: string | undefined, agentPid: number | undefined): OpenedBy {
+  return { agent, agentPid, answerModel: process.env.MEX_ANSWER_MODEL || undefined, explainModel: process.env.MEX_EXPLAIN_MODEL || undefined };
 }
 
 /** Where the review opens: a diff-only round has nothing on the main page, so it opens on its diff. */

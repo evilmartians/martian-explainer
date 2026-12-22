@@ -22,9 +22,20 @@ export interface ExplainerOptions {
   log: string;
   /** A page being written has changed: more text, what the agent is doing, or it failed. */
   onChange: () => void;
+  /** The slices asked for that an earlier server did not finish: they are written from the start. */
+  asked?: AskedSlice[];
+  /** The slices asked for that are not saved yet have changed; told before one is started. */
+  onAsked?: (asked: AskedSlice[]) => void;
   /** A page was saved as a file of its round. */
   onSaved?: () => void;
   silenceTimeoutMs?: number;
+}
+
+/** A slice the reviewer asked for with "+". */
+export interface AskedSlice {
+  id: string;
+  round: string;
+  question: string;
 }
 
 /** A slice that is not a file yet: it is being written, or writing it failed. */
@@ -32,6 +43,8 @@ export interface SliceJob {
   id: string;
   round: string;
   question: string;
+  /** The reviewer asked for it; the others the agent named. */
+  asked?: boolean;
   /** Of a slice the agent named: what it is called until its writer has given it a title. */
   title?: string;
   status: "writing" | "failed";
@@ -58,14 +71,26 @@ export class Explainer {
 
   constructor(opts: ExplainerOptions) {
     this.opts = opts;
+    for (const { id, round, question } of opts.asked ?? []) {
+      if (!this.saved(round).includes(id)) this.start({ id, round, question, asked: true, status: "writing", reply: "" });
+    }
+  }
+
+  private start(job: SliceJob) {
+    this.jobs.set(key(job), job);
+    if (job.asked) this.tellAsked();
+    void this.write(job);
+  }
+
+  private tellAsked() {
+    this.opts.onAsked?.([...this.jobs.values()].filter((j) => j.asked).map(({ id, round, question }) => ({ id, round, question })));
   }
 
   /** Starts writing the slice for `question`; it is listed from now on. */
   ask(round: string, question: string): SliceJob {
     const number = nextSliceNumber(path.join(this.opts.reviewDir, round), this.pending(round).map((j) => j.id));
-    const job: SliceJob = { id: sliceId(number, question), round, question, status: "writing", reply: "" };
-    this.jobs.set(key(job), job);
-    void this.write(job);
+    const job: SliceJob = { id: sliceId(number, question), round, question, asked: true, status: "writing", reply: "" };
+    this.start(job);
     return job;
   }
 
@@ -79,9 +104,7 @@ export class Explainer {
     const saved = this.saved(round);
     for (const { id, title, question } of this.proposed(round)) {
       if (saved.includes(id) || this.jobs.has(`${round}/${id}`)) continue;
-      const job: SliceJob = { id, round, question, title, status: "writing", reply: "" };
-      this.jobs.set(key(job), job);
-      void this.write(job);
+      this.start({ id, round, question, title, status: "writing", reply: "" });
     }
   }
 
@@ -149,6 +172,7 @@ export class Explainer {
       // The file is the page from here on: the server's watch tells the UI.
       writeFileSync(path.join(dir, `${job.id}.md`), formatSliceFile({ title: title || job.title || "", question: job.question, refs, body }));
       this.jobs.delete(key(job));
+      if (job.asked) this.tellAsked();
       this.opts.onSaved?.();
     } catch (err) {
       if (this.stopped) return;

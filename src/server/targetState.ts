@@ -7,6 +7,7 @@ import { highlightFile } from "../core/highlight.ts";
 import { THREADS_FILE } from "../core/threads.ts";
 import { VIEWED_FILE } from "../core/viewed.ts";
 import type { Review, Source } from "../core/types.ts";
+import { STATE_FILE } from "./reviewState.ts";
 import { SERVER_INFO_FILE } from "./serverInfo.ts";
 
 /** A loaded round and the highlighted new versions of its files shown so far, by diff and path. */
@@ -35,7 +36,7 @@ export class TargetState {
     // Recursive watch is supported on macOS and on Linux since Node 20.
     this.watcher = watch(dir, { recursive: true }, (_event, file) => {
       const name = file ? path.basename(file.toString()) : "";
-      if (name === SERVER_INFO_FILE || name === THREADS_FILE || name === VIEWED_FILE) return;
+      if (name === SERVER_INFO_FILE || name.startsWith(STATE_FILE) || name === THREADS_FILE || name === VIEWED_FILE) return;
       // The slices are not part of the `Review`: naming them or writing one loads nothing again.
       if (file?.toString().split(path.sep)[1] === SLICES_DIR || name === PROPOSAL_FILE) {
         if (this.slicesDebounce) clearTimeout(this.slicesDebounce);

@@ -25,22 +25,15 @@ import { GRILL_BRIEF } from "./grill/brief.ts";
 import { GrillComments } from "./grill/comments.ts";
 import { grillRoute } from "./grill/routes.ts";
 import { json, readJson, requireText, serveMedia } from "./http.ts";
+import { SavedState, type OpenedBy, type ReviewState } from "./reviewState.ts";
 import { TargetState } from "./targetState.ts";
 import { SseHub } from "./updates.ts";
 
 export interface OpenReviewOptions {
   /** Target directory: the rounds of one review (`.mex/reviews/<target>`). */
   reviewDir: string;
-  /**
-   * The agent running the review (a key of `AGENTS`): comments are answered by
-   * a headless session of it, streamed into the thread (see answerer.ts), and
-   * the slices (the ones the agent names and the ones asked for with "+") are
-   * each written by another one (see explainer.ts). Absent: comments are
-   * answered by the agent's own `mex wait` loop, and there are no slices.
-   */
-  agent?: string;
-  /** The process of the agent running the review, when `mex serve` found it: its exit is shown in the UI. */
-  agentPid?: number;
+  /** Somebody opens the review (see `open`). Absent: it goes on as `state.json` has it. */
+  openedBy?: OpenedBy;
   /** See `FINISH_GRACE_MS`; shorter in tests. */
   finishGraceMs?: number;
   /** The review is finished and the agent will not come to stop the server. */
@@ -58,6 +51,15 @@ const FINISH_GRACE_MS = 5 * 60_000;
 /** A slice being written reaches the UI at most this often. */
 const SLICE_DRAFT_INTERVAL_MS = 400;
 
+/** Another value of one of these needs new sessions. */
+const SESSION_OPTIONS = ["agent", "answerModel", "explainModel"] as const;
+
+/** What changes in the state of a review that is opened: it is not finished any more, and has the agent that opens it. */
+function reopened(state: ReviewState, by: OpenedBy): Partial<ReviewState> {
+  const { agent, agentPid, answerModel, explainModel } = by;
+  return { finished: undefined, ...(agent ? { agent, agentPid, answerModel, explainModel } : {}) };
+}
+
 /**
  * One review (or grill) that is open: everything the server keeps for it, and
  * its routes. The latest round is live: comments go to it and the agent's
@@ -71,9 +73,10 @@ export class OpenReview {
   private target: TargetState;
   private updates = new SseHub();
   private comments = new Map<string, Comments>();
-  private answerer: Answerer | null;
+  private saved: SavedState;
+  private answerer: Answerer | null = null;
   /** Writes the slices: the written ones are files of the round, the rest are its jobs. */
-  private explainer: Explainer | null;
+  private explainer: Explainer | null = null;
   private slicesTimer: NodeJS.Timeout | null = null;
   /** The files of the project that the pages show: highlighted once, and again when they change. */
   private projectFiles: ProjectFiles;
@@ -85,8 +88,6 @@ export class OpenReview {
   // Any change of the review's files is the agent's doing: comments and viewed marks are not watched.
   private agent: AgentWatch;
   private shownAgentState: AgentState;
-  /** "Finish review" was pressed: when, and whether a `mex wait` has taken the event. */
-  private finish: { at: number; taken: boolean } | null = null;
   private ticker: NodeJS.Timeout;
   private decisions: { close: () => void } | null;
   private closing = new AbortController();
@@ -97,37 +98,10 @@ export class OpenReview {
     this.grill = targetKind(this.dir) === "grill";
     this.target = new TargetState(this.dir);
     this.projectFiles = new ProjectFiles(this.dir);
-    this.agent = new AgentWatch({ pid: opts.agentPid });
-    const open = opts.agent ? AGENTS[opts.agent] : undefined;
-    this.answerer =
-      open && this.projectDir
-        ? new Answerer({
-            open,
-            reviewDir: this.dir,
-            projectDir: this.projectDir,
-            model: process.env.MEX_ANSWER_MODEL || undefined,
-            log: path.join(tmpdir(), `mex-answerer-${process.pid}.log`),
-            brief: this.grill ? GRILL_BRIEF : undefined,
-          })
-        : null;
-    this.explainer = open
-      ? new Explainer({
-          open,
-          reviewDir: this.dir,
-          // A fixture has no project, only the changed files of each round.
-          cwd: (round) => roundSource(this.dir, round)?.dir ?? this.dir,
-          model: process.env.MEX_EXPLAIN_MODEL || undefined,
-          log: path.join(tmpdir(), `mex-explainer-${process.pid}.log`),
-          onSaved: () => this.savedSlices.clear(),
-          onChange: () => {
-            if (this.closing.signal.aborted) return;
-            this.slicesTimer ??= setTimeout(() => {
-              this.slicesTimer = null;
-              this.updates.broadcast("slices", {});
-            }, SLICE_DRAFT_INTERVAL_MS);
-          },
-        })
-      : null;
+    this.saved = new SavedState(this.dir);
+    if (opts.openedBy) this.saved.set(reopened(this.saved.get(), opts.openedBy));
+    this.agent = new AgentWatch({ pid: this.saved.get().agentPid });
+    this.startSessions();
     this.target.onChange(() => {
       this.agent.work();
       this.savedSlices.clear();
@@ -138,24 +112,100 @@ export class OpenReview {
       this.writeProposed();
       this.updates.broadcast("slices", {});
     });
-    this.writeProposed();
     // Nothing tells the server that the agent has exited or gone silent, so it looks.
     this.shownAgentState = this.agentState();
+    /** When the review was last seen unfinished, or loaded. */
+    let since = Date.now();
     this.ticker = setInterval(() => {
       const now = this.agentState();
       // The agent that would run `mex stop` has exited, or never came for the event. Looked at
       // on every tick and not once at the finish: the agent may exit, or prove to be alive, after it.
-      if (this.finish && (this.agent.exited() || (!this.finish.taken && Date.now() - this.finish.at > (opts.finishGraceMs ?? FINISH_GRACE_MS)))) return opts.onAbandoned?.();
+      const { finished } = this.saved.get();
+      if (finished && (this.agent.exited() || (!finished.taken && Date.now() - since > (opts.finishGraceMs ?? FINISH_GRACE_MS)))) return opts.onAbandoned?.();
+      if (!finished) since = Date.now();
       if (now === this.shownAgentState) return;
       this.shownAgentState = now;
       this.updates.broadcast("threads", {});
     }, 2_000);
     this.ticker.unref();
     this.decisions = watchDecisions(this.projectDir, () => this.updates.broadcast("decisions", {}));
+  }
+
+  /**
+   * An agent, or the user, opens the review again. A finished one is taken up
+   * where it was left, and another agent takes over from the one before. Opened
+   * with no agent named, it keeps the one it has.
+   */
+  open(by: OpenedBy) {
+    const before = this.saved.get();
+    this.saved.set(reopened(before, by));
+    this.agent.register(this.saved.get().agentPid);
+    if (before.finished || SESSION_OPTIONS.some((o) => before[o] !== this.saved.get()[o])) {
+      this.stopSessions();
+      // Loaded again: the questions left without an answer go to the new sessions.
+      for (const c of this.comments.values()) c.close();
+      this.comments.clear();
+      this.startSessions();
+      this.updates.broadcast("slices", {});
+    }
+    this.updates.broadcast("threads", {});
+  }
+
+  /**
+   * Starts what works for the reviewer: comments are answered by a headless
+   * session of the agent running the review, streamed into the thread (see
+   * answerer.ts), and the slices (the ones the agent names and the ones asked
+   * for with "+") are each written by another one (see explainer.ts). With no
+   * agent, comments are answered by the agent's own `mex wait` loop, and there
+   * are no slices. A finished review needs none of it.
+   */
+  private startSessions() {
+    const { agent, answerModel, explainModel, finished, asked } = this.saved.get();
+    const open = agent ? AGENTS[agent] : undefined;
+    if (!open || finished) return;
+    const round = listRounds(this.dir).at(-1);
+    if (this.projectDir) {
+      this.answerer = new Answerer({
+        open,
+        reviewDir: this.dir,
+        projectDir: this.projectDir,
+        model: answerModel,
+        log: path.join(tmpdir(), `mex-answerer-${process.pid}.log`),
+        brief: this.grill ? GRILL_BRIEF : undefined,
+      });
+    }
+    this.explainer = new Explainer({
+      open,
+      reviewDir: this.dir,
+      // A fixture has no project, only the changed files of each round.
+      cwd: (round) => roundSource(this.dir, round)?.dir ?? this.dir,
+      model: explainModel,
+      log: path.join(tmpdir(), `mex-explainer-${process.pid}.log`),
+      // Only of the round being reviewed: a past one is read-only.
+      asked: asked?.filter((a) => a.round === round),
+      onAsked: (asked) => this.saved.set({ asked: asked.length > 0 ? asked : undefined }),
+      onSaved: () => this.savedSlices.clear(),
+      onChange: () => {
+        if (this.closing.signal.aborted) return;
+        this.slicesTimer ??= setTimeout(() => {
+          this.slicesTimer = null;
+          this.updates.broadcast("slices", {});
+        }, SLICE_DRAFT_INTERVAL_MS);
+      },
+    });
+    this.writeProposed();
+    if (!round) return;
+    // The questions an earlier server left without an answer.
+    this.live();
     // The reviewer may comment on the code while the aspects are still being
     // written, so the answerer gets ready at once and not at the first comment.
-    const firstRound = listRounds(this.dir).at(-1);
-    if (firstRound) this.answerer?.warm(firstRound);
+    this.answerer?.warm(round);
+  }
+
+  private stopSessions() {
+    this.answerer?.stop();
+    this.explainer?.stop();
+    this.answerer = this.explainer = null;
   }
 
   /** Why the server has to stay up for this review; undefined when nobody needs it. */
@@ -166,8 +216,7 @@ export class OpenReview {
   /** Ends all that runs for the review: sessions, watches, timers, and the requests that wait. */
   close() {
     this.closing.abort();
-    this.answerer?.stop();
-    this.explainer?.stop();
+    this.stopSessions();
     this.target.close();
     this.decisions?.close();
     clearInterval(this.ticker);
@@ -186,8 +235,14 @@ export class OpenReview {
     let c = this.comments.get(round);
     if (!c) {
       const dir = path.join(this.dir, round);
-      this.comments.set(round, (c = this.grill ? new GrillComments(dir) : new Comments(dir)));
-      c.onChange(() => this.updates.broadcast("threads", {}));
+      const { finished, more } = this.saved.get();
+      const opts = { finished: finished?.round === round };
+      const mine: Comments = this.grill ? new GrillComments(dir, { ...opts, more }) : new Comments(dir, opts);
+      this.comments.set(round, (c = mine));
+      mine.onChange(() => {
+        if (this.grill) this.saved.set({ more: mine.state().findingMore });
+        this.updates.broadcast("threads", {});
+      });
       c.onDraft((draft) => this.updates.broadcast("draft", { ...draft, round } satisfies InRound<Draft>));
       if (round === this.latest()) this.answerer?.attach(c, round);
     }
@@ -211,8 +266,8 @@ export class OpenReview {
 
   /** Why no slice of the round being reviewed is written, when none is. */
   private unwritten(): string | undefined {
-    if (!this.explainer) return `a slice needs an agent to write it: run \`mex serve --agent <${Object.keys(AGENTS).join("|")}>\``;
     if (this.live().state().finished) return "the review is finished";
+    if (!this.explainer) return `a slice needs an agent to write it: run \`mex serve --agent <${Object.keys(AGENTS).join("|")}>\``;
     // A project to look into, or a fixture's snapshot of one.
     if (!roundSource(this.dir, this.latest())) return "there is no project to write a slice from";
   }
@@ -346,7 +401,7 @@ export class OpenReview {
       const own = this.commentsOf(round).state();
       const readOnly = round !== this.latest();
       // `finished` is about the review, not the round asked for: it is finished from any round, and a past round's own flag is history.
-      return json(res, { ...own, round, agentConnected: this.live().agentConnected(), agent: this.agentState(), finishTaken: !!this.finish?.taken, finished: this.live().state().finished, readOnly } satisfies ThreadsState);
+      return json(res, { ...own, round, agentConnected: this.live().agentConnected(), agent: this.agentState(), finishTaken: !!this.saved.get().finished?.taken, finished: this.live().state().finished, readOnly } satisfies ThreadsState);
     }
     if (route === "POST /api/threads") {
       const body = await readJson<{ anchor: unknown; text: string }>(req);
@@ -388,19 +443,20 @@ export class OpenReview {
     }
     if (route === "POST /api/finish") {
       const body = await readJson<{ note?: unknown }>(req);
+      const round = this.latest();
+      // Before the agent hears of it, which may be at once. What it has taken it is not asked to take again.
+      const { finished } = this.saved.get();
+      this.saved.set({ finished: { round, at: new Date().toISOString(), taken: !!finished?.taken } });
       this.live().finish(typeof body.note === "string" ? body.note : undefined);
       this.answerer?.stop();
       this.explainer?.stop();
       this.updates.broadcast("slices", {});
       // The agent that takes the `finished` event runs `mex stop`; the interval above closes the server when there is none.
-      this.finish ??= { at: Date.now(), taken: false };
       return json(res, { ok: true });
     }
     if (route === "POST /api/agent") {
-      // `mex serve` found this server running: the agent that ran it is the one to watch now.
-      const body = await readJson<{ pid?: unknown }>(req);
-      this.agent.register(typeof body.pid === "number" ? body.pid : undefined);
-      this.updates.broadcast("threads", {});
+      // `mex serve` found this server running.
+      this.open(await readJson<OpenedBy>(req));
       return json(res, { ok: true });
     }
     if (route === "GET /api/wait") {
@@ -419,8 +475,9 @@ export class OpenReview {
         if (!res.destroyed) json(res, { type: "timeout" } satisfies AgentEvent);
         return;
       }
-      if (event.type === "finished" && this.finish && !this.finish.taken) {
-        this.finish.taken = true;
+      const { finished } = this.saved.get();
+      if (event.type === "finished" && finished && !finished.taken) {
+        this.saved.set({ finished: { ...finished, taken: true } });
         this.updates.broadcast("threads", {});
       }
       return json(res, event);

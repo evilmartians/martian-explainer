@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { Explainer } from "./explainer.ts";
+import { Explainer, type AskedSlice } from "./explainer.ts";
 import type { AgentSession } from "./session.ts";
 
 /** A review with one round and an explainer on `reply` sessions; `settled` resolves when no page is being written. */
@@ -112,4 +112,23 @@ test("the slices the agent named are each written once, knowing the others, and 
   // A slice asked for is numbered after the named ones.
   assert.equal(explainer.ask("01", "And then?").id, "s03-and-then");
   await settled();
+});
+
+test("the slices asked for are told before they are written, and those an earlier server left are written", async () => {
+  const { roundDir, explainer } = await setup(() => new Promise(() => {}));
+  const told: AskedSlice[][] = [];
+  const reviewDir = path.dirname(roundDir);
+  const open = (): AgentSession => ({ ask: async () => "# T\n\nText.", stop: () => {} });
+  const opts = { open, reviewDir, cwd: () => reviewDir, log: path.join(reviewDir, "log"), onChange: () => {} };
+  const left = { id: "s01-how", round: "01", question: "How?" };
+  await mkdir(path.join(roundDir, "slices"), { recursive: true });
+  await writeFile(path.join(roundDir, "slices", "s02-done.md"), "# Done\n\nText.");
+  const next = new Explainer({ ...opts, asked: [left, { id: "s02-done", round: "01", question: "Done?" }], onAsked: (asked) => told.push(asked) });
+  assert.deepEqual(told, [[left]], "the one that is written already is not written again");
+  assert.equal(next.ask("01", "Why?").id, "s03-why");
+  while (next.pending("01").length > 0) await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(told[1].map((a) => a.id), ["s01-how", "s03-why"]);
+  assert.deepEqual(told.at(-1), []);
+  assert.ok(existsSync(path.join(roundDir, "slices", "s01-how.md")));
+  explainer.stop();
 });
