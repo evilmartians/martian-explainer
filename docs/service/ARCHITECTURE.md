@@ -78,7 +78,7 @@ Aspects, slices and answers are all jobs, with one life cycle:
 queued ──▶ running ──▶ checked ──▶ done       failed
               │            │                    ▲
               │            └── breaks format ───┤
-              └── error, silence or restart ────┘
+              └── error or silence ────────────┘
 ```
 
 - **Streaming:** while a job runs, its text so far and its current activity ("Reading src/a.ts") go to the page.
@@ -87,13 +87,15 @@ queued ──▶ running ──▶ checked ──▶ done       failed
 - **Silence is a result:** an answer job may end with "no answer needed". The thread then does not count as waiting.
 - **Written outside:** a job can be done by somebody the engine does not run. It is listed as pending until its text is handed in through the API. The local terminal agent writes aspects this way.
 
-Answers to different threads run side by side. Within one thread they run in order.
+Answers to different threads run side by side, up to a limit of the host. Within one thread they run in order. In a grill they run one by one: an answer there may change the other questions.
+
+The runner is `src/engine/jobs.ts`. Jobs are only in memory: what is missing is known from what is saved, so after a restart the jobs are started again. In local mex aspects are always written outside, and handed in through the runner (`handIn`), which checks them the same way.
 
 ## State
 
 The engine keeps nothing in memory that it could not lose. The store holds the truth; memory holds only caches, such as highlighted files. This is what lets the GitHub App run its web server and worker as separate processes, and lets local mex restart without losing a comment.
 
-Today `Comments` keeps the threads and the queue in memory and writes them out. That class is split into threads (in the store), answer jobs (the job runner) and events for the terminal agent (the local host).
+Today `Comments` keeps the threads and the queue for the terminal agent in memory and writes the threads out; the answers are the job runner's. That class is split into threads (in the store) and events for the terminal agent (the local host).
 
 ## The HTTP API
 
@@ -177,7 +179,7 @@ There is one server for a project folder. A git worktree is a folder of its own,
 6. You press "Finish review". `mex wait` prints the final note and exits, which wakes the agent, and it makes the changes.
 7. Running `/mex` again starts a round with what has changed since.
 
-Waking up on exit works in Claude Code through background commands. For the other agents it still has to be checked; where it does not work, `mex wait` blocks for as long as their shell allows and is then run again.
+Waking up on exit works in Claude Code through background commands. The other agents stay with the command for as long as their shell allows, and run it again if it was cut off.
 
 ## How long the server lives
 
@@ -341,7 +343,7 @@ Screenshots and test runs come with a separate service, the runner. It starts a 
 | `src/hosts/local/store/`, `src/hosts/local/code/` | Stay; the rules by which a round is made (`startReview.ts`) go to `src/engine/` |
 | `src/server/index.ts` | The request handler goes to `src/engine/`, the server process to the local host |
 | `src/server/comments.ts` | Threads and jobs in `src/engine/`, the terminal agent's events in the local host |
-| `src/server/answerer.ts`, `src/server/explainer.ts` | The one job runner in `src/engine/` |
+| `src/engine/jobs.ts` | Stays; what `src/server/answerer.ts` and `src/server/explainer.ts` ask of a session goes to `src/engine/` too |
 | `src/server/*Session.ts`, `src/server/agentWatch.ts` | The local host |
 | `src/cli/index.ts`, `src/cli/grill.ts` | The local host, as clients of the API |
 | `src/cli/breadcrumbs.ts` and its plugin | Stays a plugin of its own |

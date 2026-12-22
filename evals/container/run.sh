@@ -20,9 +20,12 @@ if [ -n "$FRESH_SESSION" ]; then
 fi
 
 server=http://localhost:$MEX_PORT
-# There is no browser to open here: the host opens the page.
+# There is no browser to open here: the host opens the page. And nothing wakes a session of `claude -p`, which ends
+# with its turn: it has to stay in it.
+stay='This session ends with your turn, so a command in the background cannot wake you. Run `mex wait` in the foreground instead, with `--timeout 540` and a timeout of 600000 ms for the command, and run it again each time it prints {"type":"timeout"}.'
 BROWSER=true claude -p "/mex:mex $REQUEST" "${resume[@]}" --plugin-dir /eval/mex --strict-mcp-config \
   ${MODEL:+--model "$MODEL"} ${EFFORT:+--effort "$EFFORT"} \
+  --append-system-prompt "$stay" \
   --permission-mode bypassPermissions --output-format stream-json --verbose > /eval/out/agent.jsonl 2> /eval/out/agent.err &
 agent=$!
 

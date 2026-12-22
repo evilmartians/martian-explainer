@@ -143,6 +143,28 @@ describe("one server for a project", { concurrency: 4, timeout: 60_000 }, () => 
     assert.equal((await waiting).text, "still there?");
   });
 
+  test("mex wait lasts until there is something to do, for the review it began with, and ends when the server is stopped", async () => {
+    const p = await project();
+    await p.start("one");
+    let ended = false;
+    const waiting = p.mex(["wait"]).finally(() => (ended = true));
+    await until("the agent", async () => (await p.get("reviews/one/threads")).agentConnected);
+    await p.start("two");
+    await p.post("reviews/two/finish", {});
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal(ended, false);
+    await p.post("reviews/one/finish", { note: "Go." });
+    assert.deepEqual(JSON.parse((await waiting).out), { type: "finished", note: "Go." });
+    // It ends when somebody stops the server, instead of bringing it back.
+    await p.start("three");
+    const stopped = p.mex(["wait", "--review", "three"]);
+    await until("the agent", async () => (await p.get("reviews/three/threads")).agentConnected);
+    await p.mex(["stop"]);
+    const { code, err } = await stopped;
+    assert.deepEqual([code, /no server running/.test(err)], [1, true], err);
+    assert.equal(p.info().stopped, true);
+  });
+
   test("a stopped server stays stopped until a review is opened, and says what was open", async () => {
     const p = await project();
     await p.start("one");

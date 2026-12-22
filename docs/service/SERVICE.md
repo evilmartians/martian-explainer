@@ -54,11 +54,11 @@ The agent in your terminal keeps writing the aspects, with everything it knows a
 - **The server is the only writer.** CLI commands go through its API; `mex aspect` hands in a finished job instead of writing a file.
 - **One job runner.** Aspects, slices and answers share streaming, retry and failure handling.
 - **Failed answers get a "Retry" button.** The thread shows the error. The terminal agent no longer answers in its place.
-- **`mex wait` stops polling.** It returns every 50 seconds today, and each return costs a model turn. It will end only on "Finish review", or on "Find more questions" in a grill.
+- **`mex wait` stops polling.** It ends only on "Finish review", or on "Find more questions" in a grill, so an open review costs no model turns.
 - **A closed terminal loses nothing.** The final note stays saved, and running `/mex` again can pick it up.
 - **No compatibility with old reviews.** The storage format may change between releases, without conversion. Mex should recognize a review it cannot read and say so.
 
-In Claude Code, `mex wait` runs as a background command that wakes the agent when it exits. Whether Codex, Pi, OpenCode and Oh My Pi can do the same is still to be checked; where they cannot, it blocks for as long as their shell allows.
+In Claude Code, `mex wait` runs as a background command that wakes the agent when it exits. The other agents stay with the command. Pi's shell has no time limit, so one call is enough. Codex has to ask again for the output of a long command, which costs a turn each time; for OpenCode and Oh My Pi nothing certain was found (December 2026), so they are told to wait as long as their shell allows and run the command again if it was cut off.
 
 ## The GitHub App
 
@@ -128,6 +128,8 @@ The author of a PR from a fork of a public repository therefore cannot open its 
 Decided: local mex ships first, in several releases, and the app follows on the same code. The steps inside each part are a proposal.
 
 ### Local mex
+
+Done in December 2026, not released yet:
 
 1. Sanitize rendered HTML and move to one server per project that is the only writer, with the CLI going through its API. The steps are in [LOCAL-SERVER.md](LOCAL-SERVER.md).
 2. Separate `core` from disk and git.

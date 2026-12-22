@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { REVIEWS_DIR } from "../engine/git/git.ts";
 import { currentTarget, listRounds, roundInfo, targetKind } from "../hosts/local/store/rounds.ts";
 import { type StartResult } from "../hosts/local/store/startReview.ts";
+import type { AgentEvent } from "../core/types.ts";
 import type { ProposedSlice } from "../core/proposal.ts";
 import { formatThreads } from "../core/threads.ts";
 import { readThreadsFile } from "../hosts/local/store/threads.ts";
@@ -18,10 +19,10 @@ import { GRILL_USAGE, grillCommand } from "./grill.ts";
 import { apiUrl, pagesUrl } from "../core/urls.ts";
 import { MAIN, WORKTREE } from "../engine/git/git.ts";
 import { startServer, defaultUiDir, AGENTS, type OpenedBy, type Started, type StartReviewRequest } from "../server/index.ts";
-import { Unreachable, ask, ensureServer, findServer, hostFor, portFor, stopServer, withLock, type ServerWish } from "./server.ts";
+import { Unreachable, alive, ask, ensureServer, findServer, hostFor, portFor, stopServer, withLock, type ServerWish } from "./server.ts";
 import { readServerInfo, type ServerInfo } from "../server/serverInfo.ts";
 import { SHARED_SKILL_COMMANDS } from "../skills/commands.ts";
-import { DETECTED_AGENTS, detectAgent, findAgentPid } from "../server/agentWatch.ts";
+import { DETECTED_AGENTS, detectAgent, findAgentPid, nearestAgent } from "../server/agentWatch.ts";
 
 const USAGE = `Usage:
   mex start "<subject>" --target <name> --base <rev|${MAIN}> --head <rev|${WORKTREE}> [--full] [--fresh] [--diff-only] [--branch <name>]
@@ -44,12 +45,13 @@ const USAGE = `Usage:
                                             started when it is not running, and stops when no review is used
                                             --agent: comments are answered by a headless session of that agent and
                                             shown as they are written (model: $MEX_ANSWER_MODEL, default the agent's
-                                            own); \`mex wait\` gets a comment only when that session fails. A slice
+                                            own), so \`mex wait\` does not get them. A slice
                                             (one named with \`mex slices\`, or asked for with "+" in the UI) is
                                             written by another such session (model: $MEX_EXPLAIN_MODEL, default
                                             the agent's own). auto: the agent this command runs in, when it is
                                             one of ${DETECTED_AGENTS.join(", ")}
-  mex wait  [--timeout <seconds>]           print the next UI event as JSON (or {"type":"timeout"})
+  mex wait  [--timeout <seconds>]           wait until there is something for the agent to do (the review is finished) and
+                                            print it as JSON; with --timeout, {"type":"timeout"} when nothing came
   mex answer <thread-id> [text]             reply to a comment thread (text from the argument or stdin)
   mex threads [--round NN]                  print the comments of a round (default: the latest) as markdown
   mex stop                                  stop the project's server, with every review that is open in it
@@ -369,18 +371,31 @@ async function stop(args: string[]) {
   }
 }
 
+/** One request of `mex wait` to the server lasts this long: shorter than what makes the agent count as away. */
+const WAIT_CHUNK_MS = 50_000;
+
+/**
+ * Waits for the next thing the agent has to do and prints it. That may take
+ * hours, so the agent runs it in the background, or in one call for as long as
+ * its shell allows, and an open review costs it no turns.
+ */
 async function wait(args: string[]) {
-  const { values } = parseArgs({
-    args,
-    options: { review: { type: "string" }, timeout: { type: "string", default: "50" } },
-  });
-  const until = Date.now() + Number(values.timeout) * 1000;
-  for (let last = false; ; last = true) {
+  const { values } = parseArgs({ args, options: { review: { type: "string" }, timeout: { type: "string" } } });
+  // Another review may be started meanwhile: this goes on with the one it began with.
+  const review = reviewDir(values.review);
+  const until = values.timeout === undefined ? Infinity : Date.now() + Number(values.timeout) * 1000;
+  const agent = nearestAgent(Object.keys(AGENTS))?.pid;
+  for (let lost = 0; ; ) {
+    const chunk = Math.max(0, Math.min(until - Date.now(), WAIT_CHUNK_MS));
     try {
-      return console.log(JSON.stringify(await send(values.review, `/wait?timeout=${Math.max(0, until - Date.now())}`)));
+      const event = await send<AgentEvent>(review, `/wait?timeout=${chunk}`);
+      lost = 0;
+      if (event.type !== "timeout" || Date.now() >= until) return console.log(JSON.stringify(event));
+      // The session it waits for is over, and it would keep the server running for nobody.
+      if (agent && !alive(agent)) return;
     } catch (err) {
-      // A server that died is started again, once, and has everything the last one had.
-      if (last || !(err instanceof Unreachable)) fail(`mex wait: ${(err as Error).message}`);
+      // A server that died is started again, and has everything the last one had. Not for ever, if it keeps dying.
+      if (++lost > 3 || !(err instanceof Unreachable)) fail(`mex wait: ${(err as Error).message}`);
     }
   }
 }
