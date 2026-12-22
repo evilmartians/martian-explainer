@@ -4,7 +4,7 @@ _As of 2026-12-22._
 
 ## Summary
 
-Mex becomes one engine with two hosts: the local tool, and a GitHub App where several people review a PR together. The two are separate ways of using mex. They share code, but no review, comment or decision log moves between them.
+Mex becomes one engine with two hosts: the local tool, and a GitHub App where several people review a PR together. The two are separate ways of using mex. They share code, but do not talk to each other. An author can publish decisions to a PR, where both can read them.
 
 - **Local mex comes first.** It is restructured and released in steps, then the app is built on the released engine.
 - **The app reviews PRs by itself.** It runs Claude on the organization's own Anthropic API key and never executes code from a PR.
@@ -13,16 +13,7 @@ Mex becomes one engine with two hosts: the local tool, and a GitHub App where se
 
 ## Still to decide
 
-One question was left open on purpose: what the app shows in place of the Decisions tab. Decision logs stay on the author's machine and out of git, so the app cannot see them. Two answers settle it:
-
-1. May authors publish their log to a PR with an explicit command, as an exception to the rule that nothing moves between the two modes?
-2. If so, how does it travel? The candidates are GitHub's new artifacts feature, still to be looked up, and a separate git ref such as `refs/mex/decisions/<branch>`. On a public repository, anyone could read that ref.
-
-Nothing else depends on this, so the app can start without the tab.
-
-### Gaps found while writing this down
-
-These were not discussed. Each has a suggested default.
+These gaps were found while writing the decisions down and were not discussed. Each has a suggested default.
 
 | Gap | Suggested default |
 | --- | --- |
@@ -34,7 +25,7 @@ These were not discussed. Each has a suggested default.
 
 ## Architecture
 
-Everything that makes a review a review lives in one shared package. A host adds only what differs between a laptop and a service.
+Everything that makes a review a review lives in one shared package. A host adds only what differs between a laptop and a service. [ARCHITECTURE.md](ARCHITECTURE.md) describes the parts in detail.
 
 ```
 ┌─ Local host ─────────────────────┐   ┌─ GitHub App host ────────────────┐
@@ -78,6 +69,25 @@ The agent in your terminal keeps writing the aspects, with everything it knows a
 - **No compatibility with old reviews.** The storage format may change between releases, without conversion. Mex should recognize a review it cannot read and say so.
 
 In Claude Code, `mex wait` runs as a background command that wakes the agent when it exits. Whether Codex, Pi, OpenCode and Oh My Pi can do the same is still to be checked; where they cannot, it blocks for as long as their shell allows.
+
+## Decisions on a PR
+
+Decision logs stay on the author's machine and out of git. The author can publish the log of a branch to its PR as a [pull request artifact](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts), a GitHub feature in public preview since 2026-12-15.
+
+- **Publishing is explicit.** The author runs `breadcrumbs publish`, or accepts when the agent offers it on creating a PR. Either way, mex shows what will be published and asks for confirmation.
+- **One artifact, `mex-decisions`.** It is Markdown: a readable list of decisions, and the same entries as JSON in a hidden comment. Session ids are left out. Publishing again updates it.
+- **It is not linked to a commit.** GitHub lists only artifacts for the latest commit by default, so a linked log would disappear after a push.
+- **The app shows it in the Decisions tab**, with the name of who published it. Without an artifact there is no tab.
+- **Local mex reads it too**, so `/mex PR 12` can show a colleague's decisions.
+- **It is untrusted text.** The app and local mex sanitize it like any other text from a PR.
+
+Known limits:
+
+- Assume that anyone who can read the PR can read its decisions; GitHub does not document this. Earlier versions are kept, so removing something fully means deleting the artifact.
+- Publishing needs write access to the repository, so expect no decisions on PRs from outside forks.
+- The preview may change, each person enables the tab for themselves, and the docs list only GitHub.com, not Enterprise Server. The format of the log therefore must not depend on artifacts.
+
+To test on a throwaway PR before building: the size limit, who can see an artifact, and reading it as a GitHub App.
 
 ## The GitHub App
 
@@ -150,9 +160,11 @@ Decided: local mex ships first, in several releases, and the app follows on the 
 4. Replace the polling in `mex wait`.
 5. Publish `core`, `engine` and `ui` as a versioned package.
 
+Publishing decisions to a PR, and showing them in `/mex PR N`, does not depend on these steps and can ship at any point.
+
 ### GitHub App
 
 1. Compare reviews from our agent loop with those of the Claude CLI on a few real PRs. This tests the main quality risk before the rest is built.
-2. Build the thin path: webhook, worker, aspects, a read-only page behind GitHub login, the check and the comment.
+2. Build the thin path: webhook, worker, aspects, published decisions, a read-only page behind GitHub login, the check and the comment.
 3. Add comments, streamed answers and finishing with a GitHub review.
 4. Add new rounds, then slices.
