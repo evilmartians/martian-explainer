@@ -48,7 +48,7 @@ export function canLocate(thread: Thread, review: Review | undefined, decisions:
   if (a.kind === "text") return !!review?.aspects.some((x) => x.id === a.aspect) || slices.some((x) => x.id === a.aspect);
   if (a.kind === "grill") return true;
   // In an incremental round also a file only its whole change has.
-  return !!review?.diff.some((f) => f.path === a.file) || !!review?.fullFiles?.includes(a.file);
+  return !!review?.diff.some((f) => f.path === a.file) || !!review?.fullFiles?.some((f) => f.path === a.file);
 }
 
 /** Returns `focus(thread)`: shows the thread, navigating to its page if it is not on this one. */

@@ -2,7 +2,7 @@
 // and the UI, so nothing here may touch Node APIs.
 
 import { SLICES_DIR, isSliceId } from "./slice.ts";
-import type { Anchor, DiffFile, LineAnchor } from "./types.ts";
+import type { Anchor, DiffFile, DiffLine, FilePlaces, LineAnchor } from "./types.ts";
 
 /** The first line of a line anchor: its `startSide`/`startLine`, or the line itself. */
 export function rangeStart(a: LineAnchor): { side: LineAnchor["side"]; line: number } {
@@ -30,18 +30,36 @@ export function inView(a: LineAnchor, whole: boolean): boolean {
   return a.patch === "full" ? whole : !whole || !hasDeletedLine(a);
 }
 
+/** Where a line of a diff is anchored: deleted lines on the `old` side, everything else on `new`. */
+export function lineOf(line: Pick<DiffLine, "kind" | "oldNumber" | "newNumber">): Pick<LineAnchor, "side" | "line"> {
+  return line.kind === "del" ? { side: "old", line: line.oldNumber! } : { side: "new", line: line.newNumber! };
+}
+
+/** The lines the hunks of a file's diff have (see `FilePlaces`). */
+export function placesOf(file: DiffFile): FilePlaces {
+  return {
+    path: file.path,
+    added: file.hunks.map((h) => [h.newStart, h.newStart + h.newLines - 1]),
+    deleted: file.hunks.flatMap((h) => h.lines.filter((l) => l.kind === "del").map((l) => lineOf(l).line)),
+  };
+}
+
 /**
- * A view of the code (`files`: the round's own diff, or with `whole` the whole change of an incremental
- * round) shows what an anchor on a file or on lines is on: the file, and for lines the last of them (the one
- * its thread is under) among the lines of the hunks. Not so for a line of the context that was unfolded to
- * comment on it.
+ * The views of a round's code that have the place of an anchor on a file or on lines: `own` is the round's
+ * diff, `whole` the whole change of an incremental round (`full`: `Review.fullFiles`). This is where a
+ * thread is counted, and where the reader is taken to see it. A view has a file's anchor when it has the
+ * file. It has an anchor on lines when it is one of this view (`inView`) and the last of its lines (the one
+ * its thread is under) is among the lines of the hunks. A line no hunk of either view has (context that was
+ * unfolded to comment on it) is of every view that has its file and may show the anchor.
  */
-export function anchorInDiff(a: Anchor, files: DiffFile[], whole: boolean): boolean {
-  if (a.kind !== "line" && a.kind !== "file") return false;
-  const file = files.find((f) => f.path === a.file);
-  if (!file || a.kind === "file") return !!file;
-  const last = (l: DiffFile["hunks"][number]["lines"][number]) => (a.side === "old" ? l.kind === "del" && l.oldNumber === a.line : l.kind !== "del" && l.newNumber === a.line);
-  return inView(a, whole) && file.hunks.some((h) => h.lines.some(last));
+export function anchorViews(a: Anchor, own: FilePlaces[], full: FilePlaces[] | undefined): { own: boolean; whole: boolean } {
+  if (a.kind !== "line" && a.kind !== "file") return { own: false, whole: false };
+  const files = { own: own.find((f) => f.path === a.file), whole: full?.find((f) => f.path === a.file) };
+  if (a.kind === "file") return { own: !!files.own, whole: !!files.whole };
+  const inHunks = (f: FilePlaces | undefined) => !!f && (a.side === "old" ? f.deleted.includes(a.line) : f.added.some(([from, to]) => from <= a.line && a.line <= to));
+  const shows = { own: inView(a, false), whole: inView(a, true) };
+  const has = { own: shows.own && inHunks(files.own), whole: shows.whole && inHunks(files.whole) };
+  return has.own || has.whole ? has : { own: shows.own && !!files.own, whole: shows.whole && !!files.whole };
 }
 
 /** `Line 12`, `Lines 12–15`, `Deleted lines 3–4`, `Deleted line 3 to line 5`. */

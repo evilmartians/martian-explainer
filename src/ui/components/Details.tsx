@@ -114,9 +114,8 @@ function ThreadRefBlock(props: { at: ThreadRef; thread: Thread | null }) {
     if (t.anchor.kind === "decision") return { label: `the ${describeAnchor(t.anchor)}`, href: review.link("/decisions", props.at.round) };
     if (t.anchor.kind === "grill") return { label: `the ${describeAnchor(t.anchor)}`, href: review.link("/", props.at.round) };
     if (t.anchor.kind !== "text") {
-      // Deleted lines of the whole change are shown only there; a file only the whole change has, the Code page finds itself.
-      const whole = t.anchor.kind === "line" && t.anchor.patch === "full" ? "?diff=full" : "";
-      return { label: describeAnchor(t.anchor), href: review.link(`/code${whole}#${fileAnchor(t.anchor.file)}`, props.at.round) };
+      // The Code page of that round finds the thread: which of its views has the place is known there.
+      return { label: describeAnchor(t.anchor), href: review.link(`/code#thread-${t.id}`, props.at.round) };
     }
     return { label: "a passage of the review", href: review.link(`${isSliceId(t.anchor.aspect) ? "/slices" : "/aspects"}/${t.anchor.aspect}`, props.at.round) };
   };

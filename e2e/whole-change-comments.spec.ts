@@ -49,6 +49,28 @@ test("a line the follow-up did not touch takes a comment in the whole change, an
   await page.locator(".threads-popup .threads-item").click();
   await expect(page).toHaveURL(/diff=full/);
   await expect(below(page, "new:8").locator(".thread")).toBeInViewport();
+
+  // And again, after the reader has left that view.
+  await page.getByRole("button", { name: /^Since round/ }).click();
+  await expect(page).not.toHaveURL(/diff=full/);
+  await menu(page).click();
+  await page.locator(".threads-popup .threads-item").click();
+  await expect(page).toHaveURL(/diff=full/);
+  await expect(below(page, "new:8").locator(".thread")).toBeInViewport();
+});
+
+test("a link to a thread opens the view that has its line", async ({ page, mex }) => {
+  await openWhole(page, mex);
+  await commentOn(page, "new:8", "Should this be optional?");
+  const [thread] = await mex.threads();
+
+  await page.goto(`${mex.url}code#thread-${thread.id}`);
+  await expect(page).toHaveURL(/diff=full/);
+  await expect(below(page, "new:8").locator(".thread")).toBeInViewport();
+  // The link took the reader there once: the view can be left.
+  await page.getByRole("button", { name: /^Since round/ }).click();
+  await expect(row(page, "new:24")).toBeVisible();
+  await expect(page).not.toHaveURL(/diff=full/);
 });
 
 test("a deleted line of the whole change is marked as one, and shows only there", async ({ page, mex }) => {

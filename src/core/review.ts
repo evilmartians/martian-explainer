@@ -3,6 +3,7 @@ import { readFile, readdir, writeFile, mkdir, rm, copyFile } from "node:fs/promi
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseDiff } from "./diff.ts";
+import { placesOf } from "./anchor.ts";
 import { highlightDiff } from "./highlight.ts";
 import { MEDIA_DIR, MEDIA_URL, aspectParts, isSkipped, parseAspect } from "./aspect.ts";
 import { readSource } from "./source.ts";
@@ -144,7 +145,7 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
   const diff = await load("diff.patch", newVersions.diff);
   const incremental = meta.kind === "incremental";
   const fullDiff = opts.full && incremental ? await load("full.patch", newVersions.fullDiff) : undefined;
-  const fullFiles = !incremental ? undefined : (fullDiff ?? parseDiff(await readOptional(path.join(dir, "full.patch")))).map((f) => f.path);
+  const fullFiles = !incremental ? undefined : (fullDiff ?? parseDiff(await readOptional(path.join(dir, "full.patch")))).map(placesOf);
 
   const threads = new Map<string, Thread[]>();
   const thread = (ref: ThreadRef): Thread | null => {

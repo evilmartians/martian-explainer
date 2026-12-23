@@ -56,7 +56,7 @@ function groupThreads(threads: Thread[], review: Review | undefined, decisions: 
     if (a.kind === "grill") return { key: "grill", title: "Questions", code: false, base: 0, index: 0 };
     // The files of the round's diff, then those only the whole change of an incremental round has.
     const own = review?.diff.findIndex((f) => f.path === a.file) ?? -1;
-    const whole = review?.fullFiles?.indexOf(a.file) ?? -1;
+    const whole = review?.fullFiles?.findIndex((f) => f.path === a.file) ?? -1;
     return { key: `file:${a.file}`, title: a.file, code: true, base: 1e6, index: own >= 0 || whole < 0 ? own : review!.diff.length + whole };
   };
   for (const t of threads) {

@@ -11,9 +11,9 @@ import { settleSlides } from "../slide.ts";
 import { FileTree, buildTree, treeFiles } from "../components/FileTree.tsx";
 import { useSelectionPopover } from "../components/TextComments.tsx";
 import { openFinishDialog } from "../components/FinishDialog.tsx";
-import { focusRequest, focusWaitsWhile } from "../threadFocus.ts";
-import type { DiffFile, LineAnchor } from "../../core/types.ts";
-import { anchorFile, anchorInDiff, inView } from "../../core/anchor.ts";
+import { focusRequest, focusWaitsWhile, useThreadFocus } from "../threadFocus.ts";
+import type { Anchor, DiffFile, LineAnchor } from "../../core/types.ts";
+import { anchorFile, anchorViews, inView, placesOf } from "../../core/anchor.ts";
 import { changeCount } from "../../core/diff.ts";
 import { OTHER_ID } from "../../core/slice.ts";
 import { ArrowDownIcon, ArrowUpIcon, SidebarIcon, SplitIcon, UnifiedIcon, XmarkIcon } from "../icons.tsx";
@@ -97,12 +97,15 @@ export function CodePage() {
       deletions: list.reduce((n, f) => n + f.deletions, 0),
     };
   };
+  /** The views of the round that have the place of a thread (`anchorViews`). */
+  const ownPlaces = createMemo(() => (review()?.diff ?? []).map(placesOf));
+  const viewsOf = (a: Anchor) => anchorViews(a, ownPlaces(), incremental() ? review()?.fullFiles : undefined);
   // The threads this view shows. In an incremental round a thread on lines may be of the other view only:
   // on its deleted lines, or on a line this one has in no hunk (unless the files are shown whole).
   const threadCount = (path: string) => {
     const allLines = wholeFile() && shown().diff.find((f) => f.path === path)?.lineCount !== undefined;
-    const here = (a: LineAnchor) => !incremental() || anchorInDiff(a, shown().diff, whole()) || (allLines && a.side === "new" && inView(a, whole()));
-    return (comments.state()?.threads ?? []).filter((t) => anchorFile(t.anchor) === path && (t.anchor.kind !== "line" || (inView(t.anchor, whole()) && here(t.anchor)))).length;
+    const here = (a: LineAnchor) => !incremental() || viewsOf(a)[whole() ? "whole" : "own"] || (allLines && a.side === "new" && inView(a, whole()));
+    return (comments.state()?.threads ?? []).filter((t) => anchorFile(t.anchor) === path && (t.anchor.kind !== "line" || here(t.anchor))).length;
   };
 
   // Collapsed files: generated and viewed ones by default; toggling sets it explicitly.
@@ -443,31 +446,35 @@ export function CodePage() {
       if (!hash || !review() || hash === hashSeen) return;
       hashSeen = hash;
       // A file only the whole change has (a thread left there): this runs again once its files are here.
-      if (incremental() && !wantWhole() && review()!.fullFiles?.some((p) => fileAnchor(p) === hash)) setParams({ diff: "full" });
+      if (incremental() && !wantWhole() && review()!.fullFiles?.some((f) => fileAnchor(f.path) === hash)) setParams({ diff: "full" });
     }),
   );
 
+  // A `#thread-N` link (to a thread of an earlier round, see ThreadRefBlock) brings that thread on screen, once.
+  const focus = useThreadFocus();
+  let threadSeen: string | undefined;
+  createEffect(() => {
+    const id = /^#thread-(\d+)$/.exec(location.hash)?.[1];
+    const state = comments.state();
+    const key = id && state && `${state.round}/${id}`;
+    if (!key || key === threadSeen || !review() || review()!.round.id !== state.round) return;
+    threadSeen = key;
+    const thread = state.threads.find((t) => t.id === Number(id));
+    if (thread) untrack(() => focus(thread));
+  });
+
   // A thread being focused (threadFocus.ts) must be on the page: in a view that shows it, with its
   // file open and not filtered out. The scrolling is done there once it renders. The view stays when it
-  // shows the thread's place; otherwise it is the round's own diff, or the whole change when only that
-  // one has the place (a file or a line the follow-up did not touch, a deleted line commented on there).
-  // Whether the whole change has it is known once it is fetched: it is tried once for a thread, and left
-  // again when it has no such line either (context that was unfolded to comment on it).
+  // has the thread's place (`anchorViews`); otherwise it is the whole change when that one has it (a file
+  // or a line the follow-up did not touch, a deleted line commented on there), or the round's own diff.
   // The whole change is fetched when first asked for, which may take longer than a thread is waited for.
   onCleanup(focusWaitsWhile(() => wantWhole() !== whole()));
-  let triedWholeFor: unknown;
   createEffect(() => {
     const thread = focusRequest();
     const path = thread && anchorFile(thread.anchor);
     if (!path) return;
-    const a = thread.anchor;
-    if (!anchorInDiff(a, shown().diff, whole())) {
-      const full = review()?.fullDiff;
-      const mayBeInWhole = (a.kind !== "line" || inView(a, true)) && !!review()?.fullFiles?.includes(path) && (full ? anchorInDiff(a, full, true) : wantWhole() || triedWholeFor !== thread);
-      const needsWhole = incremental() && !anchorInDiff(a, review()?.diff ?? [], false) && mayBeInWhole;
-      if (needsWhole) triedWholeFor = thread;
-      if (wantWhole() !== needsWhole) return void setParams({ diff: needsWhole ? "full" : undefined });
-    }
+    const views = viewsOf(thread.anchor);
+    if (incremental() && !views[wantWhole() ? "whole" : "own"] && (views.whole || views.own)) return void setParams({ diff: views.whole ? "full" : undefined });
     const file = allFiles().find((f) => f.path === path);
     if (!file) return;
     untrack(() => {
