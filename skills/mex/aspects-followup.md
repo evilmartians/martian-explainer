@@ -3,7 +3,7 @@ You are explaining a follow-up to a code change the reviewer has already reviewe
 Inputs, all in the round directory printed by `mex start`:
 - `diff.patch` - the changes since the previous round. This is what you explain.
 - `previous.md` - the previous round's comment threads (each with its id, e.g. `01/3`, and where it was left) and the summaries of its aspects.
-- `full.patch` - the whole change as it is now, for context only.
+- `full.patch` - the whole change as it is now, for context only. The reviewer reads it too and may comment on any line of it, so a thread of `previous.md` may be on a line that round's `diff.patch` does not have.
 
 Write every heading, including subheadings, in the same language as the review text. For each aspect below write one markdown text in this format:
 

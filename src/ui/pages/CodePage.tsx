@@ -1,6 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import { A, useParams, useSearchParams } from "@solidjs/router";
+import { A, useLocation, useNavigate, useParams, useSearchParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
 import { useViewed } from "../viewed.tsx";
@@ -11,9 +11,9 @@ import { settleSlides } from "../slide.ts";
 import { FileTree, buildTree, treeFiles } from "../components/FileTree.tsx";
 import { useSelectionPopover } from "../components/TextComments.tsx";
 import { openFinishDialog } from "../components/FinishDialog.tsx";
-import { focusRequest } from "../threadFocus.ts";
-import type { DiffFile } from "../../core/types.ts";
-import { anchorFile } from "../../core/anchor.ts";
+import { focusRequest, focusWaitsWhile, useThreadFocus } from "../threadFocus.ts";
+import type { Anchor, DiffFile, LineAnchor } from "../../core/types.ts";
+import { anchorFile, anchorViews, inView, placesOf } from "../../core/anchor.ts";
 import { changeCount } from "../../core/diff.ts";
 import { OTHER_ID } from "../../core/slice.ts";
 import { ArrowDownIcon, ArrowUpIcon, SidebarIcon, SplitIcon, UnifiedIcon, XmarkIcon } from "../icons.tsx";
@@ -39,7 +39,20 @@ export function CodePage() {
   const slices = useSlices();
   const route = useParams<{ id?: string }>();
   const inSlice = () => route.id !== undefined;
-  const [params, setParams] = useSearchParams<{ mode?: string; diff?: string; context?: string }>();
+  type Params = { mode?: string; diff?: string; context?: string };
+  const [params] = useSearchParams<Params>();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Not the router's own setter: with a `#file-…` in the URL, taking the last parameter away leaves it
+  // only the hash to go to, which is the hash of the main page.
+  const setParams = (next: Params) =>
+    // Where the page is now is not something an effect that calls this follows.
+    untrack(() => {
+      const query = new URLSearchParams(location.search);
+      for (const [name, value] of Object.entries(next)) value === undefined ? query.delete(name) : query.set(name, value);
+      const search = query.toString();
+      navigate(location.pathname + (search && `?${search}`) + location.hash, { scroll: false, resolve: false });
+    });
   const mode = (): DiffMode => (params.mode === "split" ? "split" : "unified");
   const setMode = (m: DiffMode) => setParams({ mode: m === "unified" ? undefined : m });
   const wholeFile = () => params.context === "file";
@@ -84,8 +97,16 @@ export function CodePage() {
       deletions: list.reduce((n, f) => n + f.deletions, 0),
     };
   };
-  const threadCount = (path: string) =>
-    whole() ? 0 : (comments.state()?.threads ?? []).filter((t) => anchorFile(t.anchor) === path).length;
+  /** The views of the round that have the place of a thread (`anchorViews`). */
+  const ownPlaces = createMemo(() => (review()?.diff ?? []).map(placesOf));
+  const viewsOf = (a: Anchor) => anchorViews(a, ownPlaces(), incremental() ? review()?.fullFiles : undefined);
+  // The threads this view shows. In an incremental round a thread on lines may be of the other view only:
+  // on its deleted lines, or on a line this one has in no hunk (unless the files are shown whole).
+  const threadCount = (path: string) => {
+    const allLines = wholeFile() && shown().diff.find((f) => f.path === path)?.lineCount !== undefined;
+    const here = (a: LineAnchor) => !incremental() || viewsOf(a)[whole() ? "whole" : "own"] || (allLines && a.side === "new" && inView(a, whole()));
+    return (comments.state()?.threads ?? []).filter((t) => anchorFile(t.anchor) === path && (t.anchor.kind !== "line" || here(t.anchor))).length;
+  };
 
   // Collapsed files: generated and viewed ones by default; toggling sets it explicitly.
   const [openState, setOpenState] = createStore<Record<string, boolean>>({});
@@ -319,7 +340,7 @@ export function CodePage() {
     if (nav.focusedRows().length === 0) nav.focusChange(nav.currentChange() ?? null);
     const rows = nav.focusedRows();
     const buttons = rows.flatMap((r) => [...r.querySelectorAll<HTMLButtonElement>(".add-comment")]);
-    if (buttons.length === 0) return say(rows.length ? "Comments are off in this view" : "No change here to comment on");
+    if (buttons.length === 0) return say(rows.length ? "This round takes no more comments" : "No change here to comment on");
     buttons[0].click();
     if (buttons.length > 1) buttons.at(-1)!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
   };
@@ -412,21 +433,48 @@ export function CodePage() {
   });
 
   // A `#file-…` link (from an aspect's snippet, or a reload) opens that file.
+  /** The hash the files were first looked through for: the page goes to the whole change for it only then, so the reader can leave that view with the hash still there. */
+  let hashSeen: string | undefined;
   createEffect(
     on(allFiles, (list) => {
-      const hash = decodeURIComponent(location.hash.slice(1));
+      const hash = decodeURIComponent(window.location.hash.slice(1));
       const file = hash && list.find((f) => fileAnchor(f.path) === hash);
-      if (file) requestAnimationFrame(() => select(file));
+      if (file) {
+        hashSeen = hash;
+        return void requestAnimationFrame(() => select(file));
+      }
+      if (!hash || !review() || hash === hashSeen) return;
+      hashSeen = hash;
+      // A file only the whole change has (a thread left there): this runs again once its files are here.
+      if (incremental() && !wantWhole() && review()!.fullFiles?.some((f) => fileAnchor(f.path) === hash)) setParams({ diff: "full" });
     }),
   );
 
-  // A thread being focused (threadFocus.ts) must be on the page: in the round's own diff,
-  // with its file open and not filtered out. The scrolling is done there once it renders.
+  // A `#thread-N` link (to a thread of an earlier round, see ThreadRefBlock) brings that thread on screen, once.
+  const focus = useThreadFocus();
+  let threadSeen: string | undefined;
+  createEffect(() => {
+    const id = /^#thread-(\d+)$/.exec(location.hash)?.[1];
+    const state = comments.state();
+    const key = id && state && `${state.round}/${id}`;
+    if (!key || key === threadSeen || !review() || review()!.round.id !== state.round) return;
+    threadSeen = key;
+    const thread = state.threads.find((t) => t.id === Number(id));
+    if (thread) untrack(() => focus(thread));
+  });
+
+  // A thread being focused (threadFocus.ts) must be on the page: in a view that shows it, with its
+  // file open and not filtered out. The scrolling is done there once it renders. The view stays when it
+  // has the thread's place (`anchorViews`); otherwise it is the whole change when that one has it (a file
+  // or a line the follow-up did not touch, a deleted line commented on there), or the round's own diff.
+  // The whole change is fetched when first asked for, which may take longer than a thread is waited for.
+  onCleanup(focusWaitsWhile(() => wantWhole() !== whole()));
   createEffect(() => {
     const thread = focusRequest();
     const path = thread && anchorFile(thread.anchor);
     if (!path) return;
-    if (wantWhole()) return void setParams({ diff: undefined });
+    const views = viewsOf(thread.anchor);
+    if (incremental() && !views[wantWhole() ? "whole" : "own"] && (views.whole || views.own)) return void setParams({ diff: views.whole ? "full" : undefined });
     const file = allFiles().find((f) => f.path === path);
     if (!file) return;
     untrack(() => {
@@ -615,9 +663,6 @@ export function CodePage() {
               <p class="muted code-note">
                 This slice has no part of the diff. <A href={review.link(slicePath(route.id!))}>Back to its page</A>
               </p>
-            </Show>
-            <Show when={whole()}>
-              <p class="muted code-note">The whole change as of this round. Comments are made on the changes since round {Number(r().round.since)}.</p>
             </Show>
             <For each={files()} fallback={<Show when={allFiles().length > 0}><p class="muted code-note">No files match the filter.</p></Show>}>
               {(file) => (

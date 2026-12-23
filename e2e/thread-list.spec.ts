@@ -65,7 +65,7 @@ test("a thread visible on the current page is focused without leaving it", async
   expect(new URL(page.url()).pathname).toBe("/");
 });
 
-test("focusing a thread uncovers its file: collapsed, filtered out, in the whole-change view", async ({ page, mex }) => {
+test("focusing a thread uncovers its file: collapsed and filtered out, in the view that is open", async ({ page, mex }) => {
   const file = "src/ui/OrderRow.tsx";
   await comment(mex, { kind: "file", file }, "Is this row still used anywhere else?");
   await page.goto(`${mex.url}code?diff=full`);
@@ -77,7 +77,8 @@ test("focusing a thread uncovers its file: collapsed, filtered out, in the whole
 
   await menu(page).click();
   await popup(page).locator(".threads-item").click();
-  await expect(page).not.toHaveURL(/diff=full/);
+  // A thread on a file is in both views: the whole change stays.
+  await expect(page).toHaveURL(/diff=full/);
   await expect(section.locator(".file-threads .thread")).toBeInViewport({ ratio: 1 });
   await expect(section.locator(".file-threads")).toContainText("Is this row still used anywhere else?");
 });

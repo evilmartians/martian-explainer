@@ -17,3 +17,11 @@ test("formatThreads tells what a quote follows in the text", () => {
   // Whole, however long: it is as long as it takes to tell the place from the earlier ones.
   assert.match(decision, new RegExp(`follow "…x{200} then"`));
 });
+
+test("formatThreads says which patch the deleted lines of the whole change are numbered by", () => {
+  const plain = formatThreads("02", [thread(1, { kind: "line", file: "a.ts", side: "old", line: 3 })]);
+  assert.doesNotMatch(plain, /full\.patch/);
+  const whole = formatThreads("02", [thread(1, { kind: "line", file: "a.ts", side: "old", line: 3, patch: "full" })]);
+  assert.match(whole, /Thread 02\/1 · a\.ts:3 \(deleted line of the whole change\)/);
+  assert.match(whole, /one in `full\.patch` of round 02/);
+});

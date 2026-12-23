@@ -54,7 +54,10 @@ function groupThreads(threads: Thread[], review: Review | undefined, decisions: 
     }
     // A grill has no such list (its questions are its page); here so that every anchor has a place.
     if (a.kind === "grill") return { key: "grill", title: "Questions", code: false, base: 0, index: 0 };
-    return { key: `file:${a.file}`, title: a.file, code: true, base: 1e6, index: review?.diff.findIndex((f) => f.path === a.file) ?? -1 };
+    // The files of the round's diff, then those only the whole change of an incremental round has.
+    const own = review?.diff.findIndex((f) => f.path === a.file) ?? -1;
+    const whole = review?.fullFiles?.findIndex((f) => f.path === a.file) ?? -1;
+    return { key: `file:${a.file}`, title: a.file, code: true, base: 1e6, index: own >= 0 || whole < 0 ? own : review!.diff.length + whole };
   };
   for (const t of threads) {
     const { base, index, ...info } = describe(t.anchor);
