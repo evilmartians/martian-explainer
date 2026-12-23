@@ -1,5 +1,5 @@
-import { readFile, readdir } from "node:fs/promises";
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { readFile, readdir, rm } from "node:fs/promises";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, rmdirSync } from "node:fs";
 import path from "node:path";
 import { isSkipped, parseAspect } from "../../../core/aspect.ts";
 import { parseDiff } from "../../../core/diff.ts";
@@ -16,6 +16,7 @@ import { readThreadsFile } from "./threads.ts";
  * Reviews live in `.mex/reviews/<target>/` (see MVP.md, "Review directory"),
  * one directory per round:
  *
+ *   <target>/server.json     its server (see server/serverInfo.ts), with server.log and server.lock
  *   <target>/state.json      what the server keeps of it besides the rounds (see reviewState.ts)
  *   <target>/NN/review.json  {subject, createdAt, kind, since?, base?, head?, rebased?, baseMoved?}
  *   <target>/NN/diff.patch   what this round reviews
@@ -33,11 +34,26 @@ import { readThreadsFile } from "./threads.ts";
  *                            of the reviewed project (the fixtures have no project)
  *
  * `.mex/reviews/current` names the target started last: the other `mex`
- * commands work on it when they are not given one. `.mex/reviews/server.json`
- * is the project's server (see server/serverInfo.ts).
+ * commands work on it when they are not given one.
  */
 
 const CURRENT_FILE = "current";
+
+/** Forgets all of a target but the files of its server, which is what does it. */
+export async function clearTarget(targetDir: string): Promise<void> {
+  const names = existsSync(targetDir) ? await readdir(targetDir) : [];
+  for (const name of names) if (!/^server\./.test(name)) await rm(path.join(targetDir, name), { recursive: true, force: true });
+}
+
+/** Takes away what a server left of a target that was never started, and its directory when nothing else is in it. */
+export function removeServerFiles(targetDir: string) {
+  try {
+    for (const name of readdirSync(targetDir)) if (/^server\.(json|log)$/.test(name)) rmSync(path.join(targetDir, name), { force: true });
+    rmdirSync(targetDir);
+  } catch {
+    // something else is there, or the log is still held open (Windows)
+  }
+}
 
 /** Round directories of a target, oldest first. */
 export function listRounds(targetDir: string): string[] {

@@ -1,5 +1,5 @@
 // One connection per tab, over a WebSocket: browsers allow only about six
-// ordinary ones to a server, which all its reviews share. The server sends
+// ordinary ones to a server, which all its pages share. The server sends
 // `reload` when the review directory changes, `threads` when comment threads
 // change, `viewed` when files are marked as viewed, `decisions` when the
 // decision log changes, `draft` (with the text so far) while an answer is being

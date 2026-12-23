@@ -3,7 +3,7 @@ import path from "node:path";
 import { projectDirOf } from "../hosts/local/store/rounds.ts";
 import { saveJson } from "../hosts/local/store/save.ts";
 
-/** `server.json` in the reviews' directory: how the `mex` commands find the project's server. */
+/** `server.json` in the directory of a review (or a grill): how the `mex` commands find its server. */
 export interface ServerInfo {
   /** Taken again by the next server, so that an open page finds it. */
   port: number;
@@ -18,30 +18,30 @@ export interface ServerInfo {
 
 export const SERVER_INFO_FILE = "server.json";
 
-export function readServerInfo(reviewsDir: string): ServerInfo | null {
+export function readServerInfo(reviewDir: string): ServerInfo | null {
   try {
-    const info = JSON.parse(readFileSync(path.join(reviewsDir, SERVER_INFO_FILE), "utf8")) as ServerInfo;
+    const info = JSON.parse(readFileSync(path.join(reviewDir, SERVER_INFO_FILE), "utf8")) as ServerInfo;
     return typeof info?.url === "string" && typeof info.port === "number" ? info : null;
   } catch {
     return null; // none yet, or a damaged one: a new server writes it anew
   }
 }
 
-export function writeServerInfo(reviewsDir: string, info: ServerInfo) {
-  saveJson(path.join(reviewsDir, SERVER_INFO_FILE), info);
+export function writeServerInfo(reviewDir: string, info: ServerInfo) {
+  saveJson(path.join(reviewDir, SERVER_INFO_FILE), info);
 }
 
 /**
- * The one path of a reviews' directory, which tells whose server it is. The
+ * The one path of a review's directory, which tells whose server it is. The
  * project is where `.mex` is, not where a link in its place leads: a `.mex`
  * kept elsewhere still belongs to the project that links to it.
  */
-export function placeOf(reviewsDir: string): string {
-  const real = realpathSync(reviewsDir);
-  const project = projectDirOf(path.join(reviewsDir, "any"));
+export function placeOf(reviewDir: string): string {
+  const real = realpathSync(reviewDir);
+  const project = projectDirOf(reviewDir);
   if (!project) return real; // a folder of fixtures
-  const place = path.join(realpathSync(project), path.relative(project, path.resolve(reviewsDir)));
-  const owner = projectDirOf(path.join(real, "any"));
+  const place = path.join(realpathSync(project), path.relative(project, path.resolve(reviewDir)));
+  const owner = projectDirOf(real);
   if (place !== real && owner && existsSync(path.join(owner, ".git"))) throw new Error(`the reviews of this project are a link to those of ${owner}: each checkout needs a .mex of its own`);
   return place;
 }
@@ -54,12 +54,13 @@ export function urlOf(host: string, port: number): string {
 
 /** `GET /api/server` */
 export interface ServerStatus {
-  /** Whose reviews it has: another program, or another project's server, may answer on the port. */
-  reviewsDir: string;
+  /** Which review it has: another program, or another review's server, may answer on the port. */
+  reviewDir: string;
   /** A page of another build loads itself anew. */
   build: string;
-  /** What a page shows to get the updates (see `ProjectServer`). */
+  /** What a page shows to get the updates (see `ReviewServer`). */
   token: string;
-  /** The reviews that are open. */
-  reviews: Array<{ name: string; finished: boolean; inUse?: string }>;
+  finished: boolean;
+  /** The agent has got the end of the review: nobody needs this server any more. */
+  finishTaken: boolean;
 }

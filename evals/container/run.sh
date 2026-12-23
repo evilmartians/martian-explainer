@@ -42,6 +42,6 @@ done
 # The agent stays until the review is finished and it has made the changes asked for.
 wait $agent || true
 # One that ended earlier leaves the review to the reviewer: until it is finished, or nobody has it open for long.
-while curl -sf "$server/api/server" | jq -e 'any(.reviews[]; .finished | not)' > /dev/null; do
+while curl -sf "$server/api/server" | jq -e '.finished | not' > /dev/null; do
   sleep 1
 done

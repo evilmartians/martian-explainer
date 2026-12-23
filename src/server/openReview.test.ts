@@ -2,9 +2,11 @@ import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { splitReviewUrl } from "../core/urls.ts";
 import { OpenReview } from "./openReview.ts";
 
 async function reviewDir(name: string): Promise<string> {
@@ -44,6 +46,41 @@ test("two open reviews do not see each other's comments, nor the end of the othe
   assert.deepEqual([state.threads, state.finished], [[], false]);
   reviews.forEach((r) => r.close());
   [a, b].forEach((s) => s.stop());
+});
+
+test("two reviews work side by side in one process, each with its own files, waits and pages", async () => {
+  const dirs = [await reviewDir("a"), await reviewDir("b")];
+  const open = new Map(dirs.map((dir) => [path.basename(dir), new OpenReview({ reviewDir: dir })]));
+  // One server that finds the review by its address, as one with many reviews does.
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url!, "http://localhost");
+    const { review, rest } = splitReviewUrl("/api/reviews/", url.pathname)!;
+    if ((await open.get(review)!.handle(req, res, url, rest)) === false) res.writeHead(404).end("{}");
+  });
+  servers.push(server);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const call = async (review: string, route: string, body?: unknown) => {
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/reviews/${review}/${route}`;
+    return (await fetch(url, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) })).json();
+  };
+  const both = <T>(what: (review: string) => Promise<T>) => Promise.all(["a", "b"].map(what));
+
+  // Both agents wait at once, and each gets the comments of its own review, under the same thread id.
+  const waiting = both((r) => call(r, "wait?timeout=60000"));
+  while (!(await both((r) => call(r, "threads"))).every((s) => s.agentConnected)) await new Promise((r) => setTimeout(r, 10));
+  await both((r) => call(r, "threads", { anchor: { kind: "file", file: "a.ts" }, text: `to ${r}` }));
+  assert.deepEqual((await waiting).map((e) => [e.id, e.text]), [[1, "to a"], [1, "to b"]]);
+  await both((r) => call(r, "threads/1/answer", { text: `from ${r}` }));
+
+  // One is finished and closed; the other goes on.
+  await call("a", "finish", { note: "Done." });
+  open.get("a")!.close();
+  await call("b", "threads/1/messages", { text: "and now?" });
+  assert.equal((await call("b", "wait?timeout=50")).text, "and now?");
+  const saved = dirs.map((dir) => JSON.parse(readFileSync(path.join(dir, "01", "threads.json"), "utf8")).threads[0].messages.map((m: { text: string }) => m.text));
+  assert.deepEqual(saved, [["to a", "from a"], ["to b", "from b", "and now?"]]);
+  assert.deepEqual([...open.values()].map((r) => r.finished()), [true, false]);
+  open.get("b")!.close();
 });
 
 test("closing a review answers the `mex wait` that waits on it", async () => {

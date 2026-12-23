@@ -38,9 +38,12 @@ test("an answer that failed says why in its thread, and Retry gets it", async ({
 });
 
 test("comments of two threads are answered at the same time", async ({ page, mex }) => {
+  const hold = path.join(mex.dir, "../../../hold");
+  await writeFile(hold, "");
   await page.goto(`${mex.url}code`);
   await expect(page.locator("section.diff").first()).toBeVisible();
   await Promise.all([ask(mex, "one thing"), ask(mex, "another thing")]);
   await expect(page.locator(".message.agent.draft")).toHaveCount(2);
+  await rm(hold);
   await expect(page.locator(".message.agent:not(.draft)", { hasText: /Because of (one|another) thing/ })).toHaveCount(2);
 });

@@ -1,9 +1,11 @@
-// The project's server, as the commands see it: finding it, starting it when
-// there is none, and asking it for something.
+// The server of a review (or a grill), as the commands see it: finding it,
+// starting it when there is none, and asking it for something. Each review has
+// one of its own, so whatever happens to it happens to that review alone.
 
 import { spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { listRounds, removeServerFiles } from "../hosts/local/store/rounds.ts";
 import { BUILD, BUILD_HEADER, OTHER_BUILD } from "../server/build.ts";
 import { placeOf, readServerInfo, type ServerInfo, type ServerStatus } from "../server/serverInfo.ts";
 
@@ -25,18 +27,18 @@ export interface ServerWish {
 }
 
 /** A server that takes the place of one that died or is replaced listens where that one did. One that was stopped is over, and `--host` with it. */
-export function hostFor(reviewsDir: string, wish: ServerWish): string {
-  const last = readServerInfo(reviewsDir);
+export function hostFor(reviewDir: string, wish: ServerWish): string {
+  const last = readServerInfo(reviewDir);
   return wish.host ?? (process.env.MEX_HOST || (last && !last.stopped && last.host) || "127.0.0.1");
 }
 
 export const portFor = (wish: ServerWish) => wish.port ?? (Number(process.env.MEX_PORT) || undefined);
 
-/** The running server of the project; null when there is none. */
-export async function findServer(reviewsDir: string): Promise<ServerInfo | null> {
-  const info = readServerInfo(reviewsDir);
+/** The running server of the review; null when there is none. */
+export async function findServer(reviewDir: string): Promise<ServerInfo | null> {
+  const info = readServerInfo(reviewDir);
   if (!info || info.stopped) return null;
-  const place = placeOf(reviewsDir);
+  const place = placeOf(reviewDir);
   const deadline = Date.now() + PATIENCE_MS;
   for (;;) {
     let status: Partial<ServerStatus>;
@@ -47,39 +49,43 @@ export async function findServer(reviewsDir: string): Promise<ServerInfo | null>
       // Nobody listens there, or whoever does is not a mex server.
       if ((err as Error).name !== "TimeoutError" || !alive(info.pid)) return null;
       // It is there and busy: a second one next to it would write the same files.
-      if (Date.now() > deadline) throw new Error(`the server of this project (process ${info.pid}) does not answer`);
+      if (Date.now() > deadline) throw new Error(`the server of this review (process ${info.pid}) does not answer`);
       continue;
     }
-    if (status.reviewsDir === place) return { ...info, build: status.build ?? "" };
+    if (status.reviewDir === place) return { ...info, build: status.build ?? "" };
     // Two servers would write the same files, and one has the code of only one project.
-    if (status.reviewsDir && existsSync(status.reviewsDir) && realpathSync(status.reviewsDir) === realpathSync(reviewsDir)) {
-      throw new Error(`the reviews of this project are also those of ${path.resolve(status.reviewsDir, "../..")}, whose server is running: each checkout needs a .mex of its own`);
+    if (status.reviewDir && existsSync(status.reviewDir) && realpathSync(status.reviewDir) === realpathSync(reviewDir)) {
+      throw new Error(`this review is also one of ${path.resolve(status.reviewDir, "../../..")}, whose server is running: each checkout needs a .mex of its own`);
     }
     // The port, or the process id, may be another program's by now.
     return null;
   }
 }
 
-/** The running server of the project, started when there is none. */
-export async function ensureServer(reviewsDir: string, wish: ServerWish = {}): Promise<ServerInfo> {
-  const running = await findServer(reviewsDir);
+/** The running server of the review, started when there is none. */
+export async function ensureServer(reviewDir: string, wish: ServerWish = {}): Promise<ServerInfo> {
+  const running = await findServer(reviewDir);
   if (running?.build === BUILD) return running;
   if (running && !wish.replace) throw new Error(OTHER_BUILD);
-  mkdirSync(reviewsDir, { recursive: true });
-  return withLock(reviewsDir, async () => {
+  const started = withLock(reviewDir, async () => {
     // Another command may have been faster.
-    const found = await findServer(reviewsDir);
+    const found = await findServer(reviewDir);
     if (found?.build === BUILD) return found;
     if (found && !wish.replace) throw new Error(OTHER_BUILD);
     if (found) await stopServer(found, true);
-    return spawnServer(reviewsDir, wish);
+    return spawnServer(reviewDir, wish);
+  });
+  return started.catch((err) => {
+    // A new review has a directory only for its server so far.
+    if (listRounds(reviewDir).length === 0) removeServerFiles(reviewDir);
+    throw err;
   });
 }
 
-async function spawnServer(reviewsDir: string, wish: ServerWish): Promise<ServerInfo> {
+async function spawnServer(reviewDir: string, wish: ServerWish): Promise<ServerInfo> {
   const port = portFor(wish);
-  const args = ["server", reviewsDir, "--host", hostFor(reviewsDir, wish), ...(port ? ["--port", String(port)] : []), ...(wish.idleTimeout ? ["--idle-timeout", wish.idleTimeout] : [])];
-  const logFile = path.join(reviewsDir, LOG_FILE);
+  const args = ["server", reviewDir, "--host", hostFor(reviewDir, wish), ...(port ? ["--port", String(port)] : []), ...(wish.idleTimeout ? ["--idle-timeout", wish.idleTimeout] : [])];
+  const logFile = path.join(reviewDir, LOG_FILE);
   const log = openSync(logFile, "w");
   const child = spawn(process.execPath, [...process.execArgv, process.argv[1], ...args], { detached: true, stdio: ["ignore", log, log], windowsHide: true });
   closeSync(log);
@@ -90,8 +96,8 @@ async function spawnServer(reviewsDir: string, wish: ServerWish): Promise<Server
   const deadline = Date.now() + PATIENCE_MS;
   while (!ended && Date.now() < deadline) {
     // Its own file, not one that an earlier server left.
-    if (readServerInfo(reviewsDir)?.pid === child.pid) {
-      const info = await findServer(reviewsDir);
+    if (readServerInfo(reviewDir)?.pid === child.pid) {
+      const info = await findServer(reviewDir);
       if (info) return info;
     }
     await pause(50);
@@ -103,11 +109,11 @@ async function spawnServer(reviewsDir: string, wish: ServerWish): Promise<Server
 }
 
 /** Runs `work` while no other command starts, replaces or looks for a server to start. */
-export async function withLock<T>(reviewsDir: string, work: () => Promise<T>): Promise<T> {
-  const file = path.join(reviewsDir, LOCK_FILE);
+export async function withLock<T>(reviewDir: string, work: () => Promise<T>): Promise<T> {
+  const file = path.join(reviewDir, LOCK_FILE);
   const deadline = Date.now() + 2 * PATIENCE_MS;
   while (!take(file)) {
-    if (Date.now() > deadline) throw new Error(`another mex command is starting the server and does not finish (${file})`);
+    if (Date.now() > deadline) throw new Error(`another mex command is starting the server of this review and does not finish (${file})`);
     await pause(50);
   }
   try {
@@ -118,6 +124,8 @@ export async function withLock<T>(reviewsDir: string, work: () => Promise<T>): P
 }
 
 function take(file: string): boolean {
+  // A new review has none yet, and a start that failed meanwhile takes it away.
+  mkdirSync(path.dirname(file), { recursive: true });
   try {
     writeFileSync(file, String(process.pid), { flag: "wx" });
     return true;
@@ -176,13 +184,12 @@ export async function ask<T>(server: ServerInfo, route: string, body?: unknown):
   return answer as T;
 }
 
-/** Stops the server and waits until its port is free. Returns the reviews that somebody was using. */
-export async function stopServer(server: ServerInfo, replaced = false): Promise<string[]> {
-  const { open } = await ask<{ open: string[] }>(server, "/api/server/stop", { replaced });
+/** Stops the server and waits until its port is free. */
+export async function stopServer(server: ServerInfo, replaced = false): Promise<void> {
+  await ask(server, "/api/server/stop", { replaced });
   const deadline = Date.now() + PATIENCE_MS;
   while (alive(server.pid)) {
     if (Date.now() > deadline) throw new Error(`the server (process ${server.pid}) does not stop`);
     await pause(20);
   }
-  return open;
 }

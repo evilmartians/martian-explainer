@@ -25,5 +25,5 @@ test("the bare address leads to the review, and every page can be opened by its 
 
 test("another review's address is not answered with this one's", async ({ mex }) => {
   const res = await fetch(new URL("/api/reviews/other/threads", mex.url));
-  expect([res.status, (await res.json()).error]).toEqual([404, "no review other"]);
+  expect([res.status, (await res.json()).error]).toEqual([404, "no review other here"]);
 });

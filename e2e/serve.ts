@@ -20,8 +20,7 @@ export interface Served {
 
 /**
  * Starts the built `mex serve` on a copy of a fixture directory, so nothing
- * the server writes lands in the repository. The copy has a directory of
- * reviews to itself, and so a server of its own. Files a server leaves in a
+ * the server writes lands in the repository. Files a server leaves in a
  * fixture (`state.json`, `viewed.json`) are not copied. Earlier rounds always keep their comments;
  * the live round keeps them only with `keepThreads`. With `agent` the server
  * has an agent to write the slices: `fake-agent/claude`,
@@ -32,7 +31,7 @@ export async function serveFixture(fixture: string, opts: { keepThreads?: boolea
   const root = await mkdtemp(path.join(tmpdir(), "mex-fixture-"));
   const reviewsDir = opts.project ? path.join(root, ".mex/reviews") : root;
   const dir = path.join(reviewsDir, path.basename(fixture));
-  await cp(fixture, dir, { recursive: true, filter: (src) => !/(^|\/)(server|viewed|state)\.json$/.test(src) });
+  await cp(fixture, dir, { recursive: true, filter: (src) => !/(^|\/)(server\.\w+|(viewed|state)\.json)$/.test(src) });
   if (!opts.keepThreads) {
     const rounds = (await readdir(dir)).filter((name) => /^\d+$/.test(name)).sort();
     await rm(path.join(dir, rounds.at(-1)!, "threads.json"), { force: true });

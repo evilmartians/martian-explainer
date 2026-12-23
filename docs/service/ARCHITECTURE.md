@@ -99,7 +99,7 @@ Today `Comments` keeps the threads and the queue for the terminal agent in memor
 
 ## The HTTP API
 
-One server serves many reviews, so the review is part of every address _(proposed)_:
+The app serves many reviews from one server, so the review is part of every address. In local mex, where each review has a server of its own, the addresses are the same _(proposed)_:
 
 | Address | Purpose |
 | --- | --- |
@@ -138,7 +138,7 @@ The package is public and versioned, and exports `core`, `engine` and `ui`. The 
 # Local mex
 
 ```
- your terminal                      one server per project                browser
+ your terminal                      one server per review                 browser
 ┌──────────────────┐   HTTP   ┌──────────────────────────────┐   HTTP   ┌─────────┐
 │ your agent       │ ───────▶ │ engine + local host          │ ◀──────▶ │   ui    │
 │  └ mex CLI       │ ◀─────── │                              │  updates └─────────┘
@@ -158,7 +158,7 @@ The package is public and versioned, and exports `core`, `engine` and `ui`. The 
 - `agents/`: the adapters for Claude, Codex, Pi, OpenCode and Oh My Pi.
 - `terminal/`: events for the terminal agent, and watching whether it is still there.
 
-There is one server for a project folder. A git worktree is a folder of its own, so it has its own server.
+Every review and every grill has a server of its own, which knows no other. The engine must still allow many reviews in one process, because the app needs that: everything that belongs to a review is in its `OpenReview` object, and a test runs two of them side by side.
 
 ## Who writes what
 
@@ -183,21 +183,23 @@ Waking up on exit works in Claude Code through background commands. In Codex `me
 
 ## How long the server lives
 
-Finishing a review ends that review, not the server, because other reviews may be open on it. The agent no longer runs `mex stop` after "Finish review"; the command stays for stopping the server by hand.
+Finishing a review does not stop its server, so the page still works and the agent can ask for the final note again. The agent no longer runs `mex stop` after "Finish review"; the command stays for stopping the server by hand.
 
 The server stops itself after 30 minutes in which all of this is true:
 
-- no page is open on an unfinished review. A tab left open on a finished one does not count;
+- the review is finished, or no page of it is open. A tab left open on a finished review does not count;
 - no agent is connected through `mex wait`;
 - no job is running.
 
-It keeps its port in the project and takes the same one again when it is free, so open pages reconnect after a restart. Starting takes a lock, so two commands run at once do not start two servers.
+It keeps its port in the review's folder and takes the same one again when it is free, so open pages reconnect after a restart. Starting takes a lock, so two commands run at once do not start two servers for one review.
+
+With a fixed port (`MEX_PORT` in a dev container) reviews take turns: a new review takes the port over once the agent has the finished one before it, and is refused until then.
 
 ### When the CLI and the server are different versions
 
 Versions are compared by exact build, commit included, because builds of the plugin can differ under one version number. There is no compatibility between builds:
 
-- `mex start` and `mex serve` replace a server of any other build. Jobs that were running start again.
+- `mex start` and `mex serve` replace the review's server if it is of any other build. The servers of other reviews go on as they are. Jobs that were running start again.
 - Every other command fails and says "mex was updated, restart your agent session". This includes a `mex wait` that lost its connection because the server was replaced.
 
 Only starting or opening a review replaces a server, so an agent session that still uses an old build cannot fight with a new one in the background. The price is that updating mex in the middle of a review interrupts it: the old agent session has to be restarted, and if the storage format changed, the review starts over.

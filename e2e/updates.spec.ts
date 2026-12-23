@@ -31,7 +31,7 @@ test("a page goes on after the server was killed, with what it missed", async ({
   const run = (...args: string[]) => promisify(execFile)(process.execPath, [path.join(ROOT, "dist/cli.js"), ...args, "--review", mex.dir], { env: { ...process.env, MEX_PORT: "" } });
   await page.goto(`${mex.url}code`);
   await expect(page.locator("section.diff").first()).toBeVisible();
-  process.kill(JSON.parse(readFileSync(path.join(mex.dir, "..", "server.json"), "utf8")).pid, "SIGKILL");
+  process.kill(JSON.parse(readFileSync(path.join(mex.dir, "server.json"), "utf8")).pid, "SIGKILL");
   await expect(page.locator(".banner.warning")).toContainText("Lost the connection");
   await run("serve", "--no-open");
   try {

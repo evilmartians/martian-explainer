@@ -48,8 +48,8 @@ The app's code stays in a private repository for now. This keeps the choice of d
 
 The agent in your terminal keeps writing the aspects, with everything it knows and its own screenshots. What changes is the structure around it.
 
-- **One server per project.** It serves all reviews, with the review in the URL. Before, each review had its own server.
-- **Finishing a review does not stop the server.** It stops after 30 minutes with no page open on an unfinished review, no agent waiting and no job running. `mex stop` is only for stopping it by hand.
+- **One server per review or grill,** with the review in the URL, as in the app. A crash, an update of mex or `mex stop` affects that review alone. One server for all reviews of a project was built first and dropped: nobody needs the local reviews in one place, and what the app reuses does not depend on it.
+- **Finishing a review does not stop the server.** It stops after 30 minutes in which the review is finished or has no page open, no agent waits and no job runs. `mex stop` is only for stopping it by hand.
 - **No compatibility between versions of the CLI and the server.** `mex start` and `mex serve` replace a server of another build; every other command fails and asks to restart the agent session.
 - **The server is the only writer.** CLI commands go through its API; `mex aspect` hands in a finished job instead of writing a file.
 - **One job runner.** Aspects, slices and answers share streaming, retry and failure handling.
@@ -131,7 +131,7 @@ Decided: local mex ships first, in several releases, and the app follows on the 
 
 Done in December 2026, not released yet:
 
-1. Sanitize rendered HTML and move to one server per project that is the only writer, with the CLI going through its API. The steps are in [LOCAL-SERVER.md](LOCAL-SERVER.md).
+1. Sanitize rendered HTML and make the server of a review the only writer of its files, with the CLI going through its API. The steps are in [LOCAL-SERVER.md](LOCAL-SERVER.md).
 2. Separate `core` from disk and git.
 3. Put aspects, slices and answers on one job runner, with "Retry".
 4. Replace the polling in `mex wait`.

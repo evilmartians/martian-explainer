@@ -19,7 +19,7 @@ const PAGE = [
 for await (const line of createInterface({ input: process.stdin })) {
   const text = JSON.parse(line).message?.content ?? "";
   const question = text.match(/<question>\n([^]*)\n<\/question>/)?.[1];
-  // A comment, for answers.spec.ts: it fails while there is a file `broken` in the project.
+  // A comment, for answers.spec.ts: it fails while there is a file `broken` in the project, and is not finished while there is a file `hold`.
   if (question === undefined && text.startsWith('{"id"')) {
     if (existsSync("broken")) {
       send({ type: "result", is_error: true, result: "Not logged in" });
@@ -28,6 +28,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     send({ type: "stream_event", event: { type: "message_start" } });
     write("Because of ");
     await pause(700);
+    while (existsSync("hold")) await pause(50);
     send({ type: "result", result: `Because of ${JSON.parse(text).text}` });
     continue;
   }

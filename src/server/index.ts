@@ -1,12 +1,11 @@
 import http from "node:http";
 import type { Duplex } from "node:stream";
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 import { grillTarget, startGrill, type GrillOptions, type GrillStart } from "../hosts/local/store/grill.ts";
-import { currentTarget, projectDirOf } from "../hosts/local/store/rounds.ts";
+import { listRounds, projectDirOf, removeServerFiles } from "../hosts/local/store/rounds.ts";
 import { reviewTarget } from "../core/round.ts";
 import { startReview, type StartOptions, type StartResult } from "../hosts/local/store/startReview.ts";
 import { pagesUrl, splitReviewUrl } from "../core/urls.ts";
@@ -22,15 +21,15 @@ export { AGENTS } from "./agents.ts";
 export type { OpenedBy };
 
 export interface ServerOptions {
-  /** The directory with the reviews of a project, `<project>/.mex/reviews`. */
-  reviewsDir: string;
+  /** The directory of the review (or the grill), `<project>/.mex/reviews/<name>`. */
+  reviewDir: string;
   /** The port to listen on. Absent: the one the last server had, else a random free one. */
   port?: number;
   /** Interface to listen on; `0.0.0.0` makes the server reachable from outside a container. */
   host: string;
   /** Directory with the prebuilt UI (index.html + assets). */
   uiDir: string;
-  /** A review nobody uses for this long is closed, and the server stops when none has been used for it. 0 disables. */
+  /** The server stops when nobody has used the review for this long. 0 disables. */
   idleTimeoutMs: number;
 }
 
@@ -47,25 +46,26 @@ export function defaultUiDir(): string {
   return path.resolve(here, here.endsWith("dist") ? "ui" : "../../dist/ui");
 }
 
-/** Starts the server of a project. There is one at a time: whoever calls this has made sure of it (cli/server.ts). */
-export async function startServer(opts: ServerOptions): Promise<ProjectServer> {
-  const server = new ProjectServer(opts);
+/** Starts the server of a review. There is one at a time: whoever calls this has made sure of it (cli/server.ts). */
+export async function startServer(opts: ServerOptions): Promise<ReviewServer> {
+  const server = new ReviewServer(opts);
   await server.listen();
   return server;
 }
 
 /**
- * The server of a project: all its reviews, each opened when it is first
- * asked for, and the UI. Whatever is written to a review while it runs is
- * written by it.
+ * The server of one review, or of one grill, and the UI. Whatever is written
+ * to the review while it runs is written by it.
  */
-export class ProjectServer {
+export class ReviewServer {
   info!: ServerInfo;
   private opts: ServerOptions;
-  private reviewsDir: string;
-  private reviews = new Map<string, { review: OpenReview; usedAt: number }>();
-  /** The reviews whose files are being made or removed: what asks for one waits. */
-  private busy = new Map<string, Promise<unknown>>();
+  private dir: string;
+  private name: string;
+  /** Opened when it is first asked for: a new one has to be started before it is known what it is. */
+  private review: OpenReview | null = null;
+  /** The review's files are being made or removed: what asks for it waits. */
+  private busy: Promise<unknown> | null = null;
   /**
    * Any website may open a WebSocket to localhost, and not every browser says
    * where one comes from. So a page has to show this, which it reads from
@@ -78,32 +78,31 @@ export class ProjectServer {
 
   constructor(opts: ServerOptions) {
     this.opts = opts;
-    this.reviewsDir = placeOf(opts.reviewsDir);
+    this.dir = placeOf(opts.reviewDir);
+    this.name = path.basename(this.dir);
     this.http = http.createServer((req, res) => void this.answer(req, res));
     this.http.on("upgrade", (req, socket, head) => void this.connect(req, socket, head));
   }
 
   async listen() {
-    const last = readServerInfo(this.reviewsDir)?.port;
+    const last = readServerInfo(this.dir)?.port;
     const wanted = this.opts.port ?? last ?? 0;
     try {
       await this.listenOn(wanted);
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== "EADDRINUSE") throw err;
       // Only a remembered port gives way: one that was asked for is where somebody will look.
-      if (this.opts.port) throw new Error(`port ${wanted} is taken by another program`);
-      await this.listenOn(0);
+      if (this.opts.port) await this.takeOver(wanted);
+      else await this.listenOn(0);
     }
     const { port } = this.http.address() as { port: number };
     this.info = { port, host: this.opts.host, pid: process.pid, url: urlOf(this.opts.host, port), build: BUILD };
-    writeServerInfo(this.reviewsDir, this.info);
-    watchDecisions(projectDirOf(path.join(this.reviewsDir, "any")), () => {
-      for (const { review } of this.reviews.values()) review.decisionsChanged();
-    });
+    writeServerInfo(this.dir, this.info);
+    watchDecisions(projectDirOf(this.dir), () => this.review?.decisionsChanged());
     process.on("SIGTERM", () => this.stop());
     process.on("SIGINT", () => this.stop());
     const { idleTimeoutMs } = this.opts;
-    if (idleTimeoutMs > 0) setInterval(() => this.closeUnused(idleTimeoutMs), Math.min(30_000, idleTimeoutMs / 4)).unref();
+    if (idleTimeoutMs > 0) setInterval(() => this.stopUnused(idleTimeoutMs), Math.min(30_000, idleTimeoutMs / 4)).unref();
   }
 
   private listenOn(port: number): Promise<void> {
@@ -116,73 +115,88 @@ export class ProjectServer {
     });
   }
 
-  /** Opens the review; `by`: somebody asks for it, as opposed to a page or a command that goes on with it. */
-  async open(name: string, by?: Opening): Promise<OpenReview> {
-    while (this.busy.has(name)) await this.busy.get(name);
-    let entry = this.reviews.get(name);
-    if (entry) {
-      if (by) entry.review.open(by);
-    } else {
-      const reviewDir = path.join(this.reviewsDir, name);
-      if (path.basename(name) !== name || /^\.*$/.test(name) || !existsSync(reviewDir)) throw new HttpError(404, `no review ${name}`);
-      entry = { review: new OpenReview({ reviewDir, openedBy: by }), usedAt: Date.now() };
-      this.reviews.set(name, entry);
+  /**
+   * With a fixed port (`MEX_PORT` in a container) the reviews take turns on it:
+   * the server of one that is over, and whose end the agent has got, makes
+   * place for the next.
+   */
+  private async takeOver(port: number) {
+    const url = urlOf(this.opts.host, port);
+    const other = await fetch(`${url}api/server`, { signal: AbortSignal.timeout(2_000) })
+      .then((res) => res.json() as Promise<Partial<ServerStatus>>)
+      .catch(() => null);
+    if (!other?.reviewDir) throw new Error(`port ${port} is taken by another program`);
+    const name = path.basename(other.reviewDir);
+    if (!other.finishTaken) throw new Error(`port ${port} is taken by the review ${name}: finish it, or stop its server with \`mex stop --review ${name}\``);
+    await fetch(`${url}api/server/stop`, { method: "POST", body: "{}", signal: AbortSignal.timeout(2_000) });
+    for (const end = Date.now() + 5_000; ; await new Promise((resolve) => setTimeout(resolve, 50))) {
+      try {
+        return await this.listenOn(port);
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== "EADDRINUSE" || Date.now() > end) throw err;
+      }
     }
-    if (by) entry.usedAt = this.usedAt = Date.now();
-    return entry.review;
   }
 
-  private close(name: string) {
-    this.reviews.get(name)?.review.close();
-    this.reviews.delete(name);
+  /** The review, opened; `by`: somebody asks for it, as opposed to a page or a command that goes on with it. */
+  async open(by?: Opening): Promise<OpenReview> {
+    while (this.busy) await this.busy;
+    if (this.review) {
+      if (by) this.review.open(by);
+    } else {
+      if (listRounds(this.dir).length === 0) throw new HttpError(404, `no review ${this.name}`);
+      this.review = new OpenReview({ reviewDir: this.dir, openedBy: by });
+    }
+    if (by) this.usedAt = Date.now();
+    return this.review;
   }
 
-  /** Runs `make`, which writes the files of review `name`; with `fresh` they are removed first, so the review is closed. */
+  private close() {
+    this.review?.close();
+    this.review = null;
+  }
+
+  /** Runs `make`, which writes the files of the review; with `fresh` they are removed first, so it is closed. */
   private async exclusive<T>(name: string, fresh: boolean | undefined, make: () => Promise<T>): Promise<T> {
-    while (this.busy.has(name)) await this.busy.get(name);
-    if (fresh) this.close(name);
+    if (name !== this.name) throw new HttpError(404, `no review ${name} here`);
+    while (this.busy) await this.busy;
+    const wasOpen = !!this.review;
+    if (fresh) this.close();
     const work = make().catch((err) => {
+      // A server that was started for this alone is of no use; one with a review that is still there is.
+      if (!wasOpen || listRounds(this.dir).length === 0) this.stop();
       throw new HttpError(409, (err as Error).message);
     });
-    this.busy.set(name, work.catch(() => {}));
+    this.busy = work.catch(() => {});
     try {
       return await work;
     } finally {
-      this.busy.delete(name);
+      this.busy = null;
     }
   }
 
   private projectDir(): string {
-    const dir = projectDirOf(path.join(this.reviewsDir, "any"));
-    if (!dir) throw new HttpError(409, `${this.reviewsDir} is not in a project`);
+    const dir = projectDirOf(this.dir);
+    if (!dir) throw new HttpError(409, `${this.dir} is not in a project`);
     return dir;
   }
 
   private async startReview({ openedBy, ...start }: StartReviewRequest): Promise<Started<StartResult>> {
-    const projectDir = this.projectDir();
-    const current = start.reuse ? currentTarget(projectDir) : null;
-    const review = current ? path.basename(current) : reviewTarget(start);
-    const result = await this.exclusive(review, start.fresh, () => startReview({ ...start, projectDir, target: start.reuse ? review : start.target }));
-    this.reviews.get(review)?.review.roundStarted();
+    const result = await this.exclusive(reviewTarget(start), start.fresh, () => startReview({ ...start, projectDir: this.projectDir() }));
+    this.review?.roundStarted();
     // Without `--serve` too: a finished review is not finished any more.
-    await this.open(review, { ...openedBy, unchanged: result.unchanged });
-    return { ...result, review };
+    await this.open({ ...openedBy, unchanged: result.unchanged });
+    return { ...result, review: this.name };
   }
 
   private async startGrill({ openedBy, ...start }: StartGrillRequest): Promise<Started<GrillStart>> {
-    const review = grillTarget(start);
-    const result = await this.exclusive(review, start.fresh, () => startGrill({ ...start, projectDir: this.projectDir() }));
-    await this.open(review, openedBy ?? {});
-    return { ...result, review };
+    const result = await this.exclusive(grillTarget(start), start.fresh, () => startGrill({ ...start, projectDir: this.projectDir() }));
+    await this.open(openedBy ?? {});
+    return { ...result, review: this.name };
   }
 
   private status(): ServerStatus {
-    return {
-      reviewsDir: this.reviewsDir,
-      build: BUILD,
-      token: this.token,
-      reviews: [...this.reviews].map(([name, { review }]) => ({ name, finished: review.finished(), inUse: review.inUse() })),
-    };
+    return { reviewDir: this.dir, build: BUILD, token: this.token, finished: !!this.review?.finished(), finishTaken: !!this.review?.finishTaken() };
   }
 
   private async answer(req: http.IncomingMessage, res: http.ServerResponse) {
@@ -193,22 +207,20 @@ export class ProjectServer {
       if (url.pathname === "/") return this.redirect(res, url.search);
       if (route === "GET /api/server") return json(res, this.status());
       if (route === "POST /api/server/stop") {
-        const open = this.status().reviews.filter((r) => !r.finished && r.inUse).map((r) => r.name);
         const { replaced } = await readJson<{ replaced?: boolean }>(req);
         res.on("finish", () => this.stop(replaced));
-        return json(res, { open });
+        return json(res, { ok: true });
       }
       const build = req.headers[BUILD_HEADER]; // of a command; a page has none
       if (build && build !== BUILD) throw new HttpError(409, OTHER_BUILD);
+      // The agent works on the review, with or without a page open.
       if (build) this.usedAt = Date.now();
       if (route === "POST /api/reviews") return json(res, await this.startReview(await readJson(req)));
       if (route === "POST /api/grills") return json(res, await this.startGrill(await readJson(req)));
       if (!url.pathname.startsWith("/api/")) return await serveStatic(this.opts.uiDir, url.pathname, res);
       const to = splitReviewUrl("/api/reviews/", url.pathname);
       if (!to) return json(res, { error: "not found" }, 404);
-      const review = await this.open(to.review);
-      // The agent works on it, with or without a page open.
-      if (build) this.reviews.get(to.review)!.usedAt = Date.now();
+      const review = await this.named(to.review);
       if ((await review.handle(req, res, url, to.rest)) === false) json(res, { error: "not found" }, 404);
     } catch (err) {
       if (err instanceof HttpError) return json(res, { error: err.message }, err.status);
@@ -218,16 +230,19 @@ export class ProjectServer {
     }
   }
 
-  /** The bare address: the review started last, else one that is open. */
-  private redirect(res: http.ServerResponse, search: string) {
-    const projectDir = projectDirOf(path.join(this.reviewsDir, "any"));
-    const current = projectDir && currentTarget(projectDir);
-    const name = current ? path.basename(current) : [...this.reviews.keys()].at(-1);
-    if (!name) return void res.writeHead(404, { "Content-Type": "text/plain" }).end("No review has been started in this project.");
-    res.writeHead(302, { Location: `${pagesUrl(name)}/${search}`, "Cache-Control": "no-store" }).end();
+  /** The review an address names: this one, or none. The port may have been another review's before. */
+  private named(name: string): Promise<OpenReview> {
+    if (name !== this.name) throw new HttpError(404, `no review ${name} here`);
+    return this.open();
   }
 
-  /** A page connects to hear of the changes of its review. */
+  /** The bare address leads to the review. */
+  private redirect(res: http.ServerResponse, search: string) {
+    if (listRounds(this.dir).length === 0) return void res.writeHead(404, { "Content-Type": "text/plain" }).end("The review has not been started yet.");
+    res.writeHead(302, { Location: `${pagesUrl(this.name)}/${search}`, "Cache-Control": "no-store" }).end();
+  }
+
+  /** A page connects to hear of the changes of the review. */
   private async connect(req: http.IncomingMessage, socket: Duplex, head: Buffer) {
     socket.on("error", () => socket.destroy());
     const refuse = (status: string) => socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
@@ -236,29 +251,29 @@ export class ProjectServer {
       const to = splitReviewUrl("/api/reviews/", url.pathname);
       if (to?.rest !== "/updates") return refuse("404 Not Found");
       if (fromAnotherSite(req) || url.searchParams.get("token") !== this.token) return refuse("403 Forbidden");
-      const review = await this.open(to.review);
+      const review = await this.named(to.review);
       this.sockets.handleUpgrade(req, socket, head, (page) => review.connect(page));
     } catch (err) {
       refuse(err instanceof HttpError ? "404 Not Found" : "500 Internal Server Error");
     }
   }
 
-  private closeUnused(timeoutMs: number) {
+  private stopUnused(timeoutMs: number) {
     const now = Date.now();
-    for (const [name, entry] of this.reviews) {
-      if (entry.review.inUse()) entry.usedAt = this.usedAt = now;
-      // Its sessions and watches are not kept for nothing. It opens again when somebody asks for it.
-      else if (now - entry.usedAt > timeoutMs) this.close(name);
-    }
-    if (now - this.usedAt <= timeoutMs || this.busy.size > 0) return;
-    console.error("mex: no review was used for a while, shutting down");
+    if (this.busy || this.review?.inUse()) this.usedAt = now;
+    if (now - this.usedAt <= timeoutMs) return;
+    console.error("mex: the review was not used for a while, shutting down");
     this.stop();
   }
 
   /** `replaced`: by a server of another build, at once. To the commands that wait it is as if this one had died. */
   stop(replaced = false) {
-    for (const name of [...this.reviews.keys()]) this.close(name);
-    if (!replaced) writeServerInfo(this.reviewsDir, { ...this.info, stopped: true });
+    this.close();
+    // The directory was removed and made again, and has another server by now.
+    const mine = readServerInfo(this.dir)?.pid === process.pid;
+    // Of a review that could not be started nothing is left.
+    if (mine && listRounds(this.dir).length === 0) removeServerFiles(this.dir);
+    else if (mine && !replaced) writeServerInfo(this.dir, { ...this.info, stopped: true });
     // The answers to the commands that were waiting, and the goodbyes to the pages, go out first.
     this.http.close();
     this.http.closeIdleConnections();

@@ -96,6 +96,8 @@ Dev Containers in VS Code just work. Other IDEs may need:
   "appPort": [3719]
 ```
 
+Each review has a server of its own, so with a fixed port one review is open at a time. The next one takes the port once the agent has the finished review; before that, `mex stop --review <name>` frees it.
+
 ### Update
 
 Claude Code:

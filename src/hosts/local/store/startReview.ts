@@ -7,7 +7,7 @@ import { SLICES_DIR } from "../../../core/slice.ts";
 import type { RoundInfo } from "../../../core/types.ts";
 import * as git from "../../../engine/git/git.ts";
 import { REVIEWS_DIR } from "../../../engine/git/git.ts";
-import { currentTarget, listRounds, readAspects, readMetaSync, readOptional, roundInfo, targetKind, writeCurrent } from "./rounds.ts";
+import { clearTarget, currentTarget, listRounds, readAspects, readMetaSync, readOptional, roundInfo, targetKind, writeCurrent } from "./rounds.ts";
 import { saveJson } from "./save.ts";
 import { readThreadsFile } from "./threads.ts";
 
@@ -85,7 +85,7 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   const inGit = await git.excludeFromGit(opts.projectDir, `${REVIEWS_DIR}/`);
   if (targetKind(targetDir) === "grill") throw new Error(`${targetDir} is a grill, not a review: give the review another --target`);
   if (opts.fresh) {
-    await rm(targetDir, { recursive: true, force: true });
+    await clearTarget(targetDir);
     if (inGit) await git.unpinAll(opts.projectDir, refs);
   }
 

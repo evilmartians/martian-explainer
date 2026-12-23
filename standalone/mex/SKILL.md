@@ -148,6 +148,6 @@ It ends only when there is something for you to do, which may take hours, and pr
 
   End with a short message: what you changed, the requested changes the note leaves out (if any) with a line that they will not be made unless the user confirms, and that running the same `<review command>` again reviews only what changed and how the comments were addressed. For the record, `<review command> <what> full` reviews the whole change again, `<review command> <what> diff-only` shows only the diff, without the aspects, `<review command> rerun` regenerates the aspects of the latest round, and `<customize command>` copies the prompts into the project for editing; mention these only when the user asks what else they can do.
 
-Never stop the server (`mex stop`): other reviews of the project may be open in it, and it stops by itself when none is used.
+Do not stop the server (`mex stop`): the page goes on working after the finish, and the server of a review stops by itself when nobody uses it.
 
 If `mex wait` fails, tell the user what it says and stop: the server was stopped, or mex was updated meanwhile. Until the `finished` event you write nothing else to the chat on your own, except an answer that could not be delivered (because `mex answer` failed).

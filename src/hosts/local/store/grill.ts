@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import * as git from "../../../engine/git/git.ts";
 import { REVIEWS_DIR } from "../../../engine/git/git.ts";
 import { slugify, type ReviewMeta } from "../../../core/round.ts";
-import { targetKind } from "./rounds.ts";
+import { clearTarget, targetKind } from "./rounds.ts";
 import { readThreadsFile } from "./threads.ts";
 import { saveJson } from "./save.ts";
 import { grillQuestions } from "../../../core/grill/questions.ts";
@@ -79,7 +79,7 @@ export async function startGrill(opts: GrillOptions): Promise<GrillStart> {
   // Before `--fresh` removes anything: a review that happens to have this name is not the grill's to delete.
   const kind = targetKind(targetDir);
   if (kind === "review") throw new Error(`${targetDir} is a review, not a grill`);
-  if (opts.fresh) await rm(targetDir, { recursive: true, force: true });
+  if (opts.fresh) await clearTarget(targetDir);
   // A grill whose `review.json` cannot be read is written anew; its questions, when they can be read, are kept.
   const reopened = !opts.fresh && kind === "grill";
   if (!reopened) {

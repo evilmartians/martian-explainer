@@ -286,6 +286,11 @@ export class OpenReview {
     return !!this.saved.get().finished;
   }
 
+  /** The agent has got the end of the review. */
+  finishTaken(): boolean {
+    return !!this.saved.get().finished?.taken;
+  }
+
   /** A page of the review is open: it hears of every change. */
   connect(page: WebSocket) {
     if (this.closing.signal.aborted) return page.close(1001);
