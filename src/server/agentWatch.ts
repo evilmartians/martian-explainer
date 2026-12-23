@@ -92,7 +92,7 @@ function isAgent(agent: string, name: string, command: () => string): boolean {
  * platform: the `ps` of Git Bash takes other arguments and does not see the
  * processes outside MSYS.
  */
-export function nearestAgent(agents: readonly string[], from = process.ppid): { agent: string; pid: number } | undefined {
+export function nearestAgent(agents: readonly string[], from = process.ppid): { agent: string; pid: number; command: string } | undefined {
   if (process.platform === "win32") return undefined;
   const ps = (pid: number, column: string) => execFileSync("ps", ["-o", `${column}=`, "-p", String(pid)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   try {
@@ -100,7 +100,7 @@ export function nearestAgent(agents: readonly string[], from = process.ppid): { 
       const name = path.basename(ps(pid, "comm")).replace(/^-/, "");
       if (!SHELLS.has(name)) {
         const agent = agents.find((a) => isAgent(a, name, () => ps(pid, "command")));
-        if (agent) return { agent, pid };
+        if (agent) return { agent, pid, command: ps(pid, "command") };
       }
       pid = Number(ps(pid, "ppid"));
     }
@@ -116,6 +116,19 @@ export function nearestAgent(agents: readonly string[], from = process.ppid): { 
  */
 export function findAgentPid(agent: string, from = process.ppid): number | undefined {
   return nearestAgent([agent], from)?.pid;
+}
+
+/**
+ * The session of Codex that runs this command, when it stays after its turn
+ * ends and so can be woken by a message (see wake.ts). `codex exec` ends with
+ * its turn. The variable alone does not tell: an agent started from Codex
+ * inherits it. `agents`: all that may run it.
+ */
+export function codexSession(agents: readonly string[], env: NodeJS.ProcessEnv = process.env, nearest = nearestAgent): string | undefined {
+  if (!env.CODEX_THREAD_ID) return undefined;
+  const found = nearest(agents);
+  if (found?.agent !== "codex" || /\s(exec|e|review)(\s|$)/.test(found.command)) return undefined;
+  return env.CODEX_THREAD_ID;
 }
 
 /**

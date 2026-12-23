@@ -119,7 +119,7 @@ export function FinishDialog() {
             {threads().length === 0 ? "No conversations" : threads().length === 1 ? "1 conversation" : `${threads().length} conversations`}
             {changes() === 0 ? "" : changes() === 1 ? ", 1 requested change" : `, ${changes()} requested changes`}.
             <Show when={unanswered() > 0}> {unanswered() === 1 ? "1 is" : `${unanswered()} are`} still waiting for an answer.</Show> The agent
-            gets your note and closes the server.
+            gets your note.
             <Show when={past() && review()}>{(r) => <> You are reading round {r().round.id}; this finishes the whole review, and the conversations are those of the latest round, {r().rounds.at(-1)!.id}.</>}</Show>
           </p>
           <textarea

@@ -165,6 +165,57 @@ describe("one server for a project", { concurrency: 4, timeout: 60_000 }, () => 
     assert.equal(p.info().stopped, true);
   });
 
+  test("a session of Codex need not stay for mex wait: it gets a message when there is something for it", { skip: process.platform === "win32" }, async () => {
+    const p = await project();
+    const bin = path.join(p.dir, "bin");
+    const [log, broken] = [path.join(p.dir, "queued"), path.join(p.dir, "no-queue")];
+    await mkdir(bin);
+    // Runs a command as an agent does, and takes messages: `codex queue`.
+    const fake = `#!${process.execPath}
+      const { existsSync, appendFileSync } = require("node:fs");
+      const [command, ...args] = process.argv.slice(2);
+      if (command === "queue") {
+        if (existsSync(${JSON.stringify(broken)})) process.exit(2);
+        if (args[0] !== "--help") appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + "\\n");
+      } else {
+        require("node:child_process").spawn(process.execPath, args, { stdio: "inherit" }).on("exit", (code) => process.exit(code));
+      }`;
+    await writeFile(path.join(bin, "codex"), fake, { mode: 0o755 });
+    const thread = "01a2a259-a703-7432-96ee-eed8eead8541";
+    const env = { ...process.env, MEX_PORT: "", MEX_HOST: "", CODEX_THREAD_ID: thread, PATH: `${bin}:${process.env.PATH}` };
+    const inCodex = (how: string, ...args: string[]) =>
+      new Promise<string>((resolve) => execFile(path.join(bin, "codex"), [how, "--experimental-strip-types", "--no-warnings", CLI, ...args], { cwd: p.dir, env }, (_err, out) => resolve(out)));
+    const queued = () => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : []);
+    const started = await p.mex(["start", "one", "--serve", "--no-open"], PATCH, { PATH: env.PATH, CODEX_HOME: process.env.CODEX_HOME ?? "" });
+    assert.equal(started.code, 0, started.err);
+
+    assert.equal(JSON.parse(await inCodex("tui", "wait")).type, "later");
+    assert.equal((await p.get("reviews/one/threads")).agent, "waiting");
+    // A server that is killed meanwhile leaves it to the next one.
+    await p.kill();
+    await p.mex(["threads"], "", { PATH: env.PATH });
+    await p.mex(["wait", "--timeout", "0.01"], "", { PATH: env.PATH });
+    await p.post("reviews/one/finish", { note: "Go." });
+    await until("the message", () => queued().length > 0);
+    const [[, id, , message]] = queued();
+    assert.equal(id, thread);
+    assert.match(message, /^\[mex\] The user finished the review "one"\. Run `mex wait --review one`/);
+    assert.equal((await p.get("reviews/one/threads")).finishTaken, false);
+    assert.deepEqual(JSON.parse(await inCodex("tui", "wait")), { type: "finished", note: "Go." });
+    assert.equal((await p.get("reviews/one/threads")).finishTaken, true);
+    assert.equal(queued().length, 1);
+
+    // It stays with the command where its session ends with the turn, and where Codex takes no messages.
+    await p.mex(["serve", "--no-open"], "", { PATH: env.PATH });
+    await writeFile(broken, "");
+    const waiting = [inCodex("exec", "wait"), inCodex("tui", "wait")];
+    await until("the agent", async () => (await p.get("reviews/one/threads")).agentConnected);
+    await new Promise((r) => setTimeout(r, 1_000));
+    await p.post("reviews/one/finish", { note: "Again." });
+    for (const out of await Promise.all(waiting)) assert.deepEqual(JSON.parse(out), { type: "finished", note: "Again." });
+    assert.equal(queued().length, 1);
+  });
+
   test("a stopped server stays stopped until a review is opened, and says what was open", async () => {
     const p = await project();
     await p.start("one");

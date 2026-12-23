@@ -33,6 +33,7 @@ export class Comments {
   private closed = false;
   private note: string | undefined;
   private listeners: Array<() => void> = [];
+  private unheard: () => void = () => {};
   private answerer: ((event: CommentEvent) => void) | null = null;
   /** Answers in progress, by thread: what is written, or what the answerer is doing before it writes. */
   private drafts = new Map<number, { text: string; activity?: string }>();
@@ -58,6 +59,16 @@ export class Comments {
 
   onChange(listener: () => void) {
     this.listeners.push(listener);
+  }
+
+  /** There is something for the agent, and no `mex wait` to take it. */
+  onUnheard(listener: () => void) {
+    this.unheard = listener;
+  }
+
+  /** Something waits for the agent's next `mex wait`. */
+  pending(): boolean {
+    return this.finished || this.queue.length > 0;
   }
 
   onDraft(listener: (draft: Draft) => void) {
@@ -161,7 +172,9 @@ export class Comments {
     this.finished = true;
     this.note = note?.trim() || undefined;
     this.save();
-    for (const waiter of this.waiters.splice(0)) waiter(this.finishedEvent());
+    const waiters = this.waiters.splice(0);
+    for (const waiter of waiters) waiter(this.finishedEvent());
+    if (waiters.length === 0) this.unheard();
     this.changed();
   }
 
@@ -272,6 +285,7 @@ export class Comments {
     if (this.expiry) clearTimeout(this.expiry);
     if (this.draftTimer) clearTimeout(this.draftTimer);
     this.listeners = [];
+    this.unheard = () => {};
     this.draftListeners = [];
   }
 
@@ -282,8 +296,9 @@ export class Comments {
 
   protected queueForAgent(event: AgentEvent) {
     const waiter = this.waiters.shift();
-    if (waiter) waiter(event);
-    else this.queue.push(event);
+    if (waiter) return waiter(event);
+    this.queue.push(event);
+    this.unheard();
   }
 
   private message(author: Message["author"], text: string): Message {

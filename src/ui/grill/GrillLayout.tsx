@@ -54,7 +54,7 @@ export function GrillLayout() {
         <Show when={comments.state()?.finished}>
           <div class="banner finished">
             <CircleCheckFillIcon class="finished-icon" />
-            {comments.state()?.finishTaken ? "Grill finished. The agent has it." : "Grill finished and saved. The agent has not picked it up yet."}
+            {comments.state()?.finishTaken ? "Grill finished. The agent has it." : "Grill finished and saved. The agent has not picked it up yet. If it does not in a moment, tell it that the grill is finished."}
           </div>
         </Show>
       </div>

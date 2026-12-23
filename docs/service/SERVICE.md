@@ -58,7 +58,7 @@ The agent in your terminal keeps writing the aspects, with everything it knows a
 - **A closed terminal loses nothing.** The final note stays saved, and running `/mex` again can pick it up.
 - **No compatibility with old reviews.** The storage format may change between releases, without conversion. Mex should recognize a review it cannot read and say so.
 
-In Claude Code, `mex wait` runs as a background command that wakes the agent when it exits. The other agents stay with the command. Pi's shell has no time limit, so one call is enough. Codex has to ask again for the output of a long command, which costs a turn each time; for OpenCode and Oh My Pi nothing certain was found (December 2026), so they are told to wait as long as their shell allows and run the command again if it was cut off.
+In Claude Code, `mex wait` runs as a background command that wakes the agent when it exits. Codex does not wake for that, so there the agent ends its turn and the server puts a message into its session with `codex queue`. The other agents stay with the command: Pi's shell has no time limit, so one call is enough; for OpenCode and Oh My Pi nothing certain was found (December 2026), so they are told to wait as long as their shell allows and run the command again if it was cut off.
 
 ## The GitHub App
 

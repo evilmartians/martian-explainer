@@ -20,9 +20,10 @@ import { apiUrl, pagesUrl } from "../core/urls.ts";
 import { MAIN, WORKTREE } from "../engine/git/git.ts";
 import { startServer, defaultUiDir, AGENTS, type OpenedBy, type Started, type StartReviewRequest } from "../server/index.ts";
 import { Unreachable, alive, ask, ensureServer, findServer, hostFor, portFor, stopServer, withLock, type ServerWish } from "./server.ts";
+import type { WakeRequest } from "../server/wake.ts";
 import { readServerInfo, type ServerInfo } from "../server/serverInfo.ts";
 import { SHARED_SKILL_COMMANDS } from "../skills/commands.ts";
-import { DETECTED_AGENTS, detectAgent, findAgentPid, nearestAgent } from "../server/agentWatch.ts";
+import { DETECTED_AGENTS, detectAgent, findAgentPid, codexSession, nearestAgent } from "../server/agentWatch.ts";
 
 const USAGE = `Usage:
   mex start "<subject>" --target <name> --base <rev|${MAIN}> --head <rev|${WORKTREE}> [--full] [--fresh] [--diff-only] [--branch <name>]
@@ -377,13 +378,21 @@ const WAIT_CHUNK_MS = 50_000;
 /**
  * Waits for the next thing the agent has to do and prints it. That may take
  * hours, so the agent runs it in the background, or in one call for as long as
- * its shell allows, and an open review costs it no turns.
+ * its shell allows, and an open review costs it no turns. A session of Codex
+ * is not woken by a command that ends, but it is by a message: the server sends
+ * one, and this returns at once, unless there is something already.
  */
 async function wait(args: string[]) {
   const { values } = parseArgs({ args, options: { review: { type: "string" }, timeout: { type: "string" } } });
   // Another review may be started meanwhile: this goes on with the one it began with.
   const review = reviewDir(values.review);
   const until = values.timeout === undefined ? Infinity : Date.now() + Number(values.timeout) * 1000;
+  const thread = values.timeout === undefined ? codexSession(Object.keys(AGENTS)) : undefined;
+  if (thread) {
+    // Whatever goes wrong here, the loop below meets it again, or can do without.
+    const { later } = await send<{ later: boolean }>(review, "/wake", { thread, home: process.env.CODEX_HOME } satisfies WakeRequest).catch(() => ({ later: false }));
+    if (later) return console.log(JSON.stringify({ type: "later", message: "End your turn now. When there is something to do, a message that starts with [mex] comes into this session." }));
+  }
   const agent = nearestAgent(Object.keys(AGENTS))?.pid;
   for (let lost = 0; ; ) {
     const chunk = Math.max(0, Math.min(until - Date.now(), WAIT_CHUNK_MS));

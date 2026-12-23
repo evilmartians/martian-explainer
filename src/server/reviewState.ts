@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { AskedSlice } from "./explainer.ts";
+import type { Wake } from "./wake.ts";
 
 /** Who opened the review: the agent that runs it, and how its headless sessions are started. */
 export interface OpenedBy {
@@ -19,6 +20,8 @@ export interface OpenedBy {
 export interface ReviewState extends OpenedBy {
   /** "Finish review" was pressed in `round`; `taken`: the agent has got the event. */
   finished?: { round: string; at: string; taken: boolean };
+  /** The agent has ended its turn and gets a message when there is something for it. */
+  wake?: Wake;
   /** The slices the reviewer asked for that are not written yet. */
   asked?: AskedSlice[];
   /** A grill's "Find more questions" (see grill/comments.ts). */

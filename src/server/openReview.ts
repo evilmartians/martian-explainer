@@ -30,6 +30,7 @@ import { json, readJson, requireText, serveMedia } from "./http.ts";
 import { SavedState, type OpenedBy, type ReviewState } from "./reviewState.ts";
 import { TargetState } from "./targetState.ts";
 import { Updates } from "./updates.ts";
+import { canWake, wakeUp, type WakeRequest } from "./wake.ts";
 
 export interface OpenReviewOptions {
   /** Target directory: the rounds of one review (`.mex/reviews/<target>`). */
@@ -42,6 +43,8 @@ export interface OpenReviewOptions {
 const SLICE_DRAFT_INTERVAL_MS = 400;
 /** How many comments are answered at once, each in a session of its own. */
 const ANSWERS_AT_ONCE = 3;
+/** An agent that is woken when needed keeps the review open for this long with no page open. */
+const WAKE_HOLDS_MS = 12 * 60 * 60_000;
 /** What was not written yet when the review was finished says this instead of waiting for ever. */
 const STOPPED = "The review was finished before this was written.";
 const SESSION_LOGS = { answer: path.join(tmpdir(), `mex-answerer-${process.pid}.log`), slice: path.join(tmpdir(), `mex-explainer-${process.pid}.log`) };
@@ -55,7 +58,7 @@ const SESSION_OPTIONS = ["agent", "answerModel", "explainModel"] as const;
 /** What changes in the state of a review that is opened: it is not finished any more, and has the agent that opens it. */
 function reopened(state: ReviewState, by: OpenedBy): Partial<ReviewState> {
   const { agent, agentPid, answerModel, explainModel } = by;
-  return { finished: undefined, ...(agent ? { agent, agentPid, answerModel, explainModel } : {}) };
+  return { finished: undefined, ...(agent ? { agent, agentPid, answerModel, explainModel, wake: undefined } : {}) };
 }
 
 /**
@@ -109,6 +112,8 @@ export class OpenReview {
       this.updates.broadcast("threads", {});
     }, 2_000);
     this.ticker.unref();
+    // The server before this one ended before it could tell the agent.
+    if (this.saved.get().wake && listRounds(this.dir).length > 0 && this.live().pending()) void this.wakeAgent();
   }
 
   /**
@@ -241,11 +246,30 @@ export class OpenReview {
     this.answerer = this.explainer = null;
   }
 
+  /** Tells the agent that has ended its turn to take what there is for it, once: it then runs `mex wait`. */
+  private async wakeAgent() {
+    const { wake, finished } = this.saved.get();
+    if (!wake) return;
+    this.saved.set({ wake: undefined });
+    const name = path.basename(this.dir);
+    const what = finished ? `The user finished ${this.grill ? "the grill" : "the review"} "${name}".` : `There is something for you in ${this.grill ? "the grill" : "the review"} "${name}".`;
+    await wakeUp(wake, `[mex] ${what} Run \`mex wait --review ${name}\` again and act on what it prints, as the mex skill says.`).catch((err) => {
+      // The page says that the agent has not got it, and what to do.
+      console.error(`mex: could not wake the Codex session ${wake.thread}: ${err.message}`);
+    });
+  }
+
+  /** The agent has ended its turn and is woken when there is something for it. */
+  private wakes(): boolean {
+    return !!this.saved.get().wake && !this.agent.exited();
+  }
+
   /** Why the review has to stay open; undefined when nobody needs it. */
   inUse(): string | undefined {
     if (this.finished()) return undefined;
     if (this.updates.size > 0) return "a page is open";
     if (listRounds(this.dir).length > 0 && this.live().agentWaiting()) return "the agent is waiting for comments";
+    if (this.wakes() && Date.now() - this.saved.get().wake!.at < WAKE_HOLDS_MS) return "the agent is woken when there is something for it";
     if (this.answerer && (this.answerer.working() || this.jobs.working("answer"))) return "a comment is being answered";
     if (this.jobs.working("slice")) return "a slice is being written";
   }
@@ -289,6 +313,7 @@ export class OpenReview {
         if (this.grill) this.saved.set({ more: mine.state().findingMore });
         this.updates.broadcast("threads", {});
       });
+      c.onUnheard(() => void this.wakeAgent());
       c.onDraft((draft) => this.updates.broadcast("draft", { ...draft, round } satisfies InRound<Draft>));
       if (round === this.latest()) this.answerer?.attach(c, round);
     }
@@ -307,7 +332,7 @@ export class OpenReview {
 
   private agentState(): AgentState {
     const c = listRounds(this.dir).length > 0 ? this.live() : null;
-    return this.agent.state({ waiting: c?.agentWaiting() ?? false, lastWait: c?.waitedAt() ?? 0 });
+    return this.agent.state({ waiting: this.wakes() || (c?.agentWaiting() ?? false), lastWait: c?.waitedAt() ?? 0 });
   }
 
   /** Why no slice of the round being reviewed is written, when none is. */
@@ -462,7 +487,7 @@ export class OpenReview {
       const readOnly = round !== this.latest();
       // `finished` is about the review, not the round asked for: it is finished from any round, and a past round's own flag is history.
       const failed = this.jobs.list("answer", round).flatMap((j) => (j.status === "failed" ? [[j.subject, j.error]] : []));
-      return json(res, { ...own, ...(failed.length > 0 ? { failed: Object.fromEntries(failed) } : {}), round, agentConnected: this.live().agentConnected(), agent: this.agentState(), finishTaken: !!this.saved.get().finished?.taken, finished: this.live().state().finished, readOnly } satisfies ThreadsState);
+      return json(res, { ...own, ...(failed.length > 0 ? { failed: Object.fromEntries(failed) } : {}), round, agentConnected: this.live().agentConnected() || this.wakes(), agent: this.agentState(), finishTaken: !!this.saved.get().finished?.taken, finished: this.live().state().finished, readOnly } satisfies ThreadsState);
     }
     if (route === "POST /threads") {
       const body = await readJson<{ anchor: unknown; text: string }>(req);
@@ -521,6 +546,22 @@ export class OpenReview {
     if (route === "POST /open") {
       this.open(await readJson<OpenedBy>(req));
       return json(res, { ok: true });
+    }
+    if (route === "POST /wake") {
+      // `mex wait` of a session that can be woken: it need not stay, unless there is something for it already.
+      const request = await readJson<WakeRequest>(req);
+      const can = await canWake(request);
+      if (can && !this.live().pending()) {
+        // Tells what a `mex wait` tells: the aspects are written, a grill has no more questions.
+        const event = await this.live().wait(0);
+        this.live().undeliver(event);
+        this.answerer?.warm(this.latest());
+        this.saved.set({ wake: { thread: request.thread, at: Date.now() } });
+        // Came in the meantime.
+        if (this.live().pending()) void this.wakeAgent();
+        return json(res, { later: true });
+      }
+      return json(res, { later: false });
     }
     if (route === "GET /wait") {
       const timeout = Number(url.searchParams.get("timeout") ?? 50_000);

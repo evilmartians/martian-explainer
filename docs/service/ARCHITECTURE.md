@@ -179,7 +179,7 @@ There is one server for a project folder. A git worktree is a folder of its own,
 6. You press "Finish review". `mex wait` prints the final note and exits, which wakes the agent, and it makes the changes.
 7. Running `/mex` again starts a round with what has changed since.
 
-Waking up on exit works in Claude Code through background commands. The other agents stay with the command for as long as their shell allows, and run it again if it was cut off.
+Waking up on exit works in Claude Code through background commands. In Codex `mex wait` returns at once and the server wakes the session with a message (`codex queue`). The other agents stay with the command for as long as their shell allows, and run it again if it was cut off.
 
 ## How long the server lives
 

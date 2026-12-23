@@ -42,6 +42,10 @@ const GENERATED =
 const WAKES =
   "It ends only when there is something for you to do, which may take hours. So run it in the background (`run_in_background`) and end your turn: you are woken when it ends, and its output is one JSON event. Do not check on it meanwhile. If the user writes to you before that, answer them and leave it running; start it again only if it is not running any more.";
 
+/** Of Codex, whose session is woken by a message of the server (see server/wake.ts), where it can be. */
+const MESSAGED =
+  'It prints one JSON event. `{"type":"later"}` means that there is nothing for you yet, which may take hours: end your turn. A message that starts with `[mex]` comes into this session when there is something, or the user writes that the review is finished: then run the command again and act on what it prints. If the user writes something else before that, answer them and end your turn again.\n\nWhere the session cannot be woken (an older Codex, `codex exec`), the command does not print `later` but goes on until there is something for you. Then do not end your turn: wait for its output with an empty `write_stdin`, each time with `yield_time_ms` of 300000, or in one script that repeats this until the command ends. Do this silently.';
+
 /** Of an agent that has to stay with a command to learn that it has ended. */
 const BLOCKS =
   "It ends only when there is something for you to do, which may take hours, and prints one JSON event. Do not end your turn before that. Give the command no timeout, or the longest one your shell tool allows. If the tool returns while the command is still running, go on waiting for its output, each time for as long as the tool allows; if the tool ended the command, run it again. Do this silently.";
@@ -76,7 +80,7 @@ const VARIANTS: Variant[] = [
 `,
     mex: "mex",
     agent: "codex",
-    waiting: BLOCKS,
+    waiting: MESSAGED,
     review: "$mex:mex",
     customize: "$mex:customize",
   },

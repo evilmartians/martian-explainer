@@ -80,12 +80,11 @@ test("an empty reply and a session gone silent are failures", async () => {
 });
 
 test("a page being written when the review is finished says so instead of waiting", async () => {
-  const { roundDir, explainer, jobs, stops } = await setup(() => new Promise(() => {}));
+  const { roundDir, explainer, jobs, asked, stops } = await setup(() => new Promise(() => {}));
   explainer.ask("01", "How does it restart?");
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  while (asked.length === 0) await new Promise((resolve) => setTimeout(resolve, 5));
   jobs.stop("The review was finished.");
-  await new Promise((resolve) => setTimeout(resolve, 5));
-  assert.equal(stops(), 1);
+  while (stops() === 0) await new Promise((resolve) => setTimeout(resolve, 5));
   const [job] = explainer.pending("01");
   assert.equal(job.status, "failed");
   assert.match(job.error ?? "", /review was finished/);
