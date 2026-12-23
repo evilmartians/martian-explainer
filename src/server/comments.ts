@@ -1,8 +1,6 @@
-import { renameSync, writeFileSync } from "node:fs";
-import path from "node:path";
 import { renderMarkdown } from "../core/aspect.ts";
 import { applyChangeEdits, hideChanges, splitChanges } from "../core/threads.ts";
-import { readThreadsFile, roundMediaUrl, THREADS_FILE, type ThreadsFile } from "../hosts/local/store/threads.ts";
+import { readThreadsFile, roundMediaUrl, saveThreadsFile, type ThreadsFile } from "../hosts/local/store/threads.ts";
 import type { AgentEvent, Anchor, CommentEvent, Draft, Message, Thread, ThreadsState } from "../core/types.ts";
 
 /** How long after its last `mex wait` the agent still counts as connected. */
@@ -307,10 +305,7 @@ export class Comments {
 
   protected save() {
     const file: ThreadsFile = { nextId: this.nextId, threads: this.threads, ...(this.note ? { note: this.note } : {}) };
-    // Written whole: a server that is killed here leaves the comments as they were before the last one, or after it.
-    const to = path.join(this.roundDir, THREADS_FILE);
-    writeFileSync(`${to}.tmp`, JSON.stringify(file, null, 2) + "\n");
-    renameSync(`${to}.tmp`, to);
+    saveThreadsFile(this.roundDir, file);
   }
 
   protected changed() {

@@ -340,7 +340,7 @@ Screenshots and test runs come with a separate service, the runner. It starts a 
 | --- | --- |
 | `src/core/` | Stays: it has no disk or git access any more, and a test keeps it so |
 | `src/engine/git/git.ts` | Stays; snapshots of uncommitted work go to the local host |
-| `src/hosts/local/store/`, `src/hosts/local/code/` | Stay; the rules by which a round is made (`startReview.ts`) go to `src/engine/` |
+| `src/hosts/local/store/`, `src/hosts/local/code/` | Stay; the rules in them go to `src/engine/` together with the `Store` interface: how a round is made (`startReview.ts`), how its parts become the review that is shown (`loadRound`), and when slices may be named and how they are numbered (`nameSlices`) |
 | `src/server/index.ts` | The request handler goes to `src/engine/`, the server process to the local host |
 | `src/server/comments.ts` | Threads and jobs in `src/engine/`, the terminal agent's events in the local host |
 | `src/engine/jobs.ts` | Stays; what `src/server/answerer.ts` and `src/server/explainer.ts` ask of a session goes to `src/engine/` too |

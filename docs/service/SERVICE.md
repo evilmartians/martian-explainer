@@ -48,7 +48,7 @@ The app's code stays in a private repository for now. This keeps the choice of d
 
 The agent in your terminal keeps writing the aspects, with everything it knows and its own screenshots. What changes is the structure around it.
 
-- **One server per project.** It serves all reviews, with the review in the URL. Today each review has its own server.
+- **One server per project.** It serves all reviews, with the review in the URL. Before, each review had its own server.
 - **Finishing a review does not stop the server.** It stops after 30 minutes with no page open on an unfinished review, no agent waiting and no job running. `mex stop` is only for stopping it by hand.
 - **No compatibility between versions of the CLI and the server.** `mex start` and `mex serve` replace a server of another build; every other command fails and asks to restart the agent session.
 - **The server is the only writer.** CLI commands go through its API; `mex aspect` hands in a finished job instead of writing a file.
@@ -109,7 +109,7 @@ The author of a PR from a fork of a public repository therefore cannot open its 
 - **Organizations are kept apart by our own code**, not by a container each, so the file tools and access checks need thorough tests.
 - **Settings:** one page for the owners of the GitHub organization, with one field for the API key. On a personal account, its owner enters the key. Repositories are chosen on GitHub at installation.
 - **Retention:** reviews stay until the organization deletes them or uninstalls the app. A mirror is deleted when the app loses access to its repository.
-- **Untrusted text:** model output and comments are sanitized before they are shown. Today mex inserts rendered Markdown into the page as it is.
+- **Untrusted text:** model output and comments are sanitized before they are shown, in `core`, as in local mex.
 
 ## Out of scope for the first version
 

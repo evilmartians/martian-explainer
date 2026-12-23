@@ -8,6 +8,7 @@ import type { RoundInfo } from "../../../core/types.ts";
 import * as git from "../../../engine/git/git.ts";
 import { REVIEWS_DIR } from "../../../engine/git/git.ts";
 import { currentTarget, listRounds, readAspects, readMetaSync, readOptional, roundInfo, targetKind, writeCurrent } from "./rounds.ts";
+import { saveJson } from "./save.ts";
 import { readThreadsFile } from "./threads.ts";
 
 export interface StartOptions {
@@ -194,7 +195,7 @@ async function reuseRound(opts: StartOptions): Promise<StartResult> {
 /** Aspects are asked for a diff-only round after all: from now on it is a round like any other. */
 async function dropDiffOnly(dir: string): Promise<void> {
   const { diffOnly, ...meta } = readMetaSync(dir);
-  if (diffOnly) await writeFile(path.join(dir, "review.json"), JSON.stringify(meta, null, 2) + "\n");
+  if (diffOnly) saveJson(path.join(dir, "review.json"), meta);
 }
 
 async function describeRound(targetDir: string, id: string, opts: StartOptions, unchanged = false): Promise<StartResult> {

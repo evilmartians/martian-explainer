@@ -6,6 +6,7 @@ import { REVIEWS_DIR } from "../../../engine/git/git.ts";
 import { slugify, type ReviewMeta } from "../../../core/round.ts";
 import { targetKind } from "./rounds.ts";
 import { readThreadsFile } from "./threads.ts";
+import { saveJson } from "./save.ts";
 import { grillQuestions } from "../../../core/grill/questions.ts";
 import type { GrillThread } from "../../../core/grill/types.ts";
 
@@ -85,7 +86,7 @@ export async function startGrill(opts: GrillOptions): Promise<GrillStart> {
     await mkdir(dir, { recursive: true });
     const meta: ReviewMeta = { subject: opts.subject, createdAt: new Date().toISOString(), grill: true };
     await writeFile(path.join(dir, IDEA_FILE), (opts.idea?.trim() || opts.subject) + "\n");
-    await writeFile(path.join(dir, "review.json"), JSON.stringify(meta, null, 2) + "\n");
+    saveJson(path.join(dir, "review.json"), meta);
   }
   return { targetDir, dir, reopened, questions: grillQuestions(readThreadsFile(dir).threads) };
 }

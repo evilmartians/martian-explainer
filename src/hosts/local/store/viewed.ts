@@ -1,7 +1,8 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { ViewedState } from "../../../core/types.ts";
 import { markFiles, markLines } from "../../../core/viewed.ts";
+import { saveJson } from "./save.ts";
 
 /**
  * `viewed.json` in a round directory: the files the reviewer has marked as
@@ -18,7 +19,7 @@ export function readViewed(roundDir: string): ViewedState {
 }
 
 function write(roundDir: string, state: ViewedState): ViewedState {
-  writeFileSync(path.join(roundDir, VIEWED_FILE), JSON.stringify(state, null, 2) + "\n");
+  saveJson(path.join(roundDir, VIEWED_FILE), state);
   return state;
 }
 

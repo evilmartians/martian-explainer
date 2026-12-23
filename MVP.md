@@ -7,10 +7,10 @@ UI server stack is
 - SolidJS with Vite on client (it is prebuilt so clients don't have to build it themselves)
 
 UI server lifecycle:
-- opens on random free port
+- opens on a random free port the first time; the next server of the project takes the same one, or another when it is taken
 - opens browser automatically; the skill starts it right after `mex start`, before any aspect is written, so the code diff can be read while the aspects are generated
 - while some aspects declared in `aspects.md` are still missing and the agent has not run `mex wait` yet: a spinner with a written/declared counter (`2/6`) next to "Review" in the top bar on every page, the same counter in the browser tab's title ("[2/6] martian explainer"), and below the written aspects on the main page a message saying how many are still being written
-- watches the review directory and pushes changes to the open pages (no manual refresh)
+- pushes what it saves to the open pages (no manual refresh); a file edited by hand shows when the review is opened again (`mex serve`)
 - autoclose after 30mins if it is not used and page is not opened in any browser
 - can be closed by the skill when it decides that review is finished
 
@@ -33,7 +33,7 @@ Review directory:
   - `media/` - screenshots and videos the agent captured for the aspects; served at `/api/reviews/<review>/media/<round>/<name>`. Emptied by `--reuse --clear`, kept by `--reuse`
   - `blobs/<id>` - optional: the content of the diff's images, named by the blob ids of its `index` lines; without it they are read from the project's git objects (the fixtures have no project)
   - `threads.json` - the comment threads of the round
-  - `viewed.json` - the files marked as viewed on the Code page, as `<path>@<hash of its hunks>` (the file's `key` in `/api/review`) so a file whose diff changed is unviewed again, and under `lines` the changed lines marked as viewed, by the same file key (`old:<n>` for a removed line, `new:<n>` for an added one). On disk because every server gets a new port, and browser storage is per origin
+  - `viewed.json` - the files marked as viewed on the Code page, as `<path>@<hash of its hunks>` (the file's `key` in `/api/review`) so a file whose diff changed is unviewed again, and under `lines` the changed lines marked as viewed, by the same file key (`old:<n>` for a removed line, `new:<n>` for an added one). On disk because the port may change, and browser storage is per origin
 
 Rounds (iterative work: the agent changes the code after a review, the reviewer runs `/mex` again):
 - `mex start` takes `--target`, `--base` and `--head` (a revision, or `WORKTREE` for uncommitted changes) and gets the diff from git itself: `merge-base(base, head)..head`. `head` is snapshotted (for the working tree: a commit made through a throwaway index, so untracked files that are not ignored are in it and the real index and the stash list stay untouched; `.mex/reviews/` directories and untracked nested repositories are left out) and pinned as `refs/mex/<target>/<NN>`, so the next round can diff against exactly what this one saw
@@ -90,7 +90,7 @@ Code page:
 
 Slices (experimental):
 - a change is reviewed in full or by slices: parts of it, each a page of text (one page, no aspects) and a part of the round's diff. A ribbon under the top bar lists "Full", the slices and "+"; it is there only when the round has slices. Picking a slice makes it the scope of the UI: the tabs become the slice's "Review" (`/slices/<id>`) and "Code" (`/slices/<id>/code`, the Code page over the slice's diff; shown disabled for a slice without one), "Full" brings the aspects, the whole diff and Decisions back. Going from scope to scope keeps the kind of page (code to code)
-- the agent names the slices of a round that reviews the whole change, with aspects or diff-only, when the change has two or more parts that can be reviewed separately, whatever its size (the skill text, "Name the slices"): `mex slices` reads a `# title` and a line of what to explain for each (at least two) and has `slices.json` of the round written, once per round: by the server when one runs for the review (it numbers them after the slices the reviewer has asked for, also the ones being written), else by the command itself. Incremental rounds have no named slices. The server sees the file and has every named slice written, in parallel with the aspects; one that is not written when a server starts on the round is written then
+- the agent names the slices of a round that reviews the whole change, with aspects or diff-only, when the change has two or more parts that can be reviewed separately, whatever its size (the skill text, "Name the slices"): `mex slices` reads a `# title` and a line of what to explain for each (at least two) and has `slices.json` of the round written by the server, once per round, numbered after the slices the reviewer has asked for, also the ones being written. Incremental rounds have no named slices. The server has every named slice written, in parallel with the aspects; one that is not written when a server starts on the round is written then
 - "+" opens a dialog for a question (Enter asks); the server creates the slice `sNN-<slug of the question>` and the UI opens it. Until the round has slices, "+" is after the last tab of the top bar
 - a slice's diff is declared by its writer: `@slice <path>[:<from>-<to>]` lines right after the title (line numbers as for `@diff`; no range: the file as a whole), the same for a named slice and an asked one. A question that is not about a part of the change has none. The diff is cut by changes: a run of added and removed lines is in a slice whole or not at all, and a removal at the edge of a range belongs to it (`sliceDiff` in `core/slice.ts`; the UI cuts it from the round's diff)
 - the named slices are to cover the change, and may overlap: once all of them are written or failed, what none of them holds is the slice "Other" (`otherDiff`), last in the ribbon, with a fixed page: "Changes not covered by the other slices" and its files. The changes of a slice that failed are in "Other". Slices asked with "+" do not count

@@ -102,7 +102,7 @@ A target is a grill when the `review.json` of its round says `grill: true`. It i
 The whole point of the second prototype is to make this loop fast:
 
 - Prompts: edit `aspects.md` or `aspects-followup.md` (the built-in ones, or a project's own copies made by the customize command), run `/mex rerun` (or `/mex rerun <aspect>`), look at the result.
-- Output: every aspect is a markdown file in the review directory. Edit it by hand and the browser updates - useful to check how something would look before touching the prompt. A file that breaks the format is shown with what is wrong with it instead of its summary.
+- Output: every aspect is a markdown file in the review directory. Edit it by hand and open the review again (`mex serve`), and the browser shows it - useful to check how something would look before touching the prompt. A file that breaks the format is shown with what is wrong with it instead of its summary.
 - UI: the repo ships a fixture review (a saved real review directory), and the UI dev server runs against it with hot reload, no agent involved. Any real review directory can be copied into fixtures.
 - Different projects: the plugin is loaded in place from the local checkout (`claude --plugin-dir`), so edits to `aspects.md` apply on the next `/mex` run in any project; the `mex` skill is generated, so an edit to `src/skills/mex.md` needs `pnpm run build:skills` first, and UI and CLI changes need `pnpm run build`. See MVP.md, "Setup".
 - Breadcrumbs plugin: `pnpm run build` also bundles it into `plugins/breadcrumbs/dist/breadcrumbs.js`; load it next to mex with `claude --plugin-dir <mex> --plugin-dir <mex>/plugins/breadcrumbs`. Hooks and the bundle are read at session start: rebuild, then restart or `/reload-plugins`.

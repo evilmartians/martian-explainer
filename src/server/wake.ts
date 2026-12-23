@@ -1,16 +1,9 @@
 import { execFile } from "node:child_process";
+import type { Wake } from "../hosts/local/store/reviewState.ts";
 
-/**
- * The Codex session that runs a review and has ended its turn: it is woken by
- * a message when there is something for it, so waiting costs it no turns.
- * Codex itself does not wake a session when a command in the background ends.
- */
-export interface Wake {
-  /** The id of the session (`CODEX_THREAD_ID`). */
-  thread: string;
-  /** When it went to wait, in ms. */
-  at: number;
-}
+// The Codex session that runs a review ends its turn and is woken by a message
+// when there is something for it, so waiting costs it no turns. Codex itself
+// does not wake a session when a command in the background ends.
 
 /** What `mex wait` says of a session that can be woken. */
 export interface WakeRequest {

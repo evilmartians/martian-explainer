@@ -1,6 +1,7 @@
-import { existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { projectDirOf } from "../hosts/local/store/rounds.ts";
+import { saveJson } from "../hosts/local/store/save.ts";
 
 /** `server.json` in the reviews' directory: how the `mex` commands find the project's server. */
 export interface ServerInfo {
@@ -27,9 +28,7 @@ export function readServerInfo(reviewsDir: string): ServerInfo | null {
 }
 
 export function writeServerInfo(reviewsDir: string, info: ServerInfo) {
-  const file = path.join(reviewsDir, SERVER_INFO_FILE);
-  writeFileSync(`${file}.tmp`, JSON.stringify(info, null, 2) + "\n");
-  renameSync(`${file}.tmp`, file);
+  saveJson(path.join(reviewsDir, SERVER_INFO_FILE), info);
 }
 
 /**

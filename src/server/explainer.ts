@@ -1,7 +1,9 @@
-import { existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { MEDIA_DIR } from "../core/aspect.ts";
 import { nextSliceNumber, readProposal } from "../hosts/local/store/proposal.ts";
+import type { AskedSlice } from "../hosts/local/store/reviewState.ts";
+import { saveSlice } from "../hosts/local/store/slicePages.ts";
 import { type ProposedSlice } from "../core/proposal.ts";
 import { SLICES_DIR, formatSliceFile, sliceId, replyParts } from "../core/slice.ts";
 import type { Job, JobRunner, Progress } from "../engine/jobs.ts";
@@ -27,13 +29,6 @@ export interface ExplainerOptions {
   /** A page was saved as a file of its round. */
   onSaved?: () => void;
   silenceTimeoutMs?: number;
-}
-
-/** A slice the reviewer asked for with "+". */
-export interface AskedSlice {
-  id: string;
-  round: string;
-  question: string;
 }
 
 interface Slice {
@@ -150,12 +145,8 @@ export class Explainer {
   private save(slice: Slice, reply: string) {
     const { title, refs, body } = replyParts(reply);
     if (!body.trim()) throw new Error("the page is empty");
-    const dir = path.join(this.opts.reviewDir, slice.round, SLICES_DIR);
-    mkdirSync(dir, { recursive: true });
-    // The file is the page from here on. Written whole: a server that is killed here leaves no half of it.
-    const file = path.join(dir, `${slice.id}.md`);
-    writeFileSync(`${file}.tmp`, formatSliceFile({ title: title || slice.title || "", question: slice.question, refs, body }));
-    renameSync(`${file}.tmp`, file);
+    // The file is the page from here on.
+    saveSlice(this.opts.reviewDir, slice.round, slice.id, formatSliceFile({ title: title || slice.title || "", question: slice.question, refs, body }));
     this.slices.delete(key(slice));
     if (slice.asked) this.tellAsked();
     this.opts.onSaved?.();

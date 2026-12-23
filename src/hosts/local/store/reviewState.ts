@@ -1,7 +1,21 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import type { AskedSlice } from "./explainer.ts";
-import type { Wake } from "./wake.ts";
+import { saveJson } from "./save.ts";
+
+/** A slice the reviewer asked for with "+". */
+export interface AskedSlice {
+  id: string;
+  round: string;
+  question: string;
+}
+
+/** The Codex session that runs a review and has ended its turn (see server/wake.ts). */
+export interface Wake {
+  /** The id of the session (`CODEX_THREAD_ID`). */
+  thread: string;
+  /** When it went to wait, in ms. */
+  at: number;
+}
 
 /** Who opened the review: the agent that runs it, and how its headless sessions are started. */
 export interface OpenedBy {
@@ -49,10 +63,7 @@ export class SavedState {
     const next = { ...this.state, ...change };
     if (JSON.stringify(next) === JSON.stringify(this.state)) return;
     this.state = next;
-    // Written whole: a server that is killed here leaves the old state or the new one.
-    const tmp = `${this.file}.tmp`;
-    writeFileSync(tmp, JSON.stringify(next, null, 2) + "\n");
-    renameSync(tmp, this.file);
+    saveJson(this.file, next);
   }
 }
 

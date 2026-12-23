@@ -14,7 +14,7 @@ import { BUILD, BUILD_HEADER, OTHER_BUILD } from "./build.ts";
 import { HttpError } from "./comments.ts";
 import { fromAnotherSite, json, readJson, serveStatic } from "./http.ts";
 import { OpenReview } from "./openReview.ts";
-import type { OpenedBy } from "./reviewState.ts";
+import type { OpenedBy } from "../hosts/local/store/reviewState.ts";
 import { watchDecisions } from "./watchDecisions.ts";
 import { placeOf, readServerInfo, urlOf, writeServerInfo, type ServerInfo, type ServerStatus } from "./serverInfo.ts";
 

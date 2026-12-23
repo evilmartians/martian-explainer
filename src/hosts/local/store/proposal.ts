@@ -7,11 +7,12 @@
  * the ones the reviewer asks for, so no two slices of a round have one.
  */
 
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { parseProposal, proposalOf, type Proposal } from "../../../core/proposal.ts";
 import { SLICES_DIR, sliceNumber } from "../../../core/slice.ts";
 import { roundInfo } from "./rounds.ts";
+import { saveJson } from "./save.ts";
 
 export const PROPOSAL_FILE = "slices.json";
 
@@ -43,15 +44,10 @@ export function nextSliceNumber(roundDir: string, pending: string[] = []): numbe
  */
 export function nameSlices(reviewDir: string, round: string, source: string, pending: string[] = []): Proposal {
   const roundDir = path.join(reviewDir, round);
-  const named = new Error(`The slices of round ${round} are named already.`);
   if (roundInfo(reviewDir, round).kind === "incremental") throw new Error('A follow-up round has no named slices; the reviewer asks for one with "+".');
   // Also when the file is damaged: slices that were in it may be written by now.
-  if (existsSync(path.join(roundDir, PROPOSAL_FILE))) throw named;
+  if (existsSync(path.join(roundDir, PROPOSAL_FILE))) throw new Error(`The slices of round ${round} are named already.`);
   const proposal = parseProposal(source, nextSliceNumber(roundDir, pending));
-  try {
-    writeFileSync(path.join(roundDir, PROPOSAL_FILE), JSON.stringify(proposal, null, 2) + "\n", { flag: "wx" });
-  } catch (err) {
-    throw (err as NodeJS.ErrnoException).code === "EEXIST" ? named : err;
-  }
+  saveJson(path.join(roundDir, PROPOSAL_FILE), proposal);
   return proposal;
 }

@@ -27,7 +27,7 @@ import { GRILL_BRIEF } from "./grill/brief.ts";
 import { GrillComments } from "./grill/comments.ts";
 import { grillRoute } from "./grill/routes.ts";
 import { json, readJson, requireText, serveMedia } from "./http.ts";
-import { SavedState, type OpenedBy, type ReviewState } from "./reviewState.ts";
+import { SavedState, type OpenedBy, type ReviewState } from "../hosts/local/store/reviewState.ts";
 import { TargetState } from "./targetState.ts";
 import { Updates } from "./updates.ts";
 import { canWake, wakeUp, type WakeRequest } from "./wake.ts";

@@ -1,5 +1,5 @@
 import { readFile, readdir } from "node:fs/promises";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { isSkipped, parseAspect } from "../../../core/aspect.ts";
 import { parseDiff } from "../../../core/diff.ts";
@@ -9,13 +9,14 @@ import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "../../../co
 import { mediaUrl, pagesUrl } from "../../../core/urls.ts";
 import { REVIEWS_DIR } from "../../../engine/git/git.ts";
 import { readSource } from "../code/source.ts";
+import { saveWhole } from "./save.ts";
 import { readThreadsFile } from "./threads.ts";
 
 /**
  * Reviews live in `.mex/reviews/<target>/` (see MVP.md, "Review directory"),
  * one directory per round:
  *
- *   <target>/state.json      what the server keeps of it besides the rounds (see server/reviewState.ts)
+ *   <target>/state.json      what the server keeps of it besides the rounds (see reviewState.ts)
  *   <target>/NN/review.json  {subject, createdAt, kind, since?, base?, head?, rebased?, baseMoved?}
  *   <target>/NN/diff.patch   what this round reviews
  *   <target>/NN/full.patch   incremental rounds: the whole change
@@ -201,15 +202,12 @@ export function saveAspect(targetDir: string, round: string, name: string, sourc
   const { file: fileName, text } = acceptAspect(existsSync(prompt) ? aspectSpecs(readFileSync(prompt, "utf8")) : [], round, name, source);
   const file = path.join(roundDir, "aspects", fileName);
   mkdirSync(path.dirname(file), { recursive: true });
-  // Written whole: a server that is killed here leaves the old text or the new one.
-  const tmp = path.join(path.dirname(file), `.${fileName}.tmp`);
-  writeFileSync(tmp, text);
-  renameSync(tmp, file);
+  saveWhole(file, text);
   return file;
 }
 
 /** Makes `name` the target the commands work on when they are given none. */
 export function writeCurrent(projectDir: string, name: string) {
   mkdirSync(path.join(projectDir, REVIEWS_DIR), { recursive: true });
-  writeFileSync(path.join(projectDir, REVIEWS_DIR, CURRENT_FILE), name + "\n");
+  saveWhole(path.join(projectDir, REVIEWS_DIR, CURRENT_FILE), name + "\n");
 }

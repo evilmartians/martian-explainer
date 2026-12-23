@@ -1,5 +1,5 @@
 import { readFile, readdir } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { SLICES_DIR, isSliceId } from "../../../core/slice.ts";
 import { SliceRenderer, type ParsedPage } from "../../../core/slicePages.ts";
@@ -7,6 +7,7 @@ import type { DiffFile, SlicePage, Thread } from "../../../core/types.ts";
 import { ProjectFiles } from "../code/projectFiles.ts";
 import { readProposal } from "./proposal.ts";
 import { listRounds } from "./rounds.ts";
+import { saveWhole } from "./save.ts";
 import { readThreadsFile } from "./threads.ts";
 
 /** What renders the pages of a round of the review in `targetDir`. */
@@ -23,6 +24,13 @@ export function sliceRenderer(targetDir: string, round: string, diff: DiffFile[]
       return threads.get(ref.round)!.find((t) => t.id === ref.id) ?? null;
     },
   });
+}
+
+/** Saves the text of a slice (see `formatSliceFile`) as a page of the round. */
+export function saveSlice(targetDir: string, round: string, id: string, text: string) {
+  const dir = path.join(targetDir, round, SLICES_DIR);
+  mkdirSync(dir, { recursive: true });
+  saveWhole(path.join(dir, `${id}.md`), text);
 }
 
 /** The written pages of a round, by number, parsed. */

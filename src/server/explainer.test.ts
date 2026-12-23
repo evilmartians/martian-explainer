@@ -5,7 +5,8 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { JobRunner } from "../engine/jobs.ts";
-import { Explainer, type AskedSlice } from "./explainer.ts";
+import type { AskedSlice } from "../hosts/local/store/reviewState.ts";
+import { Explainer } from "./explainer.ts";
 import type { AgentSession } from "./session.ts";
 
 /** A review with one round and an explainer on `reply` sessions; `settled` resolves when no page is being written. */
