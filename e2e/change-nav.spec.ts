@@ -267,7 +267,7 @@ test("a slight scroll after the first step leaves the reader at that change", as
 
 test("the counter follows the page when it changes without a scroll", async ({ page, mex }) => {
   await openWhole(page, mex);
-  await wheel(page, 30);
+  await wheel(page, 4);
   await expect(position(page)).toHaveText("change – of 12");
   // The lines loaded above the first change push nothing here; the ones of the view do: the change goes up past the line.
   await page.getByRole("button", { name: "Whole file" }).click();

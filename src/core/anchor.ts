@@ -2,7 +2,7 @@
 // and the UI, so nothing here may touch Node APIs.
 
 import { SLICES_DIR, isSliceId } from "./slice.ts";
-import type { Anchor, LineAnchor } from "./types.ts";
+import type { Anchor, DiffFile, DiffLine, FilePlaces, LineAnchor } from "./types.ts";
 
 /** The first line of a line anchor: its `startSide`/`startLine`, or the line itself. */
 export function rangeStart(a: LineAnchor): { side: LineAnchor["side"]; line: number } {
@@ -13,6 +13,53 @@ export function rangeStart(a: LineAnchor): { side: LineAnchor["side"]; line: num
 export function isRange(a: LineAnchor): boolean {
   const s = rangeStart(a);
   return s.side !== a.side || s.line !== a.line;
+}
+
+/** A line anchor has a deleted line at one of its ends: its numbers are those of one patch only. */
+export function hasDeletedLine(a: LineAnchor): boolean {
+  return a.side === "old" || rangeStart(a).side === "old";
+}
+
+/**
+ * A line anchor is a place in this view of an incremental round's code: `whole` is the whole change
+ * (`full.patch`), otherwise the round's own diff. Lines of the `new` side are the same lines in both;
+ * deleted lines belong to the patch they were commented on in, and so does a range marked as one of the
+ * whole change (it has deleted lines of it between its ends).
+ */
+export function inView(a: LineAnchor, whole: boolean): boolean {
+  return a.patch === "full" ? whole : !whole || !hasDeletedLine(a);
+}
+
+/** Where a line of a diff is anchored: deleted lines on the `old` side, everything else on `new`. */
+export function lineOf(line: Pick<DiffLine, "kind" | "oldNumber" | "newNumber">): Pick<LineAnchor, "side" | "line"> {
+  return line.kind === "del" ? { side: "old", line: line.oldNumber! } : { side: "new", line: line.newNumber! };
+}
+
+/** The lines the hunks of a file's diff have (see `FilePlaces`). */
+export function placesOf(file: DiffFile): FilePlaces {
+  return {
+    path: file.path,
+    added: file.hunks.map((h) => [h.newStart, h.newStart + h.newLines - 1]),
+    deleted: file.hunks.flatMap((h) => h.lines.filter((l) => l.kind === "del").map((l) => lineOf(l).line)),
+  };
+}
+
+/**
+ * The views of a round's code that have the place of an anchor on a file or on lines: `own` is the round's
+ * diff, `whole` the whole change of an incremental round (`full`: `Review.fullFiles`). This is where a
+ * thread is counted, and where the reader is taken to see it. A view has a file's anchor when it has the
+ * file. It has an anchor on lines when it is one of this view (`inView`) and the last of its lines (the one
+ * its thread is under) is among the lines of the hunks. A line no hunk of either view has (context that was
+ * unfolded to comment on it) is of every view that has its file and may show the anchor.
+ */
+export function anchorViews(a: Anchor, own: FilePlaces[], full: FilePlaces[] | undefined): { own: boolean; whole: boolean } {
+  if (a.kind !== "line" && a.kind !== "file") return { own: false, whole: false };
+  const files = { own: own.find((f) => f.path === a.file), whole: full?.find((f) => f.path === a.file) };
+  if (a.kind === "file") return { own: !!files.own, whole: !!files.whole };
+  const inHunks = (f: FilePlaces | undefined) => !!f && (a.side === "old" ? f.deleted.includes(a.line) : f.added.some(([from, to]) => from <= a.line && a.line <= to));
+  const shows = { own: inView(a, false), whole: inView(a, true) };
+  const has = { own: shows.own && inHunks(files.own), whole: shows.whole && inHunks(files.whole) };
+  return has.own || has.whole ? has : { own: shows.own && !!files.own, whole: shows.whole && !!files.whole };
 }
 
 /** `Line 12`, `Lines 12–15`, `Deleted lines 3–4`, `Deleted line 3 to line 5`. */
@@ -32,16 +79,18 @@ export function describeAnchor(anchor: Anchor): string {
   if (anchor.kind === "decision") return `decision "${anchor.question}"`;
   if (anchor.kind === "grill") return `question "${anchor.title}"`;
   const s = rangeStart(anchor);
-  if (!isRange(anchor)) return `${anchor.file}:${anchor.line}${anchor.side === "old" ? " (deleted line)" : ""}`;
-  if (s.side === anchor.side) return `${anchor.file}:${s.line}-${anchor.line}${anchor.side === "old" ? " (deleted lines)" : ""}`;
-  return `${anchor.file}, ${lineLabel(anchor).toLowerCase()}`;
+  // Deleted lines of the whole change, at the ends of a range or between them, are not those of the round's own diff.
+  const of = anchor.patch === "full" ? " of the whole change" : "";
+  if (!isRange(anchor)) return `${anchor.file}:${anchor.line}${anchor.side === "old" ? ` (deleted line${of})` : ""}`;
+  if (s.side === anchor.side) return `${anchor.file}:${s.line}-${anchor.line}${anchor.side === "old" ? ` (deleted lines${of})` : of && ` (${of.trim()})`}`;
+  return `${anchor.file}, ${lineLabel(anchor).toLowerCase()}${of && ` (${of.trim()})`}`;
 }
 
 export function sameAnchor(a: Anchor, b: Anchor): boolean {
   if (a.kind === "line" && b.kind === "line") {
     const sa = rangeStart(a);
     const sb = rangeStart(b);
-    return a.file === b.file && a.side === b.side && a.line === b.line && sa.side === sb.side && sa.line === sb.line;
+    return a.file === b.file && a.side === b.side && a.line === b.line && sa.side === sb.side && sa.line === sb.line && a.patch === b.patch;
   }
   if (a.kind === "file" && b.kind === "file") return a.file === b.file;
   if (a.kind === "text" && b.kind === "text") return a.aspect === b.aspect && a.quote === b.quote && a.before === b.before;
@@ -101,7 +150,7 @@ export function anchorFile(a: Anchor): string | undefined {
 /**
  * Checks an anchor sent by the UI and keeps only its known fields; throws
  * with a message for the response otherwise. A one-line range is stored as a
- * plain line.
+ * plain line, and `patch` only where it tells something (see `LineAnchor`): not on one line of the new side.
  */
 export function parseAnchor(value: unknown): Anchor {
   const v = (value ?? {}) as Record<string, unknown>;
@@ -126,10 +175,12 @@ export function parseAnchor(value: unknown): Anchor {
     case "file":
       return { kind: "file", file: str("file") };
     case "line": {
-      const anchor: LineAnchor = { kind: "line", file: str("file"), side: side("side"), line: num("line") };
-      if (v.startLine === undefined) return anchor;
-      const ranged: LineAnchor = { ...anchor, startSide: v.startSide === undefined ? anchor.side : side("startSide"), startLine: num("startLine") };
-      return isRange(ranged) ? ranged : anchor;
+      if (v.patch !== undefined && v.patch !== "full") throw new Error(`anchor.patch must be "full" when it is set`);
+      const plain: LineAnchor = { kind: "line", file: str("file"), side: side("side"), line: num("line") };
+      const ranged: LineAnchor = v.startLine === undefined ? plain : { ...plain, startSide: v.startSide === undefined ? plain.side : side("startSide"), startLine: num("startLine") };
+      const anchor = isRange(ranged) ? ranged : plain;
+      // One line of the new side is the same line in both patches; a range may have deleted lines between its ends.
+      return v.patch === "full" && (hasDeletedLine(anchor) || isRange(anchor)) ? { ...anchor, patch: "full" } : anchor;
     }
     default:
       throw new Error(`anchor.kind must be "line", "file", "text" or "decision"`);

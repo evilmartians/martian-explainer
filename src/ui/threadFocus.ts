@@ -26,6 +26,8 @@ export const focusRequest = request;
 
 /** How long a thread may take to render after navigating to its page. */
 const WAIT_MS = 3000;
+/** How long at most the wait is put off while the thread's page is loading what it shows the thread in (`focusWaitsWhile`). */
+const LOADING_MS = 20000;
 /** How long the thread stays marked (the `thread-focus` animation in styles.css). */
 const FLASH_MS = 1800;
 /** Room left between the sticky header and a thread scrolled to, off the Code page. */
@@ -45,7 +47,8 @@ export function canLocate(thread: Thread, review: Review | undefined, decisions:
   if (a.kind === "decision") return !!decisions?.entries.some((e) => e.id === a.decision);
   if (a.kind === "text") return !!review?.aspects.some((x) => x.id === a.aspect) || slices.some((x) => x.id === a.aspect);
   if (a.kind === "grill") return true;
-  return !!review?.diff.some((f) => f.path === a.file);
+  // In an incremental round also a file only its whole change has.
+  return !!review?.diff.some((f) => f.path === a.file) || !!review?.fullFiles?.some((f) => f.path === a.file);
 }
 
 /** Returns `focus(thread)`: shows the thread, navigating to its page if it is not on this one. */
@@ -78,10 +81,24 @@ function findThread(id: number): HTMLElement | undefined {
   return [...document.querySelectorAll<HTMLElement>(`[data-thread-id="${id}"]`)].find((el) => el.getClientRects().length > 0);
 }
 
+/** What the page of a thread is still loading, if anything: the wait for the thread starts over while it says so. */
+let loading: (() => boolean) | undefined;
+
+/** A page tells when what it shows a thread in is on its way (`busy`); returns what takes that back. */
+export function focusWaitsWhile(busy: () => boolean): () => void {
+  loading = busy;
+  return () => {
+    if (loading === busy) loading = undefined;
+  };
+}
+
 function waitFor(thread: Thread, mine: number) {
-  const deadline = performance.now() + WAIT_MS;
+  let deadline = performance.now() + WAIT_MS;
+  // What is loading may never come (the server is gone): the wait is not put off for ever.
+  const last = performance.now() + LOADING_MS;
   const look = () => {
     if (mine !== run) return;
+    if (loading?.()) deadline = Math.min(performance.now() + WAIT_MS, last);
     const el = findThread(thread.id);
     if (el) {
       setRequest(null);
