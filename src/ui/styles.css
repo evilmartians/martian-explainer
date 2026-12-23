@@ -370,6 +370,7 @@ code {
 .slice-files {
   padding-left: 20px;
   line-height: 1.9;
+  overflow-wrap: anywhere;
 }
 
 /* Counts keep their width as they change. */
@@ -2976,6 +2977,10 @@ body.selecting-lines * {
   font-weight: 500;
   line-height: 24px;
   letter-spacing: -0.32px;
+}
+/* A value longer than the line breaks instead of pushing the badge out of the row; plain words stay whole. */
+.decision-question code {
+  overflow-wrap: anywhere;
 }
 /* Not a pill: a coloured dot and a quiet label, at the question's baseline. */
 .decision .source-badge {
