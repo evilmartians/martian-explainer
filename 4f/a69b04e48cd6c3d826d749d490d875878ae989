@@ -1,0 +1,34 @@
+src/cli/server.test.ts
+  s_f78bbf7740b1dc::t_a0483435f206b3 178-179,219-254
+  s_f78bbf7740b1dc::t_26c640d57f0f5b 255
+src/server/openReview.ts
+  s_f78bbf7740b1dc::t_a0483435f206b3 39,58-63,65,67-68,131
+src/server/serverInfo.ts
+  s_f78bbf7740b1dc::t_a0483435f206b3 51
+src/server/wake.ts
+  s_f78bbf7740b1dc::t_a0483435f206b3 16-17,25,27,38-40
+src/cli/server.ts
+  s_f78bbf7740b1dc::t_a0483435f206b3 27-32
+src/server/index.ts
+  s_f78bbf7740b1dc::t_a0483435f206b3 16,120,168
+docs/service/LOCAL-SERVER.md
+  s_f78bbf7740b1dc::t_a0483435f206b3 80,95-96
+src/cli/index.ts
+  s_f78bbf7740b1dc::t_a0483435f206b3 15,398-399,404,435,439
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4fa69b04e48cd6c3d826d749d490d875878ae989",
+  "prompts": {},
+  "sessions": {
+    "s_f78bbf7740b1dc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "21b85dd5-e2ed-4231-b086-47117671821a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
