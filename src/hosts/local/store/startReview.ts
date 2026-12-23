@@ -163,13 +163,13 @@ async function reviewedBranch(opts: StartOptions, head: string | undefined): Pro
 }
 
 /**
- * The latest round of the current target, with a fresh copy of its prompt.
+ * The latest round of `target`, or of the current one, with a fresh copy of its prompt.
  * Generated aspects and their media are kept for overwrite (or all removed
  * with `clear`), except aspect files whose names the current prompt no longer
  * produces. A diff-only round stops being one.
  */
 async function reuseRound(opts: StartOptions): Promise<StartResult> {
-  const targetDir = currentTarget(opts.projectDir);
+  const targetDir = opts.target ? path.join(opts.projectDir, REVIEWS_DIR, opts.target) : currentTarget(opts.projectDir);
   const id = targetDir && listRounds(targetDir).at(-1);
   if (!targetDir || !id) throw new Error(`Nothing to reuse: no review in ${path.join(opts.projectDir, REVIEWS_DIR)}`);
   const dir = path.join(targetDir, id);

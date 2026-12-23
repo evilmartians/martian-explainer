@@ -101,3 +101,14 @@ test("a stopped runner ends what runs, says why, and starts nothing", async () =
   assert.deepEqual(runner.list("answer", "01").map((j) => [j.subject, j.status, j.error]), ["a", "b", "c"].map((s) => [s, "failed", "it is over"]));
   assert.equal(running.size, 1);
 });
+
+test("a job that fails gives way to the next one for its subject", async () => {
+  const { runner, running, saved, spec, write, fail } = setup({ answer: 1 });
+  runner.start(spec("a1", "a"));
+  runner.start(spec("a2", "a"));
+  await fail("a1", "no login");
+  assert.deepEqual([...running.keys()], ["a2"]);
+  assert.deepEqual(runner.list("answer", "01").map((j) => j.status), ["running"]);
+  await write("a2");
+  assert.deepEqual([saved, runner.working("answer"), runner.list("answer", "01")], [["a2: done"], false, []]);
+});

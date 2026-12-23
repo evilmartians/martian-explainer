@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -317,6 +317,61 @@ describe("one server for a project", { concurrency: 4, timeout: 60_000 }, () => 
     await gone(pid);
     assert.ok(told.includes("threads"));
     assert.equal(p.info().stopped, true);
+  });
+
+  test("the commands of an agent that works keep it running with no page open", async () => {
+    const p = await project();
+    await p.start("one");
+    await p.mex(["stop"]);
+    await p.mex(["serve", "--review", "one", "--no-open", "--idle-timeout", "0.04"]); // 2.4 s
+    const { pid } = p.info();
+    for (const end = Date.now() + 5_000; Date.now() < end; await new Promise((r) => setTimeout(r, 300))) {
+      const saved = await p.mex(["aspect", "1", "--review", "one"], "# The gist\n\n> It says two.\n\n---\n\nText.\n");
+      assert.equal(saved.code, 0, saved.err);
+    }
+    assert.equal(p.info().pid, pid);
+    await gone(pid);
+  });
+
+  test("a finished review is started again without --serve too, and takes comments", async () => {
+    const p = await project();
+    await p.start("one");
+    await p.post("reviews/one/finish", { note: "Done." });
+    const { code, err } = await p.mex(["start", "one"], PATCH.replace("two", "three"));
+    assert.equal(code, 0, err);
+    assert.equal((await p.get("reviews/one/threads")).finished, false);
+    await p.comment("one", "and this?");
+    assert.equal((await p.wait("one")).text, "and this?");
+  });
+
+  test("a .mex kept elsewhere belongs to the project that links to it, and to one at a time", { skip: process.platform === "win32" }, async () => {
+    const [p, other, checkout, linked] = [await project(), await project(), await project(), await project()];
+    const kept = await mkdtemp(path.join(tmpdir(), "mex-cli-kept-"));
+    symlinkSync(kept, path.join(p.dir, ".mex"));
+    const { out } = await p.start("one");
+    assert.ok(out.includes(path.join(realpathSync(p.dir), ".mex", "reviews", "one")), out);
+    assert.equal((await p.wait("one")).type, "timeout");
+    symlinkSync(kept, path.join(other.dir, ".mex"));
+    const shared = await other.mex(["start", "two", "--serve", "--no-open"], PATCH);
+    assert.deepEqual([shared.code, /also those of .*whose server is running/.test(shared.err)], [1, true], shared.err);
+    // The .mex of another checkout, whose code would be reviewed instead.
+    await mkdir(path.join(checkout.dir, ".git"));
+    await mkdir(checkout.reviews, { recursive: true });
+    symlinkSync(path.join(checkout.dir, ".mex"), path.join(linked.dir, ".mex"));
+    const refused = await linked.mex(["start", "one", "--serve", "--no-open"], PATCH);
+    assert.deepEqual([refused.code, /are a link to those of/.test(refused.err)], [1, true], refused.err);
+  });
+
+  test("a lock without an owner does not last, and a wait of no number is refused", async () => {
+    const p = await project();
+    await mkdir(p.reviews, { recursive: true });
+    const lock = path.join(p.reviews, "server.lock");
+    writeFileSync(lock, "");
+    utimesSync(lock, new Date(), new Date(Date.now() - 60_000));
+    const began = Date.now();
+    await p.start("one");
+    assert.ok(Date.now() - began < 10_000);
+    for (const wrong of ["abc", "540s", "", "-1"]) assert.match((await p.mex(["wait", `--timeout=${wrong}`])).err, /--timeout is a number of seconds/);
   });
 
   test("another site can neither send anything nor listen", async (t) => {

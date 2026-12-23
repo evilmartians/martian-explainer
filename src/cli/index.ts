@@ -386,6 +386,7 @@ async function wait(args: string[]) {
   const { values } = parseArgs({ args, options: { review: { type: "string" }, timeout: { type: "string" } } });
   // Another review may be started meanwhile: this goes on with the one it began with.
   const review = reviewDir(values.review);
+  if (values.timeout !== undefined && !(Number(values.timeout) >= 0 && values.timeout.trim())) fail(`mex wait: --timeout is a number of seconds, not "${values.timeout}"`);
   const until = values.timeout === undefined ? Infinity : Date.now() + Number(values.timeout) * 1000;
   const thread = values.timeout === undefined ? codexSession(Object.keys(AGENTS)) : undefined;
   if (thread) {

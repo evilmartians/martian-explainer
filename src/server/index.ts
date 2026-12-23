@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { Duplex } from "node:stream";
 import { randomBytes } from "node:crypto";
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
@@ -16,7 +16,7 @@ import { fromAnotherSite, json, readJson, serveStatic } from "./http.ts";
 import { OpenReview } from "./openReview.ts";
 import type { OpenedBy } from "./reviewState.ts";
 import { watchDecisions } from "./watchDecisions.ts";
-import { readServerInfo, writeServerInfo, type ServerInfo, type ServerStatus } from "./serverInfo.ts";
+import { placeOf, readServerInfo, urlOf, writeServerInfo, type ServerInfo, type ServerStatus } from "./serverInfo.ts";
 
 export { AGENTS } from "./agents.ts";
 export type { OpenedBy };
@@ -34,7 +34,7 @@ export interface ServerOptions {
   idleTimeoutMs: number;
 }
 
-/** `POST /api/reviews`: starts a round (`mex start`), and opens the review when `openedBy` is there. */
+/** `POST /api/reviews`: starts a round (`mex start`) and opens the review; `openedBy`: for this agent. */
 export type StartReviewRequest = Omit<StartOptions, "projectDir"> & { openedBy?: OpenedBy };
 /** `POST /api/grills` */
 export type StartGrillRequest = Omit<GrillOptions, "projectDir"> & { openedBy?: OpenedBy };
@@ -78,7 +78,7 @@ export class ProjectServer {
 
   constructor(opts: ServerOptions) {
     this.opts = opts;
-    this.reviewsDir = realpathSync(opts.reviewsDir);
+    this.reviewsDir = placeOf(opts.reviewsDir);
     this.http = http.createServer((req, res) => void this.answer(req, res));
     this.http.on("upgrade", (req, socket, head) => void this.connect(req, socket, head));
   }
@@ -95,7 +95,7 @@ export class ProjectServer {
       await this.listenOn(0);
     }
     const { port } = this.http.address() as { port: number };
-    this.info = { port, host: this.opts.host, pid: process.pid, url: `http://localhost:${port}/`, build: BUILD };
+    this.info = { port, host: this.opts.host, pid: process.pid, url: urlOf(this.opts.host, port), build: BUILD };
     writeServerInfo(this.reviewsDir, this.info);
     watchDecisions(projectDirOf(path.join(this.reviewsDir, "any")), () => {
       for (const { review } of this.reviews.values()) review.decisionsChanged();
@@ -162,16 +162,17 @@ export class ProjectServer {
     const projectDir = this.projectDir();
     const current = start.reuse ? currentTarget(projectDir) : null;
     const review = current ? path.basename(current) : reviewTarget(start);
-    const result = await this.exclusive(review, start.fresh, () => startReview({ ...start, projectDir }));
+    const result = await this.exclusive(review, start.fresh, () => startReview({ ...start, projectDir, target: start.reuse ? review : start.target }));
     this.reviews.get(review)?.review.roundStarted();
-    if (openedBy) await this.open(review, openedBy);
+    // Without `--serve` too: a finished review is not finished any more.
+    await this.open(review, openedBy ?? {});
     return { ...result, review };
   }
 
   private async startGrill({ openedBy, ...start }: StartGrillRequest): Promise<Started<GrillStart>> {
     const review = grillTarget(start);
     const result = await this.exclusive(review, start.fresh, () => startGrill({ ...start, projectDir: this.projectDir() }));
-    if (openedBy) await this.open(review, openedBy);
+    await this.open(review, openedBy ?? {});
     return { ...result, review };
   }
 
@@ -199,11 +200,16 @@ export class ProjectServer {
       }
       const build = req.headers[BUILD_HEADER]; // of a command; a page has none
       if (build && build !== BUILD) throw new HttpError(409, OTHER_BUILD);
+      if (build) this.usedAt = Date.now();
       if (route === "POST /api/reviews") return json(res, await this.startReview(await readJson(req)));
       if (route === "POST /api/grills") return json(res, await this.startGrill(await readJson(req)));
       if (!url.pathname.startsWith("/api/")) return await serveStatic(this.opts.uiDir, url.pathname, res);
       const to = splitReviewUrl("/api/reviews/", url.pathname);
-      if (!to || (await (await this.open(to.review)).handle(req, res, url, to.rest)) === false) json(res, { error: "not found" }, 404);
+      if (!to) return json(res, { error: "not found" }, 404);
+      const review = await this.open(to.review);
+      // The agent works on it, with or without a page open.
+      if (build) this.reviews.get(to.review)!.usedAt = Date.now();
+      if ((await review.handle(req, res, url, to.rest)) === false) json(res, { error: "not found" }, 404);
     } catch (err) {
       if (err instanceof HttpError) return json(res, { error: err.message }, err.status);
       console.error(err);

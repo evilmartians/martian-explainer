@@ -109,6 +109,10 @@ test("reuse and clear manage the generated aspects and media of the latest round
   assert.deepEqual(await readdir(path.join(round, "aspects")), []);
   assert.deepEqual(await readdir(path.join(round, "media")), []);
 
+  // Of the review that is named, whichever was started last.
+  await startReview({ ...opts, target: "another" });
+  assert.equal((await startReview({ ...opts, reuse: true, target: path.basename(path.dirname(round)) })).dir, round);
+
   await assert.rejects(startReview({ ...opts, projectDir: await mkdtemp(path.join(tmpdir(), "mex-")), reuse: true }), /Nothing to reuse/);
 });
 

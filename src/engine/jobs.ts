@@ -58,7 +58,8 @@ const MAX_REASON = 200;
 /**
  * Runs the jobs of a review. Jobs run side by side, within the limit of their
  * kind; those of one subject (the comments of a thread) one after another. A
- * failure is the job's own: it stays, with its reason, until it is retried.
+ * failure is the job's own: it stays, with its reason, until it is retried or
+ * another job for the same subject follows.
  */
 export class JobRunner {
   private opts: JobRunnerOptions;
@@ -171,6 +172,8 @@ export class JobRunner {
       const message = (err instanceof Error ? err.message : String(err)).trim();
       this.opts.onError?.(job, err);
       this.fail(entry, message.split("\n")[0].slice(0, MAX_REASON));
+      // As in `start`: the next one for the subject takes its place, and does not wait for a retry.
+      if (this.entries.some((e) => e !== entry && isFor(e, job))) this.remove(entry);
     }
     this.next();
   }

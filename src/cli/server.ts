@@ -2,15 +2,17 @@
 // there is none, and asking it for something.
 
 import { spawn } from "node:child_process";
-import { closeSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { BUILD, BUILD_HEADER, OTHER_BUILD } from "../server/build.ts";
-import { readServerInfo, type ServerInfo, type ServerStatus } from "../server/serverInfo.ts";
+import { placeOf, readServerInfo, type ServerInfo, type ServerStatus } from "../server/serverInfo.ts";
 
 const LOCK_FILE = "server.lock";
 const LOG_FILE = "server.log";
 /** How long a server may take to start, or to answer that it is there. */
 const PATIENCE_MS = 20_000;
+/** A command writes its process id into the lock at once: a lock still without one was left by a command that died. */
+const UNSIGNED_LOCK_MS = 5_000;
 
 /** How to run the server when it is not running. */
 export interface ServerWish {
@@ -29,19 +31,27 @@ export const portFor = (wish: ServerWish) => wish.port ?? (Number(process.env.ME
 export async function findServer(reviewsDir: string): Promise<ServerInfo | null> {
   const info = readServerInfo(reviewsDir);
   if (!info || info.stopped) return null;
+  const place = placeOf(reviewsDir);
   const deadline = Date.now() + PATIENCE_MS;
   for (;;) {
+    let status: Partial<ServerStatus>;
     try {
       const res = await fetch(new URL("/api/server", info.url), { signal: AbortSignal.timeout(5_000) });
-      const status = (await res.json()) as Partial<ServerStatus>;
-      // The port, or the process id, may be another program's by now.
-      return status.reviewsDir === realpathSync(reviewsDir) ? { ...info, build: status.build ?? "" } : null;
+      status = (await res.json()) as Partial<ServerStatus>;
     } catch (err) {
       // Nobody listens there, or whoever does is not a mex server.
       if ((err as Error).name !== "TimeoutError" || !alive(info.pid)) return null;
       // It is there and busy: a second one next to it would write the same files.
       if (Date.now() > deadline) throw new Error(`the server of this project (process ${info.pid}) does not answer`);
+      continue;
     }
+    if (status.reviewsDir === place) return { ...info, build: status.build ?? "" };
+    // Two servers would write the same files, and one has the code of only one project.
+    if (status.reviewsDir && existsSync(status.reviewsDir) && realpathSync(status.reviewsDir) === realpathSync(reviewsDir)) {
+      throw new Error(`the reviews of this project are also those of ${path.resolve(status.reviewsDir, "../..")}, whose server is running: each checkout needs a .mex of its own`);
+    }
+    // The port, or the process id, may be another program's by now.
+    return null;
   }
 }
 
@@ -81,6 +91,8 @@ async function spawnServer(reviewsDir: string, wish: ServerWish): Promise<Server
     }
     await pause(50);
   }
+  // Nobody would find it.
+  if (!ended) child.kill();
   const said = readFileSync(logFile, "utf8").trim();
   throw new Error(`the server did not start${said ? `: ${said.split("\n").at(-1)}` : ""}`);
 }
@@ -107,14 +119,13 @@ function take(file: string): boolean {
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
   }
-  const owner = ownerOf(file);
-  if (owner === null || alive(owner)) return false;
-  // Left by a command that was killed. Taken away under another name first: if it is not that one any more
-  // (another command was faster and holds the lock now), it is put back.
+  if (!abandoned(file)) return false;
+  // Taken away under another name first: if it is not that one any more (another command was faster and holds
+  // the lock now), it is put back.
   const aside = `${file}.${process.pid}`;
   try {
     renameSync(file, aside);
-    if (ownerOf(aside) === owner) rmSync(aside, { force: true });
+    if (abandoned(aside)) rmSync(aside, { force: true });
     else renameSync(aside, file);
   } catch {
     // gone already
@@ -122,12 +133,13 @@ function take(file: string): boolean {
   return false; // the next try takes it
 }
 
-/** Null when there is no telling: the lock is gone, or its owner has not written its name yet. */
-function ownerOf(file: string): number | null {
+/** The lock was left by a command that was killed. */
+function abandoned(file: string): boolean {
   try {
-    return Number(readFileSync(file, "utf8")) || null;
+    const owner = Number(readFileSync(file, "utf8"));
+    return owner ? !alive(owner) : Date.now() - statSync(file).mtimeMs > UNSIGNED_LOCK_MS;
   } catch {
-    return null;
+    return false; // gone
   }
 }
 
