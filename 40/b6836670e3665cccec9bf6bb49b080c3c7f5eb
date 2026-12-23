@@ -1,0 +1,22 @@
+src/ui/styles.css
+  s_953aa37f853985::t_b7d8fb05afffcc 1367-1368,3371-3373
+  s_953aa37f853985::t_4986fbc3c74941 3374
+.github/workflows/test.yml
+  s_953aa37f853985::t_0b38151b49cb11 140-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "40b6836670e3665cccec9bf6bb49b080c3c7f5eb",
+  "prompts": {},
+  "sessions": {
+    "s_953aa37f853985": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f39a800-7d27-4e03-bdcd-e4d6adffe72f",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
