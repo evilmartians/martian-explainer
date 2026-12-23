@@ -48,7 +48,7 @@ export function placeOf(reviewsDir: string): string {
 
 /** Where a server that listens on `host` is reached from this machine. */
 export function urlOf(host: string, port: number): string {
-  if (["127.0.0.1", "::1", "0.0.0.0", "::", ""].includes(host)) return `http://localhost:${port}/`;
+  if (["localhost", "127.0.0.1", "::1", "0.0.0.0", "::", ""].includes(host)) return `http://localhost:${port}/`;
   return `http://${host.includes(":") ? `[${host}]` : host}:${port}/`;
 }
 

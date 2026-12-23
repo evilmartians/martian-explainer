@@ -13,7 +13,7 @@ import { pagesUrl, splitReviewUrl } from "../core/urls.ts";
 import { BUILD, BUILD_HEADER, OTHER_BUILD } from "./build.ts";
 import { HttpError } from "./comments.ts";
 import { fromAnotherSite, json, readJson, serveStatic } from "./http.ts";
-import { OpenReview } from "./openReview.ts";
+import { OpenReview, type Opening } from "./openReview.ts";
 import type { OpenedBy } from "../hosts/local/store/reviewState.ts";
 import { watchDecisions } from "./watchDecisions.ts";
 import { placeOf, readServerInfo, urlOf, writeServerInfo, type ServerInfo, type ServerStatus } from "./serverInfo.ts";
@@ -117,7 +117,7 @@ export class ProjectServer {
   }
 
   /** Opens the review; `by`: somebody asks for it, as opposed to a page or a command that goes on with it. */
-  async open(name: string, by?: OpenedBy): Promise<OpenReview> {
+  async open(name: string, by?: Opening): Promise<OpenReview> {
     while (this.busy.has(name)) await this.busy.get(name);
     let entry = this.reviews.get(name);
     if (entry) {
@@ -165,7 +165,7 @@ export class ProjectServer {
     const result = await this.exclusive(review, start.fresh, () => startReview({ ...start, projectDir, target: start.reuse ? review : start.target }));
     this.reviews.get(review)?.review.roundStarted();
     // Without `--serve` too: a finished review is not finished any more.
-    await this.open(review, openedBy ?? {});
+    await this.open(review, { ...openedBy, unchanged: result.unchanged });
     return { ...result, review };
   }
 

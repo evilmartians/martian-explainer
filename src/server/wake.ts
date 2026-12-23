@@ -13,8 +13,8 @@ export interface WakeRequest {
 }
 
 const run = (args: string[]) =>
-  new Promise<void>((resolve, reject) => {
-    execFile("codex", args, { timeout: 15_000 }, (err, _out, stderr) => (err ? reject(new Error(stderr.trim().split("\n")[0] || err.message)) : resolve())).stdin?.end();
+  new Promise<string>((resolve, reject) => {
+    execFile("codex", args, { timeout: 15_000 }, (err, out, stderr) => (err ? reject(new Error(stderr.trim().split("\n")[0] || err.message)) : resolve(out))).stdin?.end();
   });
 
 /** Whether this server can send messages to the session: Codex has `queue` since 0.149. */
@@ -22,8 +22,9 @@ export async function canWake({ thread, home }: WakeRequest): Promise<boolean> {
   // The id comes with a request and ends up in a command.
   if (typeof thread !== "string" || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(thread)) return false;
   if ((home || undefined) !== (process.env.CODEX_HOME || undefined)) return false;
+  // A Codex that does not know the command prints its general help, and does not fail.
   return run(["queue", "--help"]).then(
-    () => true,
+    (help) => help.includes("--thread"),
     () => false,
   );
 }
@@ -34,4 +35,6 @@ export async function canWake({ thread, home }: WakeRequest): Promise<boolean> {
  * one when it is opened again, and one whose last turn the user interrupted
  * after the user's next message. That it was taken is not told.
  */
-export const wakeUp = (wake: Wake, message: string): Promise<void> => run(["queue", "--thread", wake.thread, "--message", message]);
+export async function wakeUp(wake: Wake, message: string): Promise<void> {
+  await run(["queue", "--thread", wake.thread, "--message", message]);
+}

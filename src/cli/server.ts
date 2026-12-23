@@ -24,7 +24,12 @@ export interface ServerWish {
   replace?: boolean;
 }
 
-export const hostFor = (reviewsDir: string, wish: ServerWish) => wish.host ?? (process.env.MEX_HOST || readServerInfo(reviewsDir)?.host || "127.0.0.1");
+/** A server that takes the place of one that died or is replaced listens where that one did. One that was stopped is over, and `--host` with it. */
+export function hostFor(reviewsDir: string, wish: ServerWish): string {
+  const last = readServerInfo(reviewsDir);
+  return wish.host ?? (process.env.MEX_HOST || (last && !last.stopped && last.host) || "127.0.0.1");
+}
+
 export const portFor = (wish: ServerWish) => wish.port ?? (Number(process.env.MEX_PORT) || undefined);
 
 /** The running server of the project; null when there is none. */

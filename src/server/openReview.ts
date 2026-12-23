@@ -36,7 +36,7 @@ export interface OpenReviewOptions {
   /** Target directory: the rounds of one review (`.mex/reviews/<target>`). */
   reviewDir: string;
   /** Somebody opens the review (see `open`). Absent: it goes on as `state.json` has it. */
-  openedBy?: OpenedBy;
+  openedBy?: Opening;
 }
 
 /** A slice being written reaches the UI at most this often. */
@@ -55,10 +55,17 @@ const MEDIA = "/media/";
 /** Another value of one of these needs new sessions. */
 const SESSION_OPTIONS = ["agent", "answerModel", "explainModel"] as const;
 
+/** Somebody opens a review. */
+export interface Opening extends OpenedBy {
+  /** It is reviewed again and nothing has changed since: a finish that no agent has heard of is still to be acted on. */
+  unchanged?: boolean;
+}
+
 /** What changes in the state of a review that is opened: it is not finished any more, and has the agent that opens it. */
-function reopened(state: ReviewState, by: OpenedBy): Partial<ReviewState> {
+function reopened(state: ReviewState, by: Opening): Partial<ReviewState> {
   const { agent, agentPid, answerModel, explainModel } = by;
-  return { finished: undefined, ...(agent ? { agent, agentPid, answerModel, explainModel, wake: undefined } : {}) };
+  const undelivered = by.unchanged && agent && !state.finished?.taken;
+  return { ...(undelivered ? {} : { finished: undefined }), ...(agent ? { agent, agentPid, answerModel, explainModel, wake: undefined } : {}) };
 }
 
 /**
@@ -121,7 +128,7 @@ export class OpenReview {
    * where it was left, and another agent takes over from the one before. Opened
    * with no agent named, it keeps the one it has.
    */
-  open(by: OpenedBy) {
+  open(by: Opening) {
     const before = this.saved.get();
     this.saved.set(reopened(before, by));
     this.agent.register(this.saved.get().agentPid);

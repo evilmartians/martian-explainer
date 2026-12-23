@@ -175,8 +175,8 @@ describe("one server for a project", { concurrency: 4, timeout: 60_000 }, () => 
       const { existsSync, appendFileSync } = require("node:fs");
       const [command, ...args] = process.argv.slice(2);
       if (command === "queue") {
-        if (existsSync(${JSON.stringify(broken)})) process.exit(2);
-        if (args[0] !== "--help") appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + "\\n");
+        if (args[0] === "--help") console.log(existsSync(${JSON.stringify(broken)}) ? "Usage: codex [OPTIONS] [PROMPT]" : "Usage: codex queue --thread <THREAD> --message <TEXT>");
+        else appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + "\\n");
       } else {
         require("node:child_process").spawn(process.execPath, args, { stdio: "inherit" }).on("exit", (code) => process.exit(code));
       }`;
@@ -214,6 +214,43 @@ describe("one server for a project", { concurrency: 4, timeout: 60_000 }, () => 
     await p.post("reviews/one/finish", { note: "Again." });
     for (const out of await Promise.all(waiting)) assert.deepEqual(JSON.parse(out), { type: "finished", note: "Again." });
     assert.equal(queued().length, 1);
+  });
+
+  test("a review finished with no agent there keeps its note for the next one, however long that takes", async () => {
+    const p = await project();
+    const finish = async (note: string) => {
+      await p.post("reviews/one/finish", { note });
+      await p.mex(["stop"]);
+    };
+    await p.start("one");
+    await finish("Go.");
+    assert.deepEqual(await p.wait("one"), { type: "finished", note: "Go." });
+    // The agent has it: started again, the review goes on.
+    await p.start("one");
+    assert.equal((await p.get("reviews/one/threads")).finished, false);
+    // `/mex` in a new session, with nothing changed: what the user asked for is still to be done.
+    await finish("Rename it.");
+    await p.start("one", "--agent", "claude");
+    assert.deepEqual(await p.wait("one"), { type: "finished", note: "Rename it." });
+    // With changes it is a new round, which has the note of the one before in its prompt.
+    await finish("Again.");
+    const { code, err } = await p.mex(["start", "one", "--serve", "--no-open"], PATCH.replace("two", "three"));
+    assert.equal(code, 0, err);
+    assert.equal((await p.get("reviews/one/threads")).finished, false);
+  });
+
+  test("an address given with --host is for that server, and the one that takes its place", async () => {
+    const p = await project();
+    await p.start("one");
+    await p.mex(["stop"]);
+    await p.mex(["serve", "--review", "one", "--no-open", "--host", "localhost"]);
+    assert.equal(p.info().host, "localhost");
+    await p.kill();
+    await p.wait("one");
+    assert.equal(p.info().host, "localhost");
+    await p.mex(["stop"]);
+    await p.start("one");
+    assert.equal(p.info().host, "127.0.0.1");
   });
 
   test("a stopped server stays stopped until a review is opened, and says what was open", async () => {

@@ -12,6 +12,7 @@ import { currentTarget, listRounds, roundInfo, targetKind } from "../hosts/local
 import { type StartResult } from "../hosts/local/store/startReview.ts";
 import type { AgentEvent } from "../core/types.ts";
 import type { ProposedSlice } from "../core/proposal.ts";
+import { SavedState } from "../hosts/local/store/reviewState.ts";
 import { formatThreads } from "../core/threads.ts";
 import { readThreadsFile } from "../hosts/local/store/threads.ts";
 import { formatGrill } from "../core/grill/questions.ts";
@@ -394,11 +395,13 @@ async function wait(args: string[]) {
     const { later } = await send<{ later: boolean }>(review, "/wake", { thread, home: process.env.CODEX_HOME } satisfies WakeRequest).catch(() => ({ later: false }));
     if (later) return console.log(JSON.stringify({ type: "later", message: "End your turn now. When there is something to do, a message that starts with [mex] comes into this session." }));
   }
+  // The user may have finished the review while no agent was there, and its server has stopped since: the note is still to be delivered.
+  const finished = () => !!new SavedState(review).get().finished;
   const agent = nearestAgent(Object.keys(AGENTS))?.pid;
   for (let lost = 0; ; ) {
     const chunk = Math.max(0, Math.min(until - Date.now(), WAIT_CHUNK_MS));
     try {
-      const event = await send<AgentEvent>(review, `/wait?timeout=${chunk}`);
+      const event = await send<AgentEvent>(review, `/wait?timeout=${chunk}`, undefined, finished());
       lost = 0;
       if (event.type !== "timeout" || Date.now() >= until) return console.log(JSON.stringify(event));
       // The session it waits for is over, and it would keep the server running for nobody.
@@ -429,11 +432,11 @@ async function answer(args: string[]) {
  * A server that died is started again; one that was stopped is not, since
  * somebody meant it to be: opening the review starts it.
  */
-async function send<T>(review: string | undefined, route: string, body?: unknown): Promise<T> {
+async function send<T>(review: string | undefined, route: string, body?: unknown, evenStopped = false): Promise<T> {
   const dir = reviewDir(review);
   const reviewsDir = path.dirname(dir);
   const last = readServerInfo(reviewsDir);
-  if (!last || last.stopped) throw new Error("no server running (run `mex serve` first)");
+  if (!last || (last.stopped && !evenStopped)) throw new Error("no server running (run `mex serve` first)");
   return ask<T>(await ensureServer(reviewsDir), apiUrl(path.basename(dir)) + route, body);
 }
 
