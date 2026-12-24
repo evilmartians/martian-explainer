@@ -1,6 +1,6 @@
 {
   "name": "mex",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Martian Explainer: review code changes by aspects in a local web UI",
   "author": { "name": "Ivan Buryak" },
   "license": "MIT",
