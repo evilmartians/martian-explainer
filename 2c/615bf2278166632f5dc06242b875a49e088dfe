@@ -5,17 +5,21 @@ src/skills/mex.md
 src/cli/index.ts
   s_7f11030cbd23bf::t_705c72916dfd79 31,36-38,206-209
   s_7f11030cbd23bf::t_244b68465e9ec3 210
+  s_7f11030cbd23bf::t_8b87b192457799 22
 src/engine/git/git.ts
   s_7f11030cbd23bf::t_705c72916dfd79 37-39,42,45,50-104
   s_7f11030cbd23bf::t_39331c6c811fd4 105
 MVP.md
   s_7f11030cbd23bf::t_705c72916dfd79 40
+  s_7f11030cbd23bf::t_8b87b192457799 121
 standalone/mex/SKILL.md
   s_7f11030cbd23bf::t_705c72916dfd79 38,70-72
 src/hosts/local/store/startReview.test.ts
   s_7f11030cbd23bf::t_705c72916dfd79 503-585
 skills/mex/SKILL.md
   s_7f11030cbd23bf::t_705c72916dfd79 31,63-65
+src/hosts/local/store/startReview.ts
+  s_7f11030cbd23bf::t_8b87b192457799 58-59,96,101-104,158
 ---
 {
   "schema_version": "authorship/3.0.0",
