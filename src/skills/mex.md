@@ -59,7 +59,7 @@ It fails on an empty diff, and then opens nothing; in that case tell the user th
 
 ## 2. Name the slices and write the aspects
 
-The UI is open by now: `--serve` started the server in the background (or used the one that runs for the project already; it has all the reviews of the project) and opened the browser. If you started the round without it, run this before reading anything:
+The UI is open by now: `--serve` started the server in the background and opened the browser. If you started the round without it, run this before reading anything:
 
 ```
 {{mex}} serve --review <name> --agent {{agent}}

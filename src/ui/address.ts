@@ -1,4 +1,4 @@
-// The review this page is of: the server has several, each under an address of its own.
+// The review this page is of, as its address names it.
 
 import { useLocation } from "@solidjs/router";
 import { apiUrl, pagesUrl, splitReviewUrl } from "../core/urls.ts";
