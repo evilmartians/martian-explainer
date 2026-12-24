@@ -19,6 +19,9 @@ export function watchDecisions(projectDir: string | null, listener: () => void):
     if (debounce) clearTimeout(debounce);
     debounce = setTimeout(listener, 150);
   });
+  // On Linux Node looks into every folder itself, and fails on one that is gone by then: a round is made under another
+  // name and renamed. Unheard, the error would end the server; the watch of the rest goes on.
+  watcher.on("error", () => {});
   return {
     close: () => {
       watcher.close();
