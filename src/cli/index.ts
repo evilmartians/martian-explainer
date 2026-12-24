@@ -19,7 +19,7 @@ import { readThreadsFile } from "../hosts/local/store/threads.ts";
 import { formatGrill } from "../core/grill/questions.ts";
 import { GRILL_USAGE, grillCommand } from "./grill.ts";
 import { apiUrl, pagesUrl } from "../core/urls.ts";
-import { MAIN, WORKTREE } from "../engine/git/git.ts";
+import { AUTO, MAIN, WORKTREE } from "../engine/git/git.ts";
 import { startServer, defaultUiDir, AGENTS, type OpenedBy, type Started, type StartReviewRequest } from "../server/index.ts";
 import { Unreachable, alive, ask, ensureServer, findServer, hostFor, portFor, stopServer, withLock, type ServerWish } from "./server.ts";
 import type { WakeRequest } from "../server/wake.ts";
@@ -28,12 +28,14 @@ import { SHARED_SKILL_COMMANDS } from "../skills/commands.ts";
 import { DETECTED_AGENTS, detectAgent, findAgentPid, codexSession, nearestAgent } from "../server/agentWatch.ts";
 
 const USAGE = `Usage:
-  mex start "<subject>" --target <name> --base <rev|${MAIN}> --head <rev|${WORKTREE}> [--full] [--fresh] [--diff-only] [--branch <name>]
+  mex start "<subject>" --target <name> --base <rev|${AUTO}|${MAIN}> --head <rev|${WORKTREE}> [--full] [--fresh] [--diff-only] [--branch <name>]
                                             start a round of the review of <name>: the whole change, or the changes
                                             since the previous round when there is one (--full: the whole change anyway);
                                             --diff-only: a round without aspects, only the diff to read and ask about
                                             (and its slices, when it has parts);
-                                            --base ${MAIN}: main, or master where there is no main
+                                            --base ${MAIN}: main, or master where there is no main;
+                                            --base ${AUTO}: the same, but for a branch stacked on another one the
+                                            base of its open pull request, when \`gh\` can tell it
   mex start ... --serve [--agent <${Object.keys(AGENTS).join("|")}|auto>] [--no-open]
                                             then open the review as \`mex serve\` does, in the same command
   git diff ... | mex start "<subject>"      start a round from a diff on stdin (always reviews the whole change)
@@ -200,6 +202,11 @@ function describeStart(result: Started<StartResult>) {
   if (result.unchanged) {
     console.log(`Unchanged: nothing changed since round ${round.id}. Do not write aspects; opened again (\`--serve\` here, or \`mex serve\`), it comes back with its discussion.`);
     return;
+  }
+  if (result.auto && "pr" in result.auto) {
+    console.log(`Compared with ${result.auto.base}, the base of the branch's pull request #${result.auto.pr}, not with the main branch.`);
+  } else if (result.auto) {
+    console.log(`Compared with the main branch, but this branch may be stacked on ${result.auto.maybeOn}: the diff then has the changes of both.`);
   }
   if (round.kind === "incremental") {
     console.log(`Round ${round.id}: incremental, reviews the changes since round ${round.since} (diff.patch); the whole change is in full.patch.`);

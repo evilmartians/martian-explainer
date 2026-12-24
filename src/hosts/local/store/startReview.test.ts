@@ -500,3 +500,86 @@ test("--base MAIN is main, or master in a repository without main", async () => 
   await git(dir, ["branch", "-q", "-m", "master", "trunk"]);
   await assert.rejects(startReview(branch), /no main or master branch/);
 });
+
+/** Puts a `gh` first on PATH that prints `pr`, or fails when it is null, while `run` runs; returns how often it was called. */
+async function withGh(pr: object | null, run: () => Promise<void>): Promise<number> {
+  const bin = await mkdtemp(path.join(tmpdir(), "mex-gh-"));
+  const calls = path.join(bin, "calls");
+  await writeFile(path.join(bin, "gh"), `#!/bin/sh\necho call >> '${calls}'\n${pr ? `echo '${JSON.stringify(pr)}'` : "exit 1"}\n`, { mode: 0o755 });
+  const before = process.env.PATH;
+  process.env.PATH = bin + path.delimiter + before;
+  try {
+    await run();
+  } finally {
+    process.env.PATH = before;
+  }
+  return existsSync(calls) ? (await readFile(calls, "utf8")).trim().split("\n").length : 0;
+}
+
+/** Branches made one on top of the other, each with a commit that adds `<name>.txt`; the last one is checked out. */
+async function stack(...names: string[]) {
+  const { dir, opts } = await project();
+  const commit = async (name: string) => {
+    await writeFile(path.join(dir, `${name}.txt`), `${name}\n`);
+    await git(dir, ["add", `${name}.txt`]);
+    await git(dir, ["commit", "-q", "-m", name]);
+  };
+  for (const name of names) {
+    await git(dir, ["checkout", "-q", "-b", name]);
+    await commit(name);
+  }
+  return { dir, commit, branch: { ...opts, subject: "branch", target: "branch", base: "AUTO", head: "HEAD" } };
+}
+
+const reviewedFiles = async (dir: string) => [...(await readFile(path.join(dir, "diff.patch"), "utf8")).matchAll(/^\+\+\+ b\/(.*)$/gm)].map((m) => m[1]);
+
+test("--base AUTO: a stacked branch is compared with the base of its pull request", async () => {
+  const { dir, branch } = await stack("first", "second");
+  const calls = await withGh({ number: 2, state: "OPEN", baseRefName: "first" }, async () => {
+    const r = await startReview(branch);
+    assert.deepEqual(r.auto, { pr: 2, base: "first" });
+    assert.deepEqual(await reviewedFiles(r.dir), ["second.txt"]);
+    // Known only from a remote.
+    await git(dir, ["update-ref", "refs/remotes/upstream/first", "first"]);
+    await git(dir, ["branch", "-q", "-D", "first"]);
+    assert.deepEqual(await reviewedFiles((await startReview({ ...branch, fresh: true })).dir), ["second.txt"]);
+  });
+  assert.equal(calls, 2);
+});
+
+test("--base AUTO: the pull request outweighs a leftover branch that looks like the one below", async () => {
+  const { dir, commit, branch } = await stack("feature");
+  await git(dir, ["branch", "feature-backup"]);
+  await commit("more");
+  await withGh({ number: 3, state: "OPEN", baseRefName: "main" }, async () => {
+    const r = await startReview(branch);
+    assert.deepEqual(r.auto, { pr: 3, base: "main" });
+    assert.deepEqual(await reviewedFiles(r.dir), ["feature.txt", "more.txt"]);
+  });
+});
+
+test("--base AUTO: without an open pull request, or its base here, it is main with a hint", async () => {
+  const { branch } = await stack("first", "second");
+  for (const pr of [null, { number: 2, state: "MERGED", baseRefName: "first" }, { number: 2, state: "OPEN", baseRefName: "elsewhere" }]) {
+    await withGh(pr, async () => {
+      const r = await startReview({ ...branch, fresh: true });
+      assert.deepEqual(r.auto, { maybeOn: "first" });
+      assert.deepEqual(await reviewedFiles(r.dir), ["first.txt", "second.txt"]);
+    });
+  }
+});
+
+test("--base AUTO: gh is not asked about a branch that does not look stacked", async () => {
+  const { dir, commit, branch } = await stack("feature");
+  // Its own remote copy, a newer main on the remote and a branch at the same commit are nothing to be stacked on.
+  await git(dir, ["update-ref", "refs/remotes/origin/feature", "HEAD"]);
+  await git(dir, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+  await commit("more");
+  await git(dir, ["branch", "same-commit"]);
+  const calls = await withGh({ number: 3, state: "OPEN", baseRefName: "same-commit" }, async () => {
+    const r = await startReview(branch);
+    assert.equal(r.auto, undefined);
+    assert.deepEqual(await reviewedFiles(r.dir), ["feature.txt", "more.txt"]);
+  });
+  assert.equal(calls, 0);
+});

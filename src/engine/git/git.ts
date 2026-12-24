@@ -34,13 +34,73 @@ export const WORKTREE = "WORKTREE";
 /** Pseudo revision for the branch a change is made against: `main`, or `master` in a repository without `main`. */
 export const MAIN = "MAIN";
 
+/** Pseudo revision for what the checked-out branch is made against: `MAIN`, or the branch it is stacked on. See `resolveAuto`. */
+export const AUTO = "AUTO";
+
 const verify = async (cwd: string, rev: string) => (await git(cwd, ["rev-parse", "--verify", "--quiet", `${rev}^{commit}`]).catch(() => "")).trim();
 
-/** The commit a revision points to. `WORKTREE` is snapshotted, see `snapshotWorktree`; `MAIN` is `main` or `master`. */
+/** The commit a revision points to. `WORKTREE` is snapshotted, see `snapshotWorktree`; `MAIN` is `main` or `master`; for `AUTO` see `resolveAuto`. */
 export async function resolveCommit(cwd: string, rev: string): Promise<string> {
   if (rev === WORKTREE) return snapshotWorktree(cwd);
+  if (rev === AUTO) return (await resolveAuto(cwd)).commit;
   if (rev === MAIN) return (await verify(cwd, "main")) || (await verify(cwd, "master")) || fail("no main or master branch here: give --base a revision");
   return (await verify(cwd, rev)) || fail(`not a commit: ${rev}`);
+}
+
+/** What `AUTO` came to: the base of the branch's pull request, or `MAIN` with the branch it may be stacked on. */
+export type AutoBase = { pr: number; base: string } | { maybeOn: string };
+
+/**
+ * What `AUTO` stands for. A branch that by the local history may be stacked on another one is compared with the
+ * base of its open pull request; every other branch with `MAIN`, without a network call. The local guess is
+ * never the base itself: a leftover backup branch looks the same as a stack, and the diff would lack the
+ * author's own commits. When `gh` cannot tell (not installed, no pull request, another hosting, slow), the base
+ * is `MAIN` and `found` has the guess, for a hint to the user. `found` is null when nothing looks like a stack.
+ */
+export async function resolveAuto(cwd: string): Promise<{ commit: string; found: AutoBase | null }> {
+  const main = await resolveCommit(cwd, MAIN);
+  const below = await branchBelow(cwd, main);
+  if (!below) return { commit: main, found: null };
+  const pr = await openPr(cwd);
+  if (pr) {
+    // The local branch may be ahead of the remote one or behind it: the base is the latest commit shared with either.
+    const refs = (await git(cwd, ["for-each-ref", "--format=%(refname)", `refs/heads/${pr.baseRefName}`, `refs/remotes/*/${pr.baseRefName}`])).split("\n").filter(Boolean);
+    const commit = refs.length > 0 ? (await git(cwd, ["merge-base", "HEAD", ...refs]).catch(() => "")).trim() : "";
+    if (commit) return { commit, found: { pr: pr.number, base: pr.baseRefName } };
+  }
+  return { commit: main, found: { maybeOn: below } };
+}
+
+/**
+ * The branch the checked-out one may be stacked on: from HEAD back to `main` along first parents, the first
+ * commit that is the tip of another branch, local or remote-tracking. Null when there is none, which is also so
+ * when the branch below was amended or has commits this one lacks.
+ */
+async function branchBelow(cwd: string, main: string): Promise<string | null> {
+  const own = await currentBranch(cwd);
+  const [, ...commits] = (await git(cwd, ["rev-list", "--first-parent", "HEAD", `^${main}`])).split("\n").filter(Boolean);
+  if (!own || commits.length === 0) return null;
+  const tips = new Map<string, string>();
+  for (const line of (await git(cwd, ["for-each-ref", "--format=%(objectname) %(refname)", "refs/heads", "refs/remotes"])).split("\n").filter(Boolean)) {
+    const [commit, ref] = line.split(" ");
+    const branch = ref.replace(/^refs\/(heads|remotes\/[^/]+)\//, "");
+    // `main` itself may be newer on the remote. Local branches are listed first and keep their name.
+    if (![own, "main", "master", "HEAD"].includes(branch) && !tips.has(commit)) tips.set(commit, ref.replace(/^refs\/(heads|remotes)\//, ""));
+  }
+  const tip = commits.find((commit) => tips.has(commit));
+  return tip ? tips.get(tip)! : null;
+}
+
+/** The open pull request of the checked-out branch, or null when `gh` does not name one soon: the reviewer is waiting. */
+async function openPr(cwd: string): Promise<{ number: number; baseRefName: string } | null> {
+  try {
+    const env = { ...process.env, GH_PROMPT_DISABLED: "1", GH_NO_UPDATE_NOTIFIER: "1" };
+    const { stdout } = await promisify(execFile)("gh", ["pr", "view", "--json", "number,state,baseRefName"], { cwd, env, timeout: 3000, windowsHide: true });
+    const pr = JSON.parse(stdout) as { number: number; state: string; baseRefName: string };
+    return pr.state === "OPEN" && pr.baseRefName ? pr : null;
+  } catch {
+    return null;
+  }
 }
 
 const SNAPSHOT_IDENTITY = {
