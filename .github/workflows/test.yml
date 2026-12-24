@@ -137,10 +137,10 @@ jobs:
       # Without --foreground the server runs in the background, and the command returns once it responds.
       - name: Serve the sample review
         run: node dist/cli.js serve --review fixtures/sample --port 3729 --no-open
-      # The action brings its own Node 24 and Chromium. Pinned to the wait-loading
-      # branch: it waits for the network to go idle before measuring, so the page,
-      # which renders after fetching the review, is complete at every width.
-      - uses: evilmartians/visual-lint@a611093e21cfb1ad423e954c8118d8d82f523f0e
+      # The action brings its own Node 24 and Chromium. Pinned to a commit of its main
+      # branch. It waits (up to 3 s) for the network to go idle before measuring, as the
+      # page renders only after fetching the review.
+      - uses: evilmartians/visual-lint@b17d46f6dc33afa856530a8c5d16e7b156d1d915
         with:
           urls: http://localhost:3729/code
           fail-on-issues: false

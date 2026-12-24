@@ -1359,6 +1359,9 @@ button.margin-card-head {
    carries 4px of leading above and below, so a message takes 2px less padding at the top and bottom. */
 .message {
   padding: 10px 12px;
+  /* A path or an identifier longer than the line breaks instead of sticking out. Not `anywhere`: that
+     would also let a wide table squeeze its columns, splitting words, instead of scrolling. */
+  overflow-wrap: break-word;
 }
 /* A hairline under each message, 12px short of either side (the messages' own inset); none under the last. */
 .thread .message:not(.noted) {
@@ -3360,6 +3363,10 @@ body.selecting-lines * {
     flex-wrap: wrap;
     row-gap: 8px;
     margin-left: auto;
+  }
+  /* On a phone the round picker gives way, so its neighbour stays inside the bar. */
+  .topbar-center {
+    min-width: 0;
   }
   .round-picker {
     min-width: 0;

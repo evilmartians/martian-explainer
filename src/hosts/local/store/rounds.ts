@@ -1,6 +1,7 @@
 import { readFile, readdir, rm } from "node:fs/promises";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, rmdirSync } from "node:fs";
 import path from "node:path";
+import { placesOf } from "../../../core/anchor.ts";
 import { isSkipped, parseAspect } from "../../../core/aspect.ts";
 import { parseDiff } from "../../../core/diff.ts";
 import { highlightDiff } from "../../../core/highlight.ts";
@@ -144,6 +145,7 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
   const diff = await load("diff.patch", newVersions.diff);
   const incremental = meta.kind === "incremental";
   const fullDiff = opts.full && incremental ? await load("full.patch", newVersions.fullDiff) : undefined;
+  const fullFiles = !incremental ? undefined : (fullDiff ?? parseDiff(await readOptional(path.join(dir, "full.patch")))).map(placesOf);
 
   const threads = new Map<string, Thread[]>();
   const thread = (ref: ThreadRef): Thread | null => {
@@ -171,6 +173,7 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
     pending,
     declared: specs.length,
     diff,
+    fullFiles,
     fullDiff,
   };
   return { review, newVersions };

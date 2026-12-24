@@ -16,6 +16,12 @@ export interface Review {
   declared: number;
   /** The diff this round reviews: the whole change, or for an incremental round the changes since `round.since`. */
   diff: DiffFile[];
+  /**
+   * Incremental rounds: the files of the whole change, in its order, with the lines its hunks have. Always
+   * there, unlike `fullDiff`: a comment may be on a file or a line the round's own diff does not have, and
+   * which view shows it is told from this (`anchorViews`).
+   */
+  fullFiles?: FilePlaces[];
   /** The whole change of an incremental round; sent only when asked for (`&full=1`). */
   fullDiff?: DiffFile[];
 }
@@ -124,6 +130,15 @@ export interface DiffRef {
 
 export type DiffStatus = "added" | "deleted" | "modified" | "renamed";
 
+/** The lines a file's diff has in its hunks: what tells whether a comment on a line is a place in that diff. */
+export interface FilePlaces {
+  path: string;
+  /** The first and the last line of each hunk on the new side (the last is before the first when the hunk has none). */
+  added: [number, number][];
+  /** The numbers of the deleted lines, on the old side. */
+  deleted: number[];
+}
+
 export interface DiffFile {
   /** Path after the change (the old path for deleted files). */
   path: string;
@@ -210,6 +225,15 @@ export interface LineAnchor {
   startLine?: number;
   /** Side of `startLine`; defaults to `side`. */
   startSide?: "old" | "new";
+  /**
+   * Set on a comment made in the whole-change view of an incremental round
+   * that has deleted lines in it, at an end of its range or between the two:
+   * those are numbered as in the round's `full.patch`, not its `diff.patch`,
+   * and the range is read in that patch. Lines of the `new` side are lines of
+   * the file as it is at the round's head in both patches, so an anchor with
+   * no deleted line has no `patch` and is the same place in both views.
+   */
+  patch?: "full";
 }
 
 /** A file of the diff as a whole. */

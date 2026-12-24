@@ -101,6 +101,7 @@ export function formatPreviousRound(previous: { info: RoundInfo; aspects: string
     `# Round ${id} (${kind}): ${info.subject}`,
     "",
     `The diff of that round is \`../${id}/diff.patch\`, its aspects are in \`../${id}/aspects/\`.` +
+      (info.kind === "incremental" ? ` The whole change as of that round is \`../${id}/full.patch\`: a comment may be on a line of it that the round's own diff does not have.` : "") +
       (hasSlices ? ` The slices (pages about one part of the change each, or written for the reviewer's own questions) are in \`../${id}/${SLICES_DIR}/\`.` : ""),
     "",
     "## Discussion",

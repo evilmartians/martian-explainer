@@ -116,7 +116,8 @@ function ThreadRefBlock(props: { at: ThreadRef; thread: Thread | null }) {
     if (t.anchor.kind === "decision") return { label: `the ${describeAnchor(t.anchor)}`, href: review.link("/decisions", props.at.round) };
     if (t.anchor.kind === "grill") return { label: `the ${describeAnchor(t.anchor)}`, href: review.link("/", props.at.round) };
     if (t.anchor.kind !== "text") {
-      return { label: describeAnchor(t.anchor), href: review.link(`/code#${fileAnchor(t.anchor.file)}`, props.at.round) };
+      // The Code page of that round finds the thread: which of its views has the place is known there.
+      return { label: describeAnchor(t.anchor), href: review.link(`/code#thread-${t.id}`, props.at.round) };
     }
     return { label: "a passage of the review", href: review.link(`${isSliceId(t.anchor.aspect) ? "/slices" : "/aspects"}/${t.anchor.aspect}`, props.at.round) };
   };

@@ -100,3 +100,50 @@ test("a comment on a slice's page names the page's file, not an aspect", async (
   assert.equal(describeAnchor({ kind: "text", aspect: "s01-how-it-restarts", quote: "x" }), "text of the page slices/s01-how-it-restarts.md");
   assert.equal(describeAnchor({ kind: "text", aspect: "01-what", quote: "x" }), "text of aspect 01-what");
 });
+
+test("a comment with a deleted line of the whole change says so; one without is the same place in both views", async () => {
+  const { anchorViews, describeAnchor, inView, parseAnchor, placesOf, sameAnchor } = await import("./anchor.ts");
+  const deleted = { kind: "line", file: "a.ts", side: "old", line: 3 } as const;
+  const whole = { ...deleted, patch: "full" } as const;
+  assert.deepEqual(parseAnchor(whole), whole);
+  const mixed = { kind: "line", file: "a.ts", side: "new", line: 7, startSide: "old", startLine: 4, patch: "full" } as const;
+  assert.deepEqual(parseAnchor(mixed), mixed);
+  // Lines of the new side are those of the file as it is: no patch to name.
+  assert.deepEqual(parseAnchor({ kind: "line", file: "a.ts", side: "new", line: 3, patch: "full" }), { kind: "line", file: "a.ts", side: "new", line: 3 });
+  assert.throws(() => parseAnchor({ ...deleted, patch: "diff" }), /patch/);
+
+  assert.equal(sameAnchor(deleted, whole), false);
+  assert.equal(describeAnchor(whole), "a.ts:3 (deleted line of the whole change)");
+  assert.equal(describeAnchor({ ...whole, line: 5, startLine: 2 }), "a.ts:2-5 (deleted lines of the whole change)");
+  assert.equal(describeAnchor(mixed), "a.ts, deleted line 4 to line 7 (of the whole change)");
+
+  assert.deepEqual([inView(deleted, false), inView(deleted, true)], [true, false]);
+  assert.deepEqual([inView(whole, false), inView(whole, true)], [false, true]);
+  // A range of the new side with deleted lines of the whole change between its ends is of that patch too.
+  const over = { kind: "line", file: "a.ts", side: "new", line: 5, startSide: "new", startLine: 2, patch: "full" } as const;
+  assert.deepEqual(parseAnchor(over), over);
+  assert.equal(describeAnchor(over), "a.ts:2-5 (of the whole change)");
+  assert.deepEqual([inView(over, false), inView(over, true)], [false, true]);
+  const added = { kind: "line", file: "a.ts", side: "new", line: 3 } as const;
+  assert.deepEqual([inView(added, false), inView(added, true)], [true, true]);
+
+  const line = (kind: "context" | "add" | "del", oldNumber: number | null, newNumber: number | null) => ({ kind, oldNumber, newNumber, text: "", html: "" });
+  const file = (path: string, newStart: number, lines: ReturnType<typeof line>[]) => placesOf({ path, hunks: [{ newStart, newLines: lines.filter((l) => l.kind !== "del").length, lines }] } as never);
+  // The round's diff changes line 3 of a.ts; the whole change also has lines 20-21 of it, a deleted line 7, and b.ts.
+  const own = [file("a.ts", 2, [line("context", 2, 2), line("del", 3, null), line("add", null, 3)])];
+  const full = [file("a.ts", 2, [line("context", 2, 2), line("add", null, 3)]), file("a.ts", 20, [line("del", 7, null), line("add", null, 20), line("context", 8, 21)]), file("b.ts", 1, [line("add", null, 1)])];
+  full[0] = { path: "a.ts", added: [...full[0].added, ...full[1].added], deleted: full[1].deleted };
+  full.splice(1, 1);
+  const views = (a: Parameters<typeof anchorViews>[0]) => anchorViews(a, own, full);
+  assert.deepEqual(views(added), { own: true, whole: true });
+  assert.deepEqual(views({ ...added, line: 21 }), { own: false, whole: true }, "a line only the whole change has in a hunk");
+  assert.deepEqual(views({ ...added, line: 9 }), { own: true, whole: true }, "a line no hunk has: wherever its file is");
+  assert.deepEqual(views({ ...added, file: "b.ts", line: 9 }), { own: false, whole: true }, "such a line of a file only the whole change has");
+  assert.deepEqual(views(deleted), { own: true, whole: false }, "a deleted line of the round's diff is not one of the whole change");
+  assert.deepEqual(views({ ...whole, line: 7 }), { own: false, whole: true });
+  assert.deepEqual(views({ kind: "file", file: "a.ts" }), { own: true, whole: true });
+  assert.deepEqual(views({ kind: "file", file: "b.ts" }), { own: false, whole: true });
+  assert.deepEqual(views({ kind: "file", file: "c.ts" }), { own: false, whole: false });
+  assert.deepEqual(anchorViews({ ...added, line: 21 }, own, undefined), { own: true, whole: false }, "a round with no whole change");
+  assert.deepEqual(views({ kind: "text", aspect: "01-what", quote: "x" }), { own: false, whole: false });
+});
