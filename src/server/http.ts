@@ -1,6 +1,7 @@
 // What the routes of the server have in common: reading a request and answering it.
 
 import type http from "node:http";
+import { isIP } from "node:net";
 import { createReadStream, existsSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
@@ -24,11 +25,24 @@ export async function readJson<T>(req: http.IncomingMessage): Promise<T> {
 /**
  * Whether a page of another site made the browser send this: any website may send requests to localhost. The
  * browser says where a request comes from; the CLI, which is not one, says nothing. (`Origin` and `Host` are
- * not compared: behind a forwarded port they differ for our own page too.)
+ * not compared: behind a forwarded port they differ for our own page too.) A site that points its own name at
+ * this machine is not another one to the browser: see `knownHost`.
  */
 export function fromAnotherSite(req: http.IncomingMessage): boolean {
   const site = req.headers["sec-fetch-site"];
   return site !== undefined && site !== "same-origin" && site !== "none";
+}
+
+/**
+ * Whether the server was asked for by a name that is its own: `localhost`, an address, or one of `names`. Any
+ * other may belong to a website that has pointed it at this machine (DNS rebinding): to the browser its page
+ * and ours are then one site, and it could read the review and finish it with a note for the agent.
+ */
+export function knownHost(host: string | undefined, names: string[]): boolean {
+  if (!host) return true; // not a browser
+  // Without the port. An IPv6 address is in brackets.
+  const name = host.replace(/:\d*$/, "").replace(/^\[(.*)\]$/, "$1").replace(/\.$/, "").toLowerCase();
+  return name === "localhost" || name.endsWith(".localhost") || isIP(name) !== 0 || names.includes(name);
 }
 
 export function requireText(text: unknown): string {

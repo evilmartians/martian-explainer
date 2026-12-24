@@ -96,6 +96,8 @@ Dev Containers in VS Code just work. Other IDEs may need:
   "appPort": [3719]
 ```
 
+Mex answers only to `localhost`, IP addresses and the name given with `--host`, so that a website cannot pass as its page. If you open it under another name (a proxy, a forwarded port with a public address), list that name: `"MEX_ALLOWED_HOSTS": "mex.example.com"`, several separated by commas.
+
 Each review has a server of its own, so with a fixed port one review is open at a time. The next one takes the port once the agent has the finished review; before that, `mex stop --review <name>` frees it.
 
 ### Update

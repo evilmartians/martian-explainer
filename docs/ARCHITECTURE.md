@@ -48,7 +48,7 @@ A navigation bar on top switches between the pages:
 
 Aspect details page - the details part of the aspect rendered as prose with the referenced diffs inline. Back link to Main.
 
-Comments - GitHub-like comment threads, available on any piece of text of an aspect or of a slice's page (select text, comment), on any line of a diff (on the Code page and in embedded snippets) and on the logged decisions. A comment is answered by a separate read-only session of the agent that the server runs, so the answer appears in the thread as it is written, and the thread can continue. If that session cannot run, the agent in the terminal answers instead.
+Comments - GitHub-like comment threads, available on any piece of text of an aspect or of a slice's page (select text, comment), on any line of a diff (on the Code page and in embedded snippets) and on the logged decisions. A comment is answered by a separate read-only session of the agent that the server runs, so the answer appears in the thread as it is written, and the thread can continue. If that session fails, the thread shows why and offers "Retry". The agent in the terminal answers only when the review was opened without one (no `--agent`).
 
 # Breadcrumbs: the decisions behind a change
 

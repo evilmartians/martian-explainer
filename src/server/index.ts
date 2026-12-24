@@ -11,7 +11,7 @@ import { startReview, type StartOptions, type StartResult } from "../hosts/local
 import { pagesUrl, splitReviewUrl } from "../core/urls.ts";
 import { BUILD, BUILD_HEADER, OTHER_BUILD } from "./build.ts";
 import { HttpError } from "./comments.ts";
-import { fromAnotherSite, json, readJson, serveStatic } from "./http.ts";
+import { fromAnotherSite, json, knownHost, readJson, serveStatic } from "./http.ts";
 import { OpenReview, type Opening } from "./openReview.ts";
 import type { OpenedBy } from "../hosts/local/store/reviewState.ts";
 import { watchDecisions } from "./watchDecisions.ts";
@@ -72,12 +72,15 @@ export class ReviewServer {
    * `/api/server`: another site cannot read an answer of ours.
    */
   private token = randomBytes(16).toString("hex");
+  /** The names it answers to besides `localhost` and addresses (see `knownHost`). */
+  private hosts: string[];
   private sockets = new WebSocketServer({ noServer: true });
   private http: http.Server;
   private usedAt = Date.now();
 
   constructor(opts: ServerOptions) {
     this.opts = opts;
+    this.hosts = [opts.host, ...(process.env.MEX_ALLOWED_HOSTS ?? "").split(",")].map((name) => name.trim().toLowerCase()).filter(Boolean);
     this.dir = placeOf(opts.reviewDir);
     this.name = path.basename(this.dir);
     this.http = http.createServer((req, res) => void this.answer(req, res));
@@ -202,6 +205,7 @@ export class ReviewServer {
 
   private async answer(req: http.IncomingMessage, res: http.ServerResponse) {
     try {
+      if (!knownHost(req.headers.host, this.hosts)) throw new HttpError(403, `mex does not answer to the name ${req.headers.host}. If it is yours, put it into MEX_ALLOWED_HOSTS and start the server again.`);
       const url = new URL(req.url ?? "/", "http://localhost");
       const route = `${req.method} ${url.pathname}`;
       if (req.method !== "GET" && req.method !== "HEAD" && fromAnotherSite(req)) throw new HttpError(403, "not from this page");
@@ -251,7 +255,7 @@ export class ReviewServer {
       const url = new URL(req.url ?? "/", "http://localhost");
       const to = splitReviewUrl("/api/reviews/", url.pathname);
       if (to?.rest !== "/updates") return refuse("404 Not Found");
-      if (fromAnotherSite(req) || url.searchParams.get("token") !== this.token) return refuse("403 Forbidden");
+      if (!knownHost(req.headers.host, this.hosts) || fromAnotherSite(req) || url.searchParams.get("token") !== this.token) return refuse("403 Forbidden");
       const review = await this.named(to.review);
       this.sockets.handleUpgrade(req, socket, head, (page) => review.connect(page));
     } catch (err) {

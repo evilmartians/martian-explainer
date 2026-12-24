@@ -481,6 +481,25 @@ describe("a server for each review", { concurrency: 4, timeout: 60_000 }, () => 
     assert.match(String(await refused("")), /403/);
     assert.match(String(await refused(`?token=${token}`, { "Sec-Fetch-Site": "same-site" })), /403/);
     assert.equal(await refused(`?token=${token}`, { "Sec-Fetch-Site": "same-origin" }), "open");
+    assert.match(String(await refused(`?token=${token}`, { "Sec-Fetch-Site": "same-origin", Host: "evil.example" })), /403/);
+  });
+
+  test("a site that points its own name at this machine gets nothing, and a name that is allowed does", async () => {
+    const p = await project();
+    await p.start("one");
+    const asked = (host: string, path = "/api/server", method = "GET") =>
+      new Promise<number>((resolve, reject) => {
+        const headers = { Host: host, "Sec-Fetch-Site": "same-origin" };
+        // `agent: false`: a kept connection would be to the server stopped below.
+        http.request({ host: "127.0.0.1", port: p.info().port, path, method, headers, agent: false }, (res) => (res.resume(), resolve(res.statusCode!))).on("error", reject).end("{}");
+      });
+    const port = p.info().port;
+    for (const [path, method] of [["/api/server"], ["/"], ["/reviews/one/"], ["/api/reviews/one/review"], ["/api/reviews/one/finish", "POST"]]) assert.equal(await asked(`evil.example:${port}`, path, method), 403);
+    assert.equal((await p.get("one/threads")).finished, false);
+    for (const own of [`localhost:${port}`, "127.0.0.1", `192.168.1.5:${port}`, `[::1]:${port}`]) assert.equal(await asked(own), 200, own);
+    await p.mex(["stop"]);
+    await p.mex(["serve", "--review", "one", "--no-open"], "", { MEX_ALLOWED_HOSTS: "other.test, Mex.example" });
+    assert.deepEqual([await asked(`mex.example:${p.info().port}`), await asked("evil.example")], [200, 403]);
   });
 
   test("a grill finished with no agent there and run again still has its finish for the agent", async () => {
