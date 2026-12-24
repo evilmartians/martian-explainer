@@ -55,6 +55,8 @@ export interface StartResult {
   aspects: AspectSpec[];
   /** Nothing changed since the latest round, which is returned as is. */
   unchanged?: boolean;
+  /** With `--base AUTO`, for a new round of a branch that may be stacked on another one: what it was compared with. */
+  auto?: git.AutoBase;
   /**
    * The round is full only because the base moved since the previous round
    * and git could not carry that round's snapshot over to the new base.
@@ -91,11 +93,15 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
 
   let base: string | undefined;
   let head: string | undefined;
+  let auto: git.AutoBase | null = null;
   let fullPatch = opts.patch ?? "";
   if (opts.base || opts.head) {
     if (!opts.base || !opts.head) throw new Error("--base and --head go together");
     head = await git.resolveCommit(opts.projectDir, opts.head);
-    base = await git.mergeBase(opts.projectDir, await git.resolveCommit(opts.projectDir, opts.base), head);
+    let against: string;
+    if (opts.base === git.AUTO) ({ commit: against, found: auto } = await git.resolveAuto(opts.projectDir));
+    else against = await git.resolveCommit(opts.projectDir, opts.base);
+    base = await git.mergeBase(opts.projectDir, against, head);
     fullPatch = await git.diff(opts.projectDir, base, head);
   }
   if (!fullPatch.trim()) throw new Error("empty diff");
@@ -149,7 +155,7 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   await rename(dir, path.join(targetDir, id));
   if (head) await git.pin(opts.projectDir, refs + id, head);
   writeCurrent(opts.projectDir, name);
-  return { ...(await describeRound(targetDir, id, opts)), baseNotCarriedOver: baseNotCarriedOver || undefined };
+  return { ...(await describeRound(targetDir, id, opts)), auto: auto ?? undefined, baseNotCarriedOver: baseNotCarriedOver || undefined };
 }
 
 /**

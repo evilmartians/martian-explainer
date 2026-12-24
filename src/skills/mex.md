@@ -23,7 +23,7 @@ Otherwise turn the request into a target (a stable name for what is reviewed), a
 | request | target | base | head | subject |
 |---|---|---|---|---|
 | uncommitted changes, my changes, working tree | `uncommitted` | `HEAD` | `WORKTREE` | `uncommitted changes` |
-| this branch | `branch-<name>` | `MAIN` (the CLI takes `main`, or `master` where there is no `main`) | `HEAD` | `branch <name>` |
+| this branch | `branch-<name>` | `AUTO` (the CLI takes `main` or `master`, or the base of the pull request of a stacked branch), or `MAIN` or the branch the user names (`this branch against X`) | `HEAD` | `branch <name>` |
 | last N commits | `last-N-commits` | `HEAD~N` | `HEAD` | `last N commits` |
 | commit X | `commit-X` | `X~1` | `X` | `commit X: <first line of its message>` |
 | this PR, PR N | `pr-N` | `origin/<baseRefName>` | `<headRefOid>` | `PR #N: <title>` |
@@ -54,6 +54,10 @@ If the request contains the word `diff-only`, add `--diff-only`; the rest of the
 - `Round NN: incremental` - the target was reviewed before and has changed since. `diff.patch` holds only the changes since the previous round, `previous.md` the previous round's comments and summaries, and the prompt is a follow-up prompt that asks how the comments were addressed. When the output says the base of the change moved, `diff.patch` leaves out what came with the new base; in a file it lists as conflicted, conflict markers in the removed lines are the conflict as git left it (between the previous round's version and the new base) and the added lines are how it was resolved.
 - `Unchanged: ...` - nothing changed since the latest round. Write nothing: the reviewer has that round with its discussion back, continue with step 3.
 - `Diff only: ...` (after the line about the round) - a `--diff-only` round. Write no aspects: the browser is open on the code diff. Read `diff.patch` in the round directory, name the slices if the round reviews the whole change and the change has parts ("Name the slices" in step 2; it is all you write for this round, and an incremental round gets none), and continue with step 3.
+
+One request opens one review. Once `mex start --serve` has opened it, never start another one for the same request, whatever you learn about the change afterwards: a second browser window confuses the reviewer, who is already reading the first. This holds also when the diff has more in it than the user probably meant, as for a branch stacked on another branch, where the diff from `main` has the changes of both. Explain the diff that is open.
+
+What a branch was compared with is in the output of `mex start` when the branch looks stacked. Pass it on in one line of the message that says the review is open. `Compared with X, the base of the branch's pull request`: say so, and that `{{review}} this branch against main full` shows everything. `Compared with the main branch, but this branch may be stacked on X` (or you see it yourself in the diff): say how to review only the top branch, `{{review}} this branch against X full` or, when it has a pull request, `{{review}} PR N`. Only the user starts either review.
 
 It fails on an empty diff, and then opens nothing; in that case tell the user there is nothing to review and stop. With `--head WORKTREE` the diff includes untracked files that are not ignored. A piped diff and a `--head <rev>` review do not; there, if `git status --short` lists `??` entries, mention in your final message that they were not reviewed.
 
