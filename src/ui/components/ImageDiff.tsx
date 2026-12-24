@@ -1,6 +1,7 @@
 import { For, Match, Show, Switch, createMemo, createResource, createSignal } from "solid-js";
 import type { DiffFile } from "../../core/types.ts";
 import { imageType } from "../../core/image.ts";
+import { endpoint } from "../address.ts";
 
 type Side = "old" | "new";
 type Mode = "2-up" | "swipe" | "onion";
@@ -40,7 +41,7 @@ export function ImageDiff(props: { file: DiffFile; round?: string; wholeChange?:
     const q = new URLSearchParams({ path: f.path, side, v: id });
     if (props.round) q.set("round", props.round);
     if (props.wholeChange) q.set("full", "1");
-    return `/api/blob?${q}`;
+    return endpoint(`blob?${q}`);
   };
   // The <img> shows the server's URL itself: opened in a tab of its own, an SVG stays in the sandbox the server puts it in.
   const load = async (url: string, side: Side): Promise<Loaded | null> => {

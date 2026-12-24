@@ -1,12 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { diffGaps, parseDiff } from "./diff.ts";
+import { diffGaps, parseDiff } from "../../../core/diff.ts";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { blobSize, matchesDiff, readBlob } from "./source.ts";
+import { blobSize, readBlob } from "./source.ts";
+import { matchesDiff } from "../../../core/diff.ts";
 
 // Old: lines 1..10 "l1".."l10". New: "l3" replaced by two lines, "l8" deleted.
 const patch = `diff --git a/f.txt b/f.txt

@@ -38,6 +38,8 @@ export function CommentThread(props: { thread: Thread | undefined; first?: First
   const comments = useComments();
   const readOnly = () => props.readOnly || comments.readOnly();
   const waiting = () => props.thread?.messages.at(-1)?.author === "user";
+  /** Why the last comment has no answer and gets none until it is asked for again. */
+  const failed = () => (waiting() && props.thread ? comments.state()?.failed?.[props.thread.id] : undefined);
   // The answer in progress: its text while it is being written (the message replaces it), before that what the answerer is doing.
   const progress = () => (props.readOnly || !props.thread ? undefined : comments.draftFor(props.thread));
   const draft = () => (progress()?.html ? progress() : undefined);
@@ -96,8 +98,17 @@ export function CommentThread(props: { thread: Thread | undefined; first?: First
           <div class="message pending">
             <Show when={!readOnly()} fallback={<span>Not answered.</span>}>
               <Show when={comments.state()?.agentConnected} fallback={<span>Waiting for the agent. It is not listening right now; the answer comes when it reconnects.</span>}>
-                <Show when={comments.state()?.unstreamed?.[props.thread!.id]} fallback={<span class="thinking">{progress()?.activity ?? "Agent is thinking"}…</span>}>
-                  {(reason) => <span>The agent in the terminal is answering this one, so the answer will arrive in one piece. It could not be streamed: {reason()}</span>}
+                <Show when={failed()} fallback={<span class="thinking">{progress()?.activity ?? "Agent is thinking"}…</span>}>
+                  {(reason) => (
+                    <span class="answer-failed">
+                      Not answered: {reason()}{" "}
+                      <Show when={!comments.state()?.finished}>
+                        <button type="button" class="button" onClick={() => void comments.retry(props.thread!.id)}>
+                          Retry
+                        </button>
+                      </Show>
+                    </span>
+                  )}
                 </Show>
               </Show>
             </Show>
@@ -105,14 +116,14 @@ export function CommentThread(props: { thread: Thread | undefined; first?: First
         </Show>
       </div>
       <Show when={!readOnly()}>
-        {/* The next message can be typed while the agent answers, but is sent only after the answer. With no agent listening nothing is being answered, so more can be added. */}
+        {/* The next message can be typed while the agent answers, but is sent only after the answer, or when there will be none. With no agent listening nothing is being answered, so more can be added. */}
         <CommentComposer
           placeholder={props.thread ? (props.invite && props.thread.messages.length === 0 ? props.invite : "Reply…") : props.first?.placeholder}
           reply={!!props.thread}
           autofocus={!props.thread || !!props.invite}
           submitLabel={props.invite ? "Send" : undefined}
           steady={!!props.invite}
-          disabled={waiting() && !!comments.state()?.agentConnected}
+          disabled={waiting() && !failed() && !!comments.state()?.agentConnected}
           insert={insert()}
           initialText={props.first?.initialText}
           onTextChange={(text) => {

@@ -1,25 +1,7 @@
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
 import type { Anchor, RequestedChange, Thread } from "./types.ts";
 import { anchorQuote, describeAnchor } from "./anchor.ts";
 
 export { describeAnchor };
-
-/** `threads.json` in a round directory: the comment threads of that round. */
-export const THREADS_FILE = "threads.json";
-
-export interface ThreadsFile {
-  nextId: number;
-  threads: Thread[];
-  /** The reviewer's final note, left when finishing the review. */
-  note?: string;
-}
-
-export function readThreadsFile(roundDir: string): ThreadsFile {
-  const file = path.join(roundDir, THREADS_FILE);
-  if (!existsSync(file)) return { nextId: 1, threads: [] };
-  return JSON.parse(readFileSync(file, "utf8"));
-}
 
 /** A line that notes a change at the end of an answer: `@change: …`, or `@change 2: …` about the noted change 2. */
 const CHANGE_LINE = /^@change(?:\s+(\d+))?\s*:(.*)$/i;

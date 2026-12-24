@@ -14,7 +14,7 @@ const hunkViewed = (page: Page) => file(page).first().locator("tr.hunk").getByRo
 const fileViewed = (page: Page, path = FILE) => page.locator(`section.diff[data-path="${path}"] .diff-actions`).getByRole("checkbox", { name: "Viewed", exact: true });
 /** Does `action` (a tick) and waits until the server has saved it, so a navigation right after does not cut it off. */
 async function saved(page: Page, action: () => Promise<unknown>) {
-  const done = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname.startsWith("/api/viewed"));
+  const done = page.waitForResponse((res) => res.request().method() === "POST" && new URL(res.url()).pathname.includes("/viewed"));
   await action();
   await done;
 }
@@ -90,7 +90,7 @@ test("a file with every hunk viewed counts as viewed", async ({ page, mex }) => 
 test("a tick taken back at once stays taken back", async ({ page, mex }) => {
   // The answer to the first request comes after the second one was sent.
   let first = true;
-  await page.route("**/api/viewed/lines", async (route) => {
+  await page.route("**/api/reviews/*/viewed/lines", async (route) => {
     const slow = first;
     first = false;
     const response = await route.fetch();

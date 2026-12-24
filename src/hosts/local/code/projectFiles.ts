@@ -1,9 +1,9 @@
 import { readFile, realpath, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { git } from "./git.ts";
-import { highlightFile } from "./highlight.ts";
-import { roundSource } from "./review.ts";
+import { git } from "../../../engine/git/git.ts";
+import { highlightFile } from "../../../core/highlight.ts";
+import { roundSource } from "../store/rounds.ts";
 
 /** The largest file highlighted as a whole; a longer one is shown without colours. */
 const MAX_HIGHLIGHT_LINES = 20_000;

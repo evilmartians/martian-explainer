@@ -48,7 +48,7 @@ A navigation bar on top switches between the pages:
 
 Aspect details page - the details part of the aspect rendered as prose with the referenced diffs inline. Back link to Main.
 
-Comments - GitHub-like comment threads, available on any piece of text of an aspect or of a slice's page (select text, comment), on any line of a diff (on the Code page and in embedded snippets) and on the logged decisions. A comment is answered by a separate read-only session of the agent that the server runs, so the answer appears in the thread as it is written, and the thread can continue. If that session cannot run, the agent in the terminal answers instead.
+Comments - GitHub-like comment threads, available on any piece of text of an aspect or of a slice's page (select text, comment), on any line of a diff (on the Code page and in embedded snippets) and on the logged decisions. A comment is answered by a separate read-only session of the agent that the server runs, so the answer appears in the thread as it is written, and the thread can continue. If that session fails, the thread shows why and offers "Retry". The agent in the terminal answers only when the review was opened without one (no `--agent`).
 
 # Breadcrumbs: the decisions behind a change
 
@@ -74,12 +74,13 @@ The page is that list. Each question is a block: its title, a short description 
 
 A grill is saved in `.mex/reviews/grill-<name>/` (the name is the task id, or the idea in a few words), so running the same `/mex:grill` again opens it with its questions and answers; `/mex:grill <idea> fresh` starts over. With the breadcrumbs plugin on, the agent logs the answers as decisions, and a later `/mex` review of the work shows them on its Decisions page.
 
-How it is built: a grill is kept like a review with one round and no diff, and a question is a comment thread that exists before anything is said in it (`Thread.grill`). So the server, `mex wait` and `mex answer` work on it as they are. A grill does not become the project's current target: `mex grill` prints its directory and the skill passes it to every command as `--review`, so a grill and a review can be open in one project at once. Whoever answers a thread ends the reply with `@answer: <the decision>` once the user has decided, `@question: <title> | <description> | <option> | <option>` for each question it opens (the options are shown as a list; one that starts with `[medium: <why>]` or `[high: <why>]` gets a small bar graph of the level and the reason under it, `[low]` is not shown; `recommended` after the level, as in `[low, recommended: <why>]`, gives the option a badge and makes it what "Accept recommendation" takes), `@complexity: [medium: <what it adds>]` or `[high: <what it adds>]` when the decision makes the change more complex than it had to be, `@irrelevant <id>: <why>` for each question the decision makes moot and `@note <id>: <what it means there>` for each question it bears on, the same mechanics as `@change:` in a review.
+How it is built: a grill is kept like a review with one round and no diff, and a question is a comment thread that exists before anything is said in it (`Thread.grill`). So the server, `mex wait` and `mex answer` work on it as they are. A grill does not become the project's current target: `mex grill` prints its directory and the skill passes it to every command as `--review`, so a grill and a review can be open in one project at once, each in a server of its own. Whoever answers a thread ends the reply with `@answer: <the decision>` once the user has decided, `@question: <title> | <description> | <option> | <option>` for each question it opens (the options are shown as a list; one that starts with `[medium: <why>]` or `[high: <why>]` gets a small bar graph of the level and the reason under it, `[low]` is not shown; `recommended` after the level, as in `[low, recommended: <why>]`, gives the option a badge and makes it what "Accept recommendation" takes), `@complexity: [medium: <what it adds>]` or `[high: <what it adds>]` when the decision makes the change more complex than it had to be, `@irrelevant <id>: <why>` for each question the decision makes moot and `@note <id>: <what it means there>` for each question it bears on, the same mechanics as `@change:` in a review.
 
 The feature lives in folders of its own, and the review's code only names it:
 
-- `src/core/grill/`: the types (`types.ts`), starting and reopening a grill (`start.ts`), the questions (`questions.ts`), how their descriptions are rendered, with the complexity of the options (`render.ts`), and the lines of notes (`notes.ts`);
-- `src/server/grill/`: `GrillComments` (`comments.ts`), the review's `Comments` plus the questions; the routes under `/api/grill` (`routes.ts`); the prompt of the session that runs the discussions (`brief.ts`);
+- `src/core/grill/`: the types (`types.ts`), the questions (`questions.ts`), how their descriptions are rendered, with the complexity of the options (`render.ts`), and the lines of notes (`notes.ts`);
+- `src/hosts/local/store/grill.ts`: starting and reopening a grill;
+- `src/server/grill/`: `GrillComments` (`comments.ts`), the review's `Comments` plus the questions; the routes under `/api/reviews/<name>/grill` (`routes.ts`); the prompt of the session that runs the discussions (`brief.ts`);
 - `src/cli/grill.ts`: `mex grill` and `mex question`;
 - `src/ui/grill/`: the page with its own layout, finish dialog and stylesheet;
 - `skills/grill/SKILL.md`: the prompt of the agent that finds the questions.
@@ -87,10 +88,10 @@ The feature lives in folders of its own, and the review's code only names it:
 What the review's code knows of it:
 
 - `src/core/types.ts`: `RoundInfo.grill`, the `grill` anchor and field of a thread, `findingMore` in the threads' state, and what a grill adds to the agent's events (`question` and `others` on a comment, `questions` on `finished`, the `more` event).
-- `src/core/review.ts`: `ReviewMeta.grill`, which `roundInfo` passes on; `targetKind`, by which the server picks what to run, `mex start` refuses to make a round in a grill and `mex grill` refuses a review. `src/core/anchor.ts` describes the `grill` anchor.
+- `src/core/round.ts`: `ReviewMeta.grill`, which `roundInfoOf` passes on. `src/hosts/local/store/rounds.ts`: `targetKind`, by which the server picks what to run, `mex start` refuses to make a round in a grill and `mex grill` refuses a review. `src/core/anchor.ts` describes the `grill` anchor.
 - `src/server/comments.ts`: `GrillComments` subclasses `Comments`. It fills in four hooks (`noted`, `hide`, `finishedInfo`, `current`), wraps `state`, `answer`, `finish`, `wait` and `undeliver`, and for that uses the threads, the id counter and the queue, with `queueForAgent`, `save` and `changed`, which are `protected` for it. A change to how `Comments` keeps its threads or its queue has to be checked against it.
 - `src/server/answerer.ts`: the `Brief`. (It also asks `Comments.current` for a comment as it is when its turn comes; that holds for a review too.)
-- `src/server/index.ts`: the target's kind picks the brief and the class of its comments, and `/api/grill` goes to the grill's routes.
+- `src/server/openReview.ts`: the target's kind picks the brief and the class of its comments, and `/grill` goes to the grill's routes. `src/server/index.ts` starts one (`POST /api/grills`).
 - `src/cli/index.ts`: the grill's commands, and `mex threads` prints a grill with `formatGrill`.
 - `src/ui`: `App.tsx` picks the layout; `CommentThread` takes the wording of its reply box as props; `ThreadList`, `Details` and `threadFocus.ts` each have a case for the `grill` anchor.
 
@@ -101,7 +102,7 @@ A target is a grill when the `review.json` of its round says `grill: true`. It i
 The whole point of the second prototype is to make this loop fast:
 
 - Prompts: edit `aspects.md` or `aspects-followup.md` (the built-in ones, or a project's own copies made by the customize command), run `/mex rerun` (or `/mex rerun <aspect>`), look at the result.
-- Output: every aspect is a markdown file in the review directory. Edit it by hand and the browser updates - useful to check how something would look before touching the prompt. A file that breaks the format is shown with what is wrong with it instead of its summary.
+- Output: every aspect is a markdown file in the review directory. Edit it by hand and open the review again (`mex serve`), and the browser shows it - useful to check how something would look before touching the prompt. A file that breaks the format is shown with what is wrong with it instead of its summary.
 - UI: the repo ships a fixture review (a saved real review directory), and the UI dev server runs against it with hot reload, no agent involved. Any real review directory can be copied into fixtures.
 - Different projects: the plugin is loaded in place from the local checkout (`claude --plugin-dir`), so edits to `aspects.md` apply on the next `/mex` run in any project; the `mex` skill is generated, so an edit to `src/skills/mex.md` needs `pnpm run build:skills` first, and UI and CLI changes need `pnpm run build`. See MVP.md, "Setup".
 - Breadcrumbs plugin: `pnpm run build` also bundles it into `plugins/breadcrumbs/dist/breadcrumbs.js`; load it next to mex with `claude --plugin-dir <mex> --plugin-dir <mex>/plugins/breadcrumbs`. Hooks and the bundle are read at session start: rebuild, then restart or `/reload-plugins`.

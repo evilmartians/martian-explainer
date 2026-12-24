@@ -1,5 +1,6 @@
 import { For, Show, createEffect, type JSX } from "solid-js";
-import { A, useLocation, useNavigate } from "@solidjs/router";
+import { A, useNavigate } from "@solidjs/router";
+import { usePath } from "./address.ts";
 import { ReviewProvider, useReview } from "./review.tsx";
 import { CommentsProvider, useComments } from "./comments.tsx";
 import { DecisionsProvider, useDecisions } from "./decisions.tsx";
@@ -53,9 +54,9 @@ function Layout(props: { children?: JSX.Element }) {
     const p = progress();
     document.title = p ? `[${p.done}/${p.total}${p.stopped ? " stopped" : ""}] ${TITLE}` : TITLE;
   });
-  const location = useLocation();
+  const path = usePath();
   // Inside a slice the tabs are the slice's own: its page and its part of the diff.
-  const scope = () => sliceOf(location.pathname);
+  const scope = () => sliceOf(path());
   const scoped = () => (scope() === undefined ? undefined : (slices.item(scope()!) ?? { id: scope()!, title: "", diff: [] }));
   return (
     <>
@@ -147,18 +148,9 @@ function Layout(props: { children?: JSX.Element }) {
           <div class="topbar-status">
             <Show when={review.isLatest() && !comments.state()?.finished && comments.state()}>
               {(s) => (
-                <>
-                  <Show when={s().streamingOff}>
-                    {(reason) => (
-                      <span class="streaming-off" title={`Answers come from the agent in the terminal, each in one piece. Streaming them failed several times in a row: ${reason()}`}>
-                        answers are not streamed
-                      </span>
-                    )}
-                  </Show>
-                  <span class="agent-status" classList={{ [s().agent]: true }} title={AGENT_STATUS[s().agent].title + (s().agent !== "waiting" && s().agentConnected ? " Your comments are still answered." : "")}>
-                    {AGENT_STATUS[s().agent].label}
-                  </span>
-                </>
+                <span class="agent-status" classList={{ [s().agent]: true }} title={AGENT_STATUS[s().agent].title + (s().agent !== "waiting" && s().agentConnected ? " Your comments are still answered." : "")}>
+                  {AGENT_STATUS[s().agent].label}
+                </span>
               )}
             </Show>
             <ThemePicker />
@@ -175,12 +167,7 @@ function Layout(props: { children?: JSX.Element }) {
         <Show when={comments.state()?.finished}>
           <div class="banner finished">
             <CircleCheckFillIcon class="finished-icon" />
-            {/* Only what is known: whether the agent took the event, and whether the server still answers. */}
-            {!serverConnected()
-              ? "Review finished and saved. The server is closed; this page will not update any more."
-              : comments.state()?.finishTaken
-                ? "Review finished. The agent is closing the server; this page will stop updating."
-                : "Review finished and saved. The agent has not picked it up yet; if it does not, the server closes itself."}
+            {comments.state()?.finishTaken ? "Review finished. The agent has it." : "Review finished and saved. The agent has not picked it up yet. If it does not in a moment, tell it that the review is finished."}
           </div>
         </Show>
       </div>
@@ -218,7 +205,7 @@ function Layout(props: { children?: JSX.Element }) {
         )}
       </Show>
       <Show when={!serverConnected() && !comments.state()?.finished}>
-        <div class="banner warning">Lost the connection to the mex server. It was closed or timed out; run /mex again to start a new review.</div>
+        <div class="banner warning">Lost the connection to the mex server. This page goes on by itself when the server is back; run /mex again if it was stopped.</div>
       </Show>
       <FinishDialog />
       <AskDialog />
@@ -247,9 +234,9 @@ function SliceRibbon() {
   // The whole change is being written too while its aspects are: in a slice the "Review" tab does not say so.
   const progress = useProgress();
   const writing = () => !!progress() && !progress()!.stopped;
-  const location = useLocation();
-  const scope = () => sliceOf(location.pathname);
-  const onCode = () => /^\/code$|^\/slices\/[^/]+\/code$/.test(location.pathname);
+  const path = usePath();
+  const scope = () => sliceOf(path());
+  const onCode = () => /^\/code$|^\/slices\/[^/]+\/code$/.test(path());
   const done = (diff: DiffFile[]) => diff.length > 0 && diff.every(viewed.isViewed);
   return (
     <Show when={slices.items().length > 0}>
@@ -308,10 +295,10 @@ const AGENT_STATUS: Record<AgentState, { label: string; title: string }> = {
 
 function RoundPicker() {
   const review = useReview();
-  const location = useLocation();
+  const path = usePath();
   const navigate = useNavigate();
   // Aspects differ between rounds, so switching keeps only the page kind.
-  const page = () => ["/code", "/decisions"].find((p) => location.pathname.startsWith(p)) ?? "/";
+  const page = () => ["/code", "/decisions"].find((p) => path().startsWith(p)) ?? "/";
   const go = (id: string) => navigate(review.link(page(), id));
   return (
     <Show when={(review()?.rounds.length ?? 0) > 1 && review()}>

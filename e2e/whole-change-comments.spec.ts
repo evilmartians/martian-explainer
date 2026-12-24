@@ -143,7 +143,7 @@ test("a page opened in the whole change at a file only it has can be left for th
 
 test("a thread on a deleted line of the round's own diff, opened from the whole change, leads back to that diff", async ({ page, mex }) => {
   const anchor = { kind: "line", file: FILE, side: "old", line: 23 };
-  const res = await fetch(`${mex.url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text: "Why was this dropped?" }) });
+  const res = await fetch(`${mex.api}threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text: "Why was this dropped?" }) });
   expect(res.ok).toBe(true);
   await openWhole(page, mex);
   await expect(page.getByText("Why was this dropped?")).toHaveCount(0);

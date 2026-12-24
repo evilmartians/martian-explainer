@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { git } from "./git.ts";
-import { startReview } from "./review.ts";
+import { git } from "../../../engine/git/git.ts";
+import { startReview } from "./startReview.ts";
 import { appendBreadcrumbs } from "./breadcrumbs.ts";
 import { loadDecisions } from "./decisions.ts";
 

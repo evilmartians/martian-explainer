@@ -3,20 +3,29 @@
 
 import { parseArgs } from "node:util";
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
-import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { REVIEWS_DIR, aspectSpecs, currentTarget, listRounds, roundInfo, startReview, targetKind, type StartResult } from "../core/review.ts";
-import { checkAspect } from "../core/aspect.ts";
-import { nameSlices, type ProposedSlice } from "../core/proposal.ts";
-import { formatThreads, readThreadsFile } from "../core/threads.ts";
+import { REVIEWS_DIR } from "../engine/git/git.ts";
+import { currentTarget, listRounds, roundInfo, targetKind } from "../hosts/local/store/rounds.ts";
+import { type StartResult } from "../hosts/local/store/startReview.ts";
+import type { AgentEvent } from "../core/types.ts";
+import type { ProposedSlice } from "../core/proposal.ts";
+import { reviewTarget } from "../core/round.ts";
+import { SavedState } from "../hosts/local/store/reviewState.ts";
+import { formatThreads } from "../core/threads.ts";
+import { readThreadsFile } from "../hosts/local/store/threads.ts";
 import { formatGrill } from "../core/grill/questions.ts";
 import { GRILL_USAGE, grillCommand } from "./grill.ts";
-import { MAIN, WORKTREE } from "../core/git.ts";
-import { startServer, defaultUiDir, AGENTS, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
+import { apiUrl, pagesUrl } from "../core/urls.ts";
+import { MAIN, WORKTREE } from "../engine/git/git.ts";
+import { startServer, defaultUiDir, AGENTS, type OpenedBy, type Started, type StartReviewRequest } from "../server/index.ts";
+import { Unreachable, alive, ask, ensureServer, findServer, hostFor, portFor, stopServer, withLock, type ServerWish } from "./server.ts";
+import type { WakeRequest } from "../server/wake.ts";
+import { readServerInfo, type ServerInfo } from "../server/serverInfo.ts";
 import { SHARED_SKILL_COMMANDS } from "../skills/commands.ts";
-import { DETECTED_AGENTS, detectAgent, findAgentPid } from "../server/agentWatch.ts";
+import { DETECTED_AGENTS, detectAgent, findAgentPid, codexSession, nearestAgent } from "../server/agentWatch.ts";
 
 const USAGE = `Usage:
   mex start "<subject>" --target <name> --base <rev|${MAIN}> --head <rev|${WORKTREE}> [--full] [--fresh] [--diff-only] [--branch <name>]
@@ -34,18 +43,21 @@ const USAGE = `Usage:
   mex slices < text                         name the slices of the latest round, for a change with parts that can be
                                             reviewed one by one (on stdin: a "# <title>" line for each, and under it
                                             what the slice is to explain); the server writes them
-  mex serve [--review <dir>] [--host H] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>] [--agent <${Object.keys(AGENTS).join("|")}|auto>]
+  mex serve [--review <name>] [--host H] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>] [--agent <${Object.keys(AGENTS).join("|")}|auto>]
+                                            open a review in its server, which is started when it is not
+                                            running, and stops when nobody uses the review
                                             --agent: comments are answered by a headless session of that agent and
                                             shown as they are written (model: $MEX_ANSWER_MODEL, default the agent's
-                                            own); \`mex wait\` gets a comment only when that session fails. A slice
+                                            own), so \`mex wait\` does not get them. A slice
                                             (one named with \`mex slices\`, or asked for with "+" in the UI) is
                                             written by another such session (model: $MEX_EXPLAIN_MODEL, default
                                             the agent's own). auto: the agent this command runs in, when it is
                                             one of ${DETECTED_AGENTS.join(", ")}
-  mex wait  [--timeout <seconds>]           print the next UI event as JSON (or {"type":"timeout"})
+  mex wait  [--timeout <seconds>]           wait until there is something for the agent to do (the review is finished) and
+                                            print it as JSON; with --timeout, {"type":"timeout"} when nothing came
   mex answer <thread-id> [text]             reply to a comment thread (text from the argument or stdin)
   mex threads [--round NN]                  print the comments of a round (default: the latest) as markdown
-  mex stop  [--review <dir>]
+  mex stop  [--review <name>]               stop the server of a review; the review is saved
   mex customize                             copy the built-in prompts to .mex/ for editing
 
 ${GRILL_USAGE}
@@ -54,14 +66,18 @@ Options:
   --followup <file>  prompt for incremental rounds (default: .mex/aspects-followup.md, else the built-in one)
   --branch <name>    the branch the change was made on, for the Decisions page (default: the checked-out
                      branch when the round reviews it: the working tree, stdin, or a head that is HEAD)
-  --review <dir>     target directory (default: the one \`mex start\` last used, in ./${REVIEWS_DIR})
-  --host <addr>      interface to listen on (default: $MEX_HOST, else 127.0.0.1; 0.0.0.0 inside a container)
-  --port <n>         port to listen on (default: $MEX_PORT, else a random free one)
+  --review <name>    the review a command is about, as \`mex start\` printed it, or its directory
+                     (default: the one \`mex start\` last used, in ./${REVIEWS_DIR})
+  --host <addr>      interface to listen on (default: $MEX_HOST, else 127.0.0.1; use 0.0.0.0 inside a container)
+  --port <n>         port to listen on (default: $MEX_PORT, else the one the review's server
+                     had the last time, else a random free one)
 
 The browser is opened with $BROWSER when it is set (VS Code dev containers and Codespaces set it).
 `;
 
-const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+// dist/cli.js, or src/cli/index.ts when run from source
+const PACKAGE_ROOT = path.resolve(HERE, HERE.endsWith("dist") ? ".." : "../..");
 const PROMPTS = ["aspects.md", "aspects-followup.md"];
 const builtinPrompt = (name: string) => path.join(PACKAGE_ROOT, "skills", "mex", name);
 
@@ -80,6 +96,8 @@ async function main(argv: string[]) {
       return wait(rest);
     case "answer":
       return answer(rest);
+    case "server": // internal: the background process
+      return server(rest);
     case "stop":
       return stop(rest);
     case "threads":
@@ -88,7 +106,7 @@ async function main(argv: string[]) {
       return customize();
 
     default: {
-      const grill = grillCommand(command, rest, { readStdin, fail, requireServer, runningServer: readServerInfo, serve, agentOption });
+      const grill = grillCommand(command, rest, { readStdin, fail, send, reviewServer, openedBy, show, agentOption });
       if (grill) return grill;
       process.stderr.write(USAGE);
       process.exit(command === undefined || command === "help" ? 0 : 1);
@@ -129,25 +147,37 @@ async function start(args: string[]) {
   const patch = values.reuse || fromGit ? undefined : await readStdin();
   if (!values.reuse && !fromGit && !patch?.trim()) fail("mex start: empty diff on stdin");
 
-  const result = await startReview({
-    projectDir,
+  const request: StartReviewRequest = {
     subject,
     target: values.target,
     base: values.base,
     head: values.head,
     patch,
-    aspectsFile: values.aspects ?? defaultPrompt(projectDir, "aspects.md"),
-    followupFile: values.followup ?? defaultPrompt(projectDir, "aspects-followup.md"),
+    aspectsFile: path.resolve(values.aspects ?? defaultPrompt(projectDir, "aspects.md")),
+    followupFile: path.resolve(values.followup ?? defaultPrompt(projectDir, "aspects-followup.md")),
     full: values.full,
     fresh: values.fresh,
     diffOnly: values["diff-only"],
     reuse: values.reuse,
     branch: values.branch,
     clear: values.clear,
-  }).catch((err) => fail(`mex start: ${err.message}`));
+    openedBy: values.serve ? openedBy(agent) : undefined,
+  };
+  // The latest round of the review started last.
+  const reused = values.reuse && !values.target ? currentTarget(projectDir) : null;
+  if (values.reuse && !values.target && !reused) fail(`mex start: nothing to reuse, there is no review in ${REVIEWS_DIR}`);
+  request.target = reused ? path.basename(reused) : reviewTarget(request);
+  const server = await reviewServer(request.target);
+  const result = await ask<Started<StartResult>>(server, "/api/reviews", request).catch((err) => fail(`mex start: ${err.message}`));
   describeStart(result);
   if (!values.serve) return;
-  await serve(["--review", path.dirname(result.dir), ...(agent ? ["--agent", agent] : []), ...(values.open ? [] : ["--no-open"])], "Review UI: ");
+  describeCommands(agent);
+  show(server, path.dirname(result.dir), values.open, "Review UI: ");
+}
+
+/** The server of the review (or the grill) of this name, started when it is not running. */
+async function reviewServer(name: string): Promise<ServerInfo> {
+  return ensureServer(path.join(process.cwd(), REVIEWS_DIR, name), { replace: true }).catch((err) => fail(`mex: ${err.message}`));
 }
 
 /** The value of `--agent`, with `auto` resolved to the agent that runs this command. */
@@ -162,8 +192,10 @@ function agentOption(command: string, value: string | undefined): string | undef
 }
 
 /** What `mex start` made, for the agent: the kind of round and what there is to write. */
-function describeStart(result: StartResult) {
+function describeStart(result: Started<StartResult>) {
   const { dir, round } = result;
+  // What every later command takes as `--review`: another review may be started in this project meanwhile.
+  console.log(`Review: ${result.review}`);
   console.log(`Review directory: ${dir}`);
   if (result.unchanged) {
     console.log(`Unchanged: nothing changed since round ${round.id}. Do not write aspects; opened again (\`--serve\` here, or \`mex serve\`), it comes back with its discussion.`);
@@ -215,76 +247,27 @@ async function customize() {
   for (const file of copied) console.log(`Prompt file: ${file}`);
 }
 
-/**
- * Saves an aspect of the latest round from stdin into `aspects/`, after
- * `checkAspect`. Nothing is written when the text breaks the format, so the
- * page never shows a malformed aspect the agent could have fixed.
- */
+/** Saves an aspect of the latest round from stdin (see `saveAspect`). */
 async function aspect(args: string[]) {
   const { values, positionals } = parseArgs({ args, options: { review: { type: "string" } }, allowPositionals: true });
   const [name] = positionals;
   if (!name || positionals.length > 1) fail("mex aspect: the aspect number is required, its text goes to stdin");
-  const dir = reviewDir(values.review);
-  const round = listRounds(dir).at(-1);
-  if (!round) fail(`mex aspect: no round in ${dir} (run \`mex start\` first)`);
-  const roundDir = path.join(dir, round);
-  const specs = aspectSpecs(await readFile(path.join(roundDir, "aspects.md"), "utf8").catch(() => ""));
-  const wanted = name.replace(/\.md$/, "");
-  const spec = /^\d+$/.test(wanted) ? specs[Number(wanted) - 1] : specs.find((s) => s.file === `${wanted}.md`);
-  if (!spec) fail(`mex aspect: round ${round} has no aspect ${name}; its aspects are:\n${specs.map((s) => `  ${s.file}`).join("\n")}`);
-  const source = await readStdin();
-  if (!source.trim()) fail("mex aspect: empty text on stdin");
-  const problems = checkAspect(source);
-  if (problems.length > 0) {
-    fail(`mex aspect: ${spec.file} was not saved. Fix this and run the command again:\n${problems.map((p) => `- ${p}`).join("\n")}`);
-  }
-  const target = path.join(roundDir, "aspects", spec.file);
-  await mkdir(path.dirname(target), { recursive: true });
-  // Written whole, so the page never picks up half an aspect.
-  const tmp = path.join(path.dirname(target), `.${spec.file}.tmp`);
-  await writeFile(tmp, source.endsWith("\n") ? source : source + "\n");
-  await rename(tmp, target);
-  console.log(`mex: saved ${target}`);
+  const { file } = await send<{ file: string }>(values.review, `/aspects/${encodeURIComponent(name)}`, { source: await readStdin() }).catch((err) => fail(`mex aspect: ${err.message}`));
+  console.log(`mex: saved ${file}`);
 }
 
 /**
- * Names the slices of the latest round, from stdin (see `parseProposal`), into its `slices.json`:
- * the server sees the file and has each slice written. Once per round: the slices are being
- * written from that moment, and the reviewer may be reading them.
+ * Names the slices of the latest round, from stdin (see `parseProposal`): the server has each of them
+ * written from that moment, and the reviewer may be reading them, so it is done once per round.
  */
 async function slices(args: string[]) {
   const { values } = parseArgs({ args, options: { review: { type: "string" } } });
-  const dir = reviewDir(values.review);
-  const round = listRounds(dir).at(-1);
-  if (!round) fail(`mex slices: no round in ${dir} (run \`mex start\` first)`);
-  const source = await readStdin();
-  const server = await readServerInfo(dir);
-  let named: ProposedSlice[];
-  let unwritten: string | undefined;
-  if (server) {
-    // The server names them: a slice the reviewer asked for may be being written, and only it knows.
-    const res = await fetch(`${server.url}api/slices/named`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ source }),
-      signal: AbortSignal.timeout(15_000),
-    }).catch(() => null);
-    if (!res) fail("mex slices: nothing was saved. The server of this review does not answer; run the command again.");
-    const body = (await res.json()) as { slices: ProposedSlice[]; unwritten?: string; error?: string };
-    if (!res.ok) fail(`mex slices: nothing was saved. ${body.error ?? res.status}`);
-    ({ slices: named, unwritten } = body);
-  } else {
-    try {
-      named = nameSlices(dir, round, source).slices;
-    } catch (err) {
-      fail(`mex slices: nothing was saved. ${(err as Error).message}`);
-    }
-  }
+  const { round, slices: named, unwritten } = await send<{ round: string; slices: ProposedSlice[]; unwritten?: string }>(values.review, "/slices/named", { source: await readStdin() }).catch((err) =>
+    fail(`mex slices: nothing was saved. ${err.message}`),
+  );
   console.log(`mex: named ${named.length} slices of round ${round}:`);
   for (const s of named) console.log(`  ${s.title}`);
-  if (!server) console.log("No server is running for this review: they are written once `mex serve --agent <name>` runs.");
-  else if (unwritten) console.log(`The server of this review does not write them, so they are not shown: ${unwritten}.`);
-  else console.log("The server writes them.");
+  console.log(unwritten ? `The server does not write them, so they are not shown: ${unwritten}.` : "The server writes them.");
 }
 
 async function threads(args: string[]) {
@@ -297,116 +280,141 @@ async function threads(args: string[]) {
   process.stdout.write(format(round, file.threads, file.note));
 }
 
-/** The target directory: `--review`, else the one `mex start` last worked on. */
+/** The review's directory: `--review` (its name, or the directory), else the one `mex start` last worked on. */
 function reviewDir(review: string | undefined): string {
-  if (review) return path.resolve(review);
-  const dir = currentTarget(process.cwd());
-  if (!dir) fail(`mex: no review in ${REVIEWS_DIR} (run \`mex start\` first)`);
+  if (!review) return currentTarget(process.cwd()) ?? fail(`mex: no review in ${REVIEWS_DIR} (run \`mex start\` first)`);
+  const named = path.join(process.cwd(), REVIEWS_DIR, review);
+  const dir = path.basename(review) === review && existsSync(named) ? named : path.resolve(review);
+  if (!existsSync(dir)) fail(`mex: there is no review ${review}`);
   return dir;
 }
 
-/** The URL is printed last, after `label`, so it is the line the agent reports to the user. */
-async function serve(args: string[], label = "") {
+async function serve(args: string[]) {
   const { values } = parseArgs({
     args,
     allowNegative: true, // --no-open
     options: {
       review: { type: "string" },
-      host: { type: "string", default: process.env.MEX_HOST || "127.0.0.1" },
-      port: { type: "string", default: process.env.MEX_PORT || "0" },
+      host: { type: "string" },
+      port: { type: "string" },
       open: { type: "boolean", default: true },
       foreground: { type: "boolean", default: false },
-      "idle-timeout": { type: "string", default: "30" },
+      "idle-timeout": { type: "string" },
       agent: { type: "string" },
-      "agent-pid": { type: "string" }, // internal: passed to the background server
     },
   });
   const dir = reviewDir(values.review);
-  if (!existsSync(dir)) fail(`mex serve: ${dir} does not exist (run \`mex start\` first)`);
   const agent = agentOption("serve", values.agent);
-  const commands = agent ? SHARED_SKILL_COMMANDS[agent] : undefined;
-  if (commands) {
-    console.log(`Review command: ${commands.review}`);
-    console.log(`Customize command: ${commands.customize}`);
-  }
-  const open = values.open;
+  describeCommands(agent);
+  const wish: ServerWish = { host: values.host, port: Number(values.port) || undefined, idleTimeout: values["idle-timeout"] };
 
   if (values.foreground) {
-    const info = await startServer({
-      reviewDir: dir,
-      port: Number(values.port),
-      host: values.host,
-      uiDir: defaultUiDir(),
-      idleTimeoutMs: Number(values["idle-timeout"]) * 60_000,
-      agent,
-      agentPid: Number(values["agent-pid"]) || undefined,
+    const running = await withLock(dir, async () => {
+      if (await findServer(dir)) fail("mex serve: the server of this review is running already; stop it first (`mex stop`)");
+      return run(dir, wish);
     });
-    console.log(`mex: serving ${dir} at ${startPage(dir, info.url)}`);
-    if (open) openBrowser(startPage(dir, info.url));
+    await running.open(openedBy(agent));
+    show(running.info, dir, values.open, `mex: serving ${dir} at `);
     return;
   }
-
-  // Background mode: a running server for this review is reused.
-  const agentPid = agent ? findAgentPid(agent) : undefined;
-  const existing = await readServerInfo(dir);
-  if (existing) {
-    // The review may have been left by another session of the agent: this one runs it now.
-    await fetch(`${existing.url}api/agent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pid: agentPid }),
-    }).catch(() => {});
-    console.log(label + startPage(dir, existing.url));
-    if (open) openBrowser(startPage(dir, existing.url));
-    return;
-  }
-  const childArgs = [
-    "serve", "--foreground", "--no-open",
-    "--review", dir,
-    "--host", values.host,
-    "--port", values.port,
-    "--idle-timeout", values["idle-timeout"],
-    ...(agent ? ["--agent", agent] : []),
-    ...(agentPid ? ["--agent-pid", String(agentPid)] : []),
-  ];
-  const child = spawn(process.execPath, [...process.execArgv, process.argv[1], ...childArgs], {
-    detached: true,
-    stdio: "ignore",
-    windowsHide: true,
-  });
-  child.unref();
-  const info = await waitFor(() => readServerInfo(dir), 10_000);
-  if (!info) fail("mex serve: server did not start");
-  console.log(label + startPage(dir, info.url));
-  if (open) openBrowser(startPage(dir, info.url));
+  const server = await ensureServer(dir, { ...wish, replace: true }).catch((err) => fail(`mex serve: ${err.message}`));
+  if (wish.port && wish.port !== server.port) console.error(`mex: the server of this review is running on port ${server.port} already; \`mex stop\` it first to have it on ${wish.port}`);
+  // The review may have been left by another session of the agent: this one runs it now.
+  await ask(server, `${apiUrl(path.basename(dir))}/open`, openedBy(agent)).catch((err) => fail(`mex serve: ${err.message}`));
+  show(server, dir, values.open);
 }
 
-/** Where the review opens: a diff-only round has nothing on the main page, so it opens on its diff. */
-function startPage(dir: string, url: string): string {
+/** `mex server <dir>`: the background process that `ensureServer` starts. */
+async function server(args: string[]) {
+  const { values, positionals } = parseArgs({ args, options: { host: { type: "string" }, port: { type: "string" }, "idle-timeout": { type: "string" } }, allowPositionals: true });
+  await run(positionals[0], { host: values.host, port: Number(values.port) || undefined, idleTimeout: values["idle-timeout"] });
+}
+
+function run(reviewDir: string, wish: ServerWish) {
+  return startServer({
+    reviewDir,
+    host: hostFor(reviewDir, wish),
+    port: portFor(wish),
+    uiDir: defaultUiDir(),
+    idleTimeoutMs: Number(wish.idleTimeout ?? 30) * 60_000,
+  }).catch((err) => fail(err.message));
+}
+
+/** How the user runs the skill in an agent that shares it with others, for the skill to tell them. */
+function describeCommands(agent: string | undefined) {
+  const commands = agent ? SHARED_SKILL_COMMANDS[agent] : undefined;
+  if (!commands) return;
+  console.log(`Review command: ${commands.review}`);
+  console.log(`Customize command: ${commands.customize}`);
+}
+
+/** What the server is told of who opens a review; the models are those of the terminal this command runs in. */
+function openedBy(agent: string | undefined): OpenedBy {
+  return { agent, agentPid: agent ? findAgentPid(agent) : undefined, answerModel: process.env.MEX_ANSWER_MODEL || undefined, explainModel: process.env.MEX_EXPLAIN_MODEL || undefined };
+}
+
+/** Prints where the review is and opens it. The URL is printed last, after `label`: it is the line the agent reports to the user. */
+function show(server: ServerInfo, dir: string, open: boolean, label = "") {
   const round = listRounds(dir).at(-1);
-  return round && roundInfo(dir, round).diffOnly ? `${url}code` : url;
+  // A diff-only round has nothing on the main page, so it opens on its diff.
+  const url = new URL(`${pagesUrl(path.basename(dir))}/${round && roundInfo(dir, round).diffOnly ? "code" : ""}`, server.url).href;
+  console.log(label + url);
+  if (open) openBrowser(url);
 }
 
+/** Stops the server of a review. Those of the others go on. */
 async function stop(args: string[]) {
   const { values } = parseArgs({ args, options: { review: { type: "string" } } });
-  const info = await readServerInfo(reviewDir(values.review));
-  if (!info) return console.log("mex: no server running");
+  const dir = reviewDir(values.review);
+  const name = path.basename(dir);
   try {
-    process.kill(info.pid, "SIGTERM");
-    console.log(`mex: stopped server ${info.url}`);
-  } catch {
-    console.log("mex: server already gone");
+    const running = await findServer(dir);
+    if (!running) return console.log(`mex: no server running for ${name}`);
+    await stopServer(running);
+    console.log(`mex: stopped the server of ${name}. It is saved; \`mex serve --review ${name}\` opens it again.`);
+  } catch (err) {
+    fail(`mex stop: ${(err as Error).message}`);
   }
 }
 
+/** One request of `mex wait` to the server lasts this long: shorter than what makes the agent count as away. */
+const WAIT_CHUNK_MS = 50_000;
+
+/**
+ * Waits for the next thing the agent has to do and prints it. That may take
+ * hours, so the agent runs it in the background, or in one call for as long as
+ * its shell allows, and an open review costs it no turns. A session of Codex
+ * is not woken by a command that ends, but it is by a message: the server sends
+ * one, and this returns at once, unless there is something already.
+ */
 async function wait(args: string[]) {
-  const { values } = parseArgs({
-    args,
-    options: { review: { type: "string" }, timeout: { type: "string", default: "50" } },
-  });
-  const info = await requireServer(values.review);
-  const res = await fetch(`${info.url}api/wait?timeout=${Number(values.timeout) * 1000}`);
-  console.log(JSON.stringify(await res.json()));
+  const { values } = parseArgs({ args, options: { review: { type: "string" }, timeout: { type: "string" } } });
+  // Another review may be started meanwhile: this goes on with the one it began with.
+  const review = reviewDir(values.review);
+  if (values.timeout !== undefined && !(Number(values.timeout) >= 0 && values.timeout.trim())) fail(`mex wait: --timeout is a number of seconds, not "${values.timeout}"`);
+  const until = values.timeout === undefined ? Infinity : Date.now() + Number(values.timeout) * 1000;
+  const thread = values.timeout === undefined ? codexSession(Object.keys(AGENTS)) : undefined;
+  if (thread) {
+    // Whatever goes wrong here, the loop below meets it again, or can do without.
+    const { later } = await send<{ later: boolean }>(review, "/wake", { thread, home: process.env.CODEX_HOME } satisfies WakeRequest).catch(() => ({ later: false }));
+    if (later) return console.log(JSON.stringify({ type: "later", message: "End your turn now. When there is something to do, a message that starts with [mex] comes into this session." }));
+  }
+  // The user may have finished the review while no agent was there, and its server has stopped since: the note is still to be delivered.
+  const finished = () => !!new SavedState(review).get().finished;
+  const agent = nearestAgent(Object.keys(AGENTS))?.pid;
+  for (let lost = 0; ; ) {
+    const chunk = Math.max(0, Math.min(until - Date.now(), WAIT_CHUNK_MS));
+    try {
+      const event = await send<AgentEvent>(review, `/wait?timeout=${chunk}`, undefined, finished());
+      lost = 0;
+      if (event.type !== "timeout" || Date.now() >= until) return console.log(JSON.stringify(event));
+      // The session it waits for is over, and it would keep the server running for nobody.
+      if (agent && !alive(agent)) return;
+    } catch (err) {
+      // A server that died is started again, and has everything the last one had. Not for ever, if it keeps dying.
+      if (++lost > 3 || !(err instanceof Unreachable)) fail(`mex wait: ${(err as Error).message}`);
+    }
+  }
 }
 
 async function answer(args: string[]) {
@@ -419,42 +427,20 @@ async function answer(args: string[]) {
   if (!id || !/^\d+$/.test(id)) fail("mex answer: thread id is required");
   const text = rest.length > 0 ? rest.join(" ") : await readStdin();
   if (!text.trim()) fail("mex answer: empty text");
-  const info = await requireServer(values.review);
-  const res = await fetch(`${info.url}api/threads/${id}/answer`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text }),
-  });
-  if (!res.ok) fail(`mex answer: ${(await res.json()).error ?? res.status}`);
+  await send(values.review, `/threads/${id}/answer`, { text }).catch((err) => fail(`mex answer: ${err.message}`));
   console.log(`mex: answered thread ${id}`);
 }
 
-async function requireServer(review: string | undefined): Promise<ServerInfo> {
-  const info = await readServerInfo(reviewDir(review));
-  if (!info) fail("mex: no server running (run `mex serve` first)");
-  return info;
-}
-
-async function readServerInfo(reviewDir: string): Promise<ServerInfo | null> {
-  const file = path.join(reviewDir, SERVER_INFO_FILE);
-  if (!existsSync(file)) return null;
-  const info: ServerInfo = JSON.parse(await readFile(file, "utf8"));
-  try {
-    process.kill(info.pid, 0); // alive?
-    return info;
-  } catch {
-    return null; // stale file from a crashed server
-  }
-}
-
-async function waitFor<T>(probe: () => Promise<T | null>, timeoutMs: number): Promise<T | null> {
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
-    const v = await probe();
-    if (v) return v;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  return null;
+/**
+ * Asks the server for a route of the review (a POST when there is a `body`).
+ * A server that died is started again; one that was stopped is not, since
+ * somebody meant it to be: opening the review starts it.
+ */
+async function send<T>(review: string | undefined, route: string, body?: unknown, evenStopped = false): Promise<T> {
+  const dir = reviewDir(review);
+  const last = readServerInfo(dir);
+  if (!last || (last.stopped && !evenStopped)) throw new Error("no server running (run `mex serve` first)");
+  return ask<T>(await ensureServer(dir), apiUrl(path.basename(dir)) + route, body);
 }
 
 /**

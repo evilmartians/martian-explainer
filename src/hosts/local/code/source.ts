@@ -1,7 +1,8 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { git, gitBytes } from "./git.ts";
-import type { DiffFile } from "./types.ts";
+import { git, gitBytes } from "../../../engine/git/git.ts";
+import { matchesDiff, splitLines } from "../../../core/diff.ts";
+import type { DiffFile } from "../../../core/types.ts";
 
 /**
  * The full new version of a changed file, used to expand the context around
@@ -69,13 +70,3 @@ function catFile(projectDir: string, what: "blob" | "-t" | "-s", id: string): Pr
 }
 
 export const BLOBS_DIR = "blobs";
-
-function splitLines(text: string): string[] {
-  const lines = text.split("\n");
-  if (lines[lines.length - 1] === "") lines.pop();
-  return lines;
-}
-
-export function matchesDiff(file: DiffFile, lines: string[]): boolean {
-  return file.hunks.every((h) => h.lines.every((l) => l.newNumber === null || lines[l.newNumber - 1] === l.text));
-}

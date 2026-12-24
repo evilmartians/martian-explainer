@@ -4,9 +4,10 @@ import { mkdtemp, readFile, realpath, writeFile, mkdir } from "node:fs/promises"
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { git } from "./git.ts";
-import { appendBreadcrumbs, breadcrumbsLocation, breadcrumbsName, readBreadcrumbs, validateBreadcrumb } from "./breadcrumbs.ts";
-import { breadcrumbsFromToolUse, READ_ONLY_AGENTS, runHook } from "./hooks.ts";
+import { git } from "../../../engine/git/git.ts";
+import { appendBreadcrumbs, breadcrumbsLocation, readBreadcrumbs } from "./breadcrumbs.ts";
+import { breadcrumbsName, validateBreadcrumb } from "../../../core/breadcrumbs.ts";
+import { breadcrumbsFromToolUse, READ_ONLY_AGENTS, runHook } from "../../../cli/hooks.ts";
 
 async function project() {
   const dir = await mkdtemp(path.join(tmpdir(), "mex-"));

@@ -4,8 +4,10 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { REVIEWS_DIR, currentTarget, startReview } from "../review.ts";
-import { grillTarget, startGrill } from "./start.ts";
+import { REVIEWS_DIR } from "../../../engine/git/git.ts";
+import { currentTarget } from "./rounds.ts";
+import { startReview } from "./startReview.ts";
+import { grillTarget, startGrill } from "./grill.ts";
 
 test("a grill is kept under the slug of its name; a name the slug cannot tell from another gets a hash", () => {
   assert.equal(grillTarget({ subject: "Saved filters", name: "XXX-123" }), "grill-xxx-123");

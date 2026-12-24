@@ -1,4 +1,4 @@
-// The slices of the round (see core/slice.ts), from `/api/slices`: refetched while one is being
+// The slices of the round (see core/slice.ts), from `slices`: refetched while one is being
 // written, when the review changes (their diffs and snippets are of its diff) and when the window
 // gets the focus back (their code is the project's as it is now). Shared by the ribbon (an item per
 // slice), the slice's two pages and whatever tells where a comment was left.
@@ -8,6 +8,7 @@ import type { DiffFile, DiffRef, SlicePage, SlicesState } from "../core/types.ts
 import { OTHER_ID, OTHER_TITLE, otherDiff, otherOf, sliceDiff } from "../core/slice.ts";
 import { createLiveStore, onServerEvent, postJson } from "./events.ts";
 import { useReview } from "./review.tsx";
+import { endpoint } from "./address.ts";
 
 /** An item of the ribbon: a slice, or "Other" (what the slices the agent named leave out), which has no page of its own. */
 export interface SliceItem {
@@ -35,7 +36,7 @@ const SlicesContext = createContext<SlicesApi>();
 
 export function SlicesProvider(props: { children: JSX.Element }) {
   const review = useReview();
-  const store = createLiveStore<SlicesState>(() => `/api/slices${review.round() ? `?round=${review.round()}` : ""}`, "slices", "id");
+  const store = createLiveStore<SlicesState>(() => endpoint(`slices${review.round() ? `?round=${review.round()}` : ""}`), "slices", "id");
   onCleanup(onServerEvent("reload", () => void store.refetch()));
   // A page may show a conversation, and "Finish review" closes the slices too.
   onCleanup(onServerEvent("threads", () => void store.refetch()));
@@ -82,12 +83,12 @@ export function SlicesProvider(props: { children: JSX.Element }) {
     items,
     item: (id: string) => items().find((i) => i.id === id),
     ask: async (question: string) => {
-      const { id } = await postJson<{ id: string }>("/api/slices", { question });
+      const { id } = await postJson<{ id: string }>(endpoint("slices"), { question });
       await store.refetch();
       return id;
     },
     retry: async (id: string) => {
-      await postJson(`/api/slices/${encodeURIComponent(id)}/retry`, {});
+      await postJson(endpoint(`slices/${encodeURIComponent(id)}/retry`), {});
       await store.refetch();
     },
   });

@@ -32,7 +32,7 @@ test("a question is discussed in its chat until the agent notes the answer, whic
   await expect(question.locator(".message.user")).toContainText("No, never.");
 
   const id = (await saved(grill.dir)).find((t) => t.anchor.kind === "grill" && t.anchor.title.startsWith("Do admins"))!.id;
-  await post(`${grill.url}api/threads/${id}/answer`, {
+  await post(`${grill.api}threads/${id}/answer`, {
     text: "Noted: admins do not see them.\n\n@answer: Admins never see other users' filters.\n@question: Should support be able to impersonate a user? | It is how they would see a user's filters now.",
   });
   await expect(question.locator(".message.agent")).toHaveText(/Noted: admins do not see them\.\s*$/);
@@ -45,16 +45,16 @@ test("a question is discussed in its chat until the agent notes the answer, whic
   // The answer is changed by going on with the chat.
   await question.getByPlaceholder("Reply…").fill("Actually, read-only for admins.");
   await question.getByRole("button", { name: "Send" }).click();
-  await post(`${grill.url}api/threads/${id}/answer`, { text: "Changed.\n\n@answer: Admins see other users' filters read-only." });
+  await post(`${grill.api}threads/${id}/answer`, { text: "Changed.\n\n@answer: Admins see other users' filters read-only." });
   await expect(question.locator(".grill-question-answer")).toContainText("Admins see other users' filters read-only.");
 
   // A decision that costs a lot says so under the answer, until it changes.
-  await post(`${grill.url}api/threads/${id}/answer`, { text: "Editable, then.\n\n@answer: Admins edit other users' filters.\n@complexity: [high: Needs roles and an audit log; read-only would not.]" });
+  await post(`${grill.api}threads/${id}/answer`, { text: "Editable, then.\n\n@answer: Admins edit other users' filters.\n@complexity: [high: Needs roles and an audit log; read-only would not.]" });
   await expect(question.locator(".grill-question-answer .grill-complexity")).toHaveText("High complexity. Needs roles and an audit log; read-only would not.");
   await expect(question.locator(".message.agent").last()).toHaveText(/Editable, then\.\s*$/);
-  await post(`${grill.url}api/threads/${id}/answer`, { text: "Names only, then.\n\n@answer: Admins edit the names.\n@complexity: [medium: Needs a second form; read-only would not.]" });
+  await post(`${grill.api}threads/${id}/answer`, { text: "Names only, then.\n\n@answer: Admins edit the names.\n@complexity: [medium: Needs a second form; read-only would not.]" });
   await expect(question.locator(".grill-question-answer .grill-complexity")).toHaveText("Medium complexity. Needs a second form; read-only would not.");
-  await post(`${grill.url}api/threads/${id}/answer`, { text: "Back to read-only.\n\n@answer: Admins see other users' filters read-only." });
+  await post(`${grill.api}threads/${id}/answer`, { text: "Back to read-only.\n\n@answer: Admins see other users' filters read-only." });
   await expect(question.locator(".grill-question-answer .grill-complexity")).toHaveCount(0);
 });
 
@@ -105,7 +105,7 @@ test("finishing shows every question with its answer to edit, and the agent gets
 
   // The fixture has a message of the user without an answer, which is handed out first.
   let event: AgentEvent;
-  do event = await (await fetch(`${grill.url}api/wait?timeout=2000`)).json();
+  do event = await (await fetch(`${grill.api}wait?timeout=2000`)).json();
   while (event.type === "comment");
   expect(event).toMatchObject({ type: "finished", note: "Write a plan first." });
   const questions = (event as Extract<AgentEvent, { type: "finished" }>).questions!;
@@ -117,19 +117,19 @@ test("finishing shows every question with its answer to edit, and the agent gets
 test("\"Find more questions\" asks the agent to look again, and the page shows it until the agent is back", async ({ page, grill }) => {
   await page.goto(grill.url);
   // The fixture's unanswered message is handed out first.
-  await fetch(`${grill.url}api/wait?timeout=2000`);
+  await fetch(`${grill.api}wait?timeout=2000`);
   const more = page.getByRole("button", { name: "Find more questions" });
   await more.click();
   await expect(page.getByRole("status")).toContainText("The agent is looking for more questions.");
   await expect(more).toBeDisabled();
 
-  const event: AgentEvent = await (await fetch(`${grill.url}api/wait?timeout=2000`)).json();
+  const event: AgentEvent = await (await fetch(`${grill.api}wait?timeout=2000`)).json();
   expect(event.type).toBe("more");
   expect((event as Extract<AgentEvent, { type: "more" }>).questions).toHaveLength(5);
-  await post(`${grill.url}api/grill/questions`, { title: "What about filters on archived orders?", by: "agent" });
+  await post(`${grill.api}grill/questions`, { title: "What about filters on archived orders?", by: "agent" });
   await expect(page.locator(".grill-question")).toHaveCount(6);
   // The agent's next `mex wait` says it is done looking.
-  await fetch(`${grill.url}api/wait?timeout=100`);
+  await fetch(`${grill.api}wait?timeout=100`);
   await expect(more).toBeEnabled();
   await expect(page.getByRole("status")).toHaveCount(0);
 });
@@ -143,7 +143,7 @@ test("an answer can make another question irrelevant: it is labelled, says why a
   // A costly option says so under its text, and why.
   await expect(page.locator(".grill-question").first().locator(".grill-complexity")).toHaveText(["Requires only a user_id column. No ACL is needed.", "High complexity. Requires a filter_shares table and permission checks on every read."]);
 
-  await post(`${grill.url}api/threads/${id("Do we migrate")}/answer`, { text: `No migration.\n\n@answer: No\n@irrelevant ${id("Is there a limit")}: nothing is migrated, so the lists stay short.` });
+  await post(`${grill.api}threads/${id("Do we migrate")}/answer`, { text: `No migration.\n\n@answer: No\n@irrelevant ${id("Is there a limit")}: nothing is migrated, so the lists stay short.` });
   const moot = page.locator(".grill-question").last();
   await expect(moot.locator("h2")).toHaveText("Is there a limit on saved filters per user?");
   await expect(moot.locator(".grill-question-number")).toHaveText("3");
@@ -152,7 +152,7 @@ test("an answer can make another question irrelevant: it is labelled, says why a
   await expect(page.getByRole("link", { name: /^Questions/ })).toContainText("4/5");
 
   // The same answer left a note on a question it bears on.
-  await post(`${grill.url}api/threads/${id("Do we migrate")}/answer`, { text: `Also.\n\n@note ${id("Do admins")}: Admins need no view of \`bookmarked\` filters.` });
+  await post(`${grill.api}threads/${id("Do we migrate")}/answer`, { text: `Also.\n\n@note ${id("Do admins")}: Admins need no view of \`bookmarked\` filters.` });
   const noted = page.locator(".grill-question", { hasText: "Do admins see other users' filters?" }).locator(".grill-question-context li");
   await expect(noted).toHaveText("Admins need no view of bookmarked filters. From the answer to “Do we migrate the filters people keep in bookmarks?”.");
   await expect(noted.locator("code")).toHaveText("bookmarked");

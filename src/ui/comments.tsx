@@ -1,4 +1,4 @@
-// Comment threads: the `ThreadsState` from `/api/threads`, refetched on the
+// Comment threads: the `ThreadsState` from `threads`, refetched on the
 // server's `threads` event, plus the actions that change it and the answers
 // being written right now (the server's `draft` events).
 
@@ -7,6 +7,7 @@ import type { Anchor, Draft, InRound, LineAnchor, Thread, ThreadsState } from ".
 import { inView, sameAnchor } from "../core/anchor.ts";
 import { createLiveStore, onServerEvent, postJson } from "./events.ts";
 import { useReview } from "./review.tsx";
+import { endpoint } from "./address.ts";
 
 /**
  * A conversation as a page lists it: a thread, or a comment being written
@@ -41,6 +42,8 @@ export interface CommentsApi {
   /** Starts a thread. `as` is the conversation the comment was written in: it becomes that thread. */
   start: (anchor: Anchor, text: string, as?: Conversation) => Promise<void>;
   reply: (threadId: number, text: string) => Promise<void>;
+  /** Asks again for the answer to the last comment of a thread, which could not be written. */
+  retry: (threadId: number) => Promise<void>;
   /** "Finish review" with the final review note. */
   finish: (note: string) => Promise<void>;
 }
@@ -49,7 +52,7 @@ const CommentsContext = createContext<CommentsApi>();
 
 export function CommentsProvider(props: { children: JSX.Element }) {
   const review = useReview();
-  const { get: state, refetch, hold } = createLiveStore<ThreadsState>(() => `/api/threads${review.round() ? `?round=${review.round()}` : ""}`, "threads", "id");
+  const { get: state, refetch, hold } = createLiveStore<ThreadsState>(() => endpoint(`threads${review.round() ? `?round=${review.round()}` : ""}`), "threads", "id");
 
   // Thread ids are a round's own, and the round shown changes without a page load - another one is opened, a new one
   // is written - so whatever is kept about a thread is kept by its round as well.
@@ -58,8 +61,7 @@ export function CommentsProvider(props: { children: JSX.Element }) {
   // The latest draft of each thread. An answered thread's draft stays here, unused.
   const [drafts, setDrafts] = createSignal<Record<string, Draft>>({});
   onCleanup(
-    onServerEvent("draft", (e) => {
-      const draft = JSON.parse(e.data) as InRound<Draft>;
+    onServerEvent<InRound<Draft>>("draft", (draft) => {
       setDrafts((prev) => ({ ...prev, [keyOf(draft.round, draft.thread)]: draft }));
     }),
   );
@@ -117,7 +119,7 @@ export function CommentsProvider(props: { children: JSX.Element }) {
     start: async (anchor, text, as) => {
       // `as` gets the thread's id before the thread is listed, or the thread would be rendered anew. The server's
       // `threads` event can get here before the response, so the threads fetched meanwhile wait for it.
-      const posted = postJson<InRound<Thread>>("/api/threads", { anchor, text }).then((thread) => {
+      const posted = postJson<InRound<Thread>>(endpoint("threads"), { anchor, text }).then((thread) => {
         const key = keyOf(thread.round, thread.id);
         if (as && !known.has(key)) {
           known.set(key, as);
@@ -129,11 +131,15 @@ export function CommentsProvider(props: { children: JSX.Element }) {
       await refetch();
     },
     reply: async (threadId, text) => {
-      await postJson(`/api/threads/${threadId}/messages`, { text });
+      await postJson(endpoint(`threads/${threadId}/messages`), { text });
+      await refetch();
+    },
+    retry: async (threadId) => {
+      await postJson(endpoint(`threads/${threadId}/retry`), {});
       await refetch();
     },
     finish: async (note) => {
-      await postJson("/api/finish", { note });
+      await postJson(endpoint("finish"), { note });
       await refetch();
     },
   };

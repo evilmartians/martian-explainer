@@ -20,7 +20,7 @@ const sourceInfo = (source: BreadcrumbSource) => SOURCES.find((s) => s.source ==
 
 /**
  * Technical decisions: the questions that steered the implementation, as the
- * agent logged them on the reviewed branch (see core/breadcrumbs.ts). Each is
+ * agent logged them on the reviewed branch (see hosts/local/store/breadcrumbs.ts). Each is
  * a collapsed block with the question on top; expanding it shows the
  * decision and why, the options not taken, the files it shaped and details.
  *

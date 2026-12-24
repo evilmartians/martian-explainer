@@ -40,7 +40,7 @@ test("f switches between the changes and whole files", async ({ page, mex }) => 
 
 test("a file without its full version says why it stays in hunks", async ({ page, mex }) => {
   // As the server sends a file whose version on disk does not match the diff.
-  await page.route("**/api/review*", async (route) => {
+  await page.route("**/api/reviews/*/review*", async (route) => {
     const body = await (await route.fetch()).json();
     for (const f of [...body.diff, ...(body.fullDiff ?? [])]) if (f.path === FILE) delete f.lineCount;
     await route.fulfill({ json: body });
@@ -54,7 +54,7 @@ test("a file without its full version says why it stays in hunks", async ({ page
 });
 
 test("a failed load of the whole file says so", async ({ page, mex }) => {
-  await page.route("**/api/source*", (route) => route.fulfill({ status: 500, json: { error: "boom" } }));
+  await page.route("**/api/reviews/*/source*", (route) => route.fulfill({ status: 500, json: { error: "boom" } }));
   await page.goto(`${mex.url}code?context=file`);
   const error = file(page).getByText("Cannot show the whole file: boom");
   await expect(error).toHaveCount(1);
@@ -73,7 +73,7 @@ test("a deleted file shows no note in Whole file", async ({ page, mex }) => {
 });
 
 test("a failed expand says so in the row that was clicked, and only there", async ({ page, mex }) => {
-  await page.route("**/api/source*", (route) => route.fulfill({ status: 500, json: { error: "boom" } }));
+  await page.route("**/api/reviews/*/source*", (route) => route.fulfill({ status: 500, json: { error: "boom" } }));
   await page.goto(`${mex.url}code`);
   // The hunk's header row and the trailing row below it, which expands down to the end of the file.
   await expect(hunks(page)).toHaveCount(2);

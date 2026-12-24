@@ -4,6 +4,8 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { JobRunner } from "../engine/jobs.ts";
+import type { AskedSlice } from "../hosts/local/store/reviewState.ts";
 import { Explainer } from "./explainer.ts";
 import type { AgentSession } from "./session.ts";
 
@@ -19,13 +21,14 @@ async function setup(reply: (text: string, onText: (soFar: string) => void, onAc
   let stops = 0;
   const open = (): AgentSession => ({ ask: (text, onText = () => {}, onActivity = () => {}) => (asked.push(text), reply(text, onText, onActivity)), stop: () => void stops++ });
   let wake = () => {};
-  const explainer: Explainer = new Explainer({ open, reviewDir, cwd: () => projectDir, log: path.join(projectDir, "explainer.log"), silenceTimeoutMs: 200, onChange: () => wake() });
+  const jobs = new JobRunner({ onChange: () => wake() });
+  const explainer: Explainer = new Explainer({ jobs, open, reviewDir, cwd: () => projectDir, log: path.join(projectDir, "explainer.log"), silenceTimeoutMs: 200 });
   const settled = () =>
     new Promise<void>((resolve) => {
       wake = () => explainer.pending("01").every((j) => j.status !== "writing") && resolve();
       wake();
     });
-  return { roundDir, explainer, asked, settled, stops: () => stops };
+  return { roundDir, explainer, jobs, asked, settled, stops: () => stops };
 }
 
 test("a question gets a session with the review and the question, and its reply becomes the page", async () => {
@@ -78,10 +81,11 @@ test("an empty reply and a session gone silent are failures", async () => {
 });
 
 test("a page being written when the review is finished says so instead of waiting", async () => {
-  const { roundDir, explainer } = await setup(() => new Promise(() => {}));
+  const { roundDir, explainer, jobs, asked, stops } = await setup(() => new Promise(() => {}));
   explainer.ask("01", "How does it restart?");
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  explainer.stop();
+  while (asked.length === 0) await new Promise((resolve) => setTimeout(resolve, 5));
+  jobs.stop("The review was finished.");
+  while (stops() === 0) await new Promise((resolve) => setTimeout(resolve, 5));
   const [job] = explainer.pending("01");
   assert.equal(job.status, "failed");
   assert.match(job.error ?? "", /review was finished/);
@@ -112,4 +116,22 @@ test("the slices the agent named are each written once, knowing the others, and 
   // A slice asked for is numbered after the named ones.
   assert.equal(explainer.ask("01", "And then?").id, "s03-and-then");
   await settled();
+});
+
+test("the slices asked for are told before they are written, and those an earlier server left are written", async () => {
+  const { roundDir } = await setup(() => new Promise(() => {}));
+  const told: AskedSlice[][] = [];
+  const reviewDir = path.dirname(roundDir);
+  const open = (): AgentSession => ({ ask: async () => "# T\n\nText.", stop: () => {} });
+  const opts = { jobs: new JobRunner(), open, reviewDir, cwd: () => reviewDir, log: path.join(reviewDir, "log") };
+  const left = { id: "s01-how", round: "01", question: "How?" };
+  await mkdir(path.join(roundDir, "slices"), { recursive: true });
+  await writeFile(path.join(roundDir, "slices", "s02-done.md"), "# Done\n\nText.");
+  const next = new Explainer({ ...opts, asked: [left, { id: "s02-done", round: "01", question: "Done?" }], onAsked: (asked) => told.push(asked) });
+  assert.deepEqual(told, [[left]], "the one that is written already is not written again");
+  assert.equal(next.ask("01", "Why?").id, "s03-why");
+  while (next.pending("01").length > 0) await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual(told[1].map((a) => a.id), ["s01-how", "s03-why"]);
+  assert.deepEqual(told.at(-1), []);
+  assert.ok(existsSync(path.join(roundDir, "slices", "s01-how.md")));
 });

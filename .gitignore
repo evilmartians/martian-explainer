@@ -2,6 +2,9 @@ node_modules/
 dist/
 .mex/
 server.json
+server.lock
+server.log
+fixtures/**/state.json
 fixtures/**/viewed.json
 # Playwright
 test-results/

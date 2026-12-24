@@ -96,6 +96,8 @@ Dev Containers in VS Code just work. Other IDEs may need:
   "appPort": [3719]
 ```
 
+Mex answers only to `localhost`, IP addresses and the name given with `--host`, so that a website cannot pass as its page. If you open it under another name (a proxy, a forwarded port with a public address), list that name: `"MEX_ALLOWED_HOSTS": "mex.example.com"`, several separated by commas.
+
 ### Update
 
 Claude Code:
@@ -157,8 +159,6 @@ npx skills add https://github.com/evilmartians/martian-explainer/tree/plugin/sta
   mkdir -p ~/.omp/agent/skills
   ln -s ~/.local/share/martian-explainer/standalone/mex ~/.omp/agent/skills/
   ```
-
-Keep the harness CLI on PATH so mex can start its read-only sessions. Stop a running review server before reopening that review in a different harness.
 
 ## License
 

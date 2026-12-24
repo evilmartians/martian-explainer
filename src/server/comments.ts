@@ -1,7 +1,6 @@
-import { writeFileSync } from "node:fs";
-import path from "node:path";
 import { renderMarkdown } from "../core/aspect.ts";
-import { applyChangeEdits, hideChanges, readThreadsFile, splitChanges, THREADS_FILE, type ThreadsFile } from "../core/threads.ts";
+import { applyChangeEdits, hideChanges, splitChanges } from "../core/threads.ts";
+import { readThreadsFile, roundMediaUrl, saveThreadsFile, type ThreadsFile } from "../hosts/local/store/threads.ts";
 import type { AgentEvent, Anchor, CommentEvent, Draft, Message, Thread, ThreadsState } from "../core/types.ts";
 
 /** How long after its last `mex wait` the agent still counts as connected. */
@@ -17,10 +16,9 @@ const DRAFT_INTERVAL_MS = 80;
  * change and loaded from it on start; questions left without an answer are
  * queued for the agent again.
  *
- * With a streaming answerer (`answerWith`) the comments go to it instead of
- * the queue, and what it has written so far reaches the UI through `draft`.
- * The agent still gets `finished`, the comments the answerer hands back, and
- * all of them once the answerer has given up (`stopAnswering`).
+ * With an answerer (`answerWith`) the comments go to it instead of the queue,
+ * and what it has written so far reaches the UI through `progress`; the agent
+ * still gets `finished`.
  */
 export class Comments {
   protected threads: Thread[];
@@ -29,13 +27,12 @@ export class Comments {
   private waiters: Array<(e: AgentEvent) => void> = [];
   private lastWait = 0;
   private expiry: NodeJS.Timeout | null = null;
-  private finished = false;
+  private finished: boolean;
+  private closed = false;
   private note: string | undefined;
   private listeners: Array<() => void> = [];
+  private unheard: () => void = () => {};
   private answerer: ((event: CommentEvent) => void) | null = null;
-  /** Why the answerer handed back the last comment of a thread, by thread id; until it is answered. */
-  private unstreamed = new Map<number, string>();
-  private streamingOff: string | undefined;
   /** Answers in progress, by thread: what is written, or what the answerer is doing before it writes. */
   private drafts = new Map<number, { text: string; activity?: string }>();
   /** The threads whose draft the UI has not been told the latest of. */
@@ -44,12 +41,15 @@ export class Comments {
   private draftListeners: Array<(draft: Draft) => void> = [];
   private roundDir: string;
 
-  constructor(roundDir: string) {
+  /** `finished`: the review was finished in this round, by an earlier server or before the round was loaded again. */
+  constructor(roundDir: string, opts: { finished?: boolean } = {}) {
     this.roundDir = roundDir;
+    this.finished = !!opts.finished;
     ({ threads: this.threads, nextId: this.nextId, note: this.note } = readThreadsFile(roundDir));
     for (const t of this.threads) {
       const last = t.messages.at(-1);
-      if (last?.author !== "user") continue;
+      // Once the review is finished nobody waits for an answer: the agent is to hear of the end first.
+      if (last?.author !== "user" || this.finished) continue;
       const history = t.messages.slice(0, -1).map((m) => ({ author: m.author, text: m.text }));
       this.queue.push({ type: "comment", id: t.id, anchor: t.anchor, text: last.text, history, ...this.noted(t) });
     }
@@ -59,11 +59,21 @@ export class Comments {
     this.listeners.push(listener);
   }
 
+  /** There is something for the agent, and no `mex wait` to take it. */
+  onUnheard(listener: () => void) {
+    this.unheard = listener;
+  }
+
+  /** Something waits for the agent's next `mex wait`. */
+  pending(): boolean {
+    return this.finished || this.queue.length > 0;
+  }
+
   onDraft(listener: (draft: Draft) => void) {
     this.draftListeners.push(listener);
   }
 
-  /** From now on comments go to `take` (the streaming answerer), the ones already queued first. */
+  /** From now on comments go to `take` (the answerer), the ones already queued first. */
   answerWith(take: (event: CommentEvent) => void) {
     this.answerer = take;
     const queued = this.queue.filter((e) => e.type === "comment");
@@ -72,33 +82,10 @@ export class Comments {
     this.changed();
   }
 
-  /** The answerer could not answer `event` because of `reason`: the agent's `mex wait` gets it. */
-  handBack(event: CommentEvent, reason: string) {
-    this.unstreamed.set(event.id, reason);
-    this.drafts.set(event.id, { text: "" });
-    this.emitDraft(event.id);
-    this.drafts.delete(event.id);
-    this.queueForAgent(event);
-    this.changed();
-  }
-
-  /** The answerer gave up because of `reason`: from now on every comment goes to the agent's `mex wait`. */
-  stopAnswering(reason: string) {
-    this.answerer = null;
-    this.streamingOff = reason;
-    this.changed();
-  }
-
-  /** What the answerer has written so far in reply to thread `threadId`; empty when it starts over. */
-  draft(threadId: number, text: string) {
-    // What it was doing stays on show until there are words to show instead.
-    this.drafts.set(threadId, text.trim() ? { text } : { text, activity: this.drafts.get(threadId)?.activity });
-    this.draftChanged(threadId);
-  }
-
-  /** What the answerer is doing before it writes its reply to thread `threadId`: `Reading src/a.ts`. */
-  activity(threadId: number, activity: string) {
-    this.drafts.set(threadId, { text: this.drafts.get(threadId)?.text ?? "", activity });
+  /** How far the reply to thread `threadId` is; null when it will not come: it failed. */
+  progress(threadId: number, reply: { text: string; activity?: string } | null) {
+    if (reply && !reply.text && !reply.activity && !this.drafts.has(threadId)) return; // nothing to show yet
+    this.drafts.set(threadId, reply ?? { text: "" });
     this.draftChanged(threadId);
   }
 
@@ -111,16 +98,14 @@ export class Comments {
     }, DRAFT_INTERVAL_MS);
   }
 
-  /** Everything but the agent's state, which is the server's to tell (see agentWatch.ts). */
-  state(): Omit<ThreadsState, "round" | "agent" | "finishTaken"> {
+  /** Everything but the agent's state (see agentWatch.ts) and the answers that failed, which are the review's to tell. */
+  state(): Omit<ThreadsState, "round" | "agent" | "finishTaken" | "failed"> {
     return {
       threads: this.threads,
       agentConnected: this.agentConnected(),
       finished: this.finished,
       note: this.note,
       readOnly: false,
-      ...(this.unstreamed.size > 0 ? { unstreamed: Object.fromEntries(this.unstreamed) } : {}),
-      ...(this.streamingOff ? { streamingOff: this.streamingOff } : {}),
     };
   }
 
@@ -128,7 +113,7 @@ export class Comments {
     return this.answerer !== null || this.agentWaiting();
   }
 
-  /** The agent is in its `mex wait` loop, whoever answers the comments. */
+  /** The agent is in its `mex wait`, whoever answers the comments. */
   agentWaiting(): boolean {
     return Date.now() - this.lastWait < AGENT_CONNECTED_MS;
   }
@@ -167,7 +152,6 @@ export class Comments {
     if (!thread) throw new HttpError(404, `no thread ${threadId}`);
     const { text, edits } = splitChanges(reply);
     this.drafts.delete(threadId);
-    this.unstreamed.delete(threadId);
     thread.messages.push(this.message("agent", text));
     const changes = applyChangeEdits(thread.changes ?? [], edits);
     if (changes.length > 0) thread.changes = changes;
@@ -185,21 +169,30 @@ export class Comments {
   finish(note?: string) {
     this.finished = true;
     this.note = note?.trim() || undefined;
-    const changes = this.threads.flatMap((t) => (t.changes ?? []).map((c) => ({ thread: t.id, text: c.text })));
-    this.push({ type: "finished", ...(this.note ? { note: this.note } : {}), ...(changes.length > 0 ? { changes } : {}), ...this.finishedInfo() });
     this.save();
+    const waiters = this.waiters.splice(0);
+    for (const waiter of waiters) waiter(this.finishedEvent());
+    if (waiters.length === 0) this.unheard();
     this.changed();
+  }
+
+  private finishedEvent(): AgentEvent {
+    const changes = this.threads.flatMap((t) => (t.changes ?? []).map((c) => ({ thread: t.id, text: c.text })));
+    return { type: "finished", ...(this.note ? { note: this.note } : {}), ...(changes.length > 0 ? { changes } : {}), ...this.finishedInfo() };
   }
 
   /**
    * Resolves with the next event, or `timeout` after `timeoutMs` or once
    * `signal` aborts (the `mex wait` that asked is gone, so an event handed to
-   * it would be lost).
+   * it would be lost). Once the review is finished and nothing else is queued,
+   * every call gets the `finished` event: an agent that was cut off asks again.
    */
   wait(timeoutMs: number, signal?: AbortSignal): Promise<AgentEvent> {
     this.touchAgent();
     const next = this.queue.shift();
     if (next) return Promise.resolve(this.current(next));
+    if (this.finished) return Promise.resolve(this.finishedEvent());
+    if (this.closed) return Promise.resolve({ type: "timeout" });
     return new Promise((resolve) => {
       const giveUp = () => {
         clearTimeout(timer);
@@ -220,7 +213,8 @@ export class Comments {
 
   /** Puts back an event `wait` returned but could not deliver; it is handed out first. */
   undeliver(event: AgentEvent) {
-    if (event.type === "timeout") return;
+    // `finished` is not queued: every `wait` gets it.
+    if (event.type === "timeout" || event.type === "finished") return;
     const waiter = this.waiters.shift();
     if (waiter) waiter(event);
     else this.queue.unshift(event);
@@ -245,7 +239,7 @@ export class Comments {
     const draft: Draft = {
       thread: threadId,
       question: question.id,
-      html: written ? renderMarkdown(text) : "",
+      html: written ? renderMarkdown(text, roundMediaUrl(this.roundDir)) : "",
       ...(!written && state.activity ? { activity: state.activity } : {}),
     };
     this.draftListeners.forEach((l) => l(draft));
@@ -282,6 +276,17 @@ export class Comments {
     return {};
   }
 
+  /** No timer is left behind, nobody is told of anything any more, and whoever waits is let go. */
+  close() {
+    this.closed = true;
+    for (const waiter of this.waiters.splice(0)) waiter({ type: "timeout" });
+    if (this.expiry) clearTimeout(this.expiry);
+    if (this.draftTimer) clearTimeout(this.draftTimer);
+    this.listeners = [];
+    this.unheard = () => {};
+    this.draftListeners = [];
+  }
+
   private push(event: AgentEvent) {
     if (event.type === "comment" && this.answerer) return this.answerer(event);
     this.queueForAgent(event);
@@ -289,17 +294,18 @@ export class Comments {
 
   protected queueForAgent(event: AgentEvent) {
     const waiter = this.waiters.shift();
-    if (waiter) waiter(event);
-    else this.queue.push(event);
+    if (waiter) return waiter(event);
+    this.queue.push(event);
+    this.unheard();
   }
 
   private message(author: Message["author"], text: string): Message {
-    return { id: this.nextId++, author, text, html: renderMarkdown(text), createdAt: new Date().toISOString() };
+    return { id: this.nextId++, author, text, html: renderMarkdown(text, roundMediaUrl(this.roundDir)), createdAt: new Date().toISOString() };
   }
 
   protected save() {
     const file: ThreadsFile = { nextId: this.nextId, threads: this.threads, ...(this.note ? { note: this.note } : {}) };
-    writeFileSync(path.join(this.roundDir, THREADS_FILE), JSON.stringify(file, null, 2) + "\n");
+    saveThreadsFile(this.roundDir, file);
   }
 
   protected changed() {

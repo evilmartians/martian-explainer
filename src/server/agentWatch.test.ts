@@ -5,7 +5,7 @@ import { once } from "node:events";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { AgentWatch, detectAgent, findAgentPid } from "./agentWatch.ts";
+import { AgentWatch, codexSession, detectAgent, findAgentPid } from "./agentWatch.ts";
 
 const never = { waiting: false, lastWait: 0 };
 
@@ -104,4 +104,15 @@ test("the agent is told by the variables it sets, and by the nearest process whe
   // Another agent's mark is not one of theirs.
   assert.equal(detectAgent({ AI_AGENT: "claude-code" }, () => "pi"), "pi");
   assert.equal(detectAgent({}, () => undefined), undefined);
+});
+
+test("a command runs in a session of Codex that can be woken only when Codex is the agent and stays after its turn", () => {
+  const session = (agent: string | undefined, command = agent, env: NodeJS.ProcessEnv = { CODEX_THREAD_ID: "t" }) =>
+    codexSession(["claude", "codex"], env, () => (agent ? { agent, pid: 1, command: command! } : undefined));
+  assert.equal(session("codex"), "t");
+  assert.equal(session("codex", "/x/codex app-server --listen unix://"), "t");
+  assert.equal(session("codex", "codex", {}), undefined);
+  assert.equal(session("codex", "codex exec -s read-only Review it"), undefined);
+  assert.equal(session("claude"), undefined, "started from Codex, it has the variable too");
+  assert.equal(session(undefined), undefined);
 });

@@ -8,6 +8,7 @@ import { ThemePicker } from "../components/ThemePicker.tsx";
 import { ArrowRightIcon, CircleCheckFillIcon } from "../icons.tsx";
 import { GrillPage } from "./GrillPage.tsx";
 import { GrillFinishDialog, openGrillFinishDialog } from "./GrillFinishDialog.tsx";
+import { BASE } from "../address.ts";
 
 /**
  * The whole page of a grill (`/mex:grill`), in place of a review's layout
@@ -25,7 +26,7 @@ export function GrillLayout() {
       <div class="masthead" classList={{ finished: comments.state()?.finished }}>
         <header class="topbar">
           <nav class="topbar-nav">
-            <a href="/" class="active">
+            <a href={`${BASE}/`} class="active">
               Questions
               <span class="count" title="Answered, left with no decision or no longer relevant, of all questions">
                 {questions().filter((t) => grillStatus(t) !== "open").length}/{questions().length}
@@ -36,18 +37,9 @@ export function GrillLayout() {
           <div class="topbar-status">
             <Show when={!comments.state()?.finished && comments.state()}>
               {(s) => (
-                <>
-                  <Show when={s().streamingOff}>
-                    {(reason) => (
-                      <span class="streaming-off" title={`Answers come from the agent in the terminal, each in one piece. Streaming them failed several times in a row: ${reason()}`}>
-                        answers are not streamed
-                      </span>
-                    )}
-                  </Show>
-                  <span class="agent-status" classList={{ [s().agent]: true }} title={AGENT_STATUS[s().agent].title + (s().agent !== "waiting" && s().agentConnected ? " Your messages are still answered." : "")}>
-                    {AGENT_STATUS[s().agent].label}
-                  </span>
-                </>
+                <span class="agent-status" classList={{ [s().agent]: true }} title={AGENT_STATUS[s().agent].title + (s().agent !== "waiting" && s().agentConnected ? " Your messages are still answered." : "")}>
+                  {AGENT_STATUS[s().agent].label}
+                </span>
               )}
             </Show>
             <ThemePicker />
@@ -62,17 +54,12 @@ export function GrillLayout() {
         <Show when={comments.state()?.finished}>
           <div class="banner finished">
             <CircleCheckFillIcon class="finished-icon" />
-            {/* Only what is known: whether the agent took the event, and whether the server still answers. */}
-            {!serverConnected()
-              ? "Grill finished and saved. The server is closed; this page will not update any more."
-              : comments.state()?.finishTaken
-                ? "Grill finished. The agent is closing the server; this page will stop updating."
-                : "Grill finished and saved. The agent has not picked it up yet; if it does not, the server closes itself."}
+            {comments.state()?.finishTaken ? "Grill finished. The agent has it." : "Grill finished and saved. The agent has not picked it up yet. If it does not in a moment, tell it that the grill is finished."}
           </div>
         </Show>
       </div>
       <Show when={!serverConnected() && !comments.state()?.finished}>
-        <div class="banner warning">Lost the connection to the mex server. It was closed or timed out; run /mex:grill again to open it with its answers.</div>
+        <div class="banner warning">Lost the connection to the mex server. This page goes on by itself when the server is back; run /mex:grill again if it was stopped.</div>
       </Show>
       <GrillFinishDialog />
       <main class="page">

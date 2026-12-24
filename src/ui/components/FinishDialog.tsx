@@ -5,6 +5,7 @@ import { useReview } from "../review.tsx";
 import { changeItem, draftNote } from "../finalNote.ts";
 import { ThreadsInFull } from "./ThreadList.tsx";
 import { ChevronRightIcon, XmarkIcon } from "../icons.tsx";
+import { endpoint } from "../address.ts";
 
 // Module-level so that any "Finish review" button can open the one dialog
 // rendered by the layout, and a draft survives closing and reopening it.
@@ -41,7 +42,7 @@ export function FinishDialog() {
   const past = () => !review.isLatest();
   const [latest] = createResource(
     () => open() && past(),
-    async () => ((await (await fetch("/api/threads")).json()) as ThreadsState).threads,
+    async () => ((await (await fetch(endpoint("threads"))).json()) as ThreadsState).threads,
   );
   const threads = () => (past() ? latest() : comments.state()?.threads) ?? [];
   const unanswered = () => threads().filter((t) => t.messages.at(-1)?.author === "user").length;
@@ -118,7 +119,7 @@ export function FinishDialog() {
             {threads().length === 0 ? "No conversations" : threads().length === 1 ? "1 conversation" : `${threads().length} conversations`}
             {changes() === 0 ? "" : changes() === 1 ? ", 1 requested change" : `, ${changes()} requested changes`}.
             <Show when={unanswered() > 0}> {unanswered() === 1 ? "1 is" : `${unanswered()} are`} still waiting for an answer.</Show> The agent
-            gets your note and closes the server.
+            gets your note.
             <Show when={past() && review()}>{(r) => <> You are reading round {r().round.id}; this finishes the whole review, and the conversations are those of the latest round, {r().rounds.at(-1)!.id}.</>}</Show>
           </p>
           <textarea

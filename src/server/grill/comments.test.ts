@@ -231,3 +231,13 @@ test("a decision that adds much complexity carries a warning, until the decision
   while (event.type === "comment") event = await comments.wait(1_000);
   assert.equal(event.type === "finished" && event.questions?.[0].complexity, "high: needs an ACL");
 });
+
+test("a request for more questions survives a restart, taken by the agent or not", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const asked = new GrillComments(dir, { more: "asked" });
+  assert.equal((await asked.wait(50)).type, "more");
+  const taken = new GrillComments(dir, { more: "taken" });
+  assert.equal(taken.state().findingMore, "taken");
+  assert.equal((await taken.wait(50)).type, "timeout");
+  assert.equal(taken.state().findingMore, undefined);
+});

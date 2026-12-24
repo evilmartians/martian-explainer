@@ -90,7 +90,7 @@ if (!args.includes("--no-build")) execSync("pnpm run build", { cwd: ROOT, stdio:
 const mex = await serveFixture(path.join(ROOT, "fixtures/readme"), { keepThreads: true });
 // The header says "agent connected" while an agent waits for comments, as in a real review.
 const agent = new AbortController();
-fetch(`${mex.url}api/wait?timeout=600000`, { signal: agent.signal }).catch(() => {});
+fetch(`${mex.api}wait?timeout=600000`, { signal: agent.signal }).catch(() => {});
 const browser = await chromium.launch();
 try {
   for (const shot of shots) {

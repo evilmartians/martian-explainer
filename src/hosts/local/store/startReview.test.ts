@@ -4,8 +4,9 @@ import { mkdir, mkdtemp, readFile, readdir, utimes, writeFile } from "node:fs/pr
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { git } from "./git.ts";
-import { currentTarget, listRounds, loadReview, loadRound, startReview } from "./review.ts";
+import { git } from "../../../engine/git/git.ts";
+import { currentTarget, listRounds, loadReview, loadRound } from "./rounds.ts";
+import { startReview } from "./startReview.ts";
 import { THREADS_FILE } from "./threads.ts";
 
 async function project() {
@@ -56,18 +57,18 @@ test("rounds: full, then incremental since the previous snapshot, unchanged reop
 
   await writeFile(path.join(r2.dir, "aspects", "01-addressed.md"), "# Addressed\n\n![shot](media/a.png)\n\n---\n");
   const review = await loadReview(path.dirname(r2.dir), "02", { full: true });
-  assert.match(review.aspects[0].summaryHtml, /src="\/api\/media\/02\/a\.png"/, "media are served per round");
+  assert.match(review.aspects[0].summaryHtml, /src="\/api\/reviews\/uncommitted\/media\/02\/a\.png"/, "media are served per round");
   assert.deepEqual(review.rounds.map((r) => r.id), ["01", "02"]);
   assert.equal(review.fullDiff?.length, 1);
   const { newVersions } = await loadRound(path.dirname(r2.dir), "02", { full: true });
   const a = ["one", "Two", "three", "four"];
   assert.deepEqual([newVersions.diff.get("a.txt"), newVersions.fullDiff.get("a.txt")], [a, a], "the new versions read for both diffs");
   await writeFile(path.join(r1.dir, "aspects", "02-two.md"), "# Two\n\n[See](#why)\n\n---\n\n## Why\n");
-  assert.match((await loadReview(path.dirname(r1.dir), "01", {})).aspects[1].summaryHtml, /href="\/aspects\/02-two\?round=01#why"/, "a past round keeps its round in #links");
+  assert.match((await loadReview(path.dirname(r1.dir), "01", {})).aspects[1].summaryHtml, /href="\/reviews\/uncommitted\/aspects\/02-two\?round=01#why"/, "a past round keeps its round in #links");
   await writeFile(path.join(r1.dir, "aspects", "02-two.md"), "# Two\n");
   const skipped = await loadReview(path.dirname(r1.dir), "01", {});
   assert.deepEqual([skipped.aspects.map((a) => a.id), skipped.pending], [["01-one"], []], "an aspect with only its heading is written but not shown");
-  assert.match((await loadReview(path.dirname(r2.dir), "02", {})).aspects[0].summaryHtml, /src="\/api\/media\/02\/a\.png"/);
+  assert.match((await loadReview(path.dirname(r2.dir), "02", {})).aspects[0].summaryHtml, /src="\/api\/reviews\/uncommitted\/media\/02\/a\.png"/);
 
   const r3 = await startReview({ ...opts, full: true });
   assert.equal(r3.round.kind, "full");
@@ -107,6 +108,10 @@ test("reuse and clear manage the generated aspects and media of the latest round
   await startReview({ ...opts, reuse: true, clear: true });
   assert.deepEqual(await readdir(path.join(round, "aspects")), []);
   assert.deepEqual(await readdir(path.join(round, "media")), []);
+
+  // Of the review that is named, whichever was started last.
+  await startReview({ ...opts, target: "another" });
+  assert.equal((await startReview({ ...opts, reuse: true, target: path.basename(path.dirname(round)) })).dir, round);
 
   await assert.rejects(startReview({ ...opts, projectDir: await mkdtemp(path.join(tmpdir(), "mex-")), reuse: true }), /Nothing to reuse/);
 });
