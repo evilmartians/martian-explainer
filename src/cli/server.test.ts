@@ -482,4 +482,21 @@ describe("a server for each review", { concurrency: 4, timeout: 60_000 }, () => 
     assert.match(String(await refused(`?token=${token}`, { "Sec-Fetch-Site": "same-site" })), /403/);
     assert.equal(await refused(`?token=${token}`, { "Sec-Fetch-Site": "same-origin" }), "open");
   });
+
+  test("a grill finished with no agent there and run again still has its finish for the agent", async () => {
+    const p = await project();
+    const run = async () => {
+      const { code, out, err } = await p.mex(["grill", "An idea", "--name", "g", "--serve", "--no-open", "--agent", "claude"], "The idea.");
+      assert.equal(code, 0, err);
+      return out;
+    };
+    await run();
+    await p.post("grill-g/finish", { note: "Build it." });
+    assert.match(await run(), /Reopened/);
+    const event = await p.wait("grill-g");
+    assert.deepEqual([event.type, event.note], ["finished", "Build it."]);
+    // The agent has it: run again, the grill goes on.
+    await run();
+    assert.equal((await p.get("grill-g/threads")).finished, false);
+  });
 });

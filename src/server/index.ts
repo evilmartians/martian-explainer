@@ -191,7 +191,8 @@ export class ReviewServer {
 
   private async startGrill({ openedBy, ...start }: StartGrillRequest): Promise<Started<GrillStart>> {
     const result = await this.exclusive(grillTarget(start), start.fresh, () => startGrill({ ...start, projectDir: this.projectDir() }));
-    await this.open(openedBy ?? {});
+    // Saved as it was: a finish that no agent has heard of is still to be acted on, as in a review with no changes.
+    await this.open({ ...openedBy, unchanged: result.reopened });
     return { ...result, review: this.name };
   }
 
