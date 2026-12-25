@@ -94,7 +94,7 @@ Two to six parts that together cover the whole change: say in each one's lines w
 
 ### Write the aspects
 
-Write the aspects in the order `mex start` printed them, one at a time, and save each through the CLI, never by writing the file yourself:
+Write the aspects in the order `mex start` printed them, and save each through the CLI, never by writing the file yourself. **One aspect per command**: write it, run the command, and only then write the next. Never put several aspects into one command or send several of these commands at once: the reviewer reads each aspect as soon as it is saved, and none of them is saved until you have written them all.
 
 ```
 {{mex}} aspect NN --review <name> <<'EOF'
