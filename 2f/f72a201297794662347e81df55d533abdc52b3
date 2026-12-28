@@ -1,0 +1,251 @@
+src/core/types.ts
+  s_0b72f86d769d5c::t_b3f2683d8786d7 452
+  s_0b72f86d769d5c::t_b3d0cae32af015 4,281,284-287,290-295,306-307,440-451
+src/engine/http.ts
+  s_0b72f86d769d5c::t_80152729a2aa7c 4-16,18-22,42,70,72-74,76,83-87,90-94,96-97,99-100
+  s_0b72f86d769d5c::t_0f229a51862c08 17
+docs/ARCHITECTURE.md
+  s_0b72f86d769d5c::t_cf0b255fababf3 83-85,93-96
+src/core/proposal.ts
+  s_0b72f86d769d5c::t_503e0c64be6f7d 3
+src/hosts/local/server/openReview.test.ts
+  s_0b72f86d769d5c::t_0f229a51862c08 9,234
+  s_0b72f86d769d5c::t_bdbfa9ddc3d872 10-11,29-35,46,61,95,109,117,121,125,131,138,147,151,158,160-161,167-233
+docs/service/STORAGE.md
+  s_0b72f86d769d5c::t_cf0b255fababf3 1,3,5,7,17-19,25,27-28,30,33,36-39,41,45,51,53-55,57,59,63,65,69,71,73,77-79,83-84,88,90
+fixtures/readme/01/threads.json
+  s_0b72f86d769d5c::t_c732ccdfec118f 2-3,19-22,36-37,39-41
+src/engine/answerer.ts
+  s_0b72f86d769d5c::t_0141cb998fc0be 2-6,11,17,19-25,28-31,39-41,44,46,48-49,54-55,57,60-61,63-64,71,73,82-85,87-90,95,97-98,102-105,107-109,111-112,120,127,131-134,139,152-153,157,159,163-167
+  s_0b72f86d769d5c::t_0f229a51862c08 135-136
+src/engine/slices.ts
+  s_0b72f86d769d5c::t_16d3f52d0e9b55 1-2,4-7,9,11-17,21-22,24-37
+src/hosts/local/cli/index.ts
+  s_0b72f86d769d5c::t_cf0b255fababf3 80
+  s_0b72f86d769d5c::t_c732ccdfec118f 16,18,81,280,282,285-288,411
+  s_0b72f86d769d5c::t_ffd86588995b66 17,201
+  s_0b72f86d769d5c::t_0f229a51862c08 10-15,19-20,22-23,28,283-284
+src/testing/talk.ts
+  s_0b72f86d769d5c::t_66ca375d029055 1-40
+src/engine/explainer.test.ts
+  s_0b72f86d769d5c::t_75e30af7318d87 3-5,7,9-20,25,27,29,32-33,36-38,40,42,47,51,53-54,56,58,62-64,66,70-72,74-76,79-84,86,88-90,92-93
+  s_0b72f86d769d5c::t_0f229a51862c08 6
+src/core/showThread.ts
+  s_0b72f86d769d5c::t_b3d0cae32af015 1-20
+src/engine/rounds.ts
+  s_0b72f86d769d5c::t_80152729a2aa7c 159
+  s_0b72f86d769d5c::t_0141cb998fc0be 1-70,72-158,160-174
+src/hosts/local/cli/grill.ts
+  s_0b72f86d769d5c::t_c732ccdfec118f 3,66
+  s_0b72f86d769d5c::t_0f229a51862c08 4
+src/hosts/local/whereabouts.ts
+  s_0b72f86d769d5c::t_9dfdd6833a81b0 2-4,6-16
+fixtures/sample/02/threads.json
+  s_0b72f86d769d5c::t_c732ccdfec118f 2-3,19-22,34-37,55-56,71-74,82-83,99-102,114-117,131-132,134-136
+src/core/threads.ts
+  s_0b72f86d769d5c::t_b3d0cae32af015 1,6-10,91,109
+src/hosts/local/store/localStore.ts
+  s_0b72f86d769d5c::t_bc817371782b02 1,3,82
+  s_0b72f86d769d5c::t_b1cf7a4e7042f5 42,45,49-53
+  s_0b72f86d769d5c::t_c7a84120d3eb82 55
+  s_0b72f86d769d5c::t_0eff71e3984e61 81
+  s_0b72f86d769d5c::t_42c8d616840cb6 2,4-41,43-44,46-48,54,56-80,83-232
+src/testing/review.ts
+  s_0b72f86d769d5c::t_66ca375d029055 1-42
+MVP.md
+  s_0b72f86d769d5c::t_cf0b255fababf3 24,32,35-36,93,121
+src/engine/jobs.test.ts
+  s_0b72f86d769d5c::t_75e30af7318d87 3-6,16,46,51,55,62,71,84,91,93-94,104-105,115-144,146-153
+src/ui/comments.tsx
+  s_0b72f86d769d5c::t_37bb7437308825 106
+  s_0b72f86d769d5c::t_60637409350bef 8
+src/hosts/local/cli/server.test.ts
+  s_0b72f86d769d5c::t_c732ccdfec118f 12-13
+  s_0b72f86d769d5c::t_bdbfa9ddc3d872 159-172
+src/hosts/local/server/localJobs.ts
+  s_0b72f86d769d5c::t_9dfdd6833a81b0 1-129
+src/engine/git/git.ts
+  s_0b72f86d769d5c::t_42c8d616840cb6 198-209
+src/engine/boundary.test.ts
+  s_0b72f86d769d5c::t_bdbfa9ddc3d872 1,3,6-15
+src/engine/discussion.ts
+  s_0b72f86d769d5c::t_16d3f52d0e9b55 1-97
+docs/service/ARCHITECTURE.md
+  s_0b72f86d769d5c::t_cf0b255fababf3 46-58,62-63,68,72,74,76,78,80,82,105,164,170,355,357,359-364
+src/ui/components/ThreadList.tsx
+  s_0b72f86d769d5c::t_60637409350bef 10
+  s_0b72f86d769d5c::t_37bb7437308825 19
+src/ui/components/CommentThread.tsx
+  s_0b72f86d769d5c::t_37bb7437308825 41
+  s_0b72f86d769d5c::t_60637409350bef 2
+src/engine/loadedRounds.ts
+  s_0b72f86d769d5c::t_80152729a2aa7c 3-4,16,18-19,21-23,60,62-63
+fixtures/sample/01/threads.json
+  s_0b72f86d769d5c::t_c732ccdfec118f 2-3,19-22,36-37,51-54,62-63,78-81,89-90,92-94
+src/engine/host.ts
+  s_0b72f86d769d5c::t_0141cb998fc0be 96
+  s_0b72f86d769d5c::t_38259691788160 1,3,5,113,123-126,135,141-142,148-155,160-169,174-175,178-181,187-195
+src/engine/review.test.ts
+  s_0b72f86d769d5c::t_c7a84120d3eb82 1,22,36,48-49,71-72,82-83,95-96
+  s_0b72f86d769d5c::t_bdbfa9ddc3d872 2-21,23-35,37-47,50-70,73-81,84-85,90-94,97-119
+  s_0b72f86d769d5c::t_cfdc433ebde61a 86-89
+docs/service/SERVICE.md
+  s_0b72f86d769d5c::t_cf0b255fababf3 154
+e2e/slices.spec.ts
+  s_0b72f86d769d5c::t_ffd86588995b66 9,117
+src/core/grill/types.ts
+  s_0b72f86d769d5c::t_053ed82e3dcd96 71
+  s_0b72f86d769d5c::t_b3d0cae32af015 4,19-21,66-70
+src/hosts/local/server/openReview.ts
+  s_0b72f86d769d5c::t_b24d39d06f4017 3,6-9,11-12,14-18,20,24-25,28,35,47-50,54-55,57-62,64-66,70-72,75-79,82,84,88-95,97,105,108-114,122-125,127-132,134,143-152,154,159-162,164-170,172-176,179,182-209,212-213,216-219,222-225,228,235,240,242-245,253,259-262,267-268,273,278,284-286,288,292,295-297,300,304-305,309,311-313,315,317-318,321-325,327-329,331-333,336,339-389,391-402,404-406,408-418
+  s_0b72f86d769d5c::t_ffd86588995b66 10,23
+  s_0b72f86d769d5c::t_0f229a51862c08 13,27,226-227
+  s_0b72f86d769d5c::t_b1cf7a4e7042f5 19,21-22,73-74,81,83,85-87,96,98,133,135-142
+src/engine/review.ts
+  s_0b72f86d769d5c::t_42c8d616840cb6 45-46,110-113,115
+  s_0b72f86d769d5c::t_80152729a2aa7c 1-44,47-109,114,116-299
+src/hosts/local/store/rounds.ts
+  s_0b72f86d769d5c::t_42c8d616840cb6 1,4-5,14,25-27
+src/hosts/local/store/startReview.ts
+  s_0b72f86d769d5c::t_9dfdd6833a81b0 1,3,7-12,63-64,68-70,72-75,78-80,82,84-95,97-103,124-130,133-135,138-140,143-144
+src/hosts/local/store/localStore.test.ts
+  s_0b72f86d769d5c::t_bdbfa9ddc3d872 1-111
+src/core/grill/questions.ts
+  s_0b72f86d769d5c::t_b3d0cae32af015 4-5,10,12,19-20,24,38,175
+src/hosts/local/store/agentFile.ts
+  s_0b72f86d769d5c::t_42c8d616840cb6 24-26,28-30,33,37-38,40,42,45-46,49-50,54-57,62,65-66
+src/engine/change.test.ts
+  s_0b72f86d769d5c::t_16d3f52d0e9b55 20,34,37
+src/hosts/local/server/agentWatch.ts
+  s_0b72f86d769d5c::t_0f229a51862c08 8
+src/engine/grill.ts
+  s_0b72f86d769d5c::t_16d3f52d0e9b55 1-11,16,18-21,23-27,29-30,32-37,39-53,55-59,61-65,67-96,98,100-104,106-126
+src/hosts/local/user.ts
+  s_0b72f86d769d5c::t_ffd86588995b66 1-4
+src/hosts/local/agents/process.ts
+  s_0b72f86d769d5c::t_38259691788160 4,17-18
+src/hosts/local/store/save.test.ts
+  s_0b72f86d769d5c::t_570cf704d7e621 8,19
+.gitignore
+  s_0b72f86d769d5c::t_ffd86588995b66 7
+e2e/serve.ts
+  s_0b72f86d769d5c::t_ffd86588995b66 24,34
+src/engine/grill.test.ts
+  s_0b72f86d769d5c::t_570cf704d7e621 188
+  s_0b72f86d769d5c::t_66ca375d029055 3-27,34-35,39,51,53,56-57,62,66,69-70,79,86,91-92,96-97,100,102,107,113,118,129-130,133-134,140,152,155-156,160,165-166,175,178-179,181,208
+  s_0b72f86d769d5c::t_75e30af7318d87 28,31-32,42,45,85,108-109,111,162,209-210
+src/hosts/local/code/projectFiles.test.ts
+  s_0b72f86d769d5c::t_3c5eff09a1e1d0 7
+src/hosts/local/server/http.ts
+  s_0b72f86d769d5c::t_80152729a2aa7c 1-6,8,11-13,15-19,22-33
+src/hosts/local/agents/agents.ts
+  s_0b72f86d769d5c::t_80152729a2aa7c 8
+  s_0b72f86d769d5c::t_0141cb998fc0be 5
+evals/evals.ts
+  s_0b72f86d769d5c::t_16d3f52d0e9b55 330
+src/hosts/local/server/agentQueue.test.ts
+  s_0b72f86d769d5c::t_75e30af7318d87 1-47
+src/hosts/local/cli/server.ts
+  s_0b72f86d769d5c::t_0f229a51862c08 8
+  s_0b72f86d769d5c::t_c732ccdfec118f 10-11
+src/hosts/local/store/startReview.test.ts
+  s_0b72f86d769d5c::t_570cf704d7e621 8-13,15-21,49-50,131,224,514-545
+src/engine/roundContext.ts
+  s_0b72f86d769d5c::t_0141cb998fc0be 1-45
+src/hosts/local/agents/acpSession.ts
+  s_0b72f86d769d5c::t_80152729a2aa7c 136
+  s_0b72f86d769d5c::t_0141cb998fc0be 2-3
+src/core/slice.test.ts
+  s_0b72f86d769d5c::t_3c5eff09a1e1d0 15-16
+src/ui/components/FinishDialog.tsx
+  s_0b72f86d769d5c::t_37bb7437308825 49
+  s_0b72f86d769d5c::t_60637409350bef 2
+src/skills/build.test.ts
+  s_0b72f86d769d5c::t_0f229a51862c08 4
+src/hosts/local/agents/codexSession.ts
+  s_0b72f86d769d5c::t_80152729a2aa7c 53
+  s_0b72f86d769d5c::t_0141cb998fc0be 1-2
+src/engine/change.ts
+  s_0b72f86d769d5c::t_16d3f52d0e9b55 1-7,10,13,20-21,40,53-55,72-73,94,100-101,107,109,116,124-125,139
+src/hosts/local/cli/breadcrumbs.ts
+  s_0b72f86d769d5c::t_0f229a51862c08 8-9
+src/hosts/local/server/serverInfo.ts
+  s_0b72f86d769d5c::t_0f229a51862c08 3-4
+src/core/sanitize.test.ts
+  s_0b72f86d769d5c::t_570cf704d7e621 5,67-69
+src/core/urls.test.ts
+  s_0b72f86d769d5c::t_570cf704d7e621 3-5,16-21
+src/engine/slices.test.ts
+  s_0b72f86d769d5c::t_75e30af7318d87 3-9,22-27,30-38
+src/engine/answerer.test.ts
+  s_0b72f86d769d5c::t_75e30af7318d87 3,5-9,12-34,39,44-47,51-52,56,58,62-65,73-78,90-91,95,97-98,100,109,117-120,129,135,139,142-143,149,157-159
+  s_0b72f86d769d5c::t_0f229a51862c08 10
+src/hosts/local/server/watchDecisions.ts
+  s_0b72f86d769d5c::t_0f229a51862c08 3
+src/hosts/local/server/agentQueue.ts
+  s_0b72f86d769d5c::t_9dfdd6833a81b0 1-2,7-12,15-16,18-20,24,26-27,29-30,33-37,40-47,52,56,65-67,71-74,76-79,81,84-89,91,99-105,107,109-110,113-115,118,120,126
+  s_0b72f86d769d5c::t_b24d39d06f4017 21,128
+src/hosts/local/store/grill.ts
+  s_0b72f86d769d5c::t_b24d39d06f4017 77-82,84
+  s_0b72f86d769d5c::t_9dfdd6833a81b0 6-7,10,49,68-71,76,83,85,87-95
+package.json
+  s_0b72f86d769d5c::t_0f229a51862c08 19-20,22
+src/hosts/local/agents/piSession.ts
+  s_0b72f86d769d5c::t_0141cb998fc0be 1-2
+  s_0b72f86d769d5c::t_80152729a2aa7c 29
+src/engine/explainer.ts
+  s_0b72f86d769d5c::t_0141cb998fc0be 1-6,9-13,15-22,24,26-31,34-38,40-54
+src/hosts/local/server/wake.ts
+  s_0b72f86d769d5c::t_0f229a51862c08 2
+src/engine/session.ts
+  s_0b72f86d769d5c::t_38259691788160 1-29
+src/hosts/local/server/grillRoutes.ts
+  s_0b72f86d769d5c::t_0f229a51862c08 1-2
+  s_0b72f86d769d5c::t_b24d39d06f4017 3-9,12-15,18-19,34-35,37-38,44-45,48,54,58-59
+src/hosts/local/agents/claudeSession.ts
+  s_0b72f86d769d5c::t_80152729a2aa7c 36
+  s_0b72f86d769d5c::t_0141cb998fc0be 1-2
+src/engine/discussion.test.ts
+  s_0b72f86d769d5c::t_66ca375d029055 3-5,7,9-20,23-38,41-50,53-64,67-74,77-81,86-88,91,98-99,102-105,108-114
+src/hosts/local/code/localCode.ts
+  s_0b72f86d769d5c::t_42c8d616840cb6 1-76
+src/ui/components/TextComments.tsx
+  s_0b72f86d769d5c::t_9fc06cf3565671 16,446,456
+src/hosts/local/server/index.ts
+  s_0b72f86d769d5c::t_0f229a51862c08 7-11,17,22
+  s_0b72f86d769d5c::t_b1cf7a4e7042f5 13-15,19-20,46,48,67,89,152-153,156-159,162-173,192,202,210,245-246
+src/core/round.ts
+  s_0b72f86d769d5c::t_b3d0cae32af015 3,88-93,105
+src/ui/events.ts
+  s_0b72f86d769d5c::t_b1cf7a4e7042f5 11
+fixtures/grill/01/threads.json
+  s_0b72f86d769d5c::t_c732ccdfec118f 2-3,17-20,32-34,60-63,93-95
+src/engine/grillBrief.ts
+  s_0b72f86d769d5c::t_0f229a51862c08 1
+  s_0b72f86d769d5c::t_0141cb998fc0be 48-51,53-54
+src/engine/jobs.ts
+  s_0b72f86d769d5c::t_38259691788160 1-2,5,8,14-15,19,30,40-41,66-67,75,88-89,91-94,96,102-103,116,156-158,160,176-183,189
+src/hosts/local/store/breadcrumbs.test.ts
+  s_0b72f86d769d5c::t_0f229a51862c08 10
+src/hosts/local/cli/hooks.ts
+  s_0b72f86d769d5c::t_0f229a51862c08 1-3
+src/engine/slicePages.ts
+  s_0b72f86d769d5c::t_80152729a2aa7c 1-37,39-79
+  s_0b72f86d769d5c::t_42c8d616840cb6 38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2ff72a201297794662347e81df55d533abdc52b3",
+  "prompts": {},
+  "sessions": {
+    "s_0b72f86d769d5c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e4577e7-8a95-4fc1-b969-c48d13169418",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    }
+  }
+}
