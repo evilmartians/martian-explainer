@@ -478,6 +478,7 @@ code {
   background: var(--bg-subtle);
 }
 .thread-ref-header {
+  overflow-wrap: anywhere;
   font-size: 12px;
   color: var(--fg-muted);
   margin-bottom: 8px;
@@ -2505,9 +2506,17 @@ kbd + kbd {
 .diff.embedded .diff-toggle {
   display: none;
 }
+/* A long path is what gives way in the header: it breaks, and what is beside it stays on one line. */
 .diff-path {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-weight: 500;
   color: var(--fg);
+}
+.diff-header .stat,
+.diff-open,
+.file-comment {
+  white-space: nowrap;
 }
 .diff-header .stat {
   margin-left: auto;
@@ -3403,10 +3412,6 @@ body.selecting-lines * {
 @media (max-width: 1280px) {
   .diff-header {
     flex-wrap: wrap;
-  }
-  .diff-path {
-    min-width: 0;
-    overflow-wrap: anywhere;
   }
 }
 
