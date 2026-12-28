@@ -1,0 +1,25 @@
+src/hosts/local/cli/server.test.ts
+  s_0b72f86d769d5c::t_fa8ad1db84fed4 173-197
+src/hosts/local/server/index.ts
+  s_0b72f86d769d5c::t_01a5991fbb8144 10,202-203
+src/hosts/local/store/startReview.ts
+  s_0b72f86d769d5c::t_01a5991fbb8144 97-98
+src/hosts/local/server/openReview.ts
+  s_0b72f86d769d5c::t_01a5991fbb8144 67-68,77-84,130,135,175-176,193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "21ca6cb840a284fbb9300e08b300984d4018051c",
+  "prompts": {},
+  "sessions": {
+    "s_0b72f86d769d5c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e4577e7-8a95-4fc1-b969-c48d13169418",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
