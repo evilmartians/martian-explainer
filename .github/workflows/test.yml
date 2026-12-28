@@ -141,10 +141,10 @@ jobs:
           node dist/cli.js serve --review fixtures/sample --port 3729 --no-open
           node dist/cli.js serve --review fixtures/readme --port 3730 --no-open
           node dist/cli.js serve --review fixtures/grill --port 3731 --no-open
-      # The action brings its own Node 24 and Chromium. Pinned to a commit of its main
-      # branch. It waits (up to 3 s) for the network to go idle before measuring, as the
+      # The action brings its own Node 24 and Chromium. Pinned to a commit of its
+      # long-text branch. It waits (up to 3 s) for the network to go idle before measuring, as the
       # page renders only after fetching the review.
-      - uses: evilmartians/visual-lint@b17d46f6dc33afa856530a8c5d16e7b156d1d915
+      - uses: evilmartians/visual-lint@32b9928c68c7ce7a0720437d6f53d0775b88559e
         with:
           # A new kind of page (a route in src/ui/main.tsx) goes here too. An address that leads
           # nowhere is not an error, it is measured as the page that says so: rename them with the fixtures.
@@ -166,4 +166,6 @@ jobs:
             http://localhost:3730/reviews/readme/aspects/02-explain-ui-changes-and-how-to-see-them
             # grill: the questions of /mex:grill
             http://localhost:3731/reviews/grill/
+          # Every width is also tested with the file paths and URLs of the page replaced by long ones.
+          long-text: true
           fail-on-issues: false
