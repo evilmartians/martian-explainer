@@ -1,0 +1,19 @@
+.github/workflows/test.yml
+  s_eecfcc063671f7::t_65ba897892f4d1 144-145,147,169-170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "880c4c7df70a68a09bb3ffcf95f64f5524bdf603",
+  "prompts": {},
+  "sessions": {
+    "s_eecfcc063671f7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ab55b6a5-3f83-46ad-823e-74d23e3ae778",
+        "model": "unknown"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
