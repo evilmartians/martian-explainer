@@ -1,0 +1,6 @@
+{
+  "slices": [
+    { "id": "s01-the-orders-api", "title": "The orders API", "question": "How orders are listed by status and cancelled.\n@slice src/api/orders.ts" },
+    { "id": "s02-the-order-row", "title": "The order row", "question": "The status and the cancel button.\n@slice src/ui/OrderRow.tsx" }
+  ]
+}
