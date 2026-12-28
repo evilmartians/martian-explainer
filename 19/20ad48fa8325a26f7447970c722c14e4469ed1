@@ -1,0 +1,25 @@
+e2e/big-diff.spec.ts
+  s_0b72f86d769d5c::t_ef09ab77c76486 28-30
+  s_0b72f86d769d5c::t_40bff2630bdb47 101-108
+  s_0b72f86d769d5c::t_4113807f57cdc6 118
+  s_0b72f86d769d5c::t_7aa04214edcc22 1-27,31-48,62-68,70-100,109-112,115-117,119-126,128,130-131,133-138,140-144,150-157
+  s_0b72f86d769d5c::t_63f7b837b24fc9 49-61,69,113-114,127,129,132,139,145-149
+docs/service/STORAGE.md
+  s_0b72f86d769d5c::t_4113807f57cdc6 194-204
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1920ad48fa8325a26f7447970c722c14e4469ed1",
+  "prompts": {},
+  "sessions": {
+    "s_0b72f86d769d5c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e4577e7-8a95-4fc1-b969-c48d13169418",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
