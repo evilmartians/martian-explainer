@@ -1,0 +1,19 @@
+docs/service/SERVICE.md
+  s_b407d44e3c2b68::t_4c13419aaaa7eb 228-239
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "29025c2a44d489bdec710384c02126966cb8e13f",
+  "prompts": {},
+  "sessions": {
+    "s_b407d44e3c2b68": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "255dd082-147e-4c83-821b-3fb7906463d4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
