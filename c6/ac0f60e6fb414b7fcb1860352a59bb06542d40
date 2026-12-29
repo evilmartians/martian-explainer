@@ -1,0 +1,128 @@
+service/src/reviews.ts
+  s_b407d44e3c2b68::t_7ee1cdd6fd0798 1-66
+service/src/testing/postgres.ts
+  s_b407d44e3c2b68::t_0d1e0548c82c16 1-8,18-26,28-52,54-66
+  s_b407d44e3c2b68::t_09c3212a1b2a1a 9-17,27,53
+service/src/web/pages.ts
+  s_b407d44e3c2b68::t_eee992c81ff1be 1-87
+service/src/config.ts
+  s_b407d44e3c2b68::t_e9678d4d5485e4 1-70
+service/src/github/api.ts
+  s_b407d44e3c2b68::t_e9678d4d5485e4 1-152
+service/src/leaks.test.ts
+  s_b407d44e3c2b68::t_f642fa3aa16751 28
+  s_b407d44e3c2b68::t_780fa56da3e2a3 1-27,29-56
+service/src/main.ts
+  s_b407d44e3c2b68::t_eee992c81ff1be 1-33
+service/src/worker/startRound.ts
+  s_b407d44e3c2b68::t_eee992c81ff1be 8,51
+  s_b407d44e3c2b68::t_7ee1cdd6fd0798 1-7,9-50,52-74
+service/src/worker/write.ts
+  s_b407d44e3c2b68::t_eee992c81ff1be 1-98
+service/src/secrets.ts
+  s_b407d44e3c2b68::t_c4b98dbdd30d84 1-28
+service/src/jobs/texts.ts
+  s_b407d44e3c2b68::t_1140e1a815f03e 1-285
+service/src/web/access.test.ts
+  s_b407d44e3c2b68::t_84f1c2f8408317 1-80
+service/src/app.ts
+  s_b407d44e3c2b68::t_699a8572591648 100
+  s_b407d44e3c2b68::t_7ee1cdd6fd0798 1-17,19-33,35-38,40-73,81-99,101-104
+  s_b407d44e3c2b68::t_6ee9cee04d9401 18,34,39
+  s_b407d44e3c2b68::t_eee992c81ff1be 74-80
+service/pnpm-workspace.yaml
+  s_b407d44e3c2b68::t_f1a157515c4253 3-8
+service/package.json
+  s_b407d44e3c2b68::t_057bd04e82a2f3 18-24,27,29-32
+service/src/worker/worker.ts
+  s_b407d44e3c2b68::t_eee992c81ff1be 1-73
+service/src/github/finish.ts
+  s_b407d44e3c2b68::t_7ee1cdd6fd0798 1-17,19-41,44-46
+  s_b407d44e3c2b68::t_eee992c81ff1be 18,42-43
+service/src/web/openReviews.ts
+  s_b407d44e3c2b68::t_eee992c81ff1be 1-60,62-89
+  s_b407d44e3c2b68::t_4cd6355de56d84 61
+service/src/mirrors/mirror.ts
+  s_b407d44e3c2b68::t_e9678d4d5485e4 13-23,36,39-40,46,72-74
+  s_b407d44e3c2b68::t_eee992c81ff1be 56-62
+  s_b407d44e3c2b68::t_d472811dade3e9 12
+service/src/testing/fakeApi.ts
+  s_b407d44e3c2b68::t_1c4eada9ed1418 17,21-22,24-26
+  s_b407d44e3c2b68::t_477b0404bce14e 23
+service/src/github/webhooks.ts
+  s_b407d44e3c2b68::t_7ee1cdd6fd0798 1-106
+service/src/worker/worker.test.ts
+  s_b407d44e3c2b68::t_700826a550e109 34
+  s_b407d44e3c2b68::t_477b0404bce14e 13
+  s_b407d44e3c2b68::t_84f1c2f8408317 1-12,14-33,35-69
+service/src/testing/fakeGithub.ts
+  s_b407d44e3c2b68::t_1c4eada9ed1418 1-169
+service/src/agent/errors.ts
+  s_b407d44e3c2b68::t_7ee1cdd6fd0798 18-20,27
+service/src/db/schema.ts
+  s_b407d44e3c2b68::t_0d1e0548c82c16 1-2
+  s_b407d44e3c2b68::t_c4b98dbdd30d84 3-206
+service/src/github/status.ts
+  s_b407d44e3c2b68::t_7ee1cdd6fd0798 1-67
+service/src/app.test.ts
+  s_b407d44e3c2b68::t_1c4eada9ed1418 1-5,7,9-130
+  s_b407d44e3c2b68::t_84f1c2f8408317 6,8
+service/src/config.test.ts
+  s_b407d44e3c2b68::t_780fa56da3e2a3 1-36
+service/src/testing/workerProcess.ts
+  s_b407d44e3c2b68::t_780fa56da3e2a3 1-9
+service/src/jobs/queue.ts
+  s_b407d44e3c2b68::t_1140e1a815f03e 1-15,18-47,49-77,80-85,87-88,92-117,119-131,133-143
+  s_b407d44e3c2b68::t_700826a550e109 86,90-91,118,132
+  s_b407d44e3c2b68::t_7ee1cdd6fd0798 16-17,48
+  s_b407d44e3c2b68::t_6ee9cee04d9401 78-79,89
+service/src/web/server.ts
+  s_b407d44e3c2b68::t_4cd6355de56d84 77-78,81
+  s_b407d44e3c2b68::t_84f1c2f8408317 116,120,128
+  s_b407d44e3c2b68::t_eee992c81ff1be 1-76,79-80,82-115,117-119,121-127,129-331
+service/src/worker/crash.test.ts
+  s_b407d44e3c2b68::t_780fa56da3e2a3 1-39
+service/src/testing/running.ts
+  s_b407d44e3c2b68::t_780fa56da3e2a3 71-72
+  s_b407d44e3c2b68::t_477b0404bce14e 56
+  s_b407d44e3c2b68::t_1c4eada9ed1418 1-3,5-55,57-70,73-152
+  s_b407d44e3c2b68::t_84f1c2f8408317 4,153-159
+src/engine/review.ts
+  s_b407d44e3c2b68::t_1140e1a815f03e 113-114
+service/src/db/db.ts
+  s_b407d44e3c2b68::t_0d1e0548c82c16 1-2
+  s_b407d44e3c2b68::t_c4b98dbdd30d84 3-25
+service/src/db/events.ts
+  s_b407d44e3c2b68::t_c4b98dbdd30d84 1-116
+service/src/store/pgStore.test.ts
+  s_b407d44e3c2b68::t_09c3212a1b2a1a 12,22,26
+  s_b407d44e3c2b68::t_a4149737adb4e7 48-56
+  s_b407d44e3c2b68::t_0d1e0548c82c16 1-11,13-21,23-25,27-47,57-111
+src/testing/storeSuite.ts
+  s_b407d44e3c2b68::t_a4149737adb4e7 21-22,36,38,44
+service/src/auth/access.ts
+  s_b407d44e3c2b68::t_e9678d4d5485e4 1-90
+service/src/auth/people.ts
+  s_b407d44e3c2b68::t_7ee1cdd6fd0798 1-61
+service/src/store/pgStore.ts
+  s_b407d44e3c2b68::t_0d1e0548c82c16 1,8,197-198,202
+  s_b407d44e3c2b68::t_c4b98dbdd30d84 2-7,9-196,199-201,203-204
+service/pnpm-lock.yaml
+  s_b407d44e3c2b68::t_10224cfa8bbb09 172-189,191-193,197-208,228-437,442-446,453-475,479-482,487-576,580-586,590-593,602-617,628-733,736-739,746-806,809-810,816-893,899-902,905-908,912-915
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c6ac0f60e6fb414b7fcb1860352a59bb06542d40",
+  "prompts": {},
+  "sessions": {
+    "s_b407d44e3c2b68": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "255dd082-147e-4c83-821b-3fb7906463d4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
