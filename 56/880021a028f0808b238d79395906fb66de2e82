@@ -53,6 +53,8 @@ service/src/agent/errors.ts
   s_b407d44e3c2b68::t_b9f75ef93a2683 1-48
 service/pnpm-lock.yaml
   s_b407d44e3c2b68::t_d75c5a600b384d 1-260
+docs/service/STORAGE.md
+  s_b407d44e3c2b68::t_a85bfb7c50c954 115
 ---
 {
   "schema_version": "authorship/3.0.0",
