@@ -16,6 +16,9 @@ export function useGrillInfo() {
 /** The user adds a question of their own. */
 export const askQuestion = (title: string, description: string) => postJson(endpoint("grill/questions"), { title, description });
 
+/** Asks again for the explanation of a question of the user's, which could not be written. */
+export const explainAgain = (id: number) => postJson(endpoint(`grill/questions/${id}/explain`), {});
+
 /** Asks the agent to look for more questions, with the answers so far in hand. */
 export const findMoreQuestions = () => postJson(endpoint("grill/questions/more"), {});
 

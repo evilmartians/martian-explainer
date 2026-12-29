@@ -241,3 +241,53 @@ test("a request for more questions survives a restart, taken by the agent or not
   assert.equal((await taken.wait(50)).type, "timeout");
   assert.equal(taken.state().findingMore, undefined);
 });
+
+test("a question the user adds is explained like the agent's own, also after a restart; the user's words stay", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const taken: number[] = [];
+  const before = new GrillComments(dir);
+  const theirs = before.ask({ title: "A limit?" }, "agent");
+  const mine = before.ask({ title: "Who can rename?", description: "Only the owner?" }, "user");
+  const comments = new GrillComments(dir);
+  comments.explainWith((id) => taken.push(id));
+  assert.deepEqual(taken, [mine.id], "left without an explanation by the server before");
+  const next = comments.ask({ title: "And delete?" }, "user");
+  comments.ask({ title: "Sharing?" }, "agent");
+  assert.deepEqual(taken, [mine.id, next.id], "the agent's own questions come explained");
+  comments.answer(theirs.id, `Ok.\n\n@answer: 50`);
+  assert.deepEqual(comments.toExplain(mine.id).explain, { id: mine.id, title: "Who can rename?", description: "Only the owner?", status: "open" });
+  assert.equal(comments.toExplain(mine.id).others![0].answer, "50", "told how the others are now");
+
+  assert.throws(() => comments.explain(mine.id, "Why.\n\n- [hard] Admins"), /marker/);
+  assert.throws(() => comments.explain(mine.id, "# Who can rename?"), /empty/);
+  assert.throws(() => comments.explain(mine.id, "Which filters do you mean?"), /recommends nothing/);
+  comments.explain(mine.id, "# Who can rename?\n\nWhy.\n\n- [low, recommended: Follows deletion.] The owner\n- [high: Needs roles.] Admins\n\n@note 1: Partly answered");
+  const { grill } = comments.state().threads[1];
+  assert.equal(grill!.description, "Only the owner?\n\nWhy.\n\n- [low, recommended: Follows deletion.] The owner\n- [high: Needs roles.] Admins");
+  assert.equal(grill!.unexplained, undefined);
+  assert.equal(comments.agree(mine.id).grill!.answer, "The owner. Follows deletion.");
+
+  comments.finish();
+  assert.throws(() => comments.explain(next.id, "Late."), /finished/);
+  new GrillComments(dir, { finished: true }).explainWith(() => assert.fail("nobody waits for it any more"));
+});
+
+test("a question decided before it is explained gets no options, unless it is open again", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const taken: number[] = [];
+  const comments = new GrillComments(dir);
+  comments.explainWith((id) => taken.push(id));
+  const { id } = comments.ask({ title: "Who can rename?" }, "user");
+  comments.setAnswers({ [id]: "The owner" });
+  comments.explain(id, "**Recommended:** everyone");
+  assert.equal(comments.state().threads[0].grill!.description, undefined);
+  new GrillComments(dir).explainWith(() => assert.fail("it is decided"));
+  assert.deepEqual(taken, [id]);
+
+  comments.setAnswers({ [id]: "" });
+  assert.deepEqual(taken, [id, id], "open again");
+  comments.explain(id, "**Recommended:** everyone");
+  assert.equal(comments.state().threads[0].grill!.description, "**Recommended:** everyone");
+  comments.reopen(id);
+  assert.deepEqual(taken, [id, id], "explained once");
+});

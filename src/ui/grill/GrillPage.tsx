@@ -5,7 +5,7 @@ import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
 import { CommentThread } from "../components/CommentThread.tsx";
 import { CheckIcon, ChevronRightIcon, PlusIcon, XmarkIcon } from "../icons.tsx";
-import { agree, askQuestion, findMoreQuestions, reopen, useGrillInfo } from "./api.ts";
+import { agree, askQuestion, explainAgain, findMoreQuestions, reopen, useGrillInfo } from "./api.ts";
 import "./grill.css";
 
 /**
@@ -16,7 +16,8 @@ import "./grill.css";
  * block, and may add the questions the answer opens to the end of the list.
  * The chat stays, so an answer can be changed by saying so. A question can
  * also be answered in one click with "Accept recommendation", which takes the agent's
- * recommendation, and the user can add questions of their own. An answer
+ * recommendation, and the user can add questions of their own, which the
+ * agent then gives an explanation, options and a recommendation too. An answer
  * may make other questions irrelevant: those are labelled, say why, and move
  * to the end of the list, where "Take up again" brings one back. An answer
  * may also leave a note on a question it bears on: what it means for it. A
@@ -119,6 +120,8 @@ function Question(props: { thread: GrillThread; number: number; open: boolean; o
   const t = () => props.thread;
   const status = () => grillStatus(t());
   const said = () => t().messages.length;
+  /** Of a question the user added: its explanation is being written, or could not be. None comes once finished, or for a question that is decided or irrelevant. */
+  const explaining = () => (comments.state()?.finished || status() !== "open" ? undefined : comments.state()?.explaining?.[t().id]);
   return (
     <article class="grill-question" classList={{ [status()]: true }} data-question={t().id}>
       <header class="grill-question-head">
@@ -127,6 +130,22 @@ function Question(props: { thread: GrillThread; number: number; open: boolean; o
         <Show when={STATUS_LABEL[status()]}>{(label) => <span class="badge grill-question-status">{label()}</span>}</Show>
       </header>
       <Show when={t().grill.descriptionHtml}>{(html) => <div class="prose grill-question-description" innerHTML={html()} />}</Show>
+      <Show when={explaining()}>
+        {(job) => (
+          <p class="grill-question-explaining" role="status">
+            <Show when={job().error} fallback={<span class="thinking">Agent is writing an explanation and options…</span>}>
+              {(reason) => (
+                <span class="answer-failed">
+                  Not explained: {reason()}{" "}
+                  <button type="button" class="button" onClick={() => void explainAgain(t().id).catch(() => {})}>
+                    Retry
+                  </button>
+                </span>
+              )}
+            </Show>
+          </p>
+        )}
+      </Show>
       <Show when={status() !== "irrelevant" && t().grill.context?.length}>
         <ul class="grill-question-context">
           <For each={t().grill.context}>
@@ -217,7 +236,7 @@ function Question(props: { thread: GrillThread; number: number; open: boolean; o
   );
 }
 
-/** "Add a question", which opens a small form: the question in a line, and optionally more about it. */
+/** "Add a question", which opens a small form: the question in a line, and optionally more about it. The agent adds the explanation and the options. */
 function AddQuestion() {
   const comments = useComments();
   const [adding, setAdding] = createSignal(false);

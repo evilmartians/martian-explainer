@@ -185,6 +185,13 @@
   margin-top: 6px;
   color: var(--fg-muted);
 }
+/* Where the explanation of a question the user added comes. */
+.grill-question-explaining {
+  margin: 8px 0 0 24px;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--fg-muted);
+}
 .grill-question-description > :last-child {
   margin-bottom: 0;
 }
