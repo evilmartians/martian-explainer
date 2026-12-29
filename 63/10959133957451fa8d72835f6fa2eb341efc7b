@@ -1,0 +1,53 @@
+e2e/grill.spec.ts
+  s_dec0c6960cb27a::t_d32b3e487dce6e 2,177-188,190-203
+  s_dec0c6960cb27a::t_7171be818daf2e 189
+  s_dec0c6960cb27a::t_5ad4bc9cbfd0cc 204
+src/server/grill/comments.test.ts
+  s_dec0c6960cb27a::t_d32b3e487dce6e 244-262,265-272,293
+  s_dec0c6960cb27a::t_c4aae8ddded726 263-264,273-292
+e2e/fake-agent/claude
+  s_dec0c6960cb27a::t_d1d578d1963c3a 35-44
+src/engine/jobs.ts
+  s_dec0c6960cb27a::t_d1d578d1963c3a 3-4,12
+src/server/answerer.ts
+  s_dec0c6960cb27a::t_d1d578d1963c3a 5,70,74,83-87,91,110,114
+src/ui/grill/grill.css
+  s_dec0c6960cb27a::t_d1d578d1963c3a 188-194
+src/server/grill/routes.ts
+  s_dec0c6960cb27a::t_d1d578d1963c3a 15-16,27,32,53,55-58
+src/core/grill/types.ts
+  s_dec0c6960cb27a::t_d1d578d1963c3a 34-38,115-116
+src/server/openReview.ts
+  s_dec0c6960cb27a::t_d1d578d1963c3a 28,51-52,202,212-213,284,334-337,425,509-510
+src/server/grill/explain.ts
+  s_dec0c6960cb27a::t_d1d578d1963c3a 1-20
+src/server/grill/brief.ts
+  s_dec0c6960cb27a::t_d1d578d1963c3a 46-55
+src/server/grill/comments.ts
+  s_dec0c6960cb27a::t_d1d578d1963c3a 2,22-23,66-69,72-75,88-98,102-104,113,115,117-119,121-123
+  s_dec0c6960cb27a::t_ff13eb491e2f95 24-25,49,70-71,76-87,99-101,105-112,114,116,120
+  s_dec0c6960cb27a::t_3abc10e399f3d3 124
+src/ui/grill/GrillPage.tsx
+  s_dec0c6960cb27a::t_d1d578d1963c3a 8,19-20,133-148,239
+  s_dec0c6960cb27a::t_ff13eb491e2f95 123-124
+docs/ARCHITECTURE.md
+  s_dec0c6960cb27a::t_d1d578d1963c3a 71,83,90,93
+src/ui/grill/api.ts
+  s_dec0c6960cb27a::t_d1d578d1963c3a 19-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6310959133957451fa8d72835f6fa2eb341efc7b",
+  "prompts": {},
+  "sessions": {
+    "s_dec0c6960cb27a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "da3f44e9-df41-4196-82e9-28fec57b4f0c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
