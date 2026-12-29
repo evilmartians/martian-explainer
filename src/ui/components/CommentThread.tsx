@@ -1,7 +1,7 @@
 import { For, Show, createEffect, createSignal, on } from "solid-js";
-import type { Thread } from "../../core/types.ts";
+import type { RequestedChange, Thread } from "../../core/types.ts";
 import { useComments } from "../comments.tsx";
-import { CheckIcon } from "../icons.tsx";
+import { CheckIcon, ChevronRightIcon } from "../icons.tsx";
 
 // A passage selected inside a thread, waiting to be quoted in its reply box.
 const [quoted, setQuoted] = createSignal<{ threadId: number; quote: string } | null>(null);
@@ -24,8 +24,9 @@ export interface FirstComment {
 /**
  * One GitHub-style thread: messages, a pending marker, and a reply box that
  * is always there, so a conversation goes on without opening it each time.
- * A thread that asks for changes to the code lists them after its messages:
- * that is what the draft of the final review note gets (`Thread.changes`).
+ * A thread that asks for changes to the code lists them after its messages,
+ * folded to one line above the reply box: that is what the draft of the final
+ * review note gets (`Thread.changes`).
  * Without a `thread` it is a comment being written: the box alone, which
  * starts the thread with `first` and stays, with its focus, as the reply box
  * of that thread once `thread` is set.
@@ -53,7 +54,7 @@ export function CommentThread(props: { thread: Thread | undefined; first?: First
   // Keep the latest message in view when the list scrolls: on open, as new messages arrive and as an answer grows.
   let messages: HTMLDivElement | undefined;
   createEffect(
-    on([() => props.thread?.messages.length, waiting, () => draft()?.html, () => props.thread?.changes], () => {
+    on([() => props.thread?.messages.length, waiting, () => draft()?.html], () => {
       if (messages) messages.scrollTop = messages.scrollHeight;
     }),
   );
@@ -79,21 +80,7 @@ export function CommentThread(props: { thread: Thread | undefined; first?: First
             </div>
           )}
         </Show>
-        <Show when={props.thread?.changes}>
-          {(changes) => (
-            <div class="message noted">
-              <div class="message-author">
-                <CheckIcon />
-                {changes().length === 1 ? "Requested change" : "Requested changes"}
-              </div>
-              <Show when={changes().length > 1} fallback={changes()[0].text}>
-                <ul>
-                  <For each={changes()}>{(c) => <li>{c.text}</li>}</For>
-                </ul>
-              </Show>
-            </div>
-          )}
-        </Show>
+        <Show when={readOnly() && props.thread?.changes}>{(changes) => <RequestedChanges changes={changes()} />}</Show>
         <Show when={waiting() && !draft()}>
           <div class="message pending">
             <Show when={!readOnly()} fallback={<span>Not answered.</span>}>
@@ -116,6 +103,8 @@ export function CommentThread(props: { thread: Thread | undefined; first?: First
         </Show>
       </div>
       <Show when={!readOnly()}>
+        {/* Out of the scrolling messages and folded to a line: a long list would push the latest message out of view. */}
+        <Show when={props.thread?.changes}>{(changes) => <RequestedChanges changes={changes()} folds />}</Show>
         {/* The next message can be typed while the agent answers, but is sent only after the answer, or when there will be none. With no agent listening nothing is being answered, so more can be added. */}
         <CommentComposer
           placeholder={props.thread ? (props.invite && props.thread.messages.length === 0 ? props.invite : "Reply…") : props.first?.placeholder}
@@ -132,6 +121,41 @@ export function CommentThread(props: { thread: Thread | undefined; first?: First
           onSubmit={(text) => (props.thread ? comments.reply(props.thread.id, text) : props.first!.start(text))}
           onCancel={() => props.first?.cancel()}
         />
+      </Show>
+    </div>
+  );
+}
+
+/** The changes a thread asks for. With `folds`, one line with the start of the first change until it is clicked; otherwise in full. */
+function RequestedChanges(props: { changes: RequestedChange[]; folds?: boolean }) {
+  const [open, setOpen] = createSignal(false);
+  const label = () => (props.changes.length === 1 ? "Requested change" : `${props.changes.length} requested changes`);
+  return (
+    <div class="message noted" classList={{ folds: props.folds }}>
+      <Show
+        when={props.folds}
+        fallback={
+          <div class="message-author">
+            <CheckIcon />
+            {label()}
+          </div>
+        }
+      >
+        <button type="button" class="message-author noted-head" aria-expanded={open()} onClick={() => setOpen(!open())}>
+          <CheckIcon />
+          <span class="noted-label">{label()}</span>
+          <span class="noted-preview">{open() ? "" : props.changes[0].text}</span>
+          <ChevronRightIcon class="chevron" />
+        </button>
+      </Show>
+      <Show when={!props.folds || open()}>
+        <div class="noted-body">
+          <Show when={props.changes.length > 1} fallback={props.changes[0].text}>
+            <ul>
+              <For each={props.changes}>{(c) => <li>{c.text}</li>}</For>
+            </ul>
+          </Show>
+        </div>
       </Show>
     </div>
   );

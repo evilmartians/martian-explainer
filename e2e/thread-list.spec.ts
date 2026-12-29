@@ -140,6 +140,35 @@ test("Finish review drafts the note from the changes asked for in the conversati
   await expect(note).toHaveValue(`Good to merge after this:\n\n${item}\n- Rename it to \`OrdersTableRow\`. ${where}\n`);
 });
 
+test("requested changes are folded to a line above the reply box, clear of the latest message", async ({ page, mex }) => {
+  await page.goto(mex.url);
+  const quote = (await page.locator(".aspect-card").first().locator(".prose p").first().innerText()).slice(0, 30).trim();
+  await comment(mex, { kind: "text", aspect: await aspectId(mex), quote }, "Rework all of this.");
+  const [{ id }] = await mex.threads();
+  const changes = Array.from({ length: 12 }, (_, i) => `@change: Change number ${i + 1}: ${"rework the query and its callers ".repeat(6)}`);
+  const text = `${"A paragraph of the answer.\n\n".repeat(20)}The last words.\n\n${changes.join("\n")}`;
+  const res = await fetch(`${mex.api}threads/${id}/answer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+  expect(res.ok).toBe(true);
+
+  const card = thread(page, id);
+  const head = card.getByRole("button", { name: /12 requested changes/ });
+  await expect(head).toHaveAttribute("aria-expanded", "false");
+  expect((await card.locator(".noted").boundingBox())!.height).toBeLessThan(40);
+  // The messages are scrolled to the end of the answer, not to the changes.
+  await card.scrollIntoViewIfNeeded();
+  await expect(card.getByText("The last words.")).toBeInViewport();
+  await expect(card.locator(".noted-body")).toHaveCount(0);
+
+  // Opened, the list scrolls in itself, and the reply box is still there to type in.
+  await head.click();
+  await expect(card.locator(".noted-body li")).toHaveCount(12);
+  expect((await card.locator(".noted-body").boundingBox())!.height).toBeLessThanOrEqual(200);
+  await card.locator("textarea").fill("And one more thing");
+  await head.click();
+  await expect(card.locator(".noted-body")).toHaveCount(0);
+  await expect(card.locator("textarea")).toHaveValue("And one more thing");
+});
+
 test("a past round has Finish review too, with the conversations of the latest round", async ({ page, mex }) => {
   await comment(mex, { kind: "line", file: "src/api/orders.ts", side: "new", line: 24 }, "Why a doc comment here?");
   await page.goto(`${mex.url}?round=01`);

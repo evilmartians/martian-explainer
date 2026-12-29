@@ -1433,6 +1433,47 @@ button.margin-card-head {
   margin: 0;
   padding-left: 18px;
 }
+/* Above a reply box the block is one line, a button that opens the list; the list scrolls once it is long, so
+   the messages and the reply box stay in reach. The button fills the block, which gives it its padding. */
+.message.noted.folds {
+  padding: 0;
+}
+.message.noted .noted-head {
+  width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.noted-head svg,
+.noted-label {
+  flex: none;
+}
+.noted-preview {
+  flex: 1;
+  min-width: 0;
+  margin-left: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 400;
+  color: var(--fg-muted);
+}
+.noted-head .chevron {
+  transition: transform 150ms var(--ease-out);
+}
+.noted-head[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
+}
+.folds .noted-body {
+  max-height: 200px;
+  overflow-y: auto;
+  padding: 0 12px 8px;
+}
 .composer {
   padding: 12px;
 }
@@ -1588,6 +1629,15 @@ button.inline-card-head {
   padding: 8px;
   border-radius: var(--radius);
   font-size: inherit;
+}
+.inline-card .message.noted.folds {
+  padding: 0;
+}
+.inline-card .message.noted .noted-head {
+  padding: 8px;
+}
+.inline-card .folds .noted-body {
+  padding: 0 8px 8px;
 }
 .inline-card .composer {
   padding: 4px;
