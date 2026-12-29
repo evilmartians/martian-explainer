@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { loadDecisions } from "../hosts/local/store/decisions.ts";
 import type { CommentEvent } from "../core/types.ts";
-import type { JobRunner, Progress } from "../engine/jobs.ts";
+import type { JobRunner, JobSpec, Progress } from "../engine/jobs.ts";
 import type { Comments } from "./comments.ts";
 import { SLICES_DIR } from "../core/slice.ts";
 import { SILENCE_TIMEOUT_MS, askOrHang, type AgentSession, type OpenSession } from "./session.ts";
@@ -67,11 +67,11 @@ export class Answerer {
   /** The comments of `round` are answered here from now on. */
   attach(comments: Comments, round: string) {
     comments.answerWith((event) => {
-      this.opts.jobs.start({
+      this.run({
         kind: "answer",
         round,
         subject: String(event.id),
-        write: (progress, signal) => this.write(comments, round, event, progress, signal),
+        message: () => this.brief.question(this.opts.reviewDir, round, comments.current(event)),
         accept: (text) => {
           if (!text.trim()) throw new Error("the answer is empty");
           comments.answer(event.id, text.trim());
@@ -80,10 +80,15 @@ export class Answerer {
     });
   }
 
+  /** Has a session reply to a message, as a job. `message` is asked for when its turn comes, so that it tells how things are then. */
+  run({ message, ...job }: Omit<JobSpec, "write"> & { message: () => Promise<string> }) {
+    this.opts.jobs.start({ ...job, write: (progress, signal) => this.write(job.round, message, progress, signal) });
+  }
+
   /** Gets a session ready for `round`, so that the first comment does not wait for it. */
   warm(round: string) {
     // One that answers now is ready after that.
-    if (this.warming || this.opts.jobs.working("answer")) return;
+    if (this.warming || this.opts.jobs.working("answer") || this.opts.jobs.working("question")) return;
     this.warming = this.take(round, this.stopping.signal)
       .then((session) => this.giveBack(session))
       // The first comment tries again, and says why when it cannot be answered.
@@ -102,12 +107,11 @@ export class Answerer {
     for (const { agent } of this.idle.splice(0)) agent.stop();
   }
 
-  private async write(comments: Comments, round: string, event: CommentEvent, progress: Progress, signal: AbortSignal): Promise<string> {
+  private async write(round: string, message: () => Promise<string>, progress: Progress, signal: AbortSignal): Promise<string> {
     await this.warming;
     const session = await this.take(round, signal);
     try {
-      const question = await this.brief.question(this.opts.reviewDir, round, comments.current(event));
-      const reply = await this.turn(session.agent, question, signal, progress);
+      const reply = await this.turn(session.agent, await message(), signal, progress);
       this.giveBack(session);
       return reply;
     } catch (err) {

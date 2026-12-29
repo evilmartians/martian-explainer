@@ -25,6 +25,7 @@ import { Comments, HttpError } from "./comments.ts";
 import { Explainer } from "./explainer.ts";
 import { GRILL_BRIEF } from "./grill/brief.ts";
 import { GrillComments } from "./grill/comments.ts";
+import { explainQuestions } from "./grill/explain.ts";
 import { grillRoute } from "./grill/routes.ts";
 import { json, readJson, requireText, serveMedia } from "./http.ts";
 import { SavedState, type OpenedBy, type ReviewState } from "../hosts/local/store/reviewState.ts";
@@ -47,7 +48,8 @@ const ANSWERS_AT_ONCE = 3;
 const WAKE_HOLDS_MS = 12 * 60 * 60_000;
 /** What was not written yet when the review was finished says this instead of waiting for ever. */
 const STOPPED = "The review was finished before this was written.";
-const SESSION_LOGS = { answer: path.join(tmpdir(), `mex-answerer-${process.pid}.log`), slice: path.join(tmpdir(), `mex-explainer-${process.pid}.log`) };
+const ANSWERER_LOG = path.join(tmpdir(), `mex-answerer-${process.pid}.log`);
+const SESSION_LOGS = { answer: ANSWERER_LOG, question: ANSWERER_LOG, slice: path.join(tmpdir(), `mex-explainer-${process.pid}.log`) };
 
 /** The route of the rounds' media. */
 const MEDIA = "/media/";
@@ -197,7 +199,7 @@ export class OpenReview {
   private newJobs(): JobRunner {
     return new JobRunner({
       // An answer in a grill may change what the other questions are about: they are answered one by one.
-      limits: { answer: this.grill ? 1 : ANSWERS_AT_ONCE },
+      limits: { answer: this.grill ? 1 : ANSWERS_AT_ONCE, question: ANSWERS_AT_ONCE },
       onChange: (job) => {
         if (this.closing.signal.aborted) return;
         if (job.kind === "slice") {
@@ -207,7 +209,8 @@ export class OpenReview {
           }, SLICE_DRAFT_INTERVAL_MS);
           return;
         }
-        this.comments.get(job.round)?.progress(Number(job.subject), job.status === "failed" ? null : job);
+        // The explanation of a question is shown when it is whole.
+        if (job.kind === "answer") this.comments.get(job.round)?.progress(Number(job.subject), job.status === "failed" ? null : job);
         if (job.status !== "running") this.updates.broadcast("threads", {});
       },
       onError: (job, err) => {
@@ -278,6 +281,7 @@ export class OpenReview {
     if (listRounds(this.dir).length > 0 && this.live().agentWaiting()) return "the agent is waiting for comments";
     if (this.wakes() && Date.now() - this.saved.get().wake!.at < WAKE_HOLDS_MS) return "the agent is woken when there is something for it";
     if (this.answerer && (this.answerer.working() || this.jobs.working("answer"))) return "a comment is being answered";
+    if (this.jobs.working("question")) return "a question is being explained";
     if (this.jobs.working("slice")) return "a slice is being written";
   }
 
@@ -327,7 +331,10 @@ export class OpenReview {
       });
       c.onUnheard(() => void this.wakeAgent());
       c.onDraft((draft) => this.updates.broadcast("draft", { ...draft, round } satisfies InRound<Draft>));
-      if (round === this.latest()) this.answerer?.attach(c, round);
+      if (round === this.latest() && this.answerer) {
+        this.answerer.attach(c, round);
+        if (c instanceof GrillComments) explainQuestions(this.answerer, c, round);
+      }
     }
     return c;
   }
@@ -415,7 +422,7 @@ export class OpenReview {
     if (pathname.startsWith("/grill")) {
       const grilled = this.live();
       if (!(grilled instanceof GrillComments)) throw new HttpError(400, "not a grill: one is started with `mex grill`");
-      const result = await grillRoute(route, () => readJson(req), { comments: grilled, roundDir: path.join(this.dir, this.latest()), agentWorks: () => this.agent.work() });
+      const result = await grillRoute(route, () => readJson(req), { comments: grilled, roundDir: path.join(this.dir, this.latest()), agentWorks: () => this.agent.work(), retryExplanation: (id) => !!this.jobs.retry({ kind: "question", round: this.latest(), subject: String(id) }) });
       if (result !== undefined) return json(res, result);
     }
     if (route === "GET /review") return json(res, await this.target.get(this.roundParam(url), full));
@@ -499,7 +506,8 @@ export class OpenReview {
       const readOnly = round !== this.latest();
       // `finished` is about the review, not the round asked for: it is finished from any round, and a past round's own flag is history.
       const failed = this.jobs.list("answer", round).flatMap((j) => (j.status === "failed" ? [[j.subject, j.error]] : []));
-      return json(res, { ...own, ...(failed.length > 0 ? { failed: Object.fromEntries(failed) } : {}), round, agentConnected: this.live().agentConnected() || this.wakes(), agent: this.agentState(), finishTaken: !!this.saved.get().finished?.taken, finished: this.live().state().finished, readOnly } satisfies ThreadsState);
+      const explaining = this.jobs.list("question", round).map((j) => [j.subject, j.status === "failed" ? { error: j.error } : {}]);
+      return json(res, { ...own, ...(explaining.length > 0 ? { explaining: Object.fromEntries(explaining) } : {}), ...(failed.length > 0 ? { failed: Object.fromEntries(failed) } : {}), round, agentConnected: this.live().agentConnected() || this.wakes(), agent: this.agentState(), finishTaken: !!this.saved.get().finished?.taken, finished: this.live().state().finished, readOnly } satisfies ThreadsState);
     }
     if (route === "POST /threads") {
       const body = await readJson<{ anchor: unknown; text: string }>(req);

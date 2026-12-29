@@ -12,6 +12,8 @@ export interface GrillContext {
   roundDir: string;
   /** The agent in the terminal is at work: it has just added a question. */
   agentWorks: () => void;
+  /** Has the explanation of a question written again, after it failed; false when there is none to write. */
+  retryExplanation: (threadId: number) => boolean;
 }
 
 /**
@@ -22,11 +24,12 @@ export interface GrillContext {
  *   GET  /grill                        the idea (`GrillInfo`)
  *   POST /grill/questions              a new question: the agent's (`mex question`) or the user's own
  *   POST /grill/questions/more         "Find more questions"
+ *   POST /grill/questions/<id>/explain "Retry" on a question of the user's whose explanation could not be written
  *   POST /grill/questions/<id>/agree   "Accept recommendation": the recommendation is the answer
  *   POST /grill/questions/<id>/reopen  "Take up again"
  *   POST /grill/answers                the answers edited in the "Finish" dialog, before `/finish`
  */
-export async function grillRoute(route: string, body: () => Promise<Record<string, unknown>>, { comments, roundDir, agentWorks }: GrillContext): Promise<unknown | undefined> {
+export async function grillRoute(route: string, body: () => Promise<Record<string, unknown>>, { comments, roundDir, agentWorks, retryExplanation }: GrillContext): Promise<unknown | undefined> {
   if (route === "GET /grill") {
     const file = path.join(roundDir, IDEA_FILE);
     return { ideaHtml: existsSync(file) ? renderMarkdown(readFileSync(file, "utf8")) : "" } satisfies GrillInfo;
@@ -47,8 +50,12 @@ export async function grillRoute(route: string, body: () => Promise<Record<strin
     comments.setAnswers(Object.fromEntries(edited));
     return { ok: true };
   }
-  const question = route.match(/^POST \/grill\/questions\/(\d+)\/(agree|reopen)$/);
+  const question = route.match(/^POST \/grill\/questions\/(\d+)\/(agree|reopen|explain)$/);
   if (question?.[2] === "agree") return comments.agree(Number(question[1]));
+  if (question?.[2] === "explain") {
+    if (!retryExplanation(Number(question[1]))) throw new HttpError(404, "nothing to explain again for this question");
+    return { ok: true };
+  }
   if (question) return comments.reopen(Number(question[1]));
   return undefined;
 }

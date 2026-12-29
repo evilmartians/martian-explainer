@@ -1,5 +1,5 @@
 import { renderInline } from "../../core/aspect.ts";
-import { commentInfo, grillQuestions, grillStatus, recommendationOf, summarize, type NewGrillQuestion } from "../../core/grill/questions.ts";
+import { commentInfo, grillQuestions, grillStatus, parseQuestion, recommendationOf, summarize, type NewGrillQuestion } from "../../core/grill/questions.ts";
 import { renderDescription } from "../../core/grill/render.ts";
 import { hideGrillNotes, splitGrillNotes } from "../../core/grill/notes.ts";
 import type { GrillQuestion, GrillThread } from "../../core/grill/types.ts";
@@ -19,6 +19,10 @@ export const AGREED = "I agree with the recommendation.";
 export class GrillComments extends Comments {
   /** "Find more questions": `asked` until a `mex wait` takes the event, `taken` until the agent's next `mex wait`, which means it is done looking. */
   private more: "asked" | "taken" | undefined;
+  /** Who explains the questions the user adds (`explainWith`). */
+  private explainer: ((threadId: number) => void) | null = null;
+  /** The questions that are with the explainer: being explained, or it failed and can be retried. */
+  private explaining = new Set<number>();
 
   /** `more`: how far "Find more questions" was when an earlier server stopped. */
   constructor(roundDir: string, opts: { finished?: boolean; more?: "asked" | "taken" } = {}) {
@@ -42,6 +46,7 @@ export class GrillComments extends Comments {
   ask(question: NewGrillQuestion, by: GrillQuestion["by"]): Thread {
     this.unfinished();
     const thread = this.addQuestion(question, by);
+    if (by === "user") thread.grill!.unexplained = true;
     this.save();
     this.changed();
     return thread;
@@ -56,6 +61,65 @@ export class GrillComments extends Comments {
     };
     this.threads.push(thread);
     return thread;
+  }
+
+  /**
+   * From now on the questions the user adds go to `take`, which has them
+   * explained, the ones an earlier server left unexplained first. With nobody
+   * to take them (no agent runs the discussions) they stay as the user wrote them.
+   * Options are of no use to a question that is decided or irrelevant: it is
+   * explained only if it is open again.
+   */
+  explainWith(take: (threadId: number) => void) {
+    this.explainer = take;
+    this.changed();
+  }
+
+  /** After any change: it may have added a question to explain, or opened one again. */
+  protected override changed() {
+    if (this.explainer && !this.state().finished) {
+      for (const thread of grillQuestions(this.threads)) {
+        if (!thread.grill.unexplained || grillStatus(thread) !== "open" || this.explaining.has(thread.id)) continue;
+        this.explaining.add(thread.id);
+        this.explainer(thread.id);
+      }
+    }
+    super.changed();
+  }
+
+  /** What the one who explains a question is told: the question and the others, as they are now. */
+  toExplain(threadId: number) {
+    const { question, others } = commentInfo(this.threads, threadId);
+    return { explain: { id: threadId, title: this.question(threadId).anchor.title, ...question }, others };
+  }
+
+  /**
+   * The explanation of a question the user added, written like the text of
+   * `mex question`; what the user wrote stays, above it. Throws when the
+   * options are not marked right, as `mex question` does, and when nothing is
+   * recommended: the reply is then no explanation (a question back, say).
+   * Dropped when the question was decided meanwhile.
+   */
+  explain(threadId: number, text: string) {
+    this.unfinished();
+    const thread = this.question(threadId);
+    const { anchor, grill } = thread;
+    if (grillStatus(thread) !== "open") {
+      this.explaining.delete(threadId);
+      return this.changed();
+    }
+    // The session also writes the chats, whose replies end with lines of notes: here they are not to be shown.
+    const written = splitGrillNotes(text).text.trim();
+    // The title is the user's: one written above the explanation is dropped.
+    const { description } = parseQuestion(`# ${anchor.title}\n${written.replace(/^#\s.*(?:\n|$)/, "")}`);
+    if (!description) throw new Error("the explanation is empty");
+    if (!recommendationOf(description)) throw new Error("the explanation recommends nothing");
+    grill.description = [grill.description, description].filter(Boolean).join("\n\n");
+    grill.descriptionHtml = renderDescription(grill.description);
+    delete grill.unexplained;
+    this.explaining.delete(threadId);
+    this.save();
+    this.changed();
   }
 
   /**

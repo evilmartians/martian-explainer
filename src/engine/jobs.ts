@@ -1,7 +1,7 @@
 /**
  * The texts somebody has to write for a review, and how far each is. A job is
- * a slice or an answer (an aspect too, once a host writes them itself); all
- * have one life:
+ * a slice, an answer, or the explanation of a question the user added to a
+ * grill (an aspect too, once a host writes them itself); all have one life:
  *
  *   queued -> running -> accepted (saved, and not a job any more)
  *                 `----> failed -> queued again with `retry`
@@ -9,7 +9,7 @@
  * What is missing is known from what is saved, so a job is only in memory:
  * whoever starts the runner again starts the jobs again.
  */
-export type JobKind = "slice" | "answer";
+export type JobKind = "slice" | "answer" | "question";
 
 export interface Job {
   kind: JobKind;

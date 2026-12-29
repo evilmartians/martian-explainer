@@ -31,6 +31,11 @@ export interface GrillQuestion {
   descriptionHtml?: string;
   /** Who asked: the agent (at the start, or as a follow-up of an answer) or the user. */
   by: "agent" | "user";
+  /**
+   * The user added it, and the agent has not written its explanation, options
+   * and recommendation yet; they go into `description`, after the user's words.
+   */
+  unexplained?: true;
   /** The user's decision, as an instruction that stands on its own. */
   answer?: string;
   /** `answer` rendered as inline markdown; filled in by the server. */
@@ -107,6 +112,8 @@ export interface GrillMoreEvent {
 export interface GrillThreadsInfo {
   /** The user asked for more questions and the agent has not come back from looking for them: `asked` until it takes the request, then `taken`. */
   findingMore?: "asked" | "taken";
+  /** The questions of the user whose explanation is being written, by thread id; with the reason for one that failed, until it is asked for again (`grill/questions/<id>/explain`). */
+  explaining?: Record<number, { error?: string }>;
 }
 
 /** `GET /api/grill` */

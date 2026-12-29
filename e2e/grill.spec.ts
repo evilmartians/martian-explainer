@@ -1,5 +1,5 @@
 import { test as base, expect } from "@playwright/test";
-import { readFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { AgentEvent, Thread } from "../src/core/types.ts";
 import { ROOT, serveFixture, type Served } from "./serve.ts";
@@ -173,4 +173,32 @@ test("with the reply box of one chat focused, one click opens the chat of a ques
   const box = (await below.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page.locator(".grill-question").nth(4).locator(".grill-question-chat")).toBeVisible();
+});
+
+test("a question the user adds gets an explanation, options and a recommendation from the agent", async ({ page }) => {
+  const grill = await serveFixture(path.join(ROOT, "fixtures/grill"), { agent: true, project: true });
+  const [broken, hold] = ["broken", "hold"].map((name) => path.join(grill.dir, "../../..", name));
+  try {
+    await writeFile(broken, "");
+    await page.goto(grill.url);
+    await page.getByRole("button", { name: "Add a question" }).click();
+    await page.getByLabel("Your question").fill("Who can rename a filter?");
+    await page.getByLabel("More about it").fill("Think of the support team.");
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    const mine = page.locator(".grill-question", { hasText: "Who can rename a filter?" });
+    await expect(mine.locator(".answer-failed")).toContainText(/Not explained: .*Not logged in/);
+
+    await writeFile(hold, "");
+    await rm(broken);
+    await mine.getByRole("button", { name: "Retry" }).click();
+    await expect(mine.getByRole("status")).toHaveText("Agent is writing an explanation and options…");
+    await rm(hold);
+    await expect(mine.locator(".grill-question-description")).toContainText("Think of the support team.");
+    await expect(mine.locator(".grill-question-description li")).toHaveText([/^Only its owner\s+Recommended/, /^Admins too High complexity/]);
+    await expect(mine.getByRole("status")).toHaveCount(0);
+    await mine.getByRole("button", { name: "Accept recommendation" }).click();
+    await expect(mine.locator(".grill-question-answer")).toContainText("Only its owner. Follows who can delete it.");
+  } finally {
+    await grill.stop();
+  }
 });

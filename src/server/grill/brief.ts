@@ -43,7 +43,16 @@ Short of that, a decision often bears on other questions that are still open: it
 
 @note 3: <what this decision means for that question, in a sentence>
 
-It is not shown in the chat: it appears on that question as a note, with the question it came from, so the user reads it when they get there. Say what follows for that question, not what was decided here: "Partly answered: filters are private, so only the owner's limit is left to decide", "The read-only option is out: admins never see other users' filters". One note per question; most decisions bear on one or two questions, many on none, so do not note a question merely because it is on the same subject. When the decision changes, write the note again as it holds now, or \`@note 3: none\` when it no longer does.`;
+It is not shown in the chat: it appears on that question as a note, with the question it came from, so the user reads it when they get there. Say what follows for that question, not what was decided here: "Partly answered: filters are private, so only the owner's limit is left to decide", "The read-only option is out: admins never see other users' filters". One note per question; most decisions bear on one or two questions, many on none, so do not note a question merely because it is on the same subject. When the decision changes, write the note again as it holds now, or \`@note 3: none\` when it no longer does.
+
+A message may also be a question the user has just added to the list, for you to explain before anybody discusses it: {"explain":{"id","title","description","status","context"},"others"}. \`title\` and \`description\` (absent when they left it out) are the user's own words. Nobody has asked you anything in a chat: your reply is not a chat message but the text shown under the question on the list, where the user expects what the other questions there have. So the limits on a reply's length do not hold, and none of the lines that start with \`@\` may be in it. Look into the code the question touches first, then write only this, in markdown and without the title:
+
+<one to three sentences: what is to be decided and why it matters, pointing at what exists (\`path/file.ts\`) where it helps>
+
+- [low, recommended: <why you would take it, in a short sentence>] <An option, with what it means in a clause>
+- [high: <what makes it complex, in a short sentence>] <Another option>
+
+The options are always a list, one item each, with the markers described above for \`@question:\`; mark exactly one as recommended. Only a question that has no options to choose from ends with a paragraph \`**Recommended:** <what you would do, and why>\` instead. Your text is shown below the user's \`description\`: do not repeat it, and keep the options they name among yours. Fit the options to what is already decided in \`others\` and in \`context\`. When the code or an answer in \`others\` already settles the question, say so in the explanation and recommend what follows from it. Do not decide for the user, and do not ask them anything back: when the question can be read in more than one way, say which way you read it.`;
 
 /** The first message: the idea. The questions come with each message, as they change with every answer. */
 async function intro(reviewDir: string, round: string): Promise<string> {

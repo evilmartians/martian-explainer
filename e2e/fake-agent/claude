@@ -32,6 +32,16 @@ for await (const line of createInterface({ input: process.stdin })) {
     send({ type: "result", result: `Because of ${JSON.parse(text).text}` });
     continue;
   }
+  // A question the user added to a grill, for grill.spec.ts; `broken` and `hold` as above.
+  if (text.startsWith('{"explain"')) {
+    if (existsSync("broken")) {
+      send({ type: "result", is_error: true, result: "Not logged in" });
+      continue;
+    }
+    while (existsSync("hold")) await pause(50);
+    send({ type: "result", result: "A name is shown in `FilterMenu.tsx`.\n\n- [low, recommended: Follows who can delete it.] Only its owner\n- [high: Needs roles.] Admins too" });
+    continue;
+  }
   if (question === undefined) {
     send({ type: "result", result: "ready" });
     continue;
