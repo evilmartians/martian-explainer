@@ -1,0 +1,72 @@
+service/pnpm-workspace.yaml
+  s_b407d44e3c2b68::t_e3a4a26b1e0098 1-3
+service/.gitignore
+  s_b407d44e3c2b68::t_1216ce93e94d22 1-3
+service/src/agent/prompts.test.ts
+  s_b407d44e3c2b68::t_06e6861e5c60ec 1-23
+docs/service/ARCHITECTURE.md
+  s_b407d44e3c2b68::t_0baddf7d96e3d5 75,77,259,265-266,281,305,307,309,311-316,373
+service/src/testing/repo.ts
+  s_b407d44e3c2b68::t_77b34956f2d46d 1-77
+service/src/agent/writeRound.ts
+  s_b407d44e3c2b68::t_1216ce93e94d22 1-77
+service/src/agent/loop.test.ts
+  s_b407d44e3c2b68::t_7131d150236b48 35
+  s_b407d44e3c2b68::t_77b34956f2d46d 1-34,36-156
+service/src/agent/tools.ts
+  s_b407d44e3c2b68::t_b9f75ef93a2683 12
+  s_b407d44e3c2b68::t_d474e30cc6d619 1-11,13-240
+service/src/cli/run.ts
+  s_b407d44e3c2b68::t_1216ce93e94d22 1-86
+service/src/cli/run.test.ts
+  s_b407d44e3c2b68::t_06e6861e5c60ec 1-59,65-85
+  s_b407d44e3c2b68::t_3befbd23db2089 60-64
+service/tsconfig.json
+  s_b407d44e3c2b68::t_e3a4a26b1e0098 1-4
+service/src/cli/report.ts
+  s_b407d44e3c2b68::t_1216ce93e94d22 1-38
+docs/service/SERVICE.md
+  s_b407d44e3c2b68::t_0baddf7d96e3d5 50,160-161
+service/package.json
+  s_b407d44e3c2b68::t_e3a4a26b1e0098 1-24
+service/src/agent/loop.ts
+  s_b407d44e3c2b68::t_b9f75ef93a2683 1-199
+service/src/agent/usage.ts
+  s_b407d44e3c2b68::t_b9f75ef93a2683 1-37
+service/src/cli/review.ts
+  s_b407d44e3c2b68::t_1216ce93e94d22 1-46
+service/src/agent/glob.ts
+  s_b407d44e3c2b68::t_7def6e2d71bb44 6-9
+  s_b407d44e3c2b68::t_d474e30cc6d619 1-5,10-48
+service/src/testing/fakeApi.ts
+  s_b407d44e3c2b68::t_77b34956f2d46d 1-69
+service/src/agent/tools.test.ts
+  s_b407d44e3c2b68::t_77b34956f2d46d 1-101
+service/src/cli/snapshot.ts
+  s_b407d44e3c2b68::t_1216ce93e94d22 1-44
+.github/workflows/test.yml
+  s_b407d44e3c2b68::t_06e6861e5c60ec 32-51
+service/src/agent/prompts.ts
+  s_b407d44e3c2b68::t_3a71662b58b92d 43
+  s_b407d44e3c2b68::t_91b75e287cce43 1-42,44-95
+service/src/agent/errors.ts
+  s_b407d44e3c2b68::t_b9f75ef93a2683 1-48
+service/pnpm-lock.yaml
+  s_b407d44e3c2b68::t_d75c5a600b384d 1-260
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "56880021a028f0808b238d79395906fb66de2e82",
+  "prompts": {},
+  "sessions": {
+    "s_b407d44e3c2b68": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "255dd082-147e-4c83-821b-3fb7906463d4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}

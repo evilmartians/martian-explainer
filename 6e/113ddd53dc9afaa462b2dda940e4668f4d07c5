@@ -1,0 +1,42 @@
+src/engine/host.ts
+  s_b407d44e3c2b68::t_45e373664ba22a 162-167,209-210
+src/engine/jobs.ts
+  s_b407d44e3c2b68::t_45e373664ba22a 4
+src/engine/aspects.test.ts
+  s_b407d44e3c2b68::t_f818febb4c1eee 1-54
+src/engine/aspects.ts
+  s_b407d44e3c2b68::t_f818febb4c1eee 1-93
+src/boundary.test.ts
+  s_b407d44e3c2b68::t_f4c570f7345be3 1-21
+src/hosts/local/server/openReview.ts
+  s_b407d44e3c2b68::t_45e373664ba22a 205,209,213
+  s_b407d44e3c2b68::t_f818febb4c1eee 17,220
+src/testing/review.ts
+  s_b407d44e3c2b68::t_f818febb4c1eee 5-6,27,30-31
+src/engine/explainer.ts
+  s_b407d44e3c2b68::t_45e373664ba22a 16,18,41
+src/engine/git/git.ts
+  s_b407d44e3c2b68::t_f4c570f7345be3 1,9,23-62
+  s_b407d44e3c2b68::t_e7eb563846293e 63-64
+src/engine/session.ts
+  s_b407d44e3c2b68::t_f818febb4c1eee 2,45-63
+  s_b407d44e3c2b68::t_45e373664ba22a 7-19,64
+src/engine/roundContext.ts
+  s_b407d44e3c2b68::t_45e373664ba22a 11-13,15-17,21-22,24,29,37,41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6e113ddd53dc9afaa462b2dda940e4668f4d07c5",
+  "prompts": {},
+  "sessions": {
+    "s_b407d44e3c2b68": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "255dd082-147e-4c83-821b-3fb7906463d4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
