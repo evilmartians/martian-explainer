@@ -1,0 +1,93 @@
+docs/service/STORAGE.md
+  s_0b72f86d769d5c::t_1f61f6e5d5aa9c 38,115
+src/engine/grill.test.ts
+  s_0b72f86d769d5c::t_1f61f6e5d5aa9c 5-9,25-31,224-295
+src/hosts/local/server/localJobs.ts
+  s_0b72f86d769d5c::t_92408e02cd3a96 4,10,47,72-80,124
+codex/skills/mex/SKILL.md
+  s_0b72f86d769d5c::t_f8fca078cdd407 103
+src/engine/grillBrief.ts
+  s_0b72f86d769d5c::t_f8fca078cdd407 43-52
+src/core/grill/types.ts
+  s_0b72f86d769d5c::t_f8fca078cdd407 37-41,124-125
+src/skills/mex.md
+  s_0b72f86d769d5c::t_f8fca078cdd407 97
+src/engine/host.ts
+  s_0b72f86d769d5c::t_92408e02cd3a96 115-116
+src/ui/styles.css
+  s_0b72f86d769d5c::t_f8fca078cdd407 373,481,1441-1481,1642-1650,2568,2570-2571,2575-2579,3049-3052
+e2e/thread-list.spec.ts
+  s_0b72f86d769d5c::t_f8fca078cdd407 143-171
+.github/workflows/test.yml
+  s_0b72f86d769d5c::t_f8fca078cdd407 2,116-119,126,139-143,147,149-170
+src/testing/talk.ts
+  s_0b72f86d769d5c::t_8beea101b87797 36-38
+src/engine/grill.ts
+  s_0b72f86d769d5c::t_92408e02cd3a96 6,29-69,74-75,85,100-101,120,130,135,151,153-154,159
+fixtures/sample/01/slices/s02-the-order-row.md
+  s_0b72f86d769d5c::t_f8fca078cdd407 1-9
+src/core/grill/questions.ts
+  s_0b72f86d769d5c::t_92408e02cd3a96 18-23
+DESIGN.md
+  s_0b72f86d769d5c::t_f8fca078cdd407 96-99
+docs/ARCHITECTURE.md
+  s_0b72f86d769d5c::t_f8fca078cdd407 71,91
+  s_0b72f86d769d5c::t_92408e02cd3a96 83,94
+src/ui/grill/grill.css
+  s_0b72f86d769d5c::t_f8fca078cdd407 188-194,216
+fixtures/sample/01/slices/s01-the-orders-api.md
+  s_0b72f86d769d5c::t_f8fca078cdd407 1-15
+src/ui/grill/api.ts
+  s_0b72f86d769d5c::t_f8fca078cdd407 19-21
+src/hosts/local/server/openReview.ts
+  s_0b72f86d769d5c::t_92408e02cd3a96 35-36,201,218,317-325
+src/engine/change.ts
+  s_0b72f86d769d5c::t_92408e02cd3a96 51-56
+src/engine/discussion.ts
+  s_0b72f86d769d5c::t_92408e02cd3a96 3,71
+src/engine/review.ts
+  s_0b72f86d769d5c::t_92408e02cd3a96 5,110-111,304-312,314-315,325
+src/hosts/local/server/grillRoutes.ts
+  s_0b72f86d769d5c::t_f8fca078cdd407 20,32,60,62,64-65
+  s_0b72f86d769d5c::t_92408e02cd3a96 21,37,63
+standalone/mex/SKILL.md
+  s_0b72f86d769d5c::t_f8fca078cdd407 109
+src/engine/answerer.ts
+  s_0b72f86d769d5c::t_92408e02cd3a96 85-90,96
+fixtures/sample/01/threads.json
+  s_0b72f86d769d5c::t_1f61f6e5d5aa9c 94-107
+e2e/fake-agent/claude
+  s_0b72f86d769d5c::t_f8fca078cdd407 35-44
+skills/mex/SKILL.md
+  s_0b72f86d769d5c::t_f8fca078cdd407 102
+src/engine/jobs.ts
+  s_0b72f86d769d5c::t_92408e02cd3a96 6
+  s_0b72f86d769d5c::t_f8fca078cdd407 5
+src/ui/components/CommentThread.tsx
+  s_0b72f86d769d5c::t_f8fca078cdd407 3,5,28-30,58,84,107-108,130-160
+  s_0b72f86d769d5c::t_f6b8a262d1857a 161-164
+src/ui/grill/GrillPage.tsx
+  s_0b72f86d769d5c::t_f8fca078cdd407 8,19-20,123-124,133-148,239
+e2e/grill.spec.ts
+  s_0b72f86d769d5c::t_f8fca078cdd407 2,177-203
+  s_0b72f86d769d5c::t_e8b4dbea5e966d 204
+src/engine/explain.ts
+  s_0b72f86d769d5c::t_f8fca078cdd407 6-7,12,17
+  s_0b72f86d769d5c::t_92408e02cd3a96 1-5,8-11,13-16,18-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8652aa703b3034a0c73dbd9d2e7d6dcf3797b92d",
+  "prompts": {},
+  "sessions": {
+    "s_0b72f86d769d5c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e4577e7-8a95-4fc1-b969-c48d13169418",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
