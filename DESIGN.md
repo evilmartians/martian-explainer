@@ -93,6 +93,10 @@ names what the thread is on (the quoted passage, or "Lines 23–27") with a summ
 reply box sit 4px in at 8px corners. Clicking the head folds the card to the head, where the first
 message (or the summary) then shows.
 
+The requested changes sit between the messages and the reply box, outside the messages' scroll, folded to
+one line: the count and the start of the first change. A click opens the list, which scrolls past 200px.
+Where there is no reply box (a past round, a dialog) they show in full after the messages.
+
 ## Side panel
 
 A page with a comment margin has two columns: the text, and a side panel that holds the comment cards.
