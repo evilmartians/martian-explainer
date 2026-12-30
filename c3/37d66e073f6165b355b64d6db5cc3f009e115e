@@ -1,0 +1,58 @@
+service/src/config.test.ts
+  s_b407d44e3c2b68::t_7ddc056c4f59b7 18-25
+service/src/github/status.ts
+  s_b407d44e3c2b68::t_7ddc056c4f59b7 32
+service/src/db/schema.ts
+  s_b407d44e3c2b68::t_7ddc056c4f59b7 20-21,181
+service/src/config.ts
+  s_b407d44e3c2b68::t_7ddc056c4f59b7 26-29,42-44,54-55
+service/src/worker/startRound.ts
+  s_b407d44e3c2b68::t_7ddc056c4f59b7 34
+service/src/app.ts
+  s_b407d44e3c2b68::t_7ddc056c4f59b7 88,93-95
+  s_b407d44e3c2b68::t_d487fad2b6e08c 96-97
+service/src/testing/fakeGithub.ts
+  s_b407d44e3c2b68::t_7ddc056c4f59b7 29,133
+service/src/worker/write.ts
+  s_b407d44e3c2b68::t_7ddc056c4f59b7 94
+service/src/web/pages.ts
+  s_b407d44e3c2b68::t_7ddc056c4f59b7 72
+service/src/app.test.ts
+  s_b407d44e3c2b68::t_7ddc056c4f59b7 70
+service/src/auth/access.ts
+  s_b407d44e3c2b68::t_7ddc056c4f59b7 2,60-73
+service/src/testing/running.ts
+  s_b407d44e3c2b68::t_7ddc056c4f59b7 45,51,53,59,63,85
+service/src/web/server.ts
+  s_b407d44e3c2b68::t_7ddc056c4f59b7 20-21,146-154,158-159,164-167,178
+service/src/web/settings.test.ts
+  s_b407d44e3c2b68::t_7ddc056c4f59b7 1-65
+service/src/github/webhooks.ts
+  s_b407d44e3c2b68::t_7ddc056c4f59b7 42,60,62,64,67-69,85,98
+service/src/agent/errors.ts
+  s_b407d44e3c2b68::t_7ddc056c4f59b7 18
+docs/service/SERVICE.md
+  s_b407d44e3c2b68::t_011f299dfd3ed1 74,126-127
+docs/service/SETUP.md
+  s_b407d44e3c2b68::t_b714b5b679073d 3,22,24-26,40-42,48,51,53,66-67,69-70,84,90-91,96-97
+service/compose.yaml
+  s_b407d44e3c2b68::t_f922ce7780758e 19-20
+service/new-env.sh
+  s_b407d44e3c2b68::t_46db7a9f5866b9 3,6,12-16,35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c337d66e073f6165b355b64d6db5cc3f009e115e",
+  "prompts": {},
+  "sessions": {
+    "s_b407d44e3c2b68": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "255dd082-147e-4c83-821b-3fb7906463d4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Buryak <ivan.buryak@gmail.com>"
+    }
+  }
+}
