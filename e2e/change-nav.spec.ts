@@ -200,12 +200,11 @@ async function openWhole(page: Page, mex: Mex, more = "") {
   await openCode(page, mex, `?diff=full${more}`);
 }
 
-// In the split and the whole-file views the rows are other elements; in a window
+// In the split view the rows are other elements; in a window
 // up to 1280 px wide the toolbar is not sticky, and files go to the top of the window.
 for (const [view, query, width] of [
   ["", "", 1400],
   [" in the split view", "&mode=split", 1400],
-  [" in the whole-file view", "&context=file", 1400],
   [" in a narrow window", "", 1200],
 ] as const) {
   test(`j and k walk a long diff there and back, stopping at the collapsed file${view}`, async ({ page, mex }) => {
@@ -237,6 +236,30 @@ for (const [view, query, width] of [
   });
 }
 
+test("j and k walk the changes of files shown whole", async ({ page, mex }) => {
+  await page.setViewportSize({ width: 1400, height: 500 });
+  // The round's own diff: the whole change has every line of these files in its hunks already.
+  await openCode(page, mex);
+  for (const path of [ORDERS, ROW]) {
+    await file(page, path).getByRole("button", { name: "Whole file" }).click();
+    await expect(file(page, path).locator('tr.line[data-line-key="new:1"]')).toBeAttached();
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(position(page)).toHaveText("change – of 3");
+  const down: string[] = [];
+  for (let i = 1; i <= 3; i++) {
+    await page.keyboard.press("j");
+    down.push((await at(page))!);
+    await expect(position(page)).toHaveText(`change ${i} of 3`);
+  }
+  expect(new Set(down).size).toBe(3);
+  for (let i = 2; i >= 1; i--) {
+    await page.keyboard.press("k");
+    expect(await at(page)).toBe(down[i - 1]);
+    await expect(position(page)).toHaveText(`change ${i} of 3`);
+  }
+});
+
 test("j stops at a collapsed file the reader has scrolled to", async ({ page, mex }) => {
   const lock = "package-lock.json";
   await openWhole(page, mex);
@@ -267,12 +290,16 @@ test("a slight scroll after the first step leaves the reader at that change", as
 
 test("the counter follows the page when it changes without a scroll", async ({ page, mex }) => {
   await openWhole(page, mex);
-  await wheel(page, 4);
+  const first = page.locator("section.diff").first();
+  // By hand, until the first change is just past the reading line, its file's header still in sight.
+  await expect(async () => {
+    await wheel(page, 4);
+    await expect(position(page)).toHaveText("change 1 of 12", { timeout: 200 });
+  }).toPass();
+  // A comment on that file goes above its lines: the change is pushed back below the line.
+  await comment(mex, { kind: "file", file: (await first.getAttribute("data-path"))! }, "About this file");
+  await expect(first.locator(".file-threads")).toBeVisible();
   await expect(position(page)).toHaveText("change – of 12");
-  // The lines loaded above the first change push nothing here; the ones of the view do: the change goes up past the line.
-  await page.getByRole("button", { name: "Whole file" }).click();
-  await expect(page.locator('tr.line[data-line-key="new:1"]').first()).toBeAttached();
-  await expect(position(page)).toHaveText("change 1 of 12");
 });
 
 // Closing files.
@@ -305,7 +332,7 @@ test("closing the file the reader is in by its header leaves them at it; closing
 });
 
 test("a click on the stuck header of a long file brings the closed file into sight", async ({ page, mex }) => {
-  await openWhole(page, mex, "&context=file");
+  await openWhole(page, mex);
   for (let i = 0; i < 4; i++) await page.keyboard.press("j");
   await expect(current(page)).toHaveAttribute("data-path", ORDERS);
   await wheel(page, 200);

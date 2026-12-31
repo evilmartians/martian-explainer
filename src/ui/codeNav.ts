@@ -15,6 +15,8 @@
 // place is still where the move left it on the screen; otherwise wherever the
 // page is, measured against a "reading line" just below the sticky headers.
 
+import { settleChunksIn } from "./components/Diff.tsx";
+
 const CHANGE = "tr.chg-start";
 const FILE = "section.diff";
 const COLLAPSED = `${FILE}.collapsed`;
@@ -197,6 +199,53 @@ export function createCodeNav(root: () => HTMLElement | undefined) {
       if (!place?.el.isConnected) return;
       scrollPageBy(place.el.getBoundingClientRect().top - place.at);
       settle(place.el);
+    },
+    /**
+     * Makes a change to which lines of an open file are shown (its rows are made anew), and puts what is
+     * being read back where it was on the screen: the change the last step went to, or else the first line
+     * below the file's stuck header that is still shown. With the header in its place and no such change,
+     * the file opens up below it.
+     */
+    keepLines(path: string, change: () => void) {
+      const file = fileOf(path);
+      const header = file?.querySelector<HTMLElement>(".diff-header");
+      if (!file || !header) return change();
+      const { top: headerTop, bottom } = header.getBoundingClientRect();
+      const stuck = file.getBoundingClientRect().top < headerTop - 1;
+      const inSight = (el: HTMLElement) => {
+        const rect = el.getBoundingClientRect();
+        return rect.bottom > bottom && rect.top < window.innerHeight;
+      };
+      const row = focused[0];
+      const atChange = !!row?.isConnected && file.contains(row) && inSight(row);
+      const wasHere = atChange && here()?.el === row;
+      const rows = atChange
+        ? [row]
+        : stuck
+          ? [...file.querySelectorAll<HTMLElement>(".diff-chunk")].filter(inSight).flatMap((chunk) => [...chunk.querySelectorAll<HTMLElement>("tr.line")].filter(inSight))
+          : [];
+      const places = rows.flatMap((el) => {
+        // In the split view the keys are on the cells.
+        const key = el.dataset.lineKey ?? el.querySelector<HTMLElement>("[data-line-key]")?.dataset.lineKey;
+        return key ? [{ key, top: el.getBoundingClientRect().top }] : [];
+      });
+      change();
+      // With none of those lines left, the reader is left at the file.
+      let kept = { el: stuck ? file : header, top: headerTop };
+      for (const { key, top } of places) {
+        const el = file.querySelector(`[data-line-key="${key}"]`)?.closest<HTMLElement>("tr");
+        if (!el) continue;
+        kept = { el, top };
+        break;
+      }
+      const putBack = () => scrollPageBy(kept.el.getBoundingClientRect().top - kept.top);
+      putBack();
+      // The new lines around it get their real heights, which may move it once more.
+      settleChunksIn(file, -window.innerHeight, window.innerHeight * 2);
+      putBack();
+      if (!atChange) return;
+      mark(kept.el);
+      if (wasHere) settle(kept.el);
     },
     /** A file was opened, in whatever way: it is no longer a collapsed file the reader has stopped at. */
     opened(path: string) {
