@@ -16,6 +16,9 @@ import { endpoint } from "../address.ts";
 
 export type DiffMode = "unified" | "split";
 
+/** Why a file cannot be shown whole. */
+export const NO_FULL_FILE = "The full file is not available: the code on disk may no longer match this diff";
+
 /** Element id of a file on the Code page, used for `#` links from embedded snippets. */
 export function fileAnchor(path: string): string {
   return "file-" + path.replace(/[^a-zA-Z0-9]+/g, "-");
@@ -45,6 +48,10 @@ export function Diff(props: {
   onToggle?: () => void;
   actions?: JSX.Element;
   wholeFile?: boolean;
+  /** Asks for every line of the file, or for its changes only; without it the header offers neither. */
+  onWholeFile?: (on: boolean) => void;
+  /** Makes a change to which lines of the file are shown, keeping the reader's place. */
+  keepPlace?: (change: () => void) => void;
   /** Called before a hunk's "Viewed" is changed here. */
   onHunkViewed?: () => void;
 }) {
@@ -66,7 +73,19 @@ export function Diff(props: {
     if (props.wholeChange) q.set("full", "1");
     return endpoint(`source?${q}`);
   };
-  const expansion = useExpansion(full, () => props.file.hunks, sourceUrl, () => !!props.wholeFile && open());
+  const expansion = useExpansion(full, () => props.file.hunks, sourceUrl, () => !!props.wholeFile && open(), {
+    show: (change) => (props.keepPlace ? props.keepPlace(change) : change()),
+    // The error is said at the top of the file, which may be scrolled past.
+    failed: () => isStuck(section, header) && section!.scrollIntoView(),
+  });
+  /** The file has lines its diff does not show, but its full version is not there to take them from. */
+  const unavailable = () => !props.file.binary && full().lineCount === undefined && props.file.status !== "deleted";
+  const toggleWholeFile = () => {
+    // Asked for on a collapsed file, it opens it.
+    const on = !open() || !props.wholeFile;
+    if (!open()) toggle();
+    props.onWholeFile!(on);
+  };
   const fc = useFileComments(() => props.file.path);
   const viewed = useViewed();
   let section: HTMLElement | undefined;
@@ -125,8 +144,18 @@ export function Diff(props: {
             Open in Code
           </A>
         </Show>
-        <Show when={fc.canComment() || props.actions}>
+        <Show when={fc.canComment() || props.actions || props.onWholeFile}>
           <span class="diff-actions" onClick={(e) => e.stopPropagation()}>
+            <Show when={props.onWholeFile && (expansion.hasMore() || unavailable())}>
+              <button
+                class="file-comment whole-file"
+                disabled={unavailable()}
+                title={unavailable() ? NO_FULL_FILE : props.wholeFile && open() ? "Show only the changes and the lines around them (f)" : "Show every line of the file (f)"}
+                onClick={toggleWholeFile}
+              >
+                {props.wholeFile && open() && !unavailable() ? "Changes only" : "Whole file"}
+              </button>
+            </Show>
             <Show when={fc.canComment()}>
               <button
                 class="file-comment"
@@ -160,10 +189,6 @@ export function Diff(props: {
             </div>
           </Show>
           <Show when={!props.file.binary} fallback={<BinaryFile file={props.file} round={review()?.round.id} wholeChange={props.wholeChange} />}>
-            {/* A deleted file's diff already has every line; anything else without its new version stays in hunks. */}
-            <Show when={props.wholeFile && props.file.lineCount === undefined && props.file.status !== "deleted"}>
-              <div class="diff-note">Only the changes are shown: the full file is not available (the code on disk may no longer match this diff).</div>
-            </Show>
             <Show when={expansion.error()?.action === "whole" && expansion.error()}>
               {(e) => <div class="diff-note error">{e().message}</div>}
             </Show>
@@ -205,8 +230,7 @@ function useSlide(open: () => boolean, section: () => HTMLElement | undefined, h
     // lines without the comments among them), and slide to that before jumping to its own.
     prepare: (body) => settleChunksIn(body, 0, innerHeight),
     shutAtOnce: (body) => {
-      const s = section(), h = header();
-      const stuck = !!s && !!h && s.getBoundingClientRect().top < h.getBoundingClientRect().top - 1;
+      const stuck = isStuck(section(), header());
       const pulls = document.documentElement.scrollHeight - body.getBoundingClientRect().height < scrollY + innerHeight;
       return stuck || pulls;
     },
@@ -229,6 +253,11 @@ export function settleChunksIn(root: ParentNode, above: number, below: number) {
   }
   // From then on content-visibility keeps their remembered size.
   requestAnimationFrame(() => requestAnimationFrame(() => eager.forEach((c) => c.classList.remove("eager"))));
+}
+
+/** The header is stuck at the top of the window over a file scrolled past. */
+function isStuck(section: HTMLElement | undefined, header: HTMLElement | undefined): boolean {
+  return !!section && !!header && section.getBoundingClientRect().top < header.getBoundingClientRect().top - 1;
 }
 
 /** The changed lines marked as viewed, for the file a diff shows. */
@@ -255,15 +284,24 @@ type LoadError = { action: "whole"; message: string } | { action: "expand"; targ
  * The rows of a diff as expandable sections (see `core/expand.ts`). `file` is
  * the full file from the review; `shown` the hunks to start from - the file's
  * own, or a snippet's trimmed ones. The file's new version is fetched on the
- * first expand that needs it, or as soon as `wholeFile` asks for every line.
+ * first expand that needs it, or as soon as `wholeFile` asks for every line:
+ * `onWhole.show` then puts them on the page, `onWhole.failed` is told if they cannot be loaded.
  */
-function useExpansion(file: () => DiffFile, shown: () => Hunk[], sourceUrl: () => string, wholeFile: () => boolean) {
+function useExpansion(
+  file: () => DiffFile,
+  shown: () => Hunk[],
+  sourceUrl: () => string,
+  wholeFile: () => boolean,
+  onWhole: { show: (change: () => void) => void; failed: () => void },
+) {
   const [source, setSource] = createSignal<Source["lines"] | null>(null);
   const [error, setError] = createSignal<LoadError | null>(null);
   const [ext, setExt] = createStore<Extensions>({});
   const layout = createMemo(() => layoutSlots(file()));
   /** The whole file is shown: every slot, once the unchanged lines are loaded. */
   const whole = createMemo(() => wholeFile() && !!source() && layout().breaks.length === 0 && layout().slots.length > 0);
+  /** The file has lines beyond the hunks shown, and they can be had. */
+  const hasMore = createMemo(() => file().lineCount !== undefined && layout().slots.length > shown().reduce((n, h) => n + h.lines.length, 0));
   const base = createMemo(() => (whole() ? [{ start: 0, end: layout().slots.length - 1 }] : windowsOf(layout(), shown())));
   const current = createMemo(() => sections(layout(), base(), ext));
 
@@ -274,7 +312,9 @@ function useExpansion(file: () => DiffFile, shown: () => Hunk[], sourceUrl: () =
       const res = await fetch(sourceUrl());
       const body = await res.json();
       if (!res.ok) throw new Error(body.error ?? res.status);
-      setSource((body as Source).lines);
+      const show = () => setSource((body as Source).lines);
+      if (wholeFile()) onWhole.show(show);
+      else show();
       setError(null);
       return true;
     } catch (err) {
@@ -284,7 +324,8 @@ function useExpansion(file: () => DiffFile, shown: () => Hunk[], sourceUrl: () =
   };
   createEffect(() => {
     // The error of a failed whole-file load goes with the mode; a failed expand keeps its own.
-    if (wholeFile()) void loadSource((reason) => ({ action: "whole", message: `Cannot show the whole file: ${reason}` }));
+    if (wholeFile())
+      void loadSource((reason) => ({ action: "whole", message: `Cannot show the whole file: ${reason}` })).then((ok) => !ok && wholeFile() && onWhole.failed());
     else if (untrack(error)?.action === "whole") setError(null);
   });
 
@@ -330,7 +371,7 @@ function useExpansion(file: () => DiffFile, shown: () => Hunk[], sourceUrl: () =
     else grow(sec.upOwner, "up", direction === "all" ? sec.up : EXPAND_STEP);
   };
 
-  return { blocks, expand, error };
+  return { blocks, expand, error, hasMore };
 }
 
 /** `@@ -a,b +c,d @@ context` for the lines of a section; the context comes from the hunk it overlaps. */

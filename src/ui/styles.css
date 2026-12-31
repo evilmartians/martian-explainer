@@ -1674,8 +1674,12 @@ button.inline-card-head {
   cursor: pointer;
   transition: background-color 150ms ease;
 }
-.file-comment:hover {
+.file-comment:hover:not(:disabled) {
   background: var(--button-hover-bg);
+}
+.file-comment:disabled {
+  color: var(--fg-muted);
+  cursor: default;
 }
 
 .add-comment {

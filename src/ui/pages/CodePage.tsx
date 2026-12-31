@@ -6,7 +6,7 @@ import { useComments } from "../comments.tsx";
 import { useViewed } from "../viewed.tsx";
 import { slicePath, useSlices } from "../slices.tsx";
 import { createCodeNav } from "../codeNav.ts";
-import { Diff, fileAnchor, settleChunksIn, type DiffMode } from "../components/Diff.tsx";
+import { Diff, NO_FULL_FILE, fileAnchor, settleChunksIn, type DiffMode } from "../components/Diff.tsx";
 import { settleSlides } from "../slide.ts";
 import { FileTree, buildTree, treeFiles } from "../components/FileTree.tsx";
 import { useSelectionPopover } from "../components/TextComments.tsx";
@@ -21,9 +21,9 @@ import { ArrowDownIcon, ArrowUpIcon, SidebarIcon, SplitIcon, UnifiedIcon, XmarkI
 /**
  * The whole diff of the round, GitHub-like, with a collapsible file tree on
  * the left, files marked as viewed, and keyboard navigation (see SHORTCUTS).
- * `?mode=split` switches the view, `?context=file` shows whole files instead
- * of the hunks and the lines around them; in an incremental round `?diff=full` shows
- * the whole change instead of the changes since the previous round.
+ * `?mode=split` switches the view; in an incremental round `?diff=full` shows
+ * the whole change instead of the changes since the previous round. Each file
+ * can be switched to every line of it, from its header.
  *
  * Under `/slices/<id>/code` it is the Code page of a slice: the same page over the slice's part of
  * the round's diff. Comments and viewed marks are the round's, so what is read in a slice is read
@@ -39,7 +39,7 @@ export function CodePage() {
   const slices = useSlices();
   const route = useParams<{ id?: string }>();
   const inSlice = () => route.id !== undefined;
-  type Params = { mode?: string; diff?: string; context?: string };
+  type Params = { mode?: string; diff?: string };
   const [params] = useSearchParams<Params>();
   const location = useLocation();
   const navigate = useNavigate();
@@ -55,8 +55,8 @@ export function CodePage() {
     });
   const mode = (): DiffMode => (params.mode === "split" ? "split" : "unified");
   const setMode = (m: DiffMode) => setParams({ mode: m === "unified" ? undefined : m });
-  const wholeFile = () => params.context === "file";
-  const setWholeFile = (on: boolean) => setParams({ context: on ? "file" : undefined });
+  /** The files shown whole, by path, instead of the hunks and the lines around them. */
+  const [wholeFiles, setWholeFiles] = createStore<Record<string, boolean>>({});
   // A slice is cut from the round's own diff: there is no whole change of it to switch to.
   const incremental = () => review()?.round.kind === "incremental" && !inSlice();
   /** What the toolbar's "Since round N | Whole change" asks for; the files follow once they have arrived. */
@@ -101,9 +101,9 @@ export function CodePage() {
   const ownPlaces = createMemo(() => (review()?.diff ?? []).map(placesOf));
   const viewsOf = (a: Anchor) => anchorViews(a, ownPlaces(), incremental() ? review()?.fullFiles : undefined);
   // The threads this view shows. In an incremental round a thread on lines may be of the other view only:
-  // on its deleted lines, or on a line this one has in no hunk (unless the files are shown whole).
+  // on its deleted lines, or on a line this one has in no hunk (unless the file is shown whole).
   const threadCount = (path: string) => {
-    const allLines = wholeFile() && shown().diff.find((f) => f.path === path)?.lineCount !== undefined;
+    const allLines = wholeFiles[path] && shown().diff.find((f) => f.path === path)?.lineCount !== undefined;
     const here = (a: LineAnchor) => !incremental() || viewsOf(a)[whole() ? "whole" : "own"] || (allLines && a.side === "new" && inView(a, whole()));
     return (comments.state()?.threads ?? []).filter((t) => anchorFile(t.anchor) === path && (t.anchor.kind !== "line" || here(t.anchor))).length;
   };
@@ -118,6 +118,7 @@ export function CodePage() {
       () => route.id,
       () => {
         setOpenState(reconcile({}));
+        setWholeFiles(reconcile({}));
         setCelebrate(false);
         setQuery("");
         setHideViewed(false);
@@ -166,7 +167,7 @@ export function CodePage() {
   // Refit when the toolbar resizes, and when an item does without it: the totals and the counter grow with the
   // whole change ("5 files, +38 −10", "of 12"), and would push the last control out past the end.
   const toolbarResized = new ResizeObserver(fitToolbar);
-  createEffect(on([() => files(), mode, wholeFile], () => settleChunks()));
+  createEffect(on([() => files(), mode], () => settleChunks()));
   onCleanup(() => toolbarResized.disconnect());
 
   /**
@@ -258,7 +259,7 @@ export function CodePage() {
   const resized = new ResizeObserver(track);
   onCleanup(() => resized.disconnect());
   // Anything that changes the rows changes the positions.
-  createEffect(on([files, mode, wholeFile, viewedCount, () => ({ ...openState }), () => review()], track));
+  createEffect(on([files, mode, viewedCount, () => ({ ...openState }), () => ({ ...wholeFiles }), () => review()], track));
 
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
   const say = (text: string) => {
@@ -351,10 +352,15 @@ export function CodePage() {
     if (path) requestAnimationFrame(() => nav.showFile(path));
   };
 
+  /** The button in the header of the file the reader is in (Diff.tsx), which is there when the file has more lines to show. */
   const toggleWholeFile = () => {
     const path = nav.currentFile();
-    setWholeFile(!wholeFile());
-    if (path) requestAnimationFrame(() => nav.showFile(path));
+    const section = path && document.getElementById(fileAnchor(path));
+    if (!section) return;
+    const button = section.querySelector<HTMLButtonElement>("button.whole-file");
+    if (!button) say("This file has no more lines to show");
+    else if (button.disabled) say(NO_FULL_FILE);
+    else button.click();
   };
 
   // j, k, ] and [ go through everything in the diff: a collapsed file that
@@ -642,14 +648,6 @@ export function CodePage() {
                   <ArrowDownIcon />
                 </button>
               </div>
-              <div class="segmented" title="f switches">
-                <button classList={{ active: !wholeFile() }} onClick={() => setWholeFile(false)} title="Only the changes and the lines around them">
-                  Changes
-                </button>
-                <button classList={{ active: wholeFile() }} onClick={() => setWholeFile(true)} title="Every line of each file">
-                  Whole file
-                </button>
-              </div>
               <div class="segmented icons" title="s switches">
                 <button classList={{ active: mode() === "unified" }} onClick={() => setMode("unified")} aria-label="Unified" title="Unified (s)">
                   <UnifiedIcon />
@@ -669,7 +667,9 @@ export function CodePage() {
                 <Diff
                   file={file}
                   mode={mode()}
-                  wholeFile={wholeFile()}
+                  wholeFile={!!wholeFiles[file.path]}
+                  onWholeFile={(on) => nav.keepLines(file.path, () => setWholeFiles(file.path, on))}
+                  keepPlace={(change) => nav.keepLines(file.path, change)}
                   wholeChange={whole()}
                   open={isOpen(file)}
                   onToggle={() => toggleOpen(file)}
@@ -731,7 +731,7 @@ const SHORTCUTS: Array<[string[], string]> = [
   [["/"], "filter files"],
   [["b"], "show / hide the file tree"],
   [["s"], "unified / split view"],
-  [["f"], "changes only / whole files"],
+  [["f"], "whole file / changes only"],
   [["Esc"], "clear the highlight, close this"],
 ];
 
